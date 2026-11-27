@@ -5,40 +5,31 @@ struct LeaderboardRankView: View {
 	var tierInfo: CompetitiveTier?
 	
 	var body: some View {
-		ZStack {
-			Capsule()
-				.fill(tierInfo?.backgroundColor ?? .gray)
-			
-			let darkeningOpacity = 0.25
-			
-			Capsule()
-				.fill(.black.opacity(darkeningOpacity))
-				.blendMode(.plusDarker)
-			
-			Capsule()
-				.fill(.white.opacity(darkeningOpacity))
-				.blendMode(.plusLighter)
-				.padding(1)
-			
-			Capsule()
-				.fill(.black.opacity(darkeningOpacity))
-				.blendMode(.plusDarker)
-				.padding(3)
-			
-			let rankText = Text("Rank \(rank)")
-				.font(.callout.weight(.semibold))
-				.padding(.horizontal, 4)
-				.padding(10)
-			
-			rankText
-				.foregroundColor(.white.opacity(darkeningOpacity))
-				.blendMode(.plusLighter)
-			
-			rankText
-				.blendMode(.plusLighter)
-		}
-		.foregroundColor(.white)
-		.fixedSize()
+		let baseColor = tierInfo?.backgroundColor ?? .gray
+		
+		Text("Rank \(rank)")
+			.font(.callout.weight(.semibold).monospacedDigit())
+			.foregroundStyle(.white)
+			.padding(.horizontal, 10)
+			.padding(.vertical, 4)
+			.background {
+				Capsule()
+					.fill(
+						LinearGradient(
+							colors: [
+								baseColor.darkened(strength: 0.2),
+								baseColor.darkened(strength: 0.38),
+							],
+							startPoint: .top,
+							endPoint: .bottom
+						)
+					)
+			}
+			.overlay {
+				Capsule()
+					.strokeBorder(.white.opacity(0.25), lineWidth: 0.75)
+			}
+			.fixedSize()
 	}
 }
 

@@ -251,7 +251,7 @@ extension Optional where Wrapped == AssetImage {
 		if let self {
 			self.view(renderingMode: renderingMode, bucket: bucket)
 		} else {
-			Color.gray
+			Color.primary.opacity(0.08)
 		}
 	}
 }

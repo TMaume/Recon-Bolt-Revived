@@ -72,6 +72,7 @@ struct ExpressionDetailsView: View {
 	@EnvironmentObject private var favoritesManager: FavoritesManager
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var fullscreenImages: AssetImageCollection?
 	
@@ -110,13 +111,14 @@ struct ExpressionDetailsView: View {
 					.padding(.horizontal, 6)
 				
 				ZStack {
-					RoundedRectangle(cornerRadius: 20, style: .continuous)
+					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 						.fill(Color.secondaryGroupedBackground)
 					
 					subject.primaryImage?.view(preferFullResolution: true)
 						.frame(maxWidth: 165, maxHeight: 165)
 						.padding(.vertical, 36)
 				}
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 				.frame(maxWidth: .infinity, minHeight: 220)
 				.overlay(alignment: .bottomTrailing) {
 					if let images = subject.lightboxImages, !images.images.isEmpty {
@@ -126,25 +128,34 @@ struct ExpressionDetailsView: View {
 							ZStack {
 								Circle()
 									.fill(Color.accentColor.opacity(0.18))
-									.frame(width: 30, height: 30)
+									.frame(width: 34, height: 34)
 								Image(systemName: "arrow.up.left.and.arrow.down.right")
-									.font(.system(size: 12, weight: .semibold))
+									.font(.system(size: 13, weight: .semibold))
 									.foregroundStyle(Color.accentColor)
 							}
+							.frame(width: 44, height: 44)
+							.contentShape(Rectangle())
 						}
 						.buttonStyle(.plain)
-						.padding(14)
+						.accessibilityLabel("Expand image")
+						.padding(8)
 					}
 				}
 				
 				if subject.isContextualSpray {
-					Label(
-						"Contextual spray — can only be used before or after a round.",
-						systemImage: "exclamationmark.triangle"
+					HStack(spacing: 10) {
+						Image(systemName: "exclamationmark.triangle.fill")
+							.foregroundStyle(Color.valorantGold)
+						Text("Contextual spray — can only be used before or after a round.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(12)
+					.background(
+						Color.valorantGold.opacity(0.12),
+						in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
 					)
-					.font(.caption)
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 6)
 				}
 			}
 			.padding(16)

@@ -10,13 +10,14 @@ struct AsyncButton<Label: View>: View {
 	
 	var body: some View {
 		Button(role: role) {
-			isRunning = true
+			withAnimation(.easeInOut(duration: 0.15)) {
+				isRunning = true
+			}
 			Task {
 				await action()
-				// TODO: figure out if this is necessary
-				//async { @MainActor in
+				withAnimation(.easeInOut(duration: 0.15)) {
 					isRunning = false
-				//}
+				}
 			}
 		} label: {
 			label()

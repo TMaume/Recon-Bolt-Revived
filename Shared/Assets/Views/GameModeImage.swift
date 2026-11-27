@@ -7,9 +7,13 @@ struct GameModeImage: View {
 	@Environment(\.assets) private var assets
 	
 	var body: some View {
-		assets?.gameModes[id]
-			.flatMap(\.displayIcon)?
-			.view(renderingMode: .template, shouldLoadImmediately: true)
+		if let icon = assets?.gameModes[id].flatMap(\.displayIcon) {
+			icon.view(renderingMode: .template, shouldLoadImmediately: true)
+		} else {
+			Circle()
+				.fill(Color.primary.opacity(0.08))
+				.aspectRatio(1, contentMode: .fit)
+		}
 	}
 }
 

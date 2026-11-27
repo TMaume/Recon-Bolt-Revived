@@ -10,7 +10,7 @@ struct QueueLabel: View {
 		if let queue = assets?.queues[queue] {
 			Text(queue.name)
 		} else {
-			Text(queue.rawValue)
+			Text(queue.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
 				.foregroundStyle(.secondary)
 		}
 	}

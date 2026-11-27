@@ -45,6 +45,7 @@ struct MagnifiableView<Content: View>: View {
 				.padding()
 				.font(.title3)
 			}
+			.accessibilityLabel("Toggle Drag Direction")
 			.opacity(isMagnifying ? 0 : 1)
 		}
 		.scaleEffect(
@@ -72,6 +73,10 @@ struct MagnifiableView_Previews: PreviewProvider {
 
 private extension UnitPoint {
 	init(_ point: CGPoint, in size: CGSize) {
+		guard size.width > 0, size.height > 0 else {
+			self = .center
+			return
+		}
 		self.init(
 			x: point.x / size.width,
 			y: point.y / size.height

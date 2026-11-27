@@ -20,7 +20,9 @@ private struct PlayerModifier: ViewModifier {
 				.overlay(alignment: .topLeading) { SheetCloseButton() }
 				.edgesIgnoringSafeArea(.all)
 		}
-		.onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { _ in
+		.onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+			guard let finishedItem = notification.object as? AVPlayerItem,
+				  finishedItem == player?.currentItem else { return }
 			player = nil
 		}
 	}
@@ -30,16 +32,48 @@ struct AssetImageLightbox: View {
 	var images: [AssetImage]
 	
 	var body: some View {
-		TabView {
-			ForEach(images, id: \.self) { image in
-				image.view(maxScale: 1)
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
-					.edgesIgnoringSafeArea(.bottom) // can't seem to make this work but eh
+		ZStack {
+			Color.black
+				.ignoresSafeArea()
+			
+			TabView {
+				ForEach(images, id: \.self) { image in
+					ZoomableLightboxImage(image: image)
+				}
 			}
+			.tabViewStyle(.page)
 		}
-		.tabViewStyle(.page)
 		.overlay(alignment: .topLeading) { SheetCloseButton() }
-		.background(Color.black)
+	}
+}
+
+private struct ZoomableLightboxImage: View {
+	let image: AssetImage
+	@State private var scale: CGFloat = 1
+	@GestureState private var pinchScale: CGFloat = 1
+	
+	var body: some View {
+		image.view(maxScale: 1)
+			.scaleEffect(max(1, min(4, scale * pinchScale)))
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.contentShape(Rectangle())
+			.gesture(
+				MagnificationGesture()
+					.updating($pinchScale) { value, state, _ in
+						state = value
+					}
+					.onEnded { value in
+						withAnimation(.easeOut(duration: 0.18)) {
+							let next = scale * value
+							scale = next < 1.15 ? 1 : min(4, next)
+						}
+					}
+			)
+			.onTapGesture(count: 2) {
+				withAnimation(.easeInOut(duration: 0.2)) {
+					scale = scale > 1.2 ? 1 : 2.2
+				}
+			}
 	}
 }
 
@@ -81,12 +115,20 @@ struct SheetCloseButton: View {
 		Button {
 			dismiss()
 		} label: {
-			Image(systemName: "xmark.circle.fill")
-				.padding()
+			Image(systemName: "xmark")
+				.font(.subheadline.weight(.bold))
+				.foregroundStyle(.white)
+				.frame(width: 34, height: 34)
+				.background(Color.black.opacity(0.55), in: Circle())
+				.overlay {
+					Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+				}
+				.frame(width: 44, height: 44)
+				.contentShape(Rectangle())
 		}
-		.font(.title)
-		.preferredColorScheme(.light)
-		.foregroundStyle(.regularMaterial) // to be used on dark backgrounds
+		.buttonStyle(.plain)
+		.accessibilityLabel("Close")
+		.padding(10)
 	}
 }
 

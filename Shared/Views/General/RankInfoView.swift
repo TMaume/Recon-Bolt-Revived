@@ -53,10 +53,9 @@ struct RankInfoView: View {
 				let thickerWidth = lineWidth * 1.5
 				
 				ZStack {
-					Circle().foregroundColor(.black)
-					Circle().strokeBorder(.white)
+					Circle().foregroundColor(.primary.opacity(0.08))
+					Circle().strokeBorder(.primary.opacity(0.14), lineWidth: 1)
 				}
-				.opacity(0.1)
 				.padding(-0.5 * thickerWidth)
 			}
 		}
@@ -64,11 +63,17 @@ struct RankInfoView: View {
 		.frame(width: size, height: size)
 	}
 	
+	@ViewBuilder
 	func tierIcon(info: CompetitiveTier?) -> some View {
-		CompetitiveTierImage(tierInfo: info)
+		let base = CompetitiveTierImage(tierInfo: info)
 			.opacity(shouldFadeUnranked && info?.number == 0 ? 0.5 : 1)
-			.shadow(color: .white.opacity(0.35), radius: max(0.5, unit * 0.75))
-			.shadow(color: .black.opacity(0.2), radius: 2 * unit, x: 0, y: 2 * unit)
+		if size > 48 {
+			base
+				.shadow(color: .white.opacity(0.35), radius: max(0.5, unit * 0.75))
+				.shadow(color: .black.opacity(0.2), radius: 2 * unit, x: 0, y: 2 * unit)
+		} else {
+			base
+		}
 	}
 	
 	private static let darkening: CGFloat = 0.25

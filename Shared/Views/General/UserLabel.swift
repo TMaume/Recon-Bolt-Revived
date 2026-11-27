@@ -9,6 +9,7 @@ struct UserLabel: View {
 	@LocalData var user: User?
 	@AppStorage("UserLabel.canCopy") private var canCopy = true
 	@State private var didCopy = false
+	@State private var copyResetTask: Task<Void, Never>?
 	
 	var body: some View {
 		HStack(spacing: 4) {
@@ -23,7 +24,8 @@ struct UserLabel: View {
 				if didCopy {
 					Image(systemName: "checkmark.circle.fill")
 						.font(.caption)
-						.foregroundStyle(.green)
+						.foregroundStyle(Color.valorantPositive)
+						.transition(.scale.combined(with: .opacity))
 				}
 			} else {
 				Text("Unknown Player")
@@ -49,17 +51,24 @@ struct UserLabel: View {
 			}
 		}
 		.withLocalData($user, id: userID, shouldAutoUpdate: shouldAutoUpdate)
+		.onDisappear {
+			copyResetTask?.cancel()
+			copyResetTask = nil
+		}
 	}
 	
 	private func copyUserName() {
 		guard let user else { return }
 		UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
 		UIImpactFeedbackGenerator(style: .light).impactOccurred()
-		withAnimation {
+		withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
 			didCopy = true
 		}
-		DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-			withAnimation {
+		copyResetTask?.cancel()
+		copyResetTask = Task {
+			try? await Task.sleep(for: .seconds(1.4))
+			guard !Task.isCancelled else { return }
+			withAnimation(.easeOut(duration: 0.2)) {
 				didCopy = false
 			}
 		}

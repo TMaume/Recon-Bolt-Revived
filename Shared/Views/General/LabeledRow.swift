@@ -26,7 +26,7 @@ struct LabeledRow: View {
 	}
 	
 	var body: some View {
-		HStack {
+		HStack(spacing: 12) {
 			label
 				.foregroundStyle(.secondary)
 			Spacer()

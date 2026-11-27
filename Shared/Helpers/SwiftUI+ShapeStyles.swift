@@ -3,8 +3,11 @@ import SwiftUI
 extension View {
 	func foregroundColor(_ color: Color?, adjustedFor colorScheme: ColorScheme) -> some View {
 		self
-			.foregroundColor(color?.darkened(strength: colorScheme == .light ? 0.3 : 0))
-			.brightness(colorScheme == .dark ? 0.1 : 0.0)
+			.foregroundColor(
+				colorScheme == .dark
+					? color?.lightened(strength: 0.12)
+					: color?.darkened(strength: 0.3)
+			)
 	}
 }
 
@@ -14,9 +17,17 @@ extension CGColorSpace {
 
 extension Color {
 	func adjustingSRGBComponents(_ adjust: (inout [CGFloat]) -> Void) -> Self {
-		var components = cgColor!.converted(to: .sRGBSpace, intent: .defaultIntent, options: nil)!.components!
+		let resolvedCGColor = cgColor ?? UIColor(self).cgColor
+		guard let converted = resolvedCGColor.converted(to: .sRGBSpace, intent: .defaultIntent, options: nil),
+			  var components = converted.components,
+			  components.count >= 3 else {
+			return self
+		}
 		adjust(&components)
-		return .init(CGColor(colorSpace: .sRGBSpace, components: &components)!)
+		guard let adjusted = CGColor(colorSpace: .sRGBSpace, components: &components) else {
+			return self
+		}
+		return .init(adjusted)
 	}
 	
 	func darkened(strength: CGFloat) -> Self {
@@ -32,6 +43,16 @@ extension Color {
 					components[i] -= remaining
 					break
 				}
+			}
+		}
+	}
+	
+	func lightened(strength: CGFloat) -> Self {
+		guard strength > 0 else { return self }
+		
+		return adjustingSRGBComponents { components in
+			for i in 0..<3 {
+				components[i] = min(1, components[i] + (1 - components[i]) * strength)
 			}
 		}
 	}

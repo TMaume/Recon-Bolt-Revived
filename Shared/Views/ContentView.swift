@@ -101,7 +101,8 @@ struct ContentView: View {
 	) -> some View {
 		UnwrappingView(
 			value: accountManager.activeAccount,
-			placeholder: "Not signed in!"
+			placeholder: "Not signed in!",
+			placeholderIcon: "person.crop.circle.badge.exclamationmark"
 		) { account in
 			content(account.id)
 		}

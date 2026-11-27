@@ -3,15 +3,27 @@ import SwiftUI
 struct UnwrappingView<Value, Content: View>: View {
 	let value: Value?
 	let placeholder: Text
+	var placeholderIcon: String? = nil
 	@ViewBuilder var content: (Value) -> Content
 	
-	init(value: Value?, placeholder: LocalizedStringKey, @ViewBuilder content: @escaping (Value) -> Content) {
-		self.init(value: value, placeholder: Text(placeholder), content: content)
+	init(
+		value: Value?,
+		placeholder: LocalizedStringKey,
+		placeholderIcon: String? = nil,
+		@ViewBuilder content: @escaping (Value) -> Content
+	) {
+		self.init(value: value, placeholder: Text(placeholder), placeholderIcon: placeholderIcon, content: content)
 	}
 	
-	init(value: Value?, placeholder: Text, @ViewBuilder content: @escaping (Value) -> Content) {
+	init(
+		value: Value?,
+		placeholder: Text,
+		placeholderIcon: String? = nil,
+		@ViewBuilder content: @escaping (Value) -> Content
+	) {
 		self.value = value
 		self.placeholder = placeholder
+		self.placeholderIcon = placeholderIcon
 		self.content = content
 	}
 	
@@ -22,6 +34,19 @@ struct UnwrappingView<Value, Content: View>: View {
 	var body: some View {
 		if let value {
 			content(value)
+		} else if let placeholderIcon {
+			VStack(spacing: 10) {
+				Image(systemName: placeholderIcon)
+					.font(.system(size: 34, weight: .light))
+					.foregroundStyle(.secondary)
+				placeholder
+					.font(.headline)
+					.foregroundStyle(.secondary)
+					.multilineTextAlignment(.center)
+			}
+			.padding(24)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.background(Color.groupedBackground)
 		} else {
 			placeholder
 				.foregroundColor(.secondary)
@@ -36,6 +61,11 @@ struct AssetsUnwrappingView<Content: View>: View {
 	@Environment(\.assets) private var assets
 	
 	var body: some View {
-		UnwrappingView(value: assets, placeholder: "Assets not loaded!", content: content)
+		UnwrappingView(
+			value: assets,
+			placeholder: "Assets not loaded!",
+			placeholderIcon: "square.stack.3d.up.slash",
+			content: content
+		)
 	}
 }

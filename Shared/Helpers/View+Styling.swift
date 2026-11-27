@@ -16,9 +16,9 @@ extension View {
 		
 		self
 			.padding(difference)
-			.cornerRadius(cornerRadius - difference)
+			.clipShape(RoundedRectangle(cornerRadius: max(0, cornerRadius - difference), style: .continuous))
 			.overlay(
-				RoundedRectangle(cornerRadius: cornerRadius)
+				RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 					.strokeBorder(style, lineWidth: lineWidth)
 			)
 	}

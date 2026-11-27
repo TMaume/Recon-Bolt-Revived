@@ -10,6 +10,8 @@ struct SkinDetailsView: View {
 	@EnvironmentObject private var favoritesManager: FavoritesManager
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State var videoPlayer: AVPlayer?
 	@State private var selectedChromaIndex = 0
@@ -117,6 +119,8 @@ struct SkinDetailsView: View {
 	private var colorVariantsSection: some View {
 		let chromas = skin.chromas
 		let currentChroma = chromas.elementIfValid(at: selectedChromaIndex) ?? chromas.first
+		let tier = skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+		let tierColor = tier?.color?.opaque()
 		
 		VStack(alignment: .leading, spacing: 8) {
 			Text("Color Variants", comment: "Skin Details: section")
@@ -124,58 +128,110 @@ struct SkinDetailsView: View {
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 6)
 			
-			VStack(spacing: 14) {
-				Group {
-					if let currentChroma {
-						currentChroma.fullRender.view(preferFullResolution: true)
-					} else {
-						(skin.displayIcon ?? skin.levels.first?.displayIcon)?.view(preferFullResolution: true)
+			VStack(spacing: 12) {
+				ZStack {
+					if let tierColor {
+						RadialGradient(
+							colors: [tierColor.opacity(0.18), .clear],
+							center: .center,
+							startRadius: 8,
+							endRadius: 160
+						)
+					}
+					
+					Group {
+						if let currentChroma {
+							currentChroma.fullRender.view(preferFullResolution: true)
+						} else {
+							(skin.displayIcon ?? skin.levels.first?.displayIcon)?.view(preferFullResolution: true)
+						}
+					}
+					.frame(maxHeight: 145)
+					.frame(maxWidth: .infinity)
+					.padding(.horizontal, 16)
+					.padding(.top, tier != nil ? 30 : 20)
+					.padding(.bottom, chromas.count > 1 ? 8 : 20)
+				}
+				.overlay(alignment: .topLeading) {
+					if let tier {
+						HStack(spacing: 6) {
+							tier.displayIcon.view(bucket: .icon)
+								.frame(width: 16, height: 16)
+							Text(tier.name)
+								.font(.caption.weight(.semibold))
+								.foregroundColor(tierColor, adjustedFor: colorScheme)
+						}
+						.padding(.horizontal, 10)
+						.padding(.vertical, 5)
+						.background(
+							(tierColor ?? Color.secondary).opacity(0.14),
+							in: Capsule()
+						)
+						.padding(12)
 					}
 				}
-				.frame(maxHeight: 110)
-				.frame(maxWidth: .infinity)
-				.padding(.horizontal, 16)
-				.padding(.top, 20)
-				.padding(.bottom, chromas.count > 1 ? 4 : 20)
 				.overlay(alignment: .bottomTrailing) {
 					if let url = currentChroma?.streamedVideo {
 						videoButton(for: url)
-							.padding(14)
+							.padding(8)
 					}
 				}
 				
 				if chromas.count > 1 {
-					HStack(spacing: 10) {
-						ForEach(Array(chromas.enumerated()), id: \.element.id) { index, chroma in
-							let isSelected = index == selectedChromaIndex
-							Button {
-								withAnimation(.easeInOut(duration: 0.15)) {
-									selectedChromaIndex = index
-								}
-							} label: {
-								chroma.swatch.view()
-									.frame(width: 28, height: 28)
-									.padding(3)
-									.background(
-										RoundedRectangle(cornerRadius: 8, style: .continuous)
-											.fill(Color.tertiaryGroupedBackground)
-									)
-									.overlay {
-										if isSelected {
-											RoundedRectangle(cornerRadius: 8, style: .continuous)
-												.stroke(Color.accentColor, lineWidth: 2)
-										}
+					VStack(spacing: 8) {
+						if let currentChroma {
+							Text(cleanedChromaName(currentChroma.displayName))
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
+						
+						HStack(spacing: 6) {
+							ForEach(Array(chromas.enumerated()), id: \.element.id) { index, chroma in
+								let isSelected = index == selectedChromaIndex
+								Button {
+									withAnimation(.easeInOut(duration: 0.15)) {
+										selectedChromaIndex = index
 									}
+								} label: {
+									chroma.swatch.view(bucket: .icon)
+										.frame(width: 28, height: 28)
+										.padding(4)
+										.background(
+											RoundedRectangle(cornerRadius: 8, style: .continuous)
+												.fill(Color.tertiaryGroupedBackground)
+										)
+										.overlay {
+											if isSelected {
+												RoundedRectangle(cornerRadius: 8, style: .continuous)
+													.strokeBorder(Color.accentColor, lineWidth: 2)
+											}
+										}
+										.frame(minWidth: 44, minHeight: 44)
+										.contentShape(Rectangle())
+								}
+								.buttonStyle(.plain)
+								.accessibilityLabel(cleanedChromaName(chroma.displayName))
 							}
-							.buttonStyle(.plain)
 						}
 					}
-					.padding(.bottom, 16)
+					.padding(.bottom, 12)
 				}
 			}
 			.frame(maxWidth: .infinity)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
+	}
+	
+	private func cleanedChromaName(_ rawName: String) -> String {
+		if let start = rawName.lastIndex(of: "("),
+		   let end = rawName.lastIndex(of: ")"),
+		   start < end {
+			let inner = rawName[rawName.index(after: start)..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+			if !inner.isEmpty { return inner }
+		}
+		return rawName
 	}
 	
 	private var skinLevelsSection: some View {
@@ -189,7 +245,7 @@ struct SkinDetailsView: View {
 				ForEach(Array(skin.levels.enumerated()), id: \.element.id) { index, level in
 					HStack(spacing: 12) {
 						Text(String(localized: "Skin Level %lld", defaultValue: "Level \(index + 1)", comment: "Skin Details: level name"))
-							.font(.body)
+							.font(.body.monospacedDigit())
 							.foregroundStyle(.primary)
 						
 						Spacer()
@@ -205,7 +261,7 @@ struct SkinDetailsView: View {
 						}
 					}
 					.padding(.horizontal, 16)
-					.padding(.vertical, 14)
+					.padding(.vertical, 12)
 					
 					if index < skin.levels.count - 1 {
 						Divider()
@@ -214,7 +270,8 @@ struct SkinDetailsView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -225,8 +282,11 @@ struct SkinDetailsView: View {
 			Image(systemName: "play.circle.fill")
 				.font(.title3)
 				.foregroundStyle(Color.accentColor)
+				.frame(width: 44, height: 44)
+				.contentShape(Rectangle())
 		}
 		.buttonStyle(.plain)
+		.accessibilityLabel("Play video preview")
 	}
 }
 

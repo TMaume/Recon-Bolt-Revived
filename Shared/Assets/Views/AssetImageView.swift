@@ -43,7 +43,7 @@ struct AssetImageView<Provider: AssetImageProvider>: View {
 				.resizable()
 				.scaledToFit()
 		} else {
-			Color.gray
+			Color.primary.opacity(0.08)
 				.aspectRatio(aspectRatio, contentMode: .fit)
 		}
 	}

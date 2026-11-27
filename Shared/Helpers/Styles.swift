@@ -11,7 +11,7 @@ struct _PrettyTextFieldStyle: TextFieldStyle {
 			.padding(.horizontal, 1) // looks weird otherwise
 			.padding(8)
 			.background(Color.secondaryGroupedBackground)
-			.roundedAndStroked(cornerRadius: 4)
+			.roundedAndStroked(cornerRadius: 10)
 	}
 }
 

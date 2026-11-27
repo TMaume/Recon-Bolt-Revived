@@ -22,6 +22,18 @@ extension Color {
 	static let valorantBlue = adaptive(light: (0x12, 0xA0, 0x9F), dark: (0x66, 0xC2, 0xA9))
 	static let valorantRed = adaptive(light: (0xDA, 0x2A, 0x58), dark: (0xF0, 0x5C, 0x57))
 	static let valorantSelf = adaptive(light: (0x00, 0x2A, 0xA3), dark: (0xEA, 0xEE, 0xB2))
+	static let valorantGold = adaptive(light: (0xA6, 0x74, 0x00), dark: (0xF2, 0xC9, 0x4C))
+	static let valorantPositive = adaptive(light: (0x12, 0x8A, 0x4E), dark: (0x34, 0xD3, 0x7B))
+	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x3A, 0x3A, 0x3C))
+	static let cardHairline = Self(uiColor: UIColor { traits in
+		traits.userInterfaceStyle == .dark
+			? UIColor.white.withAlphaComponent(0.08)
+			: UIColor.black.withAlphaComponent(0.05)
+	})
+	
+	static func cardBorder(for colorScheme: ColorScheme) -> Self {
+		.primary.opacity(colorScheme == .dark ? 0.08 : 0.05)
+	}
 	
 	private static func adaptive(
 		light: (UInt8, UInt8, UInt8),
@@ -39,10 +51,42 @@ extension Color {
 	}
 }
 
+enum AppRadius {
+	static let hero: CGFloat = 20
+	static let largeCard: CGFloat = 18
+	static let card: CGFloat = 16
+	static let compactCard: CGFloat = 14
+	static let nested: CGFloat = 12
+	static let thumb: CGFloat = 8
+}
+
 extension View {
 	func frame(size: CGFloat, alignment: Alignment = .center) -> some View {
 		frame(width: size, height: size, alignment: alignment)
 	}
+	
+	func cardStroke(_ radius: CGFloat, colorScheme: ColorScheme, lineWidth: CGFloat = 0.5) -> some View {
+		overlay {
+			RoundedRectangle(cornerRadius: radius, style: .continuous)
+				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: lineWidth)
+		}
+	}
+}
+
+struct TactileRowButtonStyle: ButtonStyle {
+	func makeBody(configuration: Configuration) -> some View {
+		configuration.label
+			.overlay {
+				if configuration.isPressed {
+					Color.primary.opacity(0.06)
+				}
+			}
+			.animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+	}
+}
+
+extension ButtonStyle where Self == TactileRowButtonStyle {
+	static var tactileRow: TactileRowButtonStyle { .init() }
 }
 
 extension View {

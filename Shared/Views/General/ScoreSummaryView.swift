@@ -28,7 +28,7 @@ struct ScoreSummaryView: View {
 				.movingToFront { $0.id == ownTeamID }
 			
 			if sorted.count >= 2 {
-				HStack {
+				HStack(spacing: 4) {
 					Text(verbatim: "\(sorted[0].pointCount)")
 						.foregroundColor(.valorantBlue)
 					Text("–")
@@ -36,8 +36,10 @@ struct ScoreSummaryView: View {
 					Text(verbatim: "\(sorted[1].pointCount)")
 						.foregroundColor(.valorantRed)
 				}
+				.monospacedDigit()
 			} else if let onlyTeam = sorted.first {
 				Text(verbatim: "\(onlyTeam.pointCount) points")
+					.monospacedDigit()
 			}
 		}
 	}

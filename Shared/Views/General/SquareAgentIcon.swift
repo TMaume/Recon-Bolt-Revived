@@ -9,7 +9,7 @@ struct SquareAgentIcon: View {
 	var body: some View {
 		AgentImage.icon(agentID, teamID: nil)
 			.background(backgroundColor.opacity(0.5))
-			.clipShape(RoundedRectangle(cornerRadius: cornerRadius - 1, style: .continuous))
+			.clipShape(RoundedRectangle(cornerRadius: max(0, cornerRadius - 1), style: .continuous))
 			.padding(1)
 			.overlay {
 				RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
