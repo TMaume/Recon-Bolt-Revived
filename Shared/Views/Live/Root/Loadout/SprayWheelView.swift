@@ -10,7 +10,28 @@ struct SprayWheelView: View {
 	/// while visual wheel quadrants 0...3 go right(0°), bottom(90°), left(180°), top(270°).
 	private static let dataIndicesForVisualSlice = [3, 0, 1, 2]
 	
+	@Environment(\.assets) private var assets
 	@State private var activeSlotIndex: Int?
+	
+	private static let slotLabels = [
+		0: "Bottom Expression Slot",
+		1: "Left Expression Slot",
+		2: "Top Expression Slot",
+		3: "Right Expression Slot",
+	]
+	
+	private func accessibilityDescription(for dataIndex: Int, expression: Loadout.Expression) -> String {
+		let slotLabel = Self.slotLabels[dataIndex] ?? "Expression Slot"
+		let itemName: String?
+		if let sprayID = expression.spray {
+			itemName = assets?.sprays[sprayID]?.displayName
+		} else if let totemID = expression.totem {
+			itemName = assets?.flex[totemID]?.displayName
+		} else {
+			itemName = nil
+		}
+		return "\(slotLabel): \(itemName ?? "Empty")"
+	}
 	
 	var body: some View {
 		GeometryReader { geometry in
@@ -28,6 +49,7 @@ struct SprayWheelView: View {
 						centerAngle: centerAngle,
 						innerRadiusRatio: 0.38
 					)
+					let expr = expressions[dataIndex] ?? .empty
 					
 					Button {
 						activeSlotIndex = dataIndex
@@ -36,9 +58,8 @@ struct SprayWheelView: View {
 							sliceShape
 								.fill(Color.tertiaryGroupedBackground)
 							sliceShape
-								.stroke(Color.separator, lineWidth: 1.5)
+								.stroke(Color.separator.opacity(0.4), lineWidth: 1)
 							
-							let expr = expressions[dataIndex] ?? .empty
 							ExpressionImageView(expression: expr)
 								.frame(width: iconSize, height: iconSize)
 								.overlay(alignment: .bottomTrailing) {
@@ -56,8 +77,11 @@ struct SprayWheelView: View {
 									y: CGFloat(sin(centerAngle.radians)) * iconDistance
 								)
 						}
+						.contentShape(sliceShape)
 					}
 					.buttonStyle(.plain)
+					.contentShape(sliceShape)
+					.accessibilityLabel(accessibilityDescription(for: dataIndex, expression: expr))
 				}
 				
 				Circle()
@@ -65,13 +89,14 @@ struct SprayWheelView: View {
 					.frame(width: innerRadius * 2, height: innerRadius * 2)
 					.overlay {
 						Circle()
-							.stroke(Color.separator, lineWidth: 1.5)
+							.stroke(Color.separator.opacity(0.4), lineWidth: 1)
 					}
 					.overlay {
 						Image(systemName: "sparkles")
 							.font(.title3.weight(.semibold))
 							.foregroundStyle(.secondary)
 					}
+					.allowsHitTesting(false)
 			}
 			.frame(width: size, height: size)
 			.frame(maxWidth: .infinity, maxHeight: .infinity)

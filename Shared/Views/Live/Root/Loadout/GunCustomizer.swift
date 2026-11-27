@@ -8,15 +8,25 @@ struct GunCustomizer: View {
 	var inventory: Inventory
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private var currentResolved: ResolvedLevel {
+		assets?.resolveSkin(gun.skin.level) ?? resolved
+	}
 	
 	var body: some View {
-		List {
-			skinSection
-			
-			if gun.id != .melee {
-				buddySection
+		let activeResolved = currentResolved
+		ScrollView {
+			VStack(alignment: .leading, spacing: 18) {
+				skinCard(for: activeResolved)
+				
+				if gun.id != .melee {
+					buddyCard
+				}
 			}
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(title)
 		.navigationBarTitleDisplayMode(.inline)
 	}
@@ -29,157 +39,325 @@ struct GunCustomizer: View {
 		}
 	}
 	
-	var skinSection: some View {
-		Section(resolved.skin.displayName) {
-			Group {
-				let chroma = resolved.chroma(gun.skin.chroma)
-				let icon = chroma?.fullRender ?? chroma?.displayIcon ?? resolved.displayIcon
-				icon.view()
-					.frame(height: 80)
-					.padding(.vertical)
-				
-				if resolved.skin.chromas.count > 1 {
-					chromaPicker
+	private func skinCard(for activeResolved: ResolvedLevel) -> some View {
+		let chroma = activeResolved.chroma(gun.skin.chroma)
+		let icon = chroma?.fullRender ?? chroma?.displayIcon ?? activeResolved.displayIcon
+		let tier = activeResolved.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+		let tierColor = tier?.color?.opaque()
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			Text(activeResolved.skin.displayName)
+				.font(.footnote.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 0) {
+				ZStack {
+					if let tierColor {
+						RadialGradient(
+							colors: [tierColor.opacity(0.18), .clear],
+							center: .center,
+							startRadius: 8,
+							endRadius: 150
+						)
+					}
+					
+					icon.view(bucket: .full)
+						.frame(height: 115)
+						.frame(maxWidth: .infinity)
+						.padding(.horizontal, 16)
+						.padding(.top, tier != nil ? 34 : 18)
+						.padding(.bottom, 14)
 				}
-				
-				if resolved.skin.levels.count > 1 {
-					levelPicker
-						.aligningListRowSeparator()
-				}
-				
-				if !resolved.skin.themeID.isFree {
-					NavigationLink {
-						SkinDetailsView(skin: resolved.skin, inventory: inventory)
-					} label: {
-						Text("View Skin Details", comment: "Gun Customizer: button")
+				.overlay(alignment: .topLeading) {
+					if let tier {
+						HStack(spacing: 6) {
+							tier.displayIcon.view(bucket: .icon)
+								.frame(width: 15, height: 15)
+							Text(tier.name)
+								.font(.caption.weight(.semibold))
+								.foregroundColor(tierColor, adjustedFor: colorScheme)
+						}
+						.padding(.horizontal, 10)
+						.padding(.vertical, 4)
+						.background(
+							(tierColor ?? Color.secondary).opacity(0.14),
+							in: Capsule()
+						)
+						.padding(12)
 					}
 				}
 				
+				if activeResolved.skin.chromas.count > 1 {
+					Divider().opacity(0.35)
+					chromaPicker(for: activeResolved, currentChroma: chroma)
+						.padding(.vertical, 12)
+						.padding(.horizontal, 12)
+				}
+				
+				if activeResolved.skin.levels.count > 1 {
+					Divider().opacity(0.35)
+					levelPicker(for: activeResolved)
+						.padding(.vertical, 14)
+						.padding(.horizontal, 12)
+				}
+				
+				if !activeResolved.skin.themeID.isFree {
+					Divider().opacity(0.35)
+					NavigationLink {
+						SkinDetailsView(skin: activeResolved.skin, inventory: inventory)
+					} label: {
+						customizerRow(icon: "info.circle", title: Text("View Skin Details", comment: "Gun Customizer: button"))
+					}
+					.buttonStyle(.tactileRow)
+				}
+				
+				Divider().opacity(0.35)
 				NavigationLink {
 					SkinPicker(gun: $gun, inventory: inventory)
 				} label: {
-					Text("Change Skin", comment: "Gun Customizer: button")
+					customizerRow(icon: "paintbrush", title: Text("Change Skin", comment: "Gun Customizer: button"))
 				}
+				.buttonStyle(.tactileRow)
 			}
-			.frame(maxWidth: .infinity)
+			.background(
+				Color.secondaryGroupedBackground,
+				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+			)
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
-	var buddySection: some View {
-		Section(header: Text("Buddy", comment: "Gun Customizer: section")) {
-			ZStack {
-				if let buddy = gun.buddy {
-					let info = assets?.buddies[buddy.buddy]
-					VStack {
-						(info?.displayIcon).view()
-							.frame(width: 60)
-						info.label()
-					}
-				} else {
-					Text("No buddy selected!", comment: "Gun Customizer: shown when a weapon has no buddy active")
-						.foregroundColor(.secondary)
-				}
-				
-			}
-			.frame(maxWidth: .infinity)
-			.aligningListRowSeparator()
+	private var buddyCard: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("Buddy", comment: "Gun Customizer: section")
+				.font(.footnote.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
 			
-			NavigationLink("Change Buddy") {
-				BuddyPicker(weapon: gun.id, loadout: $loadout, inventory: inventory)
-			}
-		}
-	}
-	
-	var chromaPicker: some View {
-		let spacing = 6.0
-		let size = 32.0 + 2 * spacing
-		
-		return HStack(spacing: spacing) {
-			ForEach(resolved.skin.chromas.indexed(), id: \.element.id) { index, chroma in
-				let isOwned = index == 0 || inventory.owns(chroma.id)
-				Button {
-					gun.skin.chroma = chroma.id
-				} label: {
-					ZStack {
-						if chroma.id == gun.skin.chroma {
-							let shape = RoundedRectangle(cornerRadius: spacing, style: .continuous)
-							shape.blendMode(.destinationOut)
-							shape.stroke(Color.accentColor, lineWidth: 2)
+			VStack(spacing: 0) {
+				HStack(spacing: 14) {
+					if let buddy = gun.buddy {
+						let info = assets?.buddies[buddy.buddy]
+						(info?.displayIcon).view(bucket: .icon)
+							.frame(width: 56, height: 56)
+							.padding(6)
+							.background(
+								Color.tertiaryGroupedBackground,
+								in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+							)
+						
+						VStack(alignment: .leading, spacing: 3) {
+							info.label()
+								.font(.body.weight(.medium))
+								.foregroundStyle(.primary)
+							Text("Equipped")
+								.font(.caption)
+								.foregroundStyle(.secondary)
 						}
 						
-						chroma.swatch.view()
-							.padding(spacing)
+						Spacer(minLength: 8)
+						
+						Button {
+							withAnimation(.easeInOut(duration: 0.15)) {
+								gun.buddy = nil
+							}
+						} label: {
+							Text("Remove")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.red)
+								.padding(.horizontal, 12)
+								.padding(.vertical, 6)
+								.background(Color.red.opacity(0.12), in: Capsule())
+						}
+						.buttonStyle(.tactileRow)
+					} else {
+						ZStack {
+							RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+								.fill(Color.tertiaryGroupedBackground)
+							Image(systemName: "tag.slash")
+								.font(.title3)
+								.foregroundStyle(.secondary)
+						}
+						.frame(width: 56, height: 56)
+						
+						Text("No buddy selected!", comment: "Gun Customizer: shown when a weapon has no buddy active")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+						
+						Spacer()
 					}
 				}
-				.buttonStyle(.plain)
-				.frame(width: size, height: size)
-				.disabled(!isOwned)
-				.saturation(isOwned ? 1 : 0)
-				.opacity(isOwned ? 1 : 0.5)
+				.padding(14)
+				
+				Divider().opacity(0.35)
+				
+				NavigationLink {
+					BuddyPicker(weapon: gun.id, loadout: $loadout, inventory: inventory)
+				} label: {
+					customizerRow(icon: "sparkles", title: Text("Change Buddy"))
+				}
+				.buttonStyle(.tactileRow)
 			}
+			.background(
+				Color.secondaryGroupedBackground,
+				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+			)
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.padding(spacing)
-		.background(Color.primary.opacity(0.1))
-		.cornerRadius(2 * spacing)
-		.compositingGroup()
 	}
 	
-	var levelPicker: some View {
-		HStack(alignment: .top, spacing: 2) {
-			ForEach(resolved.skin.levels.indexed(), id: \.element.id) { index, level in
-				let isOwned = index == 0 || inventory.owns(level.id)
-				let isActive = resolved.levelIndex >= index
-				
-				if index > 0 {
-					Rectangle().frame(height: 2)
-						.offset(y: 21) // sorry lol
-						.frame(maxWidth: 32)
-						.foregroundColor(isActive ? .accentColor : .secondary)
-						.opacity(0.25)
-						.opacity(isOwned ? 1 : 0.5)
-						.zIndex(-1)
-				}
-				
-				VStack {
+	private func customizerRow(icon: String, title: Text) -> some View {
+		HStack(spacing: 12) {
+			Image(systemName: icon)
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 24)
+			title
+				.font(.body.weight(.medium))
+				.foregroundStyle(.primary)
+			Spacer()
+			Image(systemName: "chevron.right")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 13)
+		.contentShape(Rectangle())
+	}
+	
+	private func chromaPicker(for activeResolved: ResolvedLevel, currentChroma: WeaponSkin.Chroma?) -> some View {
+		VStack(spacing: 8) {
+			if let currentChroma {
+				Text(cleanedChromaName(currentChroma.displayName, skinName: activeResolved.skin.displayName))
+					.font(.caption.weight(.medium))
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+			
+			HStack(spacing: 8) {
+				ForEach(activeResolved.skin.chromas.indexed(), id: \.element.id) { index, chroma in
+					let isOwned = index == 0 || inventory.owns(chroma.id)
+					let isSelected = chroma.id == (currentChroma?.id ?? gun.skin.chroma)
 					Button {
-						gun.skin.level = level.id
-					} label: {
-						ZStack {
-							let isSelected = gun.skin.level == level.id
-							Circle()
-								.foregroundColor(isSelected ? .accentColor : .secondary.opacity(0.25))
-								.foregroundColor(.secondary.opacity(0.25))
-							Text("\(index + 1)")
-								.font(.callout)
-								.foregroundColor(isSelected ? .white : .accentColor)
-								.foregroundColor(.accentColor)
-							
-							if isSelected {
-								Circle().stroke(lineWidth: 6).blendMode(.destinationOut)
-								Circle().stroke(Color.accentColor, lineWidth: 2)
-							}
+						withAnimation(.easeInOut(duration: 0.15)) {
+							gun.skin.chroma = chroma.id
 						}
-						.frame(height: 44)
+					} label: {
+						chroma.swatch.view(bucket: .icon)
+							.frame(width: 28, height: 28)
+							.padding(4)
+							.background(
+								RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+									.fill(Color.tertiaryGroupedBackground)
+							)
+							.overlay {
+								if isSelected {
+									RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+										.strokeBorder(Color.accentColor, lineWidth: 2)
+								}
+							}
+							.overlay(alignment: .bottomTrailing) {
+								if !isOwned {
+									Image(systemName: "lock.fill")
+										.font(.system(size: 8, weight: .bold))
+										.foregroundStyle(.white)
+										.padding(3)
+										.background(Color.black.opacity(0.65), in: Circle())
+										.offset(x: 3, y: 3)
+								}
+							}
+							.frame(minWidth: 44, minHeight: 44)
+							.contentShape(Rectangle())
 					}
-					.disabled(!isOwned)
 					.buttonStyle(.plain)
+					.disabled(!isOwned)
+					.saturation(isOwned ? 1 : 0)
+					.opacity(isOwned ? 1 : 0.45)
+					.accessibilityLabel(cleanedChromaName(chroma.displayName, skinName: activeResolved.skin.displayName))
+				}
+			}
+		}
+		.frame(maxWidth: .infinity)
+	}
+	
+	private func levelPicker(for activeResolved: ResolvedLevel) -> some View {
+		let totalCount = activeResolved.skin.levels.count
+		return HStack(alignment: .top, spacing: 0) {
+			ForEach(activeResolved.skin.levels.indexed(), id: \.element.id) { index, level in
+				let isOwned = index == 0 || inventory.owns(level.id)
+				let isActive = activeResolved.levelIndex >= index
+				let isSelected = gun.skin.level == level.id
+				
+				VStack(spacing: 6) {
+					HStack(spacing: 0) {
+						Rectangle()
+							.fill(index > 0 ? (isActive ? Color.accentColor : Color.secondary.opacity(0.25)) : Color.clear)
+							.frame(height: 2)
+						
+						Button {
+							withAnimation(.easeInOut(duration: 0.15)) {
+								gun.skin.level = level.id
+							}
+						} label: {
+							ZStack {
+								Circle()
+									.fill(isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(0.18) : Color.tertiaryGroupedBackground))
+									.frame(width: 34, height: 34)
+									.overlay {
+										Circle()
+											.strokeBorder(
+												isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(0.45) : Color.cardBorder(for: colorScheme)),
+												lineWidth: isSelected ? 2 : 0.75
+											)
+									}
+								
+								Text("\(index + 1)")
+									.font(.callout.weight(.semibold).monospacedDigit())
+									.foregroundStyle(isSelected ? Color.white : (isActive ? Color.accentColor : Color.secondary))
+							}
+							.overlay(alignment: .bottomTrailing) {
+								if !isOwned {
+									Image(systemName: "lock.fill")
+										.font(.system(size: 8, weight: .bold))
+										.foregroundStyle(.white)
+										.padding(3)
+										.background(Color.black.opacity(0.65), in: Circle())
+								}
+							}
+							.frame(width: 44, height: 44)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.plain)
+						.disabled(!isOwned)
+						.opacity(isOwned ? 1 : 0.5)
+						
+						Rectangle()
+							.fill(index + 1 < totalCount ? (activeResolved.levelIndex > index ? Color.accentColor : Color.secondary.opacity(0.25)) : Color.clear)
+							.frame(height: 2)
+					}
 					
 					if let item = level.levelItem {
 						item.description
-							.lineLimit(3)
+							.font(.caption2)
+							.foregroundStyle(.secondary)
 							.multilineTextAlignment(.center)
-							.font(.caption)
-							.foregroundColor(.secondary)
-							.frame(width: 72)
-							.fixedSize()
-							.frame(width: 1) // fake smaller width
+							.lineLimit(2)
+							.padding(.horizontal, 2)
 							.opacity(isOwned ? 1 : 0.5)
 					}
 				}
+				.frame(maxWidth: .infinity)
 			}
 		}
-		.compositingGroup()
-		.aligningListRowSeparator()
+	}
+	
+	private func cleanedChromaName(_ rawName: String, skinName: String) -> String {
+		var cleaned = rawName.replacingOccurrences(of: skinName, with: "")
+		cleaned = cleaned.replacingOccurrences(of: "\n", with: " ")
+		cleaned = cleaned.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: "()-–")))
+		return cleaned.isEmpty ? rawName : cleaned
 	}
 }
 

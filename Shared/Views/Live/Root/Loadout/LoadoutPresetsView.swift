@@ -11,10 +11,12 @@ struct LoadoutPresetsView: View {
 	@EnvironmentObject private var presetManager: LoadoutPresetManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showingNewSheet = false
 	@State private var bannerEditTarget: LoadoutPreset?
 	@State private var renameTarget: LoadoutPreset?
+	@State private var deleteTarget: LoadoutPreset?
 	@State private var renameText = ""
 	
 	var body: some View {
@@ -22,8 +24,8 @@ struct LoadoutPresetsView: View {
 		
 		ScrollView {
 			VStack(alignment: .leading, spacing: 16) {
-				infoBannerCard(
-					"Save complete loadouts — weapon skins, buddies, player card, title, and expressions — and apply them with one tap, even during agent select."
+				PresetInfoBannerCard(
+					text: "Save complete loadouts — weapon skins, buddies, player card, title, and expressions — and apply them with one tap, even during agent select."
 				)
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -33,7 +35,7 @@ struct LoadoutPresetsView: View {
 						.padding(.horizontal, 4)
 					
 					if items.isEmpty {
-						emptyPresetsCard(
+						EmptyPresetsCard(
 							title: "No Loadout Presets Yet",
 							subtitle: "Save your equipped weapons, player card, title, and expressions to switch loadouts in one tap.",
 							buttonTitle: "Create Loadout Preset"
@@ -43,19 +45,35 @@ struct LoadoutPresetsView: View {
 					} else {
 						VStack(spacing: 0) {
 							ForEach(Array(items.enumerated()), id: \.element.id) { index, preset in
-								NavigationLink {
-									LoadoutPresetInspectorView(
-										preset: preset,
-										currentLoadout: loadout,
-										inventory: inventory
-									) { applied in
-										loadout = applied
-										dismiss()
+								HStack(spacing: 8) {
+									NavigationLink {
+										LoadoutPresetInspectorView(
+											preset: preset,
+											currentLoadout: loadout,
+											inventory: inventory
+										) { applied in
+											loadout = applied
+											dismiss()
+										}
+									} label: {
+										loadoutPresetRow(preset)
 									}
-								} label: {
-									loadoutPresetRow(preset)
+									.buttonStyle(.tactileRow)
+									
+									Button {
+										loadout = preset.applying(to: loadout)
+										dismiss()
+									} label: {
+										Text("Equip")
+											.font(.caption.weight(.semibold))
+											.foregroundStyle(Color.accentColor)
+											.padding(.horizontal, 12)
+											.padding(.vertical, 6)
+											.background(Color.accentColor.opacity(0.14), in: Capsule())
+									}
+									.buttonStyle(.tactileRow)
+									.padding(.trailing, 14)
 								}
-								.buttonStyle(.plain)
 								.contextMenu {
 									Button {
 										loadout = preset.applying(to: loadout)
@@ -89,9 +107,7 @@ struct LoadoutPresetsView: View {
 									}
 									
 									Button(role: .destructive) {
-										withAnimation {
-											presetManager.delete(id: preset.id)
-										}
+										deleteTarget = preset
 									} label: {
 										Label("Delete", systemImage: "trash")
 									}
@@ -100,14 +116,15 @@ struct LoadoutPresetsView: View {
 								if index < items.count - 1 {
 									Divider()
 										.opacity(0.25)
-										.padding(.leading, 72)
+										.padding(.leading, 74)
 								}
 							}
 						}
 						.background(
 							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+							in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 						)
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
@@ -180,6 +197,27 @@ struct LoadoutPresetsView: View {
 				renameTarget = nil
 			}
 		}
+		.confirmationDialog(
+			"Delete Preset?",
+			isPresented: Binding(
+				get: { deleteTarget != nil },
+				set: { if !$0 { deleteTarget = nil } }
+			),
+			titleVisibility: .visible,
+			presenting: deleteTarget
+		) { target in
+			Button("Delete \"\(target.name)\"", role: .destructive) {
+				withAnimation {
+					presetManager.delete(id: target.id)
+				}
+				deleteTarget = nil
+			}
+			Button("Cancel", role: .cancel) {
+				deleteTarget = nil
+			}
+		} message: { _ in
+			Text("This preset will be permanently removed.")
+		}
 	}
 	
 	private func loadoutPresetRow(_ preset: LoadoutPreset) -> some View {
@@ -202,7 +240,7 @@ struct LoadoutPresetsView: View {
 					if preset.isPinned {
 						Image(systemName: "pin.fill")
 							.font(.caption)
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					}
 				}
 				
@@ -212,13 +250,13 @@ struct LoadoutPresetsView: View {
 					.lineLimit(1)
 			}
 			
-			Spacer(minLength: 8)
+			Spacer(minLength: 4)
 			
 			Image(systemName: "chevron.right")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.secondary)
 		}
-		.padding(.horizontal, 14)
+		.padding(.leading, 14)
 		.padding(.vertical, 12)
 		.contentShape(Rectangle())
 	}
@@ -298,6 +336,26 @@ private struct NewLoadoutPresetSheet: View {
 					Toggle("All Weapons", isOn: $includeAllWeapons)
 					
 					if !includeAllWeapons {
+						let availableWeapons = Weapon.ID.orderInCollection.filter { currentLoadout.guns[$0] != nil }
+						let allSelected = !availableWeapons.isEmpty && availableWeapons.allSatisfy { selectedWeapons.contains($0) }
+						Button {
+							if allSelected {
+								selectedWeapons.removeAll()
+							} else {
+								selectedWeapons.formUnion(availableWeapons)
+							}
+						} label: {
+							HStack {
+								Text(allSelected ? "Clear Weapon Selection" : "Select All Weapons")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(Color.accentColor)
+								Spacer()
+								Text("\(selectedWeapons.count)/\(availableWeapons.count)")
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+						}
+						
 						ForEach(Weapon.ID.orderInCollection, id: \.self) { weaponID in
 							if currentLoadout.guns[weaponID] != nil,
 							   let weapon = assets?.weapons[weaponID] {
@@ -413,6 +471,15 @@ struct LoadoutPresetInspectorView: View {
 	@State private var showingRename = false
 	@State private var renameText = ""
 	@State private var showingBannerPicker = false
+	@State private var showingOverwriteConfirmation = false
+	@State private var showingDeleteConfirmation = false
+	
+	private static let expressionSlotNames = [
+		0: "Bottom Slot",
+		1: "Left Slot",
+		2: "Top Slot",
+		3: "Right Slot",
+	]
 	
 	var body: some View {
 		List {
@@ -433,7 +500,7 @@ struct LoadoutPresetInspectorView: View {
 							if preset.isPinned {
 								Image(systemName: "pin.fill")
 									.font(.caption)
-									.foregroundStyle(.yellow)
+									.foregroundStyle(Color.valorantGold)
 							}
 						}
 						Text(preset.summaryLine)
@@ -483,15 +550,13 @@ struct LoadoutPresetInspectorView: View {
 				}
 				
 				Button {
-					preset.loadout = currentLoadout
-					presetManager.update(preset)
+					showingOverwriteConfirmation = true
 				} label: {
 					Label("Overwrite with Current Loadout", systemImage: "arrow.triangle.2.circlepath")
 				}
 				
 				Button(role: .destructive) {
-					presetManager.delete(id: preset.id)
-					dismiss()
+					showingDeleteConfirmation = true
 				} label: {
 					Label("Delete Preset", systemImage: "trash")
 				}
@@ -552,7 +617,7 @@ struct LoadoutPresetInspectorView: View {
 					ForEach(0..<4, id: \.self) { index in
 						let expr = preset.loadout.expressions[index] ?? .empty
 						HStack {
-							Text("Slot \(index + 1)")
+							Text(Self.expressionSlotNames[index] ?? "Slot \(index + 1)")
 							Spacer()
 							if expr.isEmpty {
 								Text("Empty")
@@ -616,6 +681,24 @@ struct LoadoutPresetInspectorView: View {
 			}
 			Button("Cancel", role: .cancel) {}
 		}
+		.confirmationDialog("Overwrite Preset?", isPresented: $showingOverwriteConfirmation, titleVisibility: .visible) {
+			Button("Overwrite with Current Loadout", role: .destructive) {
+				preset.loadout = currentLoadout
+				presetManager.update(preset)
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("Replaces this preset's saved skins, card, title, and expressions with your currently equipped loadout.")
+		}
+		.confirmationDialog("Delete Preset?", isPresented: $showingDeleteConfirmation, titleVisibility: .visible) {
+			Button("Delete Preset", role: .destructive) {
+				presetManager.delete(id: preset.id)
+				dismiss()
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("This preset will be permanently removed.")
+		}
 	}
 }
 
@@ -631,10 +714,12 @@ struct FavoritesPresetsView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showingNewSheet = false
 	@State private var bannerEditTarget: FavoritesPreset?
 	@State private var renameTarget: FavoritesPreset?
+	@State private var deleteTarget: FavoritesPreset?
 	@State private var renameText = ""
 	@State private var applyingStatus: String?
 	@State private var applyError: String?
@@ -644,8 +729,8 @@ struct FavoritesPresetsView: View {
 		
 		ScrollView {
 			VStack(alignment: .leading, spacing: 16) {
-				infoBannerCard(
-					"Save your full set of favorites — skin chromas, player cards, sprays, buddies, and titles — as presets, and switch between them with one tap."
+				PresetInfoBannerCard(
+					text: "Save your full set of favorites — skin chromas, player cards, sprays, buddies, and titles — as presets, and switch between them with one tap."
 				)
 				
 				if let applyingStatus {
@@ -657,7 +742,8 @@ struct FavoritesPresetsView: View {
 						Spacer()
 					}
 					.padding(14)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+					.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -667,7 +753,7 @@ struct FavoritesPresetsView: View {
 						.padding(.horizontal, 4)
 					
 					if items.isEmpty {
-						emptyPresetsCard(
+						EmptyPresetsCard(
 							title: "No Favorites Presets Yet",
 							subtitle: "Snapshot your current in-game VALORANT favorites so you can swap collections anytime in one tap.",
 							buttonTitle: "Save Current Favorites"
@@ -677,23 +763,40 @@ struct FavoritesPresetsView: View {
 					} else {
 						VStack(spacing: 0) {
 							ForEach(Array(items.enumerated()), id: \.element.id) { index, preset in
-								NavigationLink {
-									FavoritesPresetInspectorView(
-										preset: preset,
-										accountID: accountID,
-										equippedCardID: equippedCardID,
-										inventory: inventory
-									)
-								} label: {
-									favoritesPresetRow(preset)
+								HStack(spacing: 8) {
+									NavigationLink {
+										FavoritesPresetInspectorView(
+											preset: preset,
+											accountID: accountID,
+											equippedCardID: equippedCardID,
+											inventory: inventory
+										)
+									} label: {
+										favoritesPresetRow(preset)
+									}
+									.buttonStyle(.tactileRow)
+									
+									Button {
+										Task { await applyPreset(preset) }
+									} label: {
+										Text("Apply")
+											.font(.caption.weight(.semibold))
+											.foregroundStyle(Color.accentColor)
+											.padding(.horizontal, 12)
+											.padding(.vertical, 6)
+											.background(Color.accentColor.opacity(0.14), in: Capsule())
+									}
+									.buttonStyle(.tactileRow)
+									.disabled(favoritesManager.isApplyingPreset)
+									.padding(.trailing, 14)
 								}
-								.buttonStyle(.plain)
 								.contextMenu {
 									Button {
 										Task { await applyPreset(preset) }
 									} label: {
 										Label("Apply Favorites Preset", systemImage: "checkmark.circle")
 									}
+									.disabled(favoritesManager.isApplyingPreset)
 									
 									Button {
 										withAnimation {
@@ -720,9 +823,7 @@ struct FavoritesPresetsView: View {
 									}
 									
 									Button(role: .destructive) {
-										withAnimation {
-											presetManager.deleteFavoritesPreset(id: preset.id)
-										}
+										deleteTarget = preset
 									} label: {
 										Label("Delete", systemImage: "trash")
 									}
@@ -731,14 +832,15 @@ struct FavoritesPresetsView: View {
 								if index < items.count - 1 {
 									Divider()
 										.opacity(0.25)
-										.padding(.leading, 72)
+										.padding(.leading, 74)
 								}
 							}
 						}
 						.background(
 							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+							in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 						)
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
@@ -830,6 +932,27 @@ struct FavoritesPresetsView: View {
 				Text(applyError)
 			}
 		}
+		.confirmationDialog(
+			"Delete Favorites Preset?",
+			isPresented: Binding(
+				get: { deleteTarget != nil },
+				set: { if !$0 { deleteTarget = nil } }
+			),
+			titleVisibility: .visible,
+			presenting: deleteTarget
+		) { target in
+			Button("Delete \"\(target.name)\"", role: .destructive) {
+				withAnimation {
+					presetManager.deleteFavoritesPreset(id: target.id)
+				}
+				deleteTarget = nil
+			}
+			Button("Cancel", role: .cancel) {
+				deleteTarget = nil
+			}
+		} message: { _ in
+			Text("This favorites preset will be permanently removed.")
+		}
 	}
 	
 	private func favoritesPresetRow(_ preset: FavoritesPreset) -> some View {
@@ -852,7 +975,7 @@ struct FavoritesPresetsView: View {
 					if preset.isPinned {
 						Image(systemName: "pin.fill")
 							.font(.caption)
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					}
 				}
 				
@@ -862,13 +985,13 @@ struct FavoritesPresetsView: View {
 					.lineLimit(1)
 			}
 			
-			Spacer(minLength: 8)
+			Spacer(minLength: 4)
 			
 			Image(systemName: "chevron.right")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.secondary)
 		}
-		.padding(.horizontal, 14)
+		.padding(.leading, 14)
 		.padding(.vertical, 12)
 		.contentShape(Rectangle())
 	}
@@ -1083,11 +1206,13 @@ struct FavoritesPresetInspectorView: View {
 	@State private var showingRename = false
 	@State private var renameText = ""
 	@State private var showingBannerPicker = false
+	@State private var showingOverwriteConfirmation = false
+	@State private var showingDeleteConfirmation = false
 	@State private var applyProgress: (completed: Int, total: Int)?
 	@State private var applyError: String?
 	@State private var cachedResolvedItems: [ResolvedFavoriteRow] = []
 	
-	private struct ResolvedFavoriteRow: Identifiable {
+	private struct ResolvedFavoriteRow: Identifiable, @unchecked Sendable {
 		let id: LowercaseUUID
 		let title: String
 		let category: String
@@ -1120,7 +1245,7 @@ struct FavoritesPresetInspectorView: View {
 							if preset.isPinned {
 								Image(systemName: "pin.fill")
 									.font(.caption)
-									.foregroundStyle(.yellow)
+									.foregroundStyle(Color.valorantGold)
 							}
 						}
 						Text(preset.subtitleLine)
@@ -1180,22 +1305,13 @@ struct FavoritesPresetInspectorView: View {
 				}
 				
 				Button {
-					Task {
-						await load { client in
-							await favoritesManager.refresh(using: client)
-							let updatedIDs = favoritesManager.itemIDs(for: accountID)
-								.sorted { $0.description < $1.description }
-							preset.itemIDs = updatedIDs
-							presetManager.updateFavoritesPreset(preset)
-						}
-					}
+					showingOverwriteConfirmation = true
 				} label: {
 					Label("Overwrite with Current In-Game Favorites", systemImage: "arrow.triangle.2.circlepath")
 				}
 				
 				Button(role: .destructive) {
-					presetManager.deleteFavoritesPreset(id: preset.id)
-					dismiss()
+					showingDeleteConfirmation = true
 				} label: {
 					Label("Delete Preset", systemImage: "trash")
 				}
@@ -1209,7 +1325,7 @@ struct FavoritesPresetInspectorView: View {
 					ForEach(resolved) { item in
 						HStack(spacing: 12) {
 							if let icon = item.icon {
-								icon.view()
+								icon.view(bucket: .icon)
 									.frame(width: 34, height: 34)
 									.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 							} else {
@@ -1247,7 +1363,13 @@ struct FavoritesPresetInspectorView: View {
 		.navigationTitle(preset.name)
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: ItemsKey(itemIDs: preset.itemIDs, version: assets?.version)) {
-			cachedResolvedItems = resolvedItems()
+			let itemIDs = preset.itemIDs
+			let currentAssets = assets
+			let items = await Task.detached(priority: .userInitiated) {
+				Self.resolveAndSortItems(itemIDs: itemIDs, assets: currentAssets)
+			}.value
+			guard !Task.isCancelled else { return }
+			cachedResolvedItems = items
 		}
 		.sheet(isPresented: $showingBannerPicker) {
 			PresetBannerPickerSheet(
@@ -1294,6 +1416,31 @@ struct FavoritesPresetInspectorView: View {
 				Text(applyError)
 			}
 		}
+		.confirmationDialog("Overwrite Favorites Preset?", isPresented: $showingOverwriteConfirmation, titleVisibility: .visible) {
+			Button("Overwrite with Current In-Game Favorites", role: .destructive) {
+				Task {
+					await load { client in
+						await favoritesManager.refresh(using: client)
+						let updatedIDs = favoritesManager.itemIDs(for: accountID)
+							.sorted { $0.description < $1.description }
+						preset.itemIDs = updatedIDs
+						presetManager.updateFavoritesPreset(preset)
+					}
+				}
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("Replaces this preset's saved items with your current in-game VALORANT favorites.")
+		}
+		.confirmationDialog("Delete Favorites Preset?", isPresented: $showingDeleteConfirmation, titleVisibility: .visible) {
+			Button("Delete Preset", role: .destructive) {
+				presetManager.deleteFavoritesPreset(id: preset.id)
+				dismiss()
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("This favorites preset will be permanently removed.")
+		}
 	}
 	
 	@MainActor
@@ -1314,9 +1461,12 @@ struct FavoritesPresetInspectorView: View {
 		}
 	}
 	
-	private func resolvedItems() -> [ResolvedFavoriteRow] {
+	private nonisolated static func resolveAndSortItems(
+		itemIDs: [LowercaseUUID],
+		assets: AssetCollection?
+	) -> [ResolvedFavoriteRow] {
 		guard let assets else {
-			return preset.itemIDs.map {
+			return itemIDs.map {
 				ResolvedFavoriteRow(id: $0, title: $0.description, category: "Item", icon: nil)
 			}
 		}
@@ -1336,7 +1486,7 @@ struct FavoritesPresetInspectorView: View {
 			}
 		}
 		
-		return preset.itemIDs.map { rawID in
+		let resolved = itemIDs.map { rawID -> ResolvedFavoriteRow in
 			if let card = assets.playerCards[PlayerCard.ID(rawID: rawID)] {
 				return ResolvedFavoriteRow(
 					id: rawID,
@@ -1394,207 +1544,61 @@ struct FavoritesPresetInspectorView: View {
 				icon: nil
 			)
 		}
+		return resolved.sorted { lhs, rhs in
+			if lhs.category != rhs.category {
+				return lhs.category.localizedCaseInsensitiveCompare(rhs.category) == .orderedAscending
+			}
+			return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+		}
 	}
 }
 
 // MARK: - Shared Helpers
 
-@ViewBuilder
-private func infoBannerCard(_ text: LocalizedStringKey) -> some View {
-	Text(text)
-		.font(.subheadline)
-		.foregroundStyle(.secondary)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-}
-
-private func emptyPresetsCard(
-	title: LocalizedStringKey,
-	subtitle: LocalizedStringKey,
-	buttonTitle: LocalizedStringKey,
-	action: @escaping () -> Void
-) -> some View {
-	VStack(spacing: 12) {
-		Text(title)
-			.font(.headline)
-		Text(subtitle)
-			.font(.subheadline)
-			.foregroundStyle(.secondary)
-			.multilineTextAlignment(.center)
-		Button(action: action) {
-			Text(buttonTitle)
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.white)
-				.padding(.horizontal, 18)
-				.padding(.vertical, 10)
-				.background(Color.accentColor, in: Capsule())
-		}
-		.buttonStyle(.plain)
-		.padding(.top, 2)
-	}
-	.frame(maxWidth: .infinity)
-	.padding(22)
-	.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-}
-
-struct LoadoutShareSheet: View {
-	var loadout: UpdatableLoadout
-	
-	@Environment(\.imageManager) private var imageManager
-	@Environment(\.assets) private var assets
-	@Environment(\.dismiss) private var dismiss
-	@State private var preloadedImages: [AssetImage: UIImage] = [:]
-	@State private var renderedImage: UIImage?
-	@State private var isRendering = true
-	
-	private let showcaseWeapons: [Weapon.ID] = [
-		.vandal, .phantom, .operator, .sheriff, .ghost, .melee
-	]
+private struct PresetInfoBannerCard: View {
+	let text: LocalizedStringKey
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		NavigationStack {
-			ScrollView {
-				VStack(spacing: 16) {
-					snapshotCardView(images: preloadedImages, useLiveFallback: true)
-					
-					if let renderedImage {
-						let swiftUIImage = Image(uiImage: renderedImage)
-						ShareLink(
-							item: swiftUIImage,
-							preview: SharePreview("VALORANT Loadout", image: swiftUIImage)
-						) {
-							Label("Share Loadout Image", systemImage: "square.and.arrow.up")
-								.font(.headline)
-								.frame(maxWidth: .infinity)
-								.padding()
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
-								.foregroundStyle(.white)
-						}
-					} else if isRendering {
-						ProgressView("Preparing image...")
-							.padding(.vertical, 8)
-					}
-				}
-				.padding()
-			}
-			.navigationTitle("Share Loadout")
-			.navigationBarTitleDisplayMode(.inline)
-			.toolbar {
-				ToolbarItem(placement: .cancellationAction) {
-					Button("Done") { dismiss() }
-				}
-			}
-			.task {
-				await prepareAndRenderSnapshot()
-			}
-		}
+		Text(text)
+			.font(.subheadline)
+			.foregroundStyle(.secondary)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.padding(16)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
+}
+
+private struct EmptyPresetsCard: View {
+	let title: LocalizedStringKey
+	let subtitle: LocalizedStringKey
+	let buttonTitle: LocalizedStringKey
+	let action: () -> Void
+	@Environment(\.colorScheme) private var colorScheme
 	
-	private func snapshotCardView(images: [AssetImage: UIImage], useLiveFallback: Bool) -> some View {
-		VStack(alignment: .leading, spacing: 12) {
-			let cardAsset = assets?.playerCards[loadout.identity.card]?.wideArt
-			Group {
-				if let cardAsset, let uiImage = images[cardAsset] {
-					Image(uiImage: uiImage)
-						.resizable()
-						.aspectRatio(452.0 / 128.0, contentMode: .fit)
-				} else if useLiveFallback {
-					PlayerCardImage.wide(loadout.identity.card)
-				} else {
-					Color.secondaryGroupedBackground
-						.aspectRatio(452.0 / 128.0, contentMode: .fit)
-				}
+	var body: some View {
+		VStack(spacing: 12) {
+			Text(title)
+				.font(.headline)
+			Text(subtitle)
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.multilineTextAlignment(.center)
+			Button(action: action) {
+				Text(buttonTitle)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 18)
+					.padding(.vertical, 10)
+					.background(Color.accentColor, in: Capsule())
 			}
-			.cornerRadius(12)
-			
-			HStack {
-				Text(assets?.playerTitles[loadout.identity.title]?.displayName ?? "No Title")
-					.font(.headline)
-				Spacer()
-				Text("Recon Bolt")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-			}
-			
-			LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-				ForEach(showcaseWeapons, id: \.self) { gunID in
-					if let gun = loadout.guns[gunID],
-					   let weapon = assets?.weapons[gunID],
-					   let resolved = assets?.resolveSkin(gun.skin.level) {
-						let weaponAsset = resolved.chroma(gun.skin.chroma)?.fullRender ?? resolved.displayIcon
-						VStack(alignment: .leading, spacing: 4) {
-							Text(weapon.displayName)
-								.font(.caption2.weight(.semibold))
-								.foregroundStyle(.secondary)
-							Group {
-								if let weaponAsset, let uiImage = images[weaponAsset] {
-									Image(uiImage: uiImage)
-										.resizable()
-										.scaledToFit()
-								} else if useLiveFallback, let weaponAsset {
-									weaponAsset.view(preferFullResolution: true)
-								} else {
-									Color.clear
-								}
-							}
-							.frame(height: 36)
-							.frame(maxWidth: .infinity)
-							Text(resolved.skin.displayName)
-								.font(.caption.weight(.medium))
-								.lineLimit(1)
-						}
-						.padding(8)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10))
-					}
-				}
-			}
+			.buttonStyle(.tactileRow)
+			.padding(.top, 2)
 		}
-		.padding()
-		.background(Color.groupedBackground, in: RoundedRectangle(cornerRadius: 16))
-		.roundedAndStroked(cornerRadius: 16)
-	}
-	
-	@MainActor
-	private func prepareAndRenderSnapshot() async {
-		isRendering = true
-		var targets: [AssetImage] = []
-		if let card = assets?.playerCards[loadout.identity.card]?.wideArt {
-			targets.append(card)
-		}
-		for gunID in showcaseWeapons {
-			if let gun = loadout.guns[gunID],
-			   let resolved = assets?.resolveSkin(gun.skin.level),
-			   let icon = resolved.chroma(gun.skin.chroma)?.fullRender ?? resolved.displayIcon {
-				targets.append(icon)
-			}
-		}
-		
-		var loaded: [AssetImage: UIImage] = [:]
-		await withTaskGroup(of: (AssetImage, UIImage?).self) { group in
-			for asset in targets {
-				group.addTask { [imageManager] in
-					let img = await imageManager.awaitImage(for: asset, bucket: .full)
-					return (asset, img)
-				}
-			}
-			for await (asset, img) in group {
-				if let img {
-					loaded[asset] = img
-				}
-			}
-		}
-		preloadedImages = loaded
-		
-		let renderer = ImageRenderer(
-			content: snapshotCardView(images: loaded, useLiveFallback: false)
-				.environment(\.assets, assets)
-				.environment(\.imageManager, imageManager)
-				.frame(width: 360)
-				.preferredColorScheme(.dark)
-		)
-		renderer.scale = 3.0
-		renderedImage = renderer.uiImage
-		isRendering = false
+		.frame(maxWidth: .infinity)
+		.padding(22)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 }

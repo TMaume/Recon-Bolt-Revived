@@ -10,8 +10,10 @@ struct ExpressionImageView: View {
 	var body: some View {
 		if let sprayID = expression.spray {
 			(assets?.sprays[sprayID]?.bestIcon).view(bucket: .icon)
+				.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 		} else if let totemID = expression.totem {
 			(assets?.flex[totemID]?.displayIcon).view(bucket: .icon)
+				.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 		} else {
 			Image(systemName: "plus")
 				.font(.system(size: emptyPlaceholderSize, weight: .semibold))

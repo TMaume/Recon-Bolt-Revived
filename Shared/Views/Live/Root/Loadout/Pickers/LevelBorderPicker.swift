@@ -6,9 +6,20 @@ struct LevelBorderPicker: View {
 	var cardID: PlayerCard.ID
 	var accountLevel: Int
 	
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	@State private var cachedSortedBorders: [LevelBorderInfo] = []
+	
+	private var activeSortedBorders: [LevelBorderInfo] {
+		if !cachedSortedBorders.isEmpty {
+			return cachedSortedBorders
+		}
+		return assets?.levelBorders.values.sorted { $0.startingLevel < $1.startingLevel } ?? []
+	}
+	
 	var body: some View {
 		AssetsUnwrappingView { assets in
-			let sortedBorders = assets.levelBorders.values.sorted { $0.startingLevel < $1.startingLevel }
+			let sortedBorders = activeSortedBorders
 			let unlockedBorders = accountLevel > 0
 				? sortedBorders.filter { $0.startingLevel <= accountLevel }
 				: sortedBorders
@@ -32,7 +43,10 @@ struct LevelBorderPicker: View {
 								.font(.title3)
 								.foregroundStyle(Color.accentColor)
 								.frame(width: 44, height: 44)
-								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8))
+								.background(
+									Color.tertiaryGroupedBackground,
+									in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+								)
 							
 							VStack(alignment: .leading, spacing: 2) {
 								Text("Automatic")
@@ -68,10 +82,6 @@ struct LevelBorderPicker: View {
 						}
 					} header: {
 						Text("Unlocked Borders (\(unlockedBorders.count))")
-					} footer: {
-						if accountLevel > 0 {
-							Text("Current Account Level: \(accountLevel)")
-						}
 					}
 					
 					if !lockedBorders.isEmpty {
@@ -91,8 +101,12 @@ struct LevelBorderPicker: View {
 					}
 				}
 			}
+			.task(id: assets.version) {
+				cachedSortedBorders = assets.levelBorders.values.sorted { $0.startingLevel < $1.startingLevel }
+			}
 		}
 		.navigationTitle("Level Border")
+		.navigationBarTitleDisplayMode(.inline)
 	}
 	
 	private func previewHeader(activeBorder: LevelBorderInfo?) -> some View {
@@ -105,14 +119,14 @@ struct LevelBorderPicker: View {
 						.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 					
 					if let activeBorder {
-						activeBorder.smallPlayerCardAppearance.view()
+						activeBorder.smallPlayerCardAppearance.view(bucket: .icon)
 							.frame(width: 90, height: 90)
 					}
 				}
 				
 				if let activeBorder {
 					ZStack {
-						activeBorder.levelNumberAppearance.view()
+						activeBorder.levelNumberAppearance.view(bucket: .icon)
 							.frame(width: 68, height: 22)
 						Text("\(displayLevel)")
 							.font(.caption2.weight(.bold).monospacedDigit())
@@ -122,9 +136,10 @@ struct LevelBorderPicker: View {
 					.offset(y: 9)
 				}
 			}
-			.padding(.vertical, 6)
+			.padding(.top, 6)
+			.padding(.bottom, 12)
 			
-			VStack(alignment: .leading, spacing: 4) {
+			VStack(alignment: .leading, spacing: 6) {
 				Text(selection.isPseudoNull ? "Automatic" : (activeBorder?.displayName ?? "Custom Border"))
 					.font(.headline)
 				if let activeBorder {
@@ -134,6 +149,14 @@ struct LevelBorderPicker: View {
 					)
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
+				}
+				if accountLevel > 0 {
+					Text("Account Level \(accountLevel)")
+						.font(.caption2.weight(.semibold).monospacedDigit())
+						.foregroundStyle(Color.accentColor)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background(Color.accentColor.opacity(0.12), in: Capsule())
 				}
 			}
 		}
@@ -148,15 +171,16 @@ struct LevelBorderPicker: View {
 						.frame(width: 40, height: 40)
 						.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 					
-					border.smallPlayerCardAppearance.view()
+					border.smallPlayerCardAppearance.view(bucket: .icon)
 						.frame(width: 44, height: 44)
 				}
 				
-				border.levelNumberAppearance.view()
+				border.levelNumberAppearance.view(bucket: .icon)
 					.frame(width: 36, height: 12)
 					.offset(y: 4)
 			}
-			.padding(.vertical, 2)
+			.padding(.top, 2)
+			.padding(.bottom, 6)
 			.opacity(isLocked ? 0.45 : 1)
 			
 			VStack(alignment: .leading, spacing: 2) {

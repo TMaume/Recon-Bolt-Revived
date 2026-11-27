@@ -12,6 +12,7 @@ struct LoadoutDetailsView: View {
 	@Environment(\.favoritesManagerRef) private var favoritesManager
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var privacyExpanded = false
 	@State private var showingRandomizeDialog = false
@@ -82,7 +83,7 @@ struct LoadoutDetailsView: View {
 				} label: {
 					LoadoutActionRow(icon: "square.stack.3d.up.fill", title: "Loadout Presets")
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 				
 				Divider()
 					.padding(.leading, 50)
@@ -92,7 +93,7 @@ struct LoadoutDetailsView: View {
 				} label: {
 					LoadoutActionRow(icon: "star.square.on.square.fill", title: "Favorites Presets")
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 				
 				Divider()
 					.padding(.leading, 50)
@@ -104,9 +105,14 @@ struct LoadoutDetailsView: View {
 						icon: "dice.fill",
 						title: isRandomizing ? "Randomizing..." : "Randomize",
 						showChevron: false
-					)
+					) {
+						if isRandomizing {
+							ProgressView()
+								.controlSize(.small)
+						}
+					}
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 				.disabled(isRandomizing)
 			}
 			
@@ -133,15 +139,28 @@ struct LoadoutDetailsView: View {
 				} label: {
 					LoadoutActionRow(icon: "square.and.arrow.up", title: "Share", showChevron: false)
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 			}
 			.padding(.top, 4)
 			
 			Divider()
 				.padding(.vertical, 2)
 			
-			SprayWheelView(expressions: loadoutBinding.expressions, inventory: inventory)
-				.padding(.vertical, 4)
+			VStack(spacing: 10) {
+				HStack {
+					Text("Expressions")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+					Spacer()
+					Text("Tap a slot to change")
+						.font(.caption)
+						.foregroundStyle(.tertiary)
+				}
+				.padding(.horizontal, 4)
+				
+				SprayWheelView(expressions: loadoutBinding.expressions, inventory: inventory)
+					.padding(.vertical, 4)
+			}
 		}
 		.padding(14)
 		.withLocalData($summary, id: loadout.subject)
@@ -213,7 +232,8 @@ struct LoadoutDetailsView: View {
 		} label: {
 			ZStack(alignment: .bottomTrailing) {
 				PlayerCardImage.wide(loadout.identity.card)
-					.cornerRadius(12)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+					.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 				
 				Image(systemName: "pencil")
 					.font(.system(size: 14, weight: .bold))
@@ -223,7 +243,7 @@ struct LoadoutDetailsView: View {
 					.padding(8)
 			}
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func changeTitleRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
@@ -240,7 +260,7 @@ struct LoadoutDetailsView: View {
 				}
 			)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func levelBorderRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
@@ -266,7 +286,7 @@ struct LoadoutDetailsView: View {
 				}
 			)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func weaponLoadoutRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
@@ -275,7 +295,7 @@ struct LoadoutDetailsView: View {
 		} label: {
 			LoadoutActionRow(icon: "scope", title: "Weapon Loadout")
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func privacySettingsSection(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
@@ -300,7 +320,7 @@ struct LoadoutDetailsView: View {
 				.padding(.vertical, 13)
 				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.tactileRow)
 			
 			if privacyExpanded {
 				VStack(spacing: 12) {
@@ -339,7 +359,7 @@ struct LoadoutDetailsView: View {
 					)
 				}
 				.padding(12)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				.padding(.horizontal, 12)
 				.padding(.bottom, 12)
 			}
@@ -354,7 +374,6 @@ struct LoadoutDetailsView: View {
 				Text(subtitle)
 					.font(.caption)
 					.foregroundStyle(.secondary)
-					.lineLimit(1)
 			}
 		}
 		.tint(Color.accentColor)
@@ -440,6 +459,7 @@ private final class LoadoutMutationQueue {
 }
 
 private struct LoadoutBlockCard<Content: View>: View {
+	@Environment(\.colorScheme) private var colorScheme
 	@ViewBuilder var content: Content
 	
 	var body: some View {
@@ -448,12 +468,9 @@ private struct LoadoutBlockCard<Content: View>: View {
 		}
 		.background(
 			Color.tertiaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 		)
-		.overlay {
-			RoundedRectangle(cornerRadius: 14, style: .continuous)
-				.stroke(Color.separator.opacity(0.3), lineWidth: 0.5)
-		}
+		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 }
 
@@ -482,6 +499,7 @@ private struct LoadoutActionRow<Trailing: View>: View {
 				.frame(width: 24)
 			Text(title)
 				.font(.body.weight(.medium))
+				.layoutPriority(1)
 			Spacer()
 			trailing()
 			if showChevron {

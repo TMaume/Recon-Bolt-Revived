@@ -11,11 +11,11 @@ struct SkinPicker: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
 	@State private var filter: LoadoutItemFilter = .favoritesAndOwned
 	@State private var detailSkin: WeaponSkin?
-	@State private var cachedAllSkins: [ResolvedLevel] = []
 	@State private var cachedVisibleSkins: [ResolvedLevel] = []
 	@State private var cachedStats: (total: Int, shown: Int, favs: Int, owned: Int) = (0, 0, 0, 0)
 	
@@ -63,17 +63,47 @@ struct SkinPicker: View {
 					owned: cachedStats.owned
 				)
 				
+				if filter != .favoritesAndOwned {
+					HStack(spacing: 8) {
+						Label(filter.rawValue, systemImage: "line.3.horizontal.decrease")
+							.font(.caption.weight(.medium))
+							.foregroundStyle(.secondary)
+						Spacer()
+						Button("Reset") {
+							filter = .favoritesAndOwned
+						}
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(Color.accentColor)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 8)
+					.background(Color.secondaryGroupedBackground, in: Capsule())
+					.overlay {
+						Capsule()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+					}
+				}
+				
 				if visibleSkins.isEmpty {
-					VStack(spacing: 8) {
+					VStack(spacing: 10) {
 						Text("No matching skins")
 							.font(.headline)
-						Text("Adjust your search or star filter to see more skins.")
+						Text("Adjust your search or filter to see more skins.")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
+						if filter != .all {
+							Button("Show All Skins") {
+								filter = .all
+							}
+							.font(.subheadline.weight(.semibold))
+							.buttonStyle(.bordered)
+							.padding(.top, 2)
+						}
 					}
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 32)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 				} else {
 					LazyVStack(spacing: 0) {
 						ForEach(Array(visibleSkins.enumerated()), id: \.element.id) { index, item in
@@ -85,14 +115,15 @@ struct SkinPicker: View {
 							}
 						}
 					}
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 10)
 		}
-		.background(Color.groupedBackground)
-		.navigationTitle("Choose Skin")
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationTitle("\(weapon.displayName) Skins")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItem(placement: .navigationBarTrailing) {
@@ -130,7 +161,6 @@ struct SkinPicker: View {
 				return resolved.skin.displayName.localizedCaseInsensitiveContains(search)
 					|| resolved.searchableText.localizedCaseInsensitiveContains(search)
 			}
-			cachedAllSkins = allSkins
 			cachedVisibleSkins = visible
 			cachedStats = (
 				total: realSkins.count,
@@ -152,6 +182,7 @@ struct SkinPicker: View {
 		let favorited = !isRandom && isFavorited(item.skin)
 		let wishlisted = !isFree && wishlistManager.contains(item.skin.id)
 		let isSelected = gun.skin.skin == item.skin.id
+		let tier = item.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
 		
 		return Button {
 			if owned || isRandom {
@@ -166,29 +197,17 @@ struct SkinPicker: View {
 			}
 		} label: {
 			VStack(spacing: 10) {
-				ZStack {
-					if isRandom {
-						weapon.displayIcon.view()
-							.frame(height: 68)
-							.frame(maxWidth: .infinity)
-							.opacity(0.16)
-						
-						Image(systemName: "shuffle")
-							.font(.system(size: 32, weight: .bold))
-							.foregroundStyle(.primary)
-					} else {
-						item.displayIcon.view()
-							.frame(height: 68)
-							.frame(maxWidth: .infinity)
-							.opacity(owned ? 1 : 0.55)
+				HStack(spacing: 6) {
+					if let tier {
+						tier.displayIcon.view(bucket: .icon)
+							.frame(width: 15, height: 15)
 					}
-				}
-				.overlay(alignment: .topTrailing) {
+					Spacer()
 					HStack(spacing: 6) {
 						if favorited {
 							Image(systemName: "star.fill")
 								.font(.caption.bold())
-								.foregroundStyle(.yellow)
+								.foregroundStyle(Color.valorantGold)
 						}
 						if wishlisted {
 							Image(systemName: "heart.fill")
@@ -197,13 +216,31 @@ struct SkinPicker: View {
 						}
 						if isSelected {
 							Image(systemName: "checkmark.circle.fill")
-								.font(.system(size: 19))
+								.font(.system(size: 18))
 								.foregroundStyle(Color.accentColor)
 						}
 					}
 				}
 				
-				HStack(spacing: 6) {
+				ZStack {
+					if isRandom {
+						weapon.displayIcon.view(bucket: .banner)
+							.frame(height: 68)
+							.frame(maxWidth: .infinity)
+							.opacity(0.16)
+						
+						Image(systemName: "shuffle")
+							.font(.system(size: 32, weight: .bold))
+							.foregroundStyle(.primary)
+					} else {
+						item.displayIcon.view(bucket: .banner)
+							.frame(height: 68)
+							.frame(maxWidth: .infinity)
+							.opacity(owned ? 1 : 0.55)
+					}
+				}
+				
+				HStack(spacing: 8) {
 					Text(item.skin.displayName)
 						.font(.body)
 						.foregroundStyle(owned || isRandom ? .primary : .secondary)
@@ -213,16 +250,19 @@ struct SkinPicker: View {
 					
 					if !owned && !isRandom {
 						Text("Not Owned")
-							.font(.caption2)
+							.font(.caption2.weight(.medium))
 							.foregroundStyle(.secondary)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(Color.tertiaryGroupedBackground, in: Capsule())
 					}
 				}
 			}
 			.padding(.horizontal, 16)
-			.padding(.vertical, 16)
+			.padding(.vertical, 14)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 		.contextMenu {
 			if !isRandom {
 				Button {

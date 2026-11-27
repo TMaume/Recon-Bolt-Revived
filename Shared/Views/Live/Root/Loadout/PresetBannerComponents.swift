@@ -28,8 +28,17 @@ private final class PresetThumbnailImageCache: @unchecked Sendable {
 		return cache
 	}()
 	
+	private static func stableDigestKey(for data: Data) -> NSString {
+		var hash: UInt64 = 14695981039346656037
+		for byte in data {
+			hash ^= UInt64(byte)
+			hash &*= 1099511628211
+		}
+		return "\(data.count):\(hash)" as NSString
+	}
+	
 	func image(for data: Data) -> UIImage? {
-		let key = "\(data.count):\(data.hashValue)" as NSString
+		let key = Self.stableDigestKey(for: data)
 		if let cached = cache.object(forKey: key) {
 			return cached
 		}
@@ -46,6 +55,9 @@ struct PresetThumbnailView: View {
 	var size: CGFloat = 46
 	var cornerRadius: CGFloat = 10
 	
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
 	var body: some View {
 		Group {
 			if let bannerImageData, let uiImage = PresetThumbnailImageCache.shared.image(for: bannerImageData) {
@@ -53,8 +65,13 @@ struct PresetThumbnailView: View {
 					.resizable()
 					.aspectRatio(contentMode: .fill)
 			} else if let bannerCardID {
-				PlayerCardImage.small(bannerCardID)
-					.aspectRatio(contentMode: .fill)
+				if let card = assets?.playerCards[bannerCardID] {
+					card.smallArt.view(bucket: .icon)
+						.aspectRatio(contentMode: .fill)
+				} else {
+					PlayerCardImage.small(bannerCardID)
+						.aspectRatio(contentMode: .fill)
+				}
 			} else {
 				ZStack {
 					Color.accentColor.opacity(0.18)
@@ -66,6 +83,10 @@ struct PresetThumbnailView: View {
 		}
 		.frame(width: size, height: size)
 		.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+		}
 	}
 }
 
@@ -87,6 +108,7 @@ struct PresetBannerPickerSheet: View {
 	@EnvironmentObject private var favoritesManager: FavoritesManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
 	@State private var filter: LoadoutItemFilter = .all
@@ -155,6 +177,29 @@ struct PresetBannerPickerSheet: View {
 				LazyVStack(alignment: .leading, spacing: 16) {
 					searchAndSortBar
 					
+					if hasCustomControlsActive {
+						HStack(spacing: 8) {
+							Label("\(filter.rawValue) · \(sort.rawValue)", systemImage: "line.3.horizontal.decrease")
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+							Spacer()
+							Button("Reset") {
+								filter = .all
+								sort = .ownedFirst
+							}
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+						}
+						.padding(.horizontal, 14)
+						.padding(.vertical, 8)
+						.background(Color.secondaryGroupedBackground, in: Capsule())
+						.overlay {
+							Capsule()
+								.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+						}
+					}
+					
 					optionsCard
 					
 					if assets != nil {
@@ -195,25 +240,26 @@ struct PresetBannerPickerSheet: View {
 											dismiss()
 										} label: {
 											VStack(spacing: 6) {
-												PlayerCardImage.small(card.id)
+												card.smallArt.view(bucket: .icon)
 													.aspectRatio(1, contentMode: .fill)
 													.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 													.overlay {
-														if isSelected {
-															RoundedRectangle(cornerRadius: 10, style: .continuous)
-																.stroke(Color.accentColor, lineWidth: 2.5)
-														}
+														RoundedRectangle(cornerRadius: 10, style: .continuous)
+															.strokeBorder(
+																isSelected ? Color.accentColor : Color.cardBorder(for: colorScheme),
+																lineWidth: isSelected ? 2.5 : 0.5
+															)
 													}
 													.overlay(alignment: .topTrailing) {
 														if isFavorited || isOwned {
 															HStack(spacing: 2) {
 																if isFavorited {
 																	Image(systemName: "star.fill")
-																		.foregroundStyle(.yellow)
+																		.foregroundStyle(Color.valorantGold)
 																}
 																if isOwned {
 																	Image(systemName: "checkmark.circle.fill")
-																		.foregroundStyle(.green)
+																		.foregroundStyle(Color.valorantPositive)
 																}
 															}
 															.font(.system(size: 10, weight: .bold))
@@ -229,7 +275,7 @@ struct PresetBannerPickerSheet: View {
 													.lineLimit(1)
 											}
 										}
-										.buttonStyle(.plain)
+										.buttonStyle(.tactileRow)
 									}
 								}
 							}
@@ -309,11 +355,17 @@ struct PresetBannerPickerSheet: View {
 				ZStack {
 					Circle()
 						.fill(hasCustomControlsActive ? Color.accentColor : Color.secondaryGroupedBackground)
+						.overlay {
+							if !hasCustomControlsActive {
+								Circle()
+									.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+							}
+						}
 						.frame(width: 38, height: 38)
 					
 					Image(systemName: "line.3.horizontal.decrease")
 						.font(.system(size: 14, weight: .semibold))
-						.foregroundStyle(hasCustomControlsActive ? Color.black : Color.primary)
+						.foregroundStyle(hasCustomControlsActive ? Color.white : Color.primary)
 				}
 			}
 			.accessibilityLabel("Filter and Sort Player Cards")
@@ -392,7 +444,8 @@ struct PresetBannerPickerSheet: View {
 				.buttonStyle(.plain)
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func optionRow(

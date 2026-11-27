@@ -1,6 +1,5 @@
 import SwiftUI
 import ValorantAPI
-import RegexBuilder
 
 struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector: View>: View {
 	var allItems: [Item.ID: Item]
@@ -9,25 +8,50 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 	@ViewBuilder var deselector: () -> Deselector
 	
 	@State private var search = ""
+	@State private var cachedSortedOwned: [Item] = []
+	
+	private struct CacheKey: Equatable {
+		let allCount: Int
+		let ownedItems: Set<Item.ID>
+	}
+	
+	private var sortedOwned: [Item] {
+		if !cachedSortedOwned.isEmpty || ownedItems.isEmpty {
+			return cachedSortedOwned
+		}
+		return ownedItems
+			.compactMap { allItems[$0] }
+			.sorted(on: \.sortValue)
+	}
 	
 	var body: some View {
-		let matcher = makeSearchMatcher()
-		let results = ownedItems
-			.lazy
-			.compactMap { allItems[$0] }
-			.filter { matcher?($0.searchableText) ?? true }
-			.sorted(on: \.sortValue)
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let results = query.isEmpty
+			? sortedOwned
+			: sortedOwned.filter { $0.searchableText.localizedCaseInsensitiveContains(query) }
 		
 		List {
-			if search.isEmpty, Deselector.self != EmptyView.self {
+			if query.isEmpty, Deselector.self != EmptyView.self {
 				Section {
 					deselector()
 				}
 			}
 			
 			Section {
-				ForEach(results) { item in
-					rowContent(item)
+				if results.isEmpty && !query.isEmpty {
+					VStack(spacing: 4) {
+						Text("No matching items")
+							.font(.headline)
+						Text("Try adjusting your search.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 18)
+				} else {
+					ForEach(results) { item in
+						rowContent(item)
+					}
 				}
 			} footer: {
 				VStack(alignment: .leading) {
@@ -40,23 +64,10 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 			}
 		}
 		.searchable(text: $search)
-	}
-	
-	private func makeSearchMatcher() -> ((String) -> Bool)? {
-		guard !search.isEmpty else { return nil }
-		if #available(iOS 16.1, *) { // due to a bug from apple, this crashes in 16.0
-			let regex = Regex {
-				Anchor.wordBoundary
-				search
-			}.ignoresCase()
-			return { candidate in
-				candidate.firstMatch(of: regex) != nil
-			}
-		} else {
-			let needle = search.lowercased()
-			return { candidate in
-				candidate.lowercased().starts(with: needle) // basic fallback
-			}
+		.task(id: CacheKey(allCount: allItems.count, ownedItems: ownedItems)) {
+			cachedSortedOwned = ownedItems
+				.compactMap { allItems[$0] }
+				.sorted(on: \.sortValue)
 		}
 	}
 }
@@ -73,9 +84,12 @@ struct SelectableRow<Content: View>: View {
 					.foregroundColor(.primary)
 				Spacer()
 				Image(systemName: "checkmark")
+					.foregroundStyle(Color.accentColor)
 					.opacity(isSelected ? 1 : 0)
 			}
+			.contentShape(Rectangle())
 		}
+		.buttonStyle(.tactileRow)
 	}
 }
 

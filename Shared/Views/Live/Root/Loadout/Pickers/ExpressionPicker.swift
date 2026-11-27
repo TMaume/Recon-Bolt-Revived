@@ -4,7 +4,7 @@ import ValorantAPI
 struct ExpressionPicker: View {
 	enum Tab: String, CaseIterable, Identifiable {
 		case sprays = "Sprays"
-		case totems = "Totems"
+		case totems = "Flex"
 		
 		var id: String { rawValue }
 	}
@@ -30,13 +30,17 @@ struct ExpressionPicker: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
+	@AppStorage("ExpressionPicker.spraysAsGrid") private var spraysAsGrid = false
 	@State private var tab: Tab
 	@State private var search = ""
 	@State private var filter: LoadoutItemFilter = .favoritesAndOwned
 	@State private var detailTarget: DetailTarget?
+	@State private var cachedMasterSprays: (version: AssetVersion?, items: [SprayInfo]) = (nil, [])
+	@State private var cachedMasterFlex: (version: AssetVersion?, items: [FlexInfo]) = (nil, [])
 	@State private var cachedSprays: (total: Int, owned: Int, favs: Int, visible: [SprayInfo]) = (0, 0, 0, [])
-	@State private var cachedTotems: (total: Int, owned: Int, favs: Int, ownedIDs: Set<Totem.ID>, visible: [FlexInfo]) = (0, 0, 0, [], [])
+	@State private var cachedTotems: (total: Int, owned: Int, ownedIDs: Set<Totem.ID>, visible: [FlexInfo]) = (0, 0, [], [])
 	
 	private struct ExpressionFilterKey: Equatable {
 		let tab: Tab
@@ -48,6 +52,12 @@ struct ExpressionPicker: View {
 		let equippedTotem: Totem.ID?
 		let assetsVersion: AssetVersion?
 	}
+	
+	private let gridColumns = [
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+	]
 	
 	init(selection: Binding<Loadout.Expression>, inventory: Inventory) {
 		self._selection = selection
@@ -74,7 +84,7 @@ struct ExpressionPicker: View {
 		ScrollView {
 			VStack(spacing: 14) {
 				LoadoutPickerSearchField(
-					prompt: "Search",
+					prompt: tab == .sprays ? "Search sprays" : "Search flex",
 					text: $search
 				)
 				
@@ -94,12 +104,39 @@ struct ExpressionPicker: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 10)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Choose Expression")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .navigationBarTrailing) {
-				LoadoutPickerFilterMenu(filter: $filter)
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				if tab == .sprays {
+					Button {
+						withAnimation(.easeInOut(duration: 0.15)) {
+							spraysAsGrid.toggle()
+						}
+					} label: {
+						ZStack {
+							Circle()
+								.fill(Color.secondaryGroupedBackground)
+								.overlay {
+									Circle()
+										.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+								}
+								.frame(width: 30, height: 30)
+							Image(systemName: spraysAsGrid ? "list.bullet" : "square.grid.3x3")
+								.font(.system(size: 13, weight: .semibold))
+								.foregroundStyle(Color.primary)
+						}
+					}
+					.accessibilityLabel(spraysAsGrid ? "Switch to List View" : "Switch to Grid View")
+				}
+				
+				LoadoutPickerFilterMenu(filter: $filter, includeFavorites: tab == .sprays)
+			}
+		}
+		.onChange(of: tab) { newTab in
+			if newTab == .totems && filter == .onlyFavorites {
+				filter = .onlyOwned
 			}
 		}
 		.navigationDestination(isPresented: Binding(
@@ -128,37 +165,56 @@ struct ExpressionPicker: View {
 		}
 	}
 	
+	private func masterSprays() -> [SprayInfo] {
+		let version = assets?.version
+		if cachedMasterSprays.version == version && !cachedMasterSprays.items.isEmpty {
+			return cachedMasterSprays.items
+		}
+		let sorted = Array((assets?.sprays ?? [:]).values)
+			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+		cachedMasterSprays = (version, sorted)
+		return sorted
+	}
+	
+	private func masterFlex() -> [FlexInfo] {
+		let version = assets?.version
+		if cachedMasterFlex.version == version && !cachedMasterFlex.items.isEmpty {
+			return cachedMasterFlex.items
+		}
+		let sorted = Array((assets?.flex ?? [:]).values)
+			.filter { $0.id != .none }
+			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+		cachedMasterFlex = (version, sorted)
+		return sorted
+	}
+	
 	private func recomputeFilteredExpressions() {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
 		if tab == .sprays {
-			let allSprays = Array((assets?.sprays ?? [:]).values)
-				.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+			let allSprays = masterSprays()
 			let ownedCount = allSprays.count { inventory.sprays.contains($0.id) }
 			let favCount = allSprays.count { favoritesManager.isFavorited($0.id.rawID, for: activeAccountID) }
 			let visible = allSprays.filter { spray in
 				let owned = inventory.sprays.contains(spray.id)
 				let favorited = favoritesManager.isFavorited(spray.id.rawID, for: activeAccountID)
 				guard filter.matches(isOwned: owned, isFavorited: favorited) else { return false }
-				return search.isEmpty || spray.displayName.localizedCaseInsensitiveContains(search)
+				return query.isEmpty || spray.displayName.localizedCaseInsensitiveContains(query)
 			}
 			cachedSprays = (allSprays.count, ownedCount, favCount, visible)
 		} else {
-			let allFlex = Array((assets?.flex ?? [:]).values)
-				.filter { $0.id != .none }
-				.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+			let allFlex = masterFlex()
 			var ownedFlexIDs = inventory.totems.union(FlexInfo.defaultItems)
 			if let equipped = selection.totem, equipped != .none {
 				ownedFlexIDs.insert(equipped)
 			}
 			ownedFlexIDs.remove(.none)
 			let ownedCount = allFlex.count { ownedFlexIDs.contains($0.id) }
-			let favCount = 0
 			let visible = allFlex.filter { flex in
 				let owned = ownedFlexIDs.contains(flex.id)
-				let favorited = false
-				guard filter.matches(isOwned: owned, isFavorited: favorited) else { return false }
-				return search.isEmpty || flex.displayName.localizedCaseInsensitiveContains(search)
+				guard filter.matches(isOwned: owned, isFavorited: false) else { return false }
+				return query.isEmpty || flex.displayName.localizedCaseInsensitiveContains(query)
 			}
-			cachedTotems = (allFlex.count, ownedCount, favCount, ownedFlexIDs, visible)
+			cachedTotems = (allFlex.count, ownedCount, ownedFlexIDs, visible)
 		}
 	}
 	
@@ -173,25 +229,111 @@ struct ExpressionPicker: View {
 			owned: cachedSprays.owned
 		)
 		
-		LazyVStack(spacing: 0) {
-			clearExpressionRow
-			
-			ForEach(cachedSprays.visible) { spray in
-				Divider()
-					.opacity(0.25)
-					.padding(.leading, 16)
-				
-				sprayRow(spray)
+		if spraysAsGrid {
+			VStack(spacing: 0) {
+				clearExpressionRow
 			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 			
 			if cachedSprays.visible.isEmpty {
-				Divider()
-					.opacity(0.25)
-					.padding(.leading, 16)
-				emptyFilterRow(label: "No matching sprays found.")
+				VStack(spacing: 0) {
+					emptyFilterRow(label: "No matching sprays found.")
+				}
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			} else {
+				LazyVGrid(columns: gridColumns, spacing: 10) {
+					ForEach(cachedSprays.visible) { spray in
+						sprayGridTile(spray)
+					}
+				}
+			}
+		} else {
+			LazyVStack(spacing: 0) {
+				clearExpressionRow
+				
+				ForEach(cachedSprays.visible) { spray in
+					Divider()
+						.opacity(0.25)
+						.padding(.leading, 16)
+					
+					sprayRow(spray)
+				}
+				
+				if cachedSprays.visible.isEmpty {
+					Divider()
+						.opacity(0.25)
+						.padding(.leading, 16)
+					emptyFilterRow(label: "No matching sprays found.")
+				}
+			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		}
+	}
+	
+	private func sprayGridTile(_ spray: SprayInfo) -> some View {
+		let isOwned = inventory.sprays.contains(spray.id)
+		let isFavorited = favoritesManager.isFavorited(spray.id.rawID, for: activeAccountID)
+		let isWishlisted = wishlistManager.contains(kind: .spray, itemID: spray.id.rawID)
+		let isSelected = selection.spray == spray.id
+		
+		return Button {
+			if isOwned {
+				selection = .spray(spray.id)
+				dismiss()
+			} else {
+				detailTarget = .spray(spray.id)
+			}
+		} label: {
+			VStack(spacing: 6) {
+				spray.bestIcon.view(bucket: .icon)
+					.frame(width: 68, height: 68)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.opacity(isOwned ? 1 : 0.48)
+					.frame(maxWidth: .infinity)
+					.overlay(alignment: .topTrailing) {
+						HStack(spacing: 3) {
+							if isFavorited {
+								Image(systemName: "star.fill")
+									.foregroundStyle(Color.valorantGold)
+							}
+							if isWishlisted {
+								Image(systemName: "heart.fill")
+									.foregroundStyle(Color.accentColor)
+							}
+							if isSelected {
+								Image(systemName: "checkmark.circle.fill")
+									.foregroundStyle(Color.accentColor)
+							}
+						}
+						.font(.system(size: 11, weight: .bold))
+					}
+				
+				Text(spray.displayName)
+					.font(.caption2.weight(isSelected ? .semibold : .medium))
+					.foregroundStyle(isSelected ? Color.accentColor : (isOwned ? .primary : .secondary))
+					.lineLimit(1)
+			}
+			.padding(10)
+			.frame(maxWidth: .infinity)
+			.background(
+				Color.secondaryGroupedBackground,
+				in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+			)
+			.overlay {
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(
+						isSelected ? Color.accentColor : Color.cardBorder(for: colorScheme),
+						lineWidth: isSelected ? 2 : 0.5
+					)
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+		.buttonStyle(.tactileRow)
+		.contextMenu {
+			sprayContextMenu(spray, isOwned: isOwned, isFavorited: isFavorited, isWishlisted: isWishlisted)
+		}
 	}
 	
 	private func sprayRow(_ spray: SprayInfo) -> some View {
@@ -209,20 +351,31 @@ struct ExpressionPicker: View {
 			}
 		} label: {
 			HStack(spacing: 14) {
-				spray.bestIcon.view()
+				spray.bestIcon.view(bucket: .icon)
 					.frame(width: 44, height: 44)
 					.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 					.opacity(isOwned ? 1 : 0.5)
 				
-				HStack(spacing: 6) {
-					Text(spray.displayName)
-						.font(.body)
-						.foregroundStyle(isOwned ? .primary : .secondary)
-						.lineLimit(1)
+				VStack(alignment: .leading, spacing: 2) {
+					HStack(spacing: 6) {
+						Text(spray.displayName)
+							.font(.body)
+							.foregroundStyle(isOwned ? .primary : .secondary)
+							.lineLimit(1)
+						
+						if spray.category == .contextual {
+							Text("Pre/Post")
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(.secondary)
+								.padding(.horizontal, 6)
+								.padding(.vertical, 2)
+								.background(Color.tertiaryGroupedBackground, in: Capsule())
+						}
+					}
 					
-					if spray.category == .contextual {
-						Image(systemName: "exclamationmark.triangle")
-							.font(.subheadline)
+					if !isOwned {
+						Text("Not Owned")
+							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
 				}
@@ -232,7 +385,7 @@ struct ExpressionPicker: View {
 				if isFavorited {
 					Image(systemName: "star.fill")
 						.font(.caption)
-						.foregroundStyle(.yellow)
+						.foregroundStyle(Color.valorantGold)
 				}
 				if isWishlisted {
 					Image(systemName: "heart.fill")
@@ -249,37 +402,42 @@ struct ExpressionPicker: View {
 			.padding(.vertical, 12)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 		.contextMenu {
+			sprayContextMenu(spray, isOwned: isOwned, isFavorited: isFavorited, isWishlisted: isWishlisted)
+		}
+	}
+	
+	@ViewBuilder
+	private func sprayContextMenu(_ spray: SprayInfo, isOwned: Bool, isFavorited: Bool, isWishlisted: Bool) -> some View {
+		Button {
+			detailTarget = .spray(spray.id)
+		} label: {
+			Label("View Details", systemImage: "info.circle")
+		}
+		
+		if isOwned && activeAccountID != nil {
 			Button {
-				detailTarget = .spray(spray.id)
-			} label: {
-				Label("View Details", systemImage: "info.circle")
-			}
-			
-			if isOwned && activeAccountID != nil {
-				Button {
-					Task {
-						await load { client in
-							try await favoritesManager.toggleFavorite(itemID: spray.id.rawID, using: client)
-						}
+				Task {
+					await load { client in
+						try await favoritesManager.toggleFavorite(itemID: spray.id.rawID, using: client)
 					}
-				} label: {
-					Label(
-						isFavorited ? "Remove Favorite" : "Favorite",
-						systemImage: isFavorited ? "star.slash" : "star"
-					)
 				}
-			}
-			
-			Button {
-				wishlistManager.toggle(kind: .spray, itemID: spray.id.rawID)
 			} label: {
 				Label(
-					isWishlisted ? "Remove from Wishlist" : "Add to Wishlist",
-					systemImage: isWishlisted ? "heart.slash" : "heart"
+					isFavorited ? "Remove Favorite" : "Favorite",
+					systemImage: isFavorited ? "star.slash" : "star"
 				)
 			}
+		}
+		
+		Button {
+			wishlistManager.toggle(kind: .spray, itemID: spray.id.rawID)
+		} label: {
+			Label(
+				isWishlisted ? "Remove from Wishlist" : "Add to Wishlist",
+				systemImage: isWishlisted ? "heart.slash" : "heart"
+			)
 		}
 	}
 	
@@ -290,7 +448,7 @@ struct ExpressionPicker: View {
 		LoadoutPickerStatsPill(
 			total: cachedTotems.total,
 			shown: cachedTotems.visible.count,
-			favorites: cachedTotems.favs,
+			favorites: nil,
 			owned: cachedTotems.owned
 		)
 		
@@ -309,10 +467,11 @@ struct ExpressionPicker: View {
 				Divider()
 					.opacity(0.25)
 					.padding(.leading, 16)
-				emptyFilterRow(label: "No matching totems found.")
+				emptyFilterRow(label: "No matching flex items found.")
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func totemRow(_ flex: FlexInfo, isOwned: Bool) -> some View {
@@ -328,15 +487,34 @@ struct ExpressionPicker: View {
 			}
 		} label: {
 			HStack(spacing: 14) {
-				flex.displayIcon?.view()
-					.frame(width: 44, height: 44)
-					.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-					.opacity(isOwned ? 1 : 0.5)
+				Group {
+					if let icon = flex.displayIcon {
+						icon.view(bucket: .icon)
+					} else {
+						ZStack {
+							Color.tertiaryGroupedBackground
+							Image(systemName: "sparkles")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.frame(width: 44, height: 44)
+				.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+				.opacity(isOwned ? 1 : 0.5)
 				
-				Text(flex.displayName)
-					.font(.body)
-					.foregroundStyle(isOwned ? .primary : .secondary)
-					.lineLimit(1)
+				VStack(alignment: .leading, spacing: 2) {
+					Text(flex.displayName)
+						.font(.body)
+						.foregroundStyle(isOwned ? .primary : .secondary)
+						.lineLimit(1)
+					
+					if !isOwned {
+						Text("Not Owned")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
 				
 				Spacer(minLength: 6)
 				
@@ -355,7 +533,7 @@ struct ExpressionPicker: View {
 			.padding(.vertical, 12)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 		.contextMenu {
 			Button {
 				detailTarget = .totem(flex.id)
@@ -392,12 +570,18 @@ struct ExpressionPicker: View {
 					.foregroundStyle(.primary)
 				
 				Spacer()
+				
+				if selection.isEmpty {
+					Image(systemName: "checkmark.circle.fill")
+						.font(.system(size: 19))
+						.foregroundStyle(Color.accentColor)
+				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func emptyFilterRow(label: String) -> some View {

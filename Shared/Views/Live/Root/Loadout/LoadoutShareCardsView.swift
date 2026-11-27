@@ -10,8 +10,8 @@ enum LoadoutShareCardKind: String, Identifiable {
 }
 
 enum SkinRarityTier: Int, CaseIterable, Identifiable {
-	case exclusive = 0
-	case ultra = 1
+	case ultra = 0
+	case exclusive = 1
 	case premium = 2
 	case deluxe = 3
 	case select = 4
@@ -20,8 +20,8 @@ enum SkinRarityTier: Int, CaseIterable, Identifiable {
 	
 	var title: String {
 		switch self {
-		case .exclusive: return "EXCLUSIVE"
 		case .ultra: return "ULTRA"
+		case .exclusive: return "EXCLUSIVE"
 		case .premium: return "PREMIUM"
 		case .deluxe: return "DELUXE"
 		case .select: return "SELECT"
@@ -30,8 +30,8 @@ enum SkinRarityTier: Int, CaseIterable, Identifiable {
 	
 	var accentColor: Color {
 		switch self {
-		case .exclusive: return Color(red: 0.96, green: 0.56, blue: 0.24)
 		case .ultra: return Color(red: 0.98, green: 0.80, blue: 0.28)
+		case .exclusive: return Color(red: 0.96, green: 0.56, blue: 0.24)
 		case .premium: return Color(red: 0.80, green: 0.42, blue: 0.78)
 		case .deluxe: return Color(red: 0.14, green: 0.78, blue: 0.64)
 		case .select: return Color(red: 0.36, green: 0.62, blue: 0.94)
@@ -40,8 +40,8 @@ enum SkinRarityTier: Int, CaseIterable, Identifiable {
 	
 	var tileTint: Color {
 		switch self {
-		case .exclusive: return Color(red: 0.28, green: 0.17, blue: 0.11)
 		case .ultra: return Color(red: 0.27, green: 0.22, blue: 0.10)
+		case .exclusive: return Color(red: 0.28, green: 0.17, blue: 0.11)
 		case .premium: return Color(red: 0.20, green: 0.14, blue: 0.24)
 		case .deluxe: return Color(red: 0.10, green: 0.22, blue: 0.20)
 		case .select: return Color(red: 0.13, green: 0.18, blue: 0.26)
@@ -82,6 +82,7 @@ struct ShareLoadoutCardSheet: View {
 	@Environment(\.imageManager) private var imageManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var scope: WeaponScope = .featured
 	@State private var showRiotID = true
@@ -122,14 +123,14 @@ struct ShareLoadoutCardSheet: View {
 			let buddyImage = (showBuddies && gunID != .melee)
 				? gun.buddy.flatMap { assets.buddies[$0.buddy]?.displayIcon }
 				: nil
-			let tier = resolved.skin.contentTierID
-				.flatMap { assets.contentTiers[$0] }
-				.flatMap(SkinRarityTier.init(contentTier:))
+			let contentTier = resolved.skin.contentTierID.flatMap { assets.contentTiers[$0] }
+			let tier = contentTier.flatMap(SkinRarityTier.init(contentTier:))
 			
 			return LoadoutShareWeaponEntry(
 				id: gunID,
 				skinName: resolved.skin.displayName,
 				rarityTitle: tier?.title ?? "STANDARD",
+				rarityIcon: contentTier?.displayIcon,
 				accentColor: tier?.accentColor ?? Color(white: 0.62),
 				tileTint: tier?.tileTint ?? Color(white: 0.16),
 				skinImage: skinImage,
@@ -159,16 +160,26 @@ struct ShareLoadoutCardSheet: View {
 						preloadedImages: preloadedImages,
 						isCompactGrid: scope == .all
 					)
-					.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-					.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+					.frame(maxWidth: 380)
+					.shadow(
+						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
+						radius: colorScheme == .dark ? 20 : 12,
+						y: colorScheme == .dark ? 10 : 6
+					)
 					
 					controlsSection
 					
-					shareActionsSection
+					ShareCardActionButtons(
+						renderedImage: renderedImage,
+						isPreparing: isPreparing,
+						shareTitle: "Share Loadout Card",
+						previewTitle: "VALORANT Loadout",
+						didCopyImage: $didCopyImage
+					)
 				}
 				.padding(16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Share Loadout")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -213,59 +224,22 @@ struct ShareLoadoutCardSheet: View {
 		}
 	}
 	
-	@ViewBuilder
-	private var shareActionsSection: some View {
-		VStack(spacing: 10) {
-			if let renderedImage {
-				let swiftUIImage = Image(uiImage: renderedImage)
-				ShareLink(
-					item: swiftUIImage,
-					preview: SharePreview("VALORANT Loadout", image: swiftUIImage)
-				) {
-					Label("Share Loadout Card", systemImage: "square.and.arrow.up")
-						.font(.headline)
-						.foregroundStyle(.white)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 15)
-						.background(TintShapeStyle.tint, in: Capsule())
-				}
-				
-				Button {
-					UIPasteboard.general.image = renderedImage
-					UIImpactFeedbackGenerator(style: .light).impactOccurred()
-					withAnimation { didCopyImage = true }
-					DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-						withAnimation { didCopyImage = false }
-					}
-				} label: {
-					Label(didCopyImage ? "Copied to Clipboard" : "Copy Image", systemImage: didCopyImage ? "checkmark" : "doc.on.doc")
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.tint)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 13)
-						.background(Color.secondaryGroupedBackground, in: Capsule())
-				}
-				.buttonStyle(.plain)
-			} else if isPreparing {
-				ProgressView("Rendering card...")
-					.padding(.vertical, 12)
-			}
-		}
-	}
-	
 	@MainActor
 	private func prepareAndRender() async {
+		renderedImage = nil
 		isPreparing = true
-		var targets: [AssetImage] = []
+		var targets: [SnapshotImageTarget] = []
 		if let cardSmallImage {
-			targets.append(cardSmallImage)
+			targets.append(.init(asset: cardSmallImage, bucket: .icon))
 		}
 		for entry in entries {
-			if let skin = entry.skinImage { targets.append(skin) }
-			if let buddy = entry.buddyImage { targets.append(buddy) }
+			if let skin = entry.skinImage { targets.append(.init(asset: skin, bucket: .banner)) }
+			if let buddy = entry.buddyImage { targets.append(.init(asset: buddy, bucket: .icon)) }
+			if let rarityIcon = entry.rarityIcon { targets.append(.init(asset: rarityIcon, bucket: .icon)) }
 		}
 		
 		let loaded = await SnapshotImageLoader.preload(targets, using: imageManager, existing: preloadedImages)
+		guard !Task.isCancelled else { return }
 		preloadedImages = loaded
 		
 		let snapshot = LoadoutShareCardCanvas(
@@ -291,6 +265,7 @@ private struct LoadoutShareWeaponEntry: Identifiable {
 	let id: Weapon.ID
 	let skinName: String
 	let rarityTitle: String
+	let rarityIcon: AssetImage?
 	let accentColor: Color
 	let tileTint: Color
 	let skinImage: AssetImage?
@@ -367,34 +342,42 @@ private struct LoadoutShareCardCanvas: View {
 				}
 			}
 			
+			let columns = isCompactGrid
+				? [
+					GridItem(.flexible(), spacing: 7),
+					GridItem(.flexible(), spacing: 7),
+					GridItem(.flexible(), spacing: 7),
+				]
+				: [
+					GridItem(.flexible(), spacing: 8),
+					GridItem(.flexible(), spacing: 8),
+				]
+			
 			LazyVGrid(
-				columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-				spacing: 8
+				columns: columns,
+				spacing: isCompactGrid ? 7 : 8
 			) {
 				ForEach(entries) { entry in
 					weaponTile(entry)
 				}
 			}
+			
+			ShareCardFooterRow()
 		}
 		.padding(18)
-		.padding(.bottom, 10)
 		.background { ShareCardBackdrop() }
-		.overlay(alignment: .bottomTrailing) {
-			ShareCardWatermarkBadge()
-				.padding(12)
-		}
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
 	}
 	
 	private func weaponTile(_ entry: LoadoutShareWeaponEntry) -> some View {
-		let artHeight: CGFloat = isCompactGrid ? 30 : 38
-		return VStack(spacing: isCompactGrid ? 5 : 7) {
-			HStack(spacing: 6) {
+		let artHeight: CGFloat = isCompactGrid ? 26 : 38
+		return VStack(spacing: isCompactGrid ? 4 : 7) {
+			HStack(spacing: 4) {
 				if let buddyAsset = entry.buddyImage, let buddyUI = preloadedImages[buddyAsset] {
 					Image(uiImage: buddyUI)
 						.resizable()
 						.scaledToFit()
-						.frame(width: isCompactGrid ? 18 : 22, height: isCompactGrid ? 18 : 22)
+						.frame(width: isCompactGrid ? 14 : 22, height: isCompactGrid ? 14 : 22)
 				}
 				
 				if let skinAsset = entry.skinImage, let skinUI = preloadedImages[skinAsset] {
@@ -404,33 +387,42 @@ private struct LoadoutShareCardCanvas: View {
 						.frame(maxWidth: .infinity, maxHeight: artHeight)
 				} else {
 					Image(systemName: "scope")
-						.font(.system(size: isCompactGrid ? 16 : 20))
+						.font(.system(size: isCompactGrid ? 14 : 20))
 						.foregroundStyle(.white.opacity(0.35))
 						.frame(maxWidth: .infinity, maxHeight: artHeight)
 				}
 			}
 			.frame(height: artHeight)
 			
-			VStack(spacing: 1) {
+			VStack(spacing: 2) {
 				Text(entry.skinName)
-					.font(.system(size: isCompactGrid ? 10.5 : 11.5, weight: .bold))
+					.font(.system(size: isCompactGrid ? 9.5 : 11.5, weight: .bold))
 					.foregroundStyle(.white)
 					.lineLimit(1)
-					.minimumScaleFactor(0.75)
+					.minimumScaleFactor(0.7)
 				
-				Text(entry.rarityTitle)
-					.font(.system(size: 8.5, weight: .bold))
-					.tracking(0.8)
-					.foregroundStyle(entry.accentColor)
+				HStack(spacing: 3) {
+					if let rarityIcon = entry.rarityIcon, let rarityUI = preloadedImages[rarityIcon] {
+						Image(uiImage: rarityUI)
+							.resizable()
+							.scaledToFit()
+							.frame(width: 9, height: 9)
+					}
+					Text(entry.rarityTitle)
+						.font(.system(size: isCompactGrid ? 7.5 : 8.5, weight: .bold))
+						.tracking(isCompactGrid ? 0.4 : 0.8)
+						.foregroundStyle(entry.accentColor)
+						.lineLimit(1)
+				}
 			}
 		}
-		.padding(.horizontal, 10)
-		.padding(.vertical, isCompactGrid ? 9 : 12)
+		.padding(.horizontal, isCompactGrid ? 7 : 10)
+		.padding(.vertical, isCompactGrid ? 8 : 12)
 		.frame(maxWidth: .infinity)
 		.background(entry.tileTint.opacity(0.92), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: 14, style: .continuous)
-				.stroke(entry.accentColor.opacity(0.38), lineWidth: 1)
+				.strokeBorder(entry.accentColor.opacity(0.38), lineWidth: 1)
 		}
 	}
 }
@@ -443,6 +435,7 @@ struct ShareCollectionCardSheet: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showRiotID = false
 	@State private var renderedImage: UIImage?
@@ -462,8 +455,12 @@ struct ShareCollectionCardSheet: View {
 						summary: summary,
 						riotID: showRiotID ? user.map { "\($0.gameName) #\($0.tagLine)" } : nil
 					)
-					.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-					.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+					.frame(maxWidth: 380)
+					.shadow(
+						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
+						radius: colorScheme == .dark ? 20 : 12,
+						y: colorScheme == .dark ? 10 : 6
+					)
 					
 					SettingsCard {
 						Toggle("Show Riot ID", isOn: $showRiotID)
@@ -471,46 +468,17 @@ struct ShareCollectionCardSheet: View {
 							.padding(.vertical, 12)
 					}
 					
-					if let renderedImage {
-						let swiftUIImage = Image(uiImage: renderedImage)
-						VStack(spacing: 10) {
-							ShareLink(
-								item: swiftUIImage,
-								preview: SharePreview("VALORANT Collection", image: swiftUIImage)
-							) {
-								Label("Share Collection Card", systemImage: "square.and.arrow.up")
-									.font(.headline)
-									.foregroundStyle(.white)
-									.frame(maxWidth: .infinity)
-									.padding(.vertical, 15)
-									.background(TintShapeStyle.tint, in: Capsule())
-							}
-							
-							Button {
-								UIPasteboard.general.image = renderedImage
-								UIImpactFeedbackGenerator(style: .light).impactOccurred()
-								withAnimation { didCopyImage = true }
-								DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-									withAnimation { didCopyImage = false }
-								}
-							} label: {
-								Label(didCopyImage ? "Copied to Clipboard" : "Copy Image", systemImage: didCopyImage ? "checkmark" : "doc.on.doc")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.tint)
-									.frame(maxWidth: .infinity)
-									.padding(.vertical, 13)
-									.background(Color.secondaryGroupedBackground, in: Capsule())
-							}
-							.buttonStyle(.plain)
-						}
-					} else if isPreparing {
-						ProgressView("Rendering card...")
-							.padding(.vertical, 12)
-					}
+					ShareCardActionButtons(
+						renderedImage: renderedImage,
+						isPreparing: isPreparing,
+						shareTitle: "Share Collection Card",
+						previewTitle: "VALORANT Collection",
+						didCopyImage: $didCopyImage
+					)
 				}
 				.padding(16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Share Collection")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -535,6 +503,7 @@ struct ShareCollectionCardSheet: View {
 	
 	@MainActor
 	private func renderSnapshot() async {
+		renderedImage = nil
 		isPreparing = true
 		let resolvedSummary: CollectionCardSummary
 		if let cachedSummary {
@@ -669,7 +638,7 @@ private struct CollectionShareCardCanvas: View {
 				VStack(spacing: 11) {
 					ForEach(SkinRarityTier.allCases) { tier in
 						let count = summary.countsByTier[tier, default: 0]
-						let fraction = CGFloat(count) / CGFloat(summary.maxTierCount)
+						let fraction = Double(count) / Double(summary.maxTierCount)
 						
 						HStack(spacing: 10) {
 							Circle()
@@ -681,16 +650,13 @@ private struct CollectionShareCardCanvas: View {
 								.foregroundStyle(.white.opacity(0.88))
 								.frame(width: 82, alignment: .leading)
 							
-							GeometryReader { geo in
-								ZStack(alignment: .leading) {
-									Capsule()
-										.fill(.white.opacity(0.08))
-									
-									if count > 0 {
-										Capsule()
-											.fill(tier.accentColor)
-											.frame(width: max(8, geo.size.width * fraction))
-									}
+							ZStack(alignment: .leading) {
+								Capsule()
+									.fill(.white.opacity(0.08))
+								
+								if count > 0 {
+									HorizontalFillCapsuleShape(fraction: fraction, minWidth: 8)
+										.fill(tier.accentColor)
 								}
 							}
 							.frame(height: 6)
@@ -726,14 +692,11 @@ private struct CollectionShareCardCanvas: View {
 				RoundedRectangle(cornerRadius: 16, style: .continuous)
 					.stroke(.white.opacity(0.08), lineWidth: 1)
 			}
+			
+			ShareCardFooterRow()
 		}
 		.padding(18)
-		.padding(.bottom, 10)
 		.background { ShareCardBackdrop() }
-		.overlay(alignment: .bottomTrailing) {
-			ShareCardWatermarkBadge()
-				.padding(12)
-		}
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
 	}
 	
@@ -799,6 +762,19 @@ struct ShareCardWatermarkBadge: View {
 	}
 }
 
+struct ShareCardFooterRow: View {
+	var body: some View {
+		HStack {
+			Text("Recon Bolt")
+				.font(.system(size: 10, weight: .semibold))
+				.tracking(0.8)
+				.foregroundStyle(.white.opacity(0.32))
+			Spacer()
+			ShareCardWatermarkBadge()
+		}
+	}
+}
+
 struct ShareCardChromeModifier: ViewModifier {
 	let clipCorners: Bool
 	
@@ -808,7 +784,7 @@ struct ShareCardChromeModifier: ViewModifier {
 				.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 24, style: .continuous)
-						.stroke(.white.opacity(0.08), lineWidth: 1)
+						.strokeBorder(.white.opacity(0.08), lineWidth: 1)
 				}
 		} else {
 			content
@@ -895,6 +871,7 @@ struct ShareProfileCardSheet: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showRiotID = true
 	@State private var preloadedImages: [AssetImage: UIImage] = [:]
@@ -927,10 +904,16 @@ struct ShareProfileCardSheet: View {
 				VStack(spacing: 18) {
 					ProfileShareCardCanvas(
 						data: profileData,
-						cardImage: cardSmallImage.flatMap { preloadedImages[$0] }
+						cardImage: cardSmallImage.flatMap { preloadedImages[$0] },
+						currentRankImage: profileData.currentRankIcon.flatMap { preloadedImages[$0] },
+						peakRankImage: profileData.peakRankIcon.flatMap { preloadedImages[$0] }
 					)
-					.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-					.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+					.frame(maxWidth: 380)
+					.shadow(
+						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
+						radius: colorScheme == .dark ? 20 : 12,
+						y: colorScheme == .dark ? 10 : 6
+					)
 					
 					SettingsCard {
 						Toggle("Show Riot ID", isOn: $showRiotID)
@@ -948,7 +931,7 @@ struct ShareProfileCardSheet: View {
 				}
 				.padding(16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Share Profile")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -970,14 +953,28 @@ struct ShareProfileCardSheet: View {
 	
 	@MainActor
 	private func prepareAndRender() async {
+		renderedImage = nil
 		isPreparing = true
-		let targets = cardSmallImage.map { [$0] } ?? []
+		var targets: [SnapshotImageTarget] = []
+		if let cardSmallImage {
+			targets.append(.init(asset: cardSmallImage, bucket: .icon))
+		}
+		let data = profileData
+		if let currentRankIcon = data.currentRankIcon {
+			targets.append(.init(asset: currentRankIcon, bucket: .icon))
+		}
+		if let peakRankIcon = data.peakRankIcon {
+			targets.append(.init(asset: peakRankIcon, bucket: .icon))
+		}
 		let loaded = await SnapshotImageLoader.preload(targets, using: imageManager, existing: preloadedImages)
+		guard !Task.isCancelled else { return }
 		preloadedImages = loaded
 		
 		let snapshot = ProfileShareCardCanvas(
-			data: profileData,
+			data: data,
 			cardImage: cardSmallImage.flatMap { loaded[$0] },
+			currentRankImage: data.currentRankIcon.flatMap { loaded[$0] },
+			peakRankImage: data.peakRankIcon.flatMap { loaded[$0] },
 			clipCorners: false
 		)
 		
@@ -996,10 +993,12 @@ private struct ProfileCardData {
 	let accountLevel: Int
 	let currentRankName: String
 	let currentRankColor: Color
+	let currentRankIcon: AssetImage?
 	let currentRR: Int?
 	let currentActLabel: String?
 	let peakRankName: String
 	let peakRankColor: Color
+	let peakRankIcon: AssetImage?
 	let peakActLabel: String?
 	let games: Int
 	let wins: Int
@@ -1049,10 +1048,12 @@ private struct ProfileCardData {
 			accountLevel: accountLevel,
 			currentRankName: currentTier?.name ?? "Unranked",
 			currentRankColor: rankAccentColor(for: currentTier),
+			currentRankIcon: currentTier?.icon,
 			currentRR: (currentInfo?.competitiveTier ?? 0) > 0 ? currentInfo?.adjustedRankedRating : nil,
 			currentActLabel: currentAct.map(formattedActLabel),
 			peakRankName: peakTier?.name ?? "Unranked",
 			peakRankColor: rankAccentColor(for: peakTier),
+			peakRankIcon: peakTier?.icon,
 			peakActLabel: peakAct.map(formattedActLabel),
 			games: resolvedGames,
 			wins: resolvedWins
@@ -1086,6 +1087,8 @@ private struct ProfileCardData {
 private struct ProfileShareCardCanvas: View {
 	let data: ProfileCardData
 	let cardImage: UIImage?
+	let currentRankImage: UIImage?
+	let peakRankImage: UIImage?
 	var clipCorners: Bool = true
 	
 	private let badgeIconColor = Color(red: 0.98, green: 0.95, blue: 0.80)
@@ -1159,7 +1162,7 @@ private struct ProfileShareCardCanvas: View {
 						}
 					}
 				}
-				.frame(width: 112, height: 112)
+				.frame(width: 112, height: 132)
 				.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -1168,7 +1171,8 @@ private struct ProfileShareCardCanvas: View {
 				
 				VStack(spacing: 10) {
 					rankTile(
-						icon: "chart.xyaxis.line",
+						rankImage: currentRankImage,
+						fallbackIcon: "chart.xyaxis.line",
 						header: "CURRENT RANK",
 						rankName: data.currentRankName,
 						rankColor: data.currentRankColor,
@@ -1177,7 +1181,8 @@ private struct ProfileShareCardCanvas: View {
 					)
 					
 					rankTile(
-						icon: "medal.fill",
+						rankImage: peakRankImage,
+						fallbackIcon: "medal.fill",
 						header: "LIFETIME PEAK",
 						rankName: data.peakRankName,
 						rankColor: data.peakRankColor,
@@ -1186,10 +1191,13 @@ private struct ProfileShareCardCanvas: View {
 					)
 				}
 			}
+			.fixedSize(horizontal: false, vertical: true)
 			
 			HStack(spacing: 0) {
 				statColumn(value: "\(data.games)", label: "GAMES")
+				Divider().frame(height: 30).overlay(.white.opacity(0.10))
 				statColumn(value: "\(data.wins)", label: "WINS")
+				Divider().frame(height: 30).overlay(.white.opacity(0.10))
 				statColumn(value: "\(data.winRatePercent) %", label: "WIN RATE")
 			}
 			.padding(.vertical, 14)
@@ -1198,30 +1206,36 @@ private struct ProfileShareCardCanvas: View {
 				RoundedRectangle(cornerRadius: 14, style: .continuous)
 					.stroke(.white.opacity(0.08), lineWidth: 1)
 			}
+			
+			ShareCardFooterRow()
 		}
 		.padding(18)
-		.padding(.bottom, 10)
 		.background { ShareCardBackdrop() }
-		.overlay(alignment: .bottomTrailing) {
-			ShareCardWatermarkBadge()
-				.padding(12)
-		}
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
 	}
 	
 	private func rankTile(
-		icon: String,
+		rankImage: UIImage?,
+		fallbackIcon: String,
 		header: String,
 		rankName: String,
 		rankColor: Color,
 		rr: Int?,
 		actLabel: String?
 	) -> some View {
-		HStack(spacing: 12) {
-			Image(systemName: icon)
-				.font(.system(size: 19, weight: .semibold))
-				.foregroundStyle(badgeIconColor)
-				.frame(width: 28)
+		HStack(spacing: 10) {
+			Group {
+				if let rankImage {
+					Image(uiImage: rankImage)
+						.resizable()
+						.scaledToFit()
+				} else {
+					Image(systemName: fallbackIcon)
+						.font(.system(size: 19, weight: .semibold))
+						.foregroundStyle(badgeIconColor)
+				}
+			}
+			.frame(width: 30, height: 30)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text(header)
@@ -1256,7 +1270,7 @@ private struct ProfileShareCardCanvas: View {
 		}
 		.padding(.horizontal, 12)
 		.padding(.vertical, 10)
-		.frame(maxWidth: .infinity, alignment: .leading)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 		.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -1280,21 +1294,26 @@ private struct ProfileShareCardCanvas: View {
 	}
 }
 
+private struct SnapshotImageTarget {
+	let asset: AssetImage
+	let bucket: ImageBucket
+}
+
 private enum SnapshotImageLoader {
 	@MainActor
 	static func preload(
-		_ targets: [AssetImage],
+		_ targets: [SnapshotImageTarget],
 		using imageManager: ImageManager,
 		existing: [AssetImage: UIImage]
 	) async -> [AssetImage: UIImage] {
 		var result = existing
-		var missing: [AssetImage] = []
+		var missing: [SnapshotImageTarget] = []
 		var seen: Set<AssetImage> = []
-		for asset in targets where result[asset] == nil && seen.insert(asset).inserted {
-			if let cached = imageManager.cachedImage(for: asset, bucket: .full) {
-				result[asset] = cached
+		for target in targets where result[target.asset] == nil && seen.insert(target.asset).inserted {
+			if let cached = imageManager.cachedImage(for: target.asset, bucket: target.bucket) {
+				result[target.asset] = cached
 			} else {
-				missing.append(asset)
+				missing.append(target)
 			}
 		}
 		guard !missing.isEmpty else { return result }
@@ -1303,11 +1322,11 @@ private enum SnapshotImageLoader {
 			var nextIndex = 0
 			let maxConcurrent = 4
 			for _ in 0..<min(maxConcurrent, missing.count) {
-				let asset = missing[nextIndex]
+				let target = missing[nextIndex]
 				nextIndex += 1
 				group.addTask {
-					let loaded = await imageManager.awaitImage(for: asset, bucket: .full)
-					return (asset, loaded)
+					let loaded = await imageManager.awaitImage(for: target.asset, bucket: target.bucket)
+					return (target.asset, loaded)
 				}
 			}
 			for await (asset, loaded) in group {
@@ -1315,11 +1334,11 @@ private enum SnapshotImageLoader {
 					result[asset] = loaded
 				}
 				if nextIndex < missing.count {
-					let nextAsset = missing[nextIndex]
+					let nextTarget = missing[nextIndex]
 					nextIndex += 1
 					group.addTask {
-						let loaded = await imageManager.awaitImage(for: nextAsset, bucket: .full)
-						return (nextAsset, loaded)
+						let loaded = await imageManager.awaitImage(for: nextTarget.asset, bucket: nextTarget.bucket)
+						return (nextTarget.asset, loaded)
 					}
 				}
 			}
