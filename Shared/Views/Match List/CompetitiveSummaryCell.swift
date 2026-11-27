@@ -20,21 +20,27 @@ struct CompetitiveSummaryCell: View {
 			}
 		} label: {
 			VStack(spacing: 12) {
-				HStack(alignment: .rankIcon, spacing: 16) {
-					Spacer(minLength: 0)
-					
+				HStack(alignment: .rankIcon, spacing: 12) {
 					currentActInfo
-						.fixedSize()
 						.frame(maxWidth: .infinity)
+					
+					if summary?.peakRank(seasons: seasons) != nil {
+						Divider()
+							.frame(height: 92)
+					}
 					
 					peakInfo
-						.fixedSize()
 						.frame(maxWidth: .infinity)
-					
-					Spacer(minLength: 0)
+				}
+				.overlay(alignment: .topTrailing) {
+					Image(systemName: "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+						.padding(.trailing, 4)
+						.padding(.top, 2)
+						.opacity(summary == nil ? 0 : 1)
 				}
 				.frame(maxWidth: .infinity)
-				.fixedSize(horizontal: false, vertical: true)
 				
 				if showThisActFooter,
 				   let act = seasons?.currentAct(),
@@ -47,7 +53,7 @@ struct CompetitiveSummaryCell: View {
 							.foregroundStyle(.secondary)
 						Spacer()
 						Text(String(format: "%.1f%%", wr))
-							.foregroundStyle(Color.teal)
+							.foregroundStyle(Color.valorantBlue)
 							.fontWeight(.semibold)
 						Text("\(info.winCount) / \(info.gameCount)")
 							.foregroundStyle(.secondary)
@@ -55,7 +61,8 @@ struct CompetitiveSummaryCell: View {
 					.font(.caption.monospacedDigit())
 				}
 			}
-			.padding(.vertical)
+			.padding(.vertical, 12)
+			.padding(.horizontal, 8)
 			.aligningListRowSeparator()
 			.updatingGameConfig()
 		}
@@ -64,7 +71,7 @@ struct CompetitiveSummaryCell: View {
 	
 	@ViewBuilder
 	private var currentActInfo: some View {
-		VStack {
+		VStack(spacing: 4) {
 			let act = seasons?.currentAct()
 			let info = summary?.competitiveInfo?.inSeason(act?.id)
 			let tierInfo = seasons?.tierInfo(number: info?.competitiveTier, in: act)
@@ -79,14 +86,19 @@ struct CompetitiveSummaryCell: View {
 				if let tierInfo {
 					Text(tierInfo.name)
 						.font(primaryFont)
+						.multilineTextAlignment(.center)
+						.lineLimit(2)
+						.minimumScaleFactor(0.85)
 				} else {
 					Text("Unknown Rank", comment: "Match List: should never appear unless assets are missing/outdated")
 						.foregroundStyle(.secondary)
 						.font(primaryFont)
+						.multilineTextAlignment(.center)
 				}
 				
 				Text("\(info?.adjustedRankedRating ?? 0) RR")
-					.font(secondaryFont)
+					.font(secondaryFont.monospacedDigit())
+					.foregroundStyle(.secondary)
 			}
 			.placeholder(if: summary == nil)
 			
@@ -102,7 +114,7 @@ struct CompetitiveSummaryCell: View {
 			let peakRank = summary?.peakRank(seasons: seasons),
 			let info = seasons?.tierInfo(peakRank)
 		{
-			VStack {
+			VStack(spacing: 4) {
 				SeasonLabel(season: peakRank.season)
 					.font(secondaryFont)
 				
@@ -112,38 +124,16 @@ struct CompetitiveSummaryCell: View {
 					borderOpacity: colorScheme == .dark ? 0.4 : 1 // it's very light, so this helps maintain the same contrast
 				)
 				
-				VStack {
+				VStack(spacing: 4) {
 					Text(info.name)
 						.font(primaryFont)
+						.multilineTextAlignment(.center)
+						.lineLimit(2)
+						.minimumScaleFactor(0.85)
 					Text("Lifetime Peak")
 						.font(secondaryFont)
+						.foregroundStyle(.secondary)
 				}
-			}
-		}
-	}
-	
-	@ViewBuilder
-	private func actRankInfo(for info: CareerSummary.SeasonInfo, in act: Act) -> some View {
-		VStack {
-			let tierInfo = seasons?.tierInfo(number: info.competitiveTier, in: act)
-			
-			ActRankView(seasonInfo: info)
-				.frame(width: 120, height: 120)
-				.padding(.top, -10)
-				.fixedSize()
-				.overlay(
-					CompetitiveTierImage(tierInfo: tierInfo)
-						.frame(width: 40, height: 40)
-						.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-						.shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
-				)
-			
-			Text(act.name)
-				.font(primaryFont)
-			
-			if let episode = act.episode {
-				Text(episode.name)
-					.font(secondaryFont)
 			}
 		}
 	}

@@ -220,13 +220,13 @@ struct SessionRecapView: View {
 							Spacer()
 							
 							if let upd = item.update, upd.isRanked {
-								Text(upd.ratingEarned >= 0 ? "+\(upd.ratingEarned) RR" : "\(upd.ratingEarned) RR")
+								Text(upd.ratingEarned > 0 ? "+\(upd.ratingEarned) RR" : "\(upd.ratingEarned) RR")
 									.font(.caption.bold().monospacedDigit())
-									.foregroundStyle(upd.ratingEarned >= 0 ? Color.green : Color.valorantRed)
+									.foregroundStyle(upd.ratingEarned > 0 ? Color.valorantPositive : (upd.ratingEarned < 0 ? Color.valorantRed : Color.secondary))
 							} else {
 								Text(isDraw ? "DRAW" : (won ? "WIN" : "LOSS"))
 									.font(.caption2.bold())
-									.foregroundStyle(isDraw ? Color.secondary : (won ? Color.green : Color.valorantRed))
+									.foregroundStyle(isDraw ? Color.secondary : (won ? Color.valorantPositive : Color.valorantRed))
 							}
 							
 							Image(systemName: "chevron.right")
@@ -285,7 +285,7 @@ private struct SessionRecapCard: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 		.overlay(
 			RoundedRectangle(cornerRadius: 22, style: .continuous)
-				.stroke(Color.white.opacity(0.08), lineWidth: 1)
+				.strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
 		)
 		.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 	}
@@ -294,7 +294,7 @@ private struct SessionRecapCard: View {
 		HStack(alignment: .top) {
 			VStack(alignment: .leading, spacing: 3) {
 				Text("SESSION RECAP")
-					.font(.system(size: 11, weight: .semibold))
+					.font(.caption2.weight(.semibold))
 					.tracking(0.8)
 					.foregroundStyle(.secondary)
 				
@@ -311,11 +311,11 @@ private struct SessionRecapCard: View {
 			
 			VStack(alignment: .trailing, spacing: 3) {
 				Text("\(session.items.count) \(session.items.count == 1 ? "MATCH" : "MATCHES")")
-					.font(.system(size: 11, weight: .bold).monospacedDigit())
+					.font(.caption2.weight(.bold).monospacedDigit())
 					.foregroundStyle(.primary.opacity(0.85))
 				
 				Text(queueDisplayName.uppercased())
-					.font(.system(size: 10, weight: .semibold))
+					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.secondary)
 			}
 		}
@@ -351,8 +351,8 @@ private struct SessionRecapCard: View {
 				}
 			}
 			
-			Text("WINS – LOSSES")
-				.font(.system(size: 10, weight: .semibold))
+			Text(session.draws > 0 ? "WINS – LOSSES – DRAWS" : "WINS – LOSSES")
+				.font(.caption2.weight(.semibold))
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
 		}
@@ -390,11 +390,11 @@ private struct SessionRecapCard: View {
 			
 			if session.hasRankedMatches || session.netRRDelta != 0 {
 				VStack(alignment: .trailing, spacing: 2) {
-					Text(session.netRRDelta >= 0 ? "+\(session.netRRDelta)" : "\(session.netRRDelta)")
+					Text(session.netRRDelta > 0 ? "+\(session.netRRDelta)" : "\(session.netRRDelta)")
 						.font(.title3.weight(.bold).monospacedDigit())
-						.foregroundStyle(session.netRRDelta >= 0 ? Color.green : Color.valorantRed)
+						.foregroundStyle(session.netRRDelta > 0 ? Color.valorantPositive : (session.netRRDelta < 0 ? Color.valorantRed : Color.secondary))
 					Text("NET RR")
-						.font(.system(size: 10, weight: .semibold))
+						.font(.caption2.weight(.semibold))
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -404,7 +404,7 @@ private struct SessionRecapCard: View {
 	private var primaryMetricsStrip: some View {
 		HStack(spacing: 0) {
 			metricCell("\(session.items.count)", label: "MATCHES")
-			metricCell("\(Int(session.winRate.rounded())) %", label: "WIN RATE")
+			metricCell("\(Int(session.winRate.rounded()))%", label: "WIN RATE")
 			metricCell("\(session.totalKills)/\(session.totalDeaths)/\(session.totalAssists)", label: "K/D/A")
 			metricCell(String(format: "%.2f", session.kdRatio), label: "K/D")
 		}
@@ -421,7 +421,7 @@ private struct SessionRecapCard: View {
 				.lineLimit(1)
 				.minimumScaleFactor(0.75)
 			Text(label)
-				.font(.system(size: 9, weight: .semibold))
+				.font(.caption2.weight(.semibold))
 				.foregroundStyle(.secondary)
 		}
 		.frame(maxWidth: .infinity)
@@ -447,7 +447,7 @@ private struct SessionRecapCard: View {
 						
 						VStack(alignment: .leading, spacing: 1) {
 							Text("TOP AGENT")
-								.font(.system(size: 9, weight: .semibold))
+								.font(.caption2.weight(.semibold))
 								.foregroundStyle(.secondary)
 							HStack(spacing: 4) {
 								AgentLabel(agent: topAgentID)
@@ -473,7 +473,7 @@ private struct SessionRecapCard: View {
 						
 						VStack(alignment: .leading, spacing: 1) {
 							Text("TOP MAP")
-								.font(.system(size: 9, weight: .semibold))
+								.font(.caption2.weight(.semibold))
 								.foregroundStyle(.secondary)
 							HStack(spacing: 4) {
 								Text(assets?.maps[topMapID]?.displayName ?? topMapID.rawValue)
@@ -511,14 +511,14 @@ private struct SessionRecapCard: View {
 					HStack(spacing: 6) {
 						ForEach(session.highlights) { highlight in
 							Text(highlight.pillText)
-								.font(.system(size: 10, weight: .bold).monospacedDigit())
+								.font(.caption2.weight(.bold).monospacedDigit())
 								.foregroundStyle(.primary.opacity(0.9))
 								.padding(.horizontal, 10)
 								.padding(.vertical, 5)
 								.background(Color.tertiaryGroupedBackground, in: Capsule())
 								.overlay(
 									Capsule()
-										.stroke(Color.white.opacity(0.12), lineWidth: 1)
+										.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
 								)
 						}
 					}
@@ -555,7 +555,7 @@ private struct SessionRecapShareSheet: View {
 	@State private var preloadedAgent: UIImage?
 	
 	var body: some View {
-		NavigationView {
+		NavigationStack {
 			ScrollView {
 				VStack(spacing: 16) {
 					SessionRecapCard(
@@ -577,7 +577,7 @@ private struct SessionRecapShareSheet: View {
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
 					} else if isRendering {
 						ProgressView("Rendering recap...")
@@ -597,6 +597,7 @@ private struct SessionRecapShareSheet: View {
 				await renderSnapshot()
 			}
 		}
+		.preferredColorScheme(.dark)
 	}
 	
 	@MainActor

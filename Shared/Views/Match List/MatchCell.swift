@@ -15,6 +15,11 @@ struct MatchCell: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private var cardRadius: CGFloat {
+		isCompact ? AppRadius.nested : AppRadius.card
+	}
 	
 	var body: some View {
 		matchInfo
@@ -78,15 +83,24 @@ struct MatchCell: View {
 				}
 				.font(.caption)
 				.padding(12)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			} else if let mapID = match.mapID {
 				let card = VStack(spacing: 0) {
 					cardHeader
 					cardBanner(mapID: mapID)
 					cardFooter
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: isCompact ? 11 : 16, style: .continuous))
-				.clipped()
+				.overlay(alignment: .leading) {
+					if let stripeColor = matchOutcomeColor(details: matchDetails) {
+						Rectangle()
+							.fill(stripeColor)
+							.frame(width: 3)
+					}
+				}
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
+				.cardStroke(cardRadius, colorScheme: colorScheme)
 				
 				if inList {
 					card
@@ -104,7 +118,7 @@ struct MatchCell: View {
 					} label: {
 						card
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 			} else {
 				VStack(spacing: 6) {
@@ -124,7 +138,8 @@ struct MatchCell: View {
 					}
 				}
 				.padding(12)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -206,11 +221,12 @@ struct MatchCell: View {
 						AgentLabel(agent: agentID)
 							.font(isCompact ? .subheadline.bold() : .headline.bold())
 							.foregroundStyle(.white)
-							.shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+							.lineLimit(1)
 					} else {
 						MapImage.LabelText(mapID: mapID)
 							.font(isCompact ? .subheadline.bold() : .headline.bold())
 							.foregroundStyle(.white)
+							.lineLimit(1)
 					}
 					
 					HStack(spacing: 6) {
@@ -228,7 +244,7 @@ struct MatchCell: View {
 								.padding(.horizontal, 8)
 								.padding(.vertical, 2)
 								.background(
-									mvpTitle == "Match MVP" ? Color.yellow : Color.black.opacity(0.55),
+									mvpTitle == "Match MVP" ? Color.valorantGold : Color.black.opacity(0.55),
 									in: Capsule()
 								)
 						}
@@ -249,7 +265,7 @@ struct MatchCell: View {
 	}
 	
 	private var cardFooter: some View {
-		HStack {
+		HStack(spacing: 8) {
 			if let matchDetails, let myself = matchDetails.players.firstElement(withID: userID) {
 				HStack(spacing: 6) {
 					Image(systemName: "scope")
@@ -258,21 +274,19 @@ struct MatchCell: View {
 					KDASummaryView(player: myself)
 						.font(.subheadline.monospacedDigit())
 				}
-				
-				Spacer()
+				.frame(maxWidth: .infinity, alignment: .leading)
 				
 				if let stats = myself.stats, stats.roundsPlayed > 0 {
 					let acs = stats.score / stats.roundsPlayed
-					HStack(spacing: 5) {
+					HStack(spacing: 4) {
 						Image(systemName: "chart.bar.fill")
 							.font(.caption2)
 							.foregroundStyle(.secondary)
-						Text("\(acs)")
-							.font(.subheadline.monospacedDigit())
+						Text("\(acs) ACS")
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
 					}
 				}
-				
-				Spacer()
 				
 				HStack(spacing: 6) {
 					Image(systemName: "flag.checkered")
@@ -283,23 +297,37 @@ struct MatchCell: View {
 						players: matchDetails.players,
 						ownTeamID: myself.teamID
 					)
-					.font(.subheadline.weight(.semibold))
+					.font(.subheadline.weight(.semibold).monospacedDigit())
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.secondary)
+						.foregroundStyle(.tertiary)
 				}
+				.frame(maxWidth: .infinity, alignment: .trailing)
 			} else {
-				Text("Open or swipe to fetch details.")
+				Text(inList ? "Open or swipe to fetch details." : "Open or hold to fetch details.")
 					.font(.caption)
-					.foregroundStyle(.tertiary)
+					.foregroundStyle(.secondary)
 				Spacer()
 				Image(systemName: "chevron.right")
 					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.secondary)
+					.foregroundStyle(.tertiary)
 			}
 		}
 		.padding(.horizontal, isCompact ? 10 : 12)
 		.padding(.vertical, isCompact ? 6 : 10)
+	}
+	
+	private func matchOutcomeColor(details: MatchDetails?) -> Color? {
+		if let details, let myself = details.players.firstElement(withID: userID) {
+			guard let winner = details.teams.first(where: \.won) else {
+				return .secondary.opacity(0.45)
+			}
+			return winner.id == myself.teamID ? .valorantPositive : .valorantRed
+		}
+		guard match.isRanked else { return nil }
+		if match.ratingEarned > 0 { return .valorantPositive }
+		if match.ratingEarned < 0 { return .valorantRed }
+		return .secondary.opacity(0.45)
 	}
 	
 	@ViewBuilder
@@ -310,8 +338,8 @@ struct MatchCell: View {
 			return winner.id == myself.teamID ? "VICTORY" : "DEFEAT"
 		}()
 		let bg: Color = {
-			guard let winner else { return .gray }
-			return winner.id == myself.teamID ? .green : Color.valorantRed
+			guard let winner else { return .secondary }
+			return winner.id == myself.teamID ? .valorantPositive : .valorantRed
 		}()
 		Text(title)
 			.font(.caption2.weight(.heavy))
@@ -350,19 +378,19 @@ struct MatchCell: View {
 			VStack(alignment: .trailing, spacing: 2) {
 				HStack(spacing: 4) {
 					let eloChange = match.ratingEarned
-					Text(eloChange > 0 ? "+\(eloChange)" : eloChange < 0 ? "\(eloChange)" : "=")
+					Text(eloChange > 0 ? "+\(eloChange) RR" : eloChange < 0 ? "\(eloChange) RR" : "0 RR")
 						.foregroundStyle(changeColor)
 					if match.performanceBonus != 0 {
 						Text("(+\(match.performanceBonus))")
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					}
 					if match.afkPenalty != 0 {
 						Text("(\(match.afkPenalty))")
-							.foregroundStyle(.red)
+							.foregroundStyle(Color.valorantRed)
 					}
 				}
-				Text("\(match.tierProgressAfterUpdate)")
-					.font(.caption2)
+				Text("\(match.tierProgressAfterUpdate) RR")
+					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
 			.font(.caption.bold().monospacedDigit())
@@ -373,7 +401,7 @@ struct MatchCell: View {
 	}
 	
 	private var changeColor: Color {
-		match.ratingEarned > 0 ? .green : match.ratingEarned < 0 ? .red : .gray
+		match.ratingEarned > 0 ? .valorantPositive : match.ratingEarned < 0 ? .valorantRed : .secondary
 	}
 }
 
@@ -392,7 +420,7 @@ private struct ChangeRing: View {
 	let match: CompetitiveUpdate
 	
 	private var changeColor: Color {
-		match.ratingEarned > 0 ? .green : match.ratingEarned < 0 ? .red : .gray
+		match.ratingEarned > 0 ? .valorantPositive : match.ratingEarned < 0 ? .valorantRed : .secondary
 	}
 	
 	var body: some View {
@@ -417,21 +445,21 @@ private struct ChangeRing: View {
 								start: before - zeroPoint,
 								end: bonusStart - zeroPoint,
 								shouldKnockOutSurroundings: true,
-								color: .green
+								color: .valorantPositive
 							)
 						}
 						CircularProgressLayer(
 							start: bonusStart - zeroPoint,
 							end: after - zeroPoint,
 							shouldKnockOutSurroundings: true,
-							color: .yellow
+							color: .valorantGold
 						)
 					} else {
 						CircularProgressLayer(
 							start: before - zeroPoint,
 							end: after - zeroPoint,
 							shouldKnockOutSurroundings: true,
-							color: .green
+							color: .valorantPositive
 						)
 					}
 				} else if after < before {
@@ -439,7 +467,7 @@ private struct ChangeRing: View {
 						start: after - zeroPoint,
 						end: before - zeroPoint,
 						shouldKnockOutSurroundings: true,
-						color: .red
+						color: .valorantRed
 					)
 					if bonus > 0 {
 						let savedStart = max(zeroPoint, after - bonus)
@@ -448,7 +476,7 @@ private struct ChangeRing: View {
 								start: savedStart - zeroPoint,
 								end: after - zeroPoint,
 								shouldKnockOutSurroundings: true,
-								color: .yellow
+								color: .valorantGold
 							)
 						}
 					}
@@ -459,7 +487,7 @@ private struct ChangeRing: View {
 							start: bonusStart - zeroPoint,
 							end: after - zeroPoint,
 							shouldKnockOutSurroundings: true,
-							color: .yellow
+							color: .valorantGold
 						)
 					}
 				} else {
@@ -476,11 +504,10 @@ private struct ChangeRing: View {
 				.padding(8)
 			
 			movementIndicator
-				.background(Circle().fill(Color.white).blendMode(.destinationOut))
+				.background(Circle().fill(Color.secondaryGroupedBackground))
 				.alignmentGuide(.top) { $0[VerticalAlignment.center] }
 				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 		}
-		.compositingGroup()
 		.padding(2)
 		.aspectRatio(contentMode: .fit)
 	}
@@ -491,11 +518,11 @@ private struct ChangeRing: View {
 			if match.tierAfterUpdate > match.tierBeforeUpdate {
 				// promotion
 				Image(systemName: "chevron.up.circle.fill")
-					.foregroundColor(.green)
+					.foregroundColor(.valorantPositive)
 			} else if match.tierAfterUpdate < match.tierBeforeUpdate {
 				// demotion
 				Image(systemName: "chevron.down.circle.fill")
-					.foregroundColor(.red)
+					.foregroundColor(.valorantRed)
 			}
 		}
 		.font(.system(size: 12))

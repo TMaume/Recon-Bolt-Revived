@@ -6,6 +6,7 @@ struct CareerSummaryView: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedQueue: QueueID = .competitive
 	@State private var hasInitializedQueue = false
@@ -41,7 +42,6 @@ struct CareerSummaryView: View {
 		.snowballFight,
 	]
 	private static let orderedQueues = Set(queueOrder)
-	private static let winGreen = Color(red: 0.24, green: 0.82, blue: 0.45)
 	
 	private struct EarnedRankEntry: Identifiable {
 		let id: String
@@ -263,7 +263,8 @@ struct CareerSummaryView: View {
 		}
 		.padding(.horizontal, 16)
 		.padding(.vertical, 13)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	@ViewBuilder
@@ -321,7 +322,8 @@ struct CareerSummaryView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 	}
 	
 	private func competitiveRankBlock(
@@ -394,18 +396,14 @@ struct CareerSummaryView: View {
 						.buttonStyle(.plain)
 					} else {
 						ExpandableActRankView(seasonInfo: info)
-							.frame(height: 112)
-						
-						Text("Tap to expand")
-							.font(.caption)
-							.foregroundStyle(.secondary)
 					}
 				}
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 16)
 				.padding(.horizontal, 8)
 			}
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -569,7 +567,8 @@ struct CareerSummaryView: View {
 			statsTwoColumnCard(wins: wins, games: games)
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Previous Acts
@@ -613,9 +612,9 @@ struct CareerSummaryView: View {
 								
 								Spacer()
 								
-								Text("\(formattedPct) %")
+								Text("\(formattedPct)%")
 									.font(.subheadline.weight(.semibold).monospacedDigit())
-									.foregroundStyle(pct >= Double(50) ? Self.winGreen : .primary)
+									.foregroundStyle(pct >= Double(50) ? Color.valorantBlue : .primary)
 								
 								Image(systemName: "chevron.down")
 									.font(.caption.weight(.semibold))
@@ -634,10 +633,10 @@ struct CareerSummaryView: View {
 							statsTwoColumnCard(
 								wins: item.info.winCountIncludingPlacements,
 								games: item.info.gameCount,
-								cardBackground: Color.secondaryGroupedBackground.opacity(0.65)
+								cardBackground: Color.tertiaryGroupedBackground
 							)
 						} else if activeQueue == .competitive && item.info.competitiveTier > 0 {
-							HStack {
+							HStack(spacing: 12) {
 								RankInfoView(
 									summary: nil,
 									dataOverride: item.info,
@@ -645,7 +644,20 @@ struct CareerSummaryView: View {
 									lineWidth: 3
 								)
 								
-								Spacer()
+								Divider()
+									.frame(height: 32)
+								
+								VStack(spacing: 2) {
+									Text("\(item.info.winCountIncludingPlacements)W / \(item.info.gameCount)G")
+										.font(.subheadline.weight(.semibold).monospacedDigit())
+									Text("Wins / Games")
+										.font(.caption2)
+										.foregroundStyle(.secondary)
+								}
+								.frame(maxWidth: .infinity)
+								
+								Divider()
+									.frame(height: 32)
 								
 								ActRankView(
 									seasonInfo: item.info,
@@ -658,12 +670,11 @@ struct CareerSummaryView: View {
 						}
 					}
 					.padding(14)
-					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
 				}
 			}
 		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 	}
 	
 	// MARK: - Shared 2-Column Stats Card
@@ -678,9 +689,9 @@ struct CareerSummaryView: View {
 		
 		return HStack(spacing: 0) {
 			VStack(spacing: 4) {
-				Text("\(formattedPct) %")
+				Text("\(formattedPct)%")
 					.font(.title3.weight(.bold).monospacedDigit())
-					.foregroundStyle(pct >= Double(50) ? Self.winGreen : .primary)
+					.foregroundStyle(pct >= Double(50) ? Color.valorantBlue : .primary)
 				
 				Text("Win Rate")
 					.font(.caption)
@@ -695,7 +706,7 @@ struct CareerSummaryView: View {
 			VStack(spacing: 4) {
 				HStack(spacing: 0) {
 					Text("\(wins)")
-						.foregroundStyle(Self.winGreen)
+						.foregroundStyle(Color.valorantBlue)
 					Text(" / \(games)")
 						.foregroundStyle(.primary)
 				}
@@ -782,12 +793,22 @@ struct ExpandableActRankView: View {
 	@State var isExpanded = false
 	
 	var body: some View {
-		ActRankView(seasonInfo: seasonInfo, isIcon: false, isShowingAllWins: isExpanded)
-			.onTapGesture {
-				withAnimation(.easeInOut(duration: 0.2)) {
-					isExpanded.toggle()
-				}
+		Button {
+			withAnimation(.easeInOut(duration: 0.2)) {
+				isExpanded.toggle()
 			}
+		} label: {
+			VStack(spacing: 8) {
+				ActRankView(seasonInfo: seasonInfo, isIcon: false, isShowingAllWins: isExpanded)
+					.frame(height: 112)
+				
+				Text(isExpanded ? "Tap to collapse" : "Tap to expand")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
 	}
 }
 

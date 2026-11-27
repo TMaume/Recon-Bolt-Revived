@@ -6,13 +6,15 @@ struct MatchListFilterEditor: View {
 	@Environment(\.dismiss) private var dismiss
 	
 	var body: some View {
-		NavigationView {
+		NavigationStack {
 			Form {
 				Section {
 					FilterSection(
 						allowList: $filter.queues,
 						toggleLabel: "Filter Queues",
-						disclosureLabel: { Text("\($0) queue(s) selected", comment: "Match List Filter") }
+						systemImage: "list.bullet",
+						disclosureLabel: { Text("\($0) queue(s) selected", comment: "Match List Filter") },
+						selectedCount: filter.queues.allowed.count
 					)
 				}
 				
@@ -20,12 +22,16 @@ struct MatchListFilterEditor: View {
 					FilterSection(
 						allowList: $filter.maps,
 						toggleLabel: "Filter Maps",
-						disclosureLabel: { Text("\($0) map(s) selected", comment: "Match List Filter") }
+						systemImage: "map",
+						disclosureLabel: { Text("\($0) map(s) selected", comment: "Match List Filter") },
+						selectedCount: filter.maps.allowed.count
 					)
 				}
 				
 				Section {
-					Toggle("Show Unfetched Matches", isOn: $filter.shouldShowUnfetched)
+					Toggle(isOn: $filter.shouldShowUnfetched) {
+						Label("Show Unfetched Matches", systemImage: "icloud.and.arrow.down")
+					}
 				} footer: {
 					Text("""
 						A match's queue is unknown until its details are fetched (by tapping it or performing the swipe action).
@@ -37,8 +43,17 @@ struct MatchListFilterEditor: View {
 			.navigationTitle("Filter Match List")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
-				Button { dismiss() } label: {
-					Text("Done").fontWeight(.semibold)
+				if filter.isActive {
+					ToolbarItem(placement: .cancellationAction) {
+						Button("Reset", role: .destructive) {
+							filter = MatchListFilter()
+						}
+					}
+				}
+				ToolbarItem(placement: .confirmationAction) {
+					Button { dismiss() } label: {
+						Text("Done").fontWeight(.semibold)
+					}
 				}
 			}
 		}
@@ -48,14 +63,18 @@ struct MatchListFilterEditor: View {
 		@Binding var allowList: MatchListFilter.AllowList<ID>
 		
 		var toggleLabel: LocalizedStringKey
+		var systemImage: String
 		var disclosureLabel: (Int) -> Text
+		var selectedCount: Int
 		
 		@Environment(\.assets) var assets
 		
 		var body: some View {
-			Toggle(toggleLabel, isOn: $allowList.isEnabled)
-				.font(.headline)
-				.padding(.vertical, 8)
+			Toggle(isOn: $allowList.isEnabled) {
+				Label(toggleLabel, systemImage: systemImage)
+			}
+			.font(.headline)
+			.padding(.vertical, 6)
 			
 			DisclosureGroup {
 				ForEach(ID.knownIDs(assets: assets), id: \.self) { id in
@@ -75,7 +94,8 @@ struct MatchListFilterEditor: View {
 					}
 				}
 			} label: {
-				disclosureLabel(allowList.allowed.count)
+				disclosureLabel(selectedCount)
+					.monospacedDigit()
 			}
 			.disabled(!allowList.isEnabled)
 		}

@@ -313,8 +313,9 @@ struct MapRatingSummaryBox: View {
 	var allMatches: [CompetitiveUpdate] = []
 	var detailsSnapshot: [MatchDetails] = []
 	
-	@State private var isExpanded = true
+	@State private var isExpanded = false
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var playedReports: [MapRatingReport] {
 		reports.filter(\.hasPlayed)
@@ -398,7 +399,8 @@ struct MapRatingSummaryBox: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func compactMapRow(_ report: MapRatingReport) -> some View {
@@ -457,11 +459,13 @@ struct MapRatingsView: View {
 	@State private var isSyncingMatches = false
 	@State private var syncedProgress: (done: Int, total: Int)?
 	@State private var unavailableSyncIDs: Set<Match.ID> = []
+	@State private var cachedUncachedIDs: [Match.ID] = []
 	@State private var syncTask: Task<Void, Never>?
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	init(
 		userID: User.ID,
@@ -482,7 +486,7 @@ struct MapRatingsView: View {
 		return fromList.isEmpty ? initialMatches : fromList
 	}
 	
-	private var uncachedEligibleIDs: [Match.ID] {
+	private func computeUncachedEligibleIDs() -> [Match.ID] {
 		let selectedAct = selectedActID.flatMap { seasons?.act($0) }
 		return activeMatches
 			.filter { match in
@@ -497,6 +501,10 @@ struct MapRatingsView: View {
 			}
 			.map(\.id)
 			.filter { loadedDetails[$0] == nil && !unavailableSyncIDs.contains($0) }
+	}
+	
+	private func refreshUncachedIDs() {
+		cachedUncachedIDs = computeUncachedEligibleIDs()
 	}
 	
 	private var selectedReport: MapRatingReport? {
@@ -525,7 +533,7 @@ struct MapRatingsView: View {
 			VStack(spacing: 16) {
 				controlsHeaderBar
 				
-				if !uncachedEligibleIDs.isEmpty {
+				if !cachedUncachedIDs.isEmpty {
 					syncMissingMatchesBanner
 				}
 				
@@ -636,6 +644,7 @@ struct MapRatingsView: View {
 				.padding(.horizontal, 12)
 				.padding(.vertical, 8)
 				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+				.cardStroke(10, colorScheme: colorScheme)
 				.foregroundStyle(.primary)
 			}
 			
@@ -669,7 +678,7 @@ struct MapRatingsView: View {
 					Text("Downloading match history (\(syncedProgress.done)/\(syncedProgress.total))…")
 						.font(.caption.weight(.semibold))
 				} else {
-					Text("History Sync · \(uncachedEligibleIDs.count) match detail\(uncachedEligibleIDs.count == 1 ? "" : "s") missing")
+					Text("History Sync · \(cachedUncachedIDs.count) match detail\(cachedUncachedIDs.count == 1 ? "" : "s") missing")
 						.font(.caption.weight(.semibold))
 					Text("Optional: download past match files from your history (different from the 5 placement matches needed to unlock a map tier).")
 						.font(.caption2)
@@ -698,7 +707,8 @@ struct MapRatingsView: View {
 			.disabled(isSyncingMatches)
 		}
 		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Map Carousel (Matches Left Column in Game)
@@ -882,12 +892,13 @@ struct MapRatingsView: View {
 				startPoint: .topLeading,
 				endPoint: .bottomTrailing
 			),
-			in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 		)
 		.overlay(
-			RoundedRectangle(cornerRadius: 18, style: .continuous)
-				.strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+				.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
 		)
+		.environment(\.colorScheme, .dark)
 	}
 	
 	// MARK: - 4 Core Stat Tiles (Top Right 2x2 in Game)
@@ -897,23 +908,23 @@ struct MapRatingsView: View {
 		return LazyVGrid(columns: columns, spacing: 10) {
 			statTile(
 				title: "OVERALL WIN RATE",
-				value: report.hasPlayed ? "\(Int((report.overallWinRate * 100).rounded())) %" : "—",
-				accent: report.overallWinRate >= 0.5 ? Color(red: 0.25, green: 0.87, blue: 0.69) : .white
+				value: report.hasPlayed ? "\(Int((report.overallWinRate * 100).rounded()))%" : "—",
+				accent: report.hasPlayed && report.overallWinRate >= 0.5 ? Color.valorantPositive : .primary
 			)
 			statTile(
 				title: "AVG. PERF. SCORE",
 				value: report.hasPlayed ? "\(report.avgPerformanceScore)" : "—",
-				accent: .white
+				accent: .primary
 			)
 			statTile(
 				title: "ATTACK WIN RATE",
-				value: report.hasPlayed ? "\(Int((report.attackWinRate * 100).rounded())) %" : "—",
-				accent: report.attackWinRate >= 0.5 ? Color(red: 0.94, green: 0.36, blue: 0.38) : .white
+				value: report.hasPlayed ? "\(Int((report.attackWinRate * 100).rounded()))%" : "—",
+				accent: report.hasPlayed && report.attackWinRate >= 0.5 ? Color.valorantRed : .primary
 			)
 			statTile(
 				title: "DEFENSE WIN RATE",
-				value: report.hasPlayed ? "\(Int((report.defenseWinRate * 100).rounded())) %" : "—",
-				accent: report.defenseWinRate >= 0.5 ? Color(red: 0.36, green: 0.72, blue: 0.92) : .white
+				value: report.hasPlayed ? "\(Int((report.defenseWinRate * 100).rounded()))%" : "—",
+				accent: report.hasPlayed && report.defenseWinRate >= 0.5 ? Color.valorantBlue : .primary
 			)
 		}
 	}
@@ -938,8 +949,9 @@ struct MapRatingsView: View {
 		.padding(.horizontal, 10)
 		.background(
 			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 		)
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Minimap & Best Agents (Bottom Left & Middle in Game)
@@ -967,12 +979,13 @@ struct MapRatingsView: View {
 				.frame(maxWidth: .infinity)
 				.background(
 					Color(red: 0.08, green: 0.11, blue: 0.15),
-					in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+					in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 				)
 				.overlay(
-					RoundedRectangle(cornerRadius: 16, style: .continuous)
-						.strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+						.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
 				)
+				.environment(\.colorScheme, .dark)
 			}
 			.buttonStyle(.plain)
 			
@@ -995,28 +1008,30 @@ struct MapRatingsView: View {
 						.foregroundStyle(.secondary)
 					Spacer()
 				} else {
+					let hasMultiplePages = report.bestAgents.count > 1
 					TabView {
 						ForEach(Array(report.bestAgents.prefix(3))) { agentStat in
-							bestAgentCardContent(agentStat)
+							bestAgentCardContent(agentStat, hasMultiplePages: hasMultiplePages)
 						}
 					}
-					.tabViewStyle(.page(indexDisplayMode: report.bestAgents.count > 1 ? .automatic : .never))
+					.tabViewStyle(.page(indexDisplayMode: hasMultiplePages ? .automatic : .never))
 				}
 			}
 			.frame(height: 186)
 			.frame(maxWidth: .infinity)
 			.background(
 				Color(red: 0.08, green: 0.11, blue: 0.15),
-				in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+				in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 			)
 			.overlay(
-				RoundedRectangle(cornerRadius: 16, style: .continuous)
-					.strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+				RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+					.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
 			)
+			.environment(\.colorScheme, .dark)
 		}
 	}
 	
-	private func bestAgentCardContent(_ stat: MapAgentBestStat) -> some View {
+	private func bestAgentCardContent(_ stat: MapAgentBestStat, hasMultiplePages: Bool) -> some View {
 		let agentName = assets?.agents[stat.id]?.displayName ?? "Agent"
 		return ZStack(alignment: .bottomLeading) {
 			AgentImage.fullPortrait(stat.id, bucket: .medium)
@@ -1026,7 +1041,7 @@ struct MapRatingsView: View {
 				.clipped()
 				.overlay(
 					LinearGradient(
-						colors: [.clear, .black.opacity(0.82)],
+						colors: [.clear, .black.opacity(0.84)],
 						startPoint: .center,
 						endPoint: .bottom
 					)
@@ -1042,9 +1057,11 @@ struct MapRatingsView: View {
 				Text("\(Int((stat.winRate * 100).rounded()))% WR · \(stat.matches)G · \(String(format: "%.2f", stat.kd)) KD")
 					.font(.system(size: 10, weight: .semibold))
 					.monospacedDigit()
-					.foregroundStyle(.white.opacity(0.8))
+					.foregroundStyle(.white.opacity(0.84))
 			}
-			.padding(10)
+			.padding(.horizontal, 10)
+			.padding(.top, 10)
+			.padding(.bottom, hasMultiplePages ? 26 : 10)
 		}
 		.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 		.padding(.horizontal, 6)
@@ -1098,7 +1115,8 @@ struct MapRatingsView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func miniMetric(_ title: String, value: String) -> some View {
@@ -1146,7 +1164,8 @@ struct MapRatingsView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func matchHistoryRow(_ entry: MapRatingMatchEntry, isBestOfAct: Bool) -> some View {
@@ -1237,17 +1256,17 @@ struct MapRatingsView: View {
 							.frame(width: 4)
 					}
 					.overlay(
-						RoundedRectangle(cornerRadius: 14, style: .continuous)
+						RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 							.strokeBorder(
 								isBestOfAct
-								? Color(red: 0.90, green: 0.72, blue: 0.28).opacity(0.45)
-								: Color.white.opacity(0.06),
+								? Color.valorantGold.opacity(0.55)
+								: Color.cardBorder(for: colorScheme),
 								lineWidth: 1
 							)
 					)
-					.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			}
-			.contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.contentShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		}
 		.buttonStyle(.plain)
 	}
@@ -1266,7 +1285,7 @@ struct MapRatingsView: View {
 		.padding(.horizontal, 9)
 		.padding(.vertical, 6)
 		.frame(maxWidth: .infinity)
-		.background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 	}
 	
 	private func unplayedMapCard(_ report: MapRatingReport) -> some View {
@@ -1284,7 +1303,8 @@ struct MapRatingsView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(22)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Data Loading & Computation
@@ -1314,9 +1334,11 @@ struct MapRatingsView: View {
 		if combined.count != loadedDetails.count || Set(combined.keys) != Set(loadedDetails.keys) {
 			loadedDetails = combined
 		}
+		refreshUncachedIDs()
 	}
 	
 	private func recomputeReports() async {
+		refreshUncachedIDs()
 		let allDetails = Array(loadedDetails.values)
 		let actFilter = selectedActID
 		let scope = queueScope
@@ -1343,7 +1365,7 @@ struct MapRatingsView: View {
 	}
 	
 	private func syncUncachedMatches() {
-		let toFetch = Array(uncachedEligibleIDs.prefix(40))
+		let toFetch = Array(cachedUncachedIDs.prefix(40))
 		guard !toFetch.isEmpty, !isSyncingMatches else { return }
 		
 		syncTask?.cancel()
@@ -1354,6 +1376,7 @@ struct MapRatingsView: View {
 				isSyncingMatches = false
 				syncedProgress = nil
 				syncTask = nil
+				refreshUncachedIDs()
 			}
 			
 			await load { client in
@@ -1462,9 +1485,17 @@ private struct RatingSparklineView: View {
 				}
 				
 				ForEach(Array(points.enumerated()), id: \.offset) { idx, pt in
+					let isLatest = idx == points.count - 1
 					Circle()
-						.fill(idx == points.count - 1 ? .white : accentColor)
-						.frame(width: idx == points.count - 1 ? 6 : 4, height: idx == points.count - 1 ? 6 : 4)
+						.fill(accentColor)
+						.frame(width: isLatest ? 7 : 4, height: isLatest ? 7 : 4)
+						.background {
+							if isLatest {
+								Circle()
+									.fill(Color.secondaryGroupedBackground)
+									.frame(width: 11, height: 11)
+							}
+						}
 						.position(pt)
 				}
 			}
@@ -1478,6 +1509,8 @@ private struct ZoomableMinimapSheet: View {
 	
 	@State private var scale: CGFloat = 1.0
 	@State private var lastScale: CGFloat = 1.0
+	@State private var offset: CGSize = .zero
+	@State private var lastOffset: CGSize = .zero
 	@Environment(\.dismiss) private var dismiss
 	
 	var body: some View {
@@ -1488,6 +1521,7 @@ private struct ZoomableMinimapSheet: View {
 				MapImage.minimap(mapID)
 					.scaledToFit()
 					.scaleEffect(scale)
+					.offset(offset)
 					.gesture(
 						MagnificationGesture()
 							.onChanged { value in
@@ -1495,12 +1529,38 @@ private struct ZoomableMinimapSheet: View {
 							}
 							.onEnded { _ in
 								lastScale = scale
+								if scale <= 1.02 {
+									withAnimation(.easeOut(duration: 0.2)) {
+										scale = 1.0
+										lastScale = 1.0
+										offset = .zero
+										lastOffset = .zero
+									}
+								}
 							}
+							.simultaneously(
+								with: DragGesture()
+									.onChanged { value in
+										guard scale > 1.02 else { return }
+										offset = CGSize(
+											width: lastOffset.width + value.translation.width,
+											height: lastOffset.height + value.translation.height
+										)
+									}
+									.onEnded { _ in
+										lastOffset = scale > 1.02 ? offset : .zero
+									}
+							)
 					)
 					.onTapGesture(count: 2) {
 						withAnimation(.spring()) {
-							scale = scale > 1.2 ? 1.0 : 2.2
+							let shouldReset = scale > 1.2
+							scale = shouldReset ? 1.0 : 2.2
 							lastScale = scale
+							if shouldReset {
+								offset = .zero
+								lastOffset = .zero
+							}
 						}
 					}
 					.padding()

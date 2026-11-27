@@ -7,6 +7,7 @@ struct AccoladesSummaryBox: View {
 	var report: AccoladesReport? = nil
 	
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
 	@State private var isExpanded = false
 	
@@ -53,8 +54,18 @@ struct AccoladesSummaryBox: View {
 					.font(.caption)
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text("\(resolvedReport.totalEarned) earned")
-					.font(.caption.weight(.semibold).monospacedDigit())
+				HStack(spacing: 6) {
+					if resolvedReport.totalEarned > 0 {
+						Text("×\(resolvedReport.totalEarned)")
+							.foregroundStyle(.secondary)
+					}
+					Text("\(resolvedReport.earnedTypesCount)/\(resolvedReport.totalTypesCount)")
+						.foregroundStyle(Color.accentColor)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background(Color.accentColor.opacity(0.12), in: Capsule())
+				}
+				.font(.caption.weight(.semibold).monospacedDigit())
 			}
 			
 			if resolvedReport.earnedItems.isEmpty {
@@ -76,7 +87,8 @@ struct AccoladesSummaryBox: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func accoladeCircleLink(_ item: AccoladeSummary) -> some View {
@@ -122,6 +134,7 @@ struct AccoladesView: View {
 	
 	@Environment(\.seasons) private var seasons
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
 	@State private var scope: Scope = .thisAct
 	@State private var computedReport = AccoladesReport(
@@ -170,7 +183,8 @@ struct AccoladesView: View {
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.padding(16)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 				
 				LazyVGrid(columns: columns, spacing: 10) {
 					ForEach(computedReport.allItems) { item in
@@ -217,10 +231,10 @@ struct AccoladesView: View {
 		return VStack(spacing: 7) {
 			ZStack {
 				Circle()
-					.fill(earned ? Color.accentColor : Color.white.opacity(0.10))
+					.fill(earned ? Color.accentColor : Color.primary.opacity(0.08))
 					.frame(width: 48, height: 48)
 				AccoladeIcon(type: item.type, size: 24)
-					.foregroundStyle(earned ? Color.white : Color.secondary.opacity(0.75))
+					.foregroundStyle(earned ? Color.white : Color.secondary)
 			}
 			
 			Text(item.type.title)
@@ -248,8 +262,9 @@ struct AccoladesView: View {
 		.frame(maxWidth: .infinity, minHeight: 138)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 10)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-		.opacity(earned ? 1 : 0.72)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.opacity(earned ? 1 : 0.78)
 	}
 	
 	private func recentMatchesSection(_ recentMatches: [AccoladeMatchGroup]) -> some View {
@@ -302,7 +317,8 @@ struct AccoladesView: View {
 					.buttonStyle(.plain)
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			
 			VStack(alignment: .leading, spacing: 6) {
 				HStack(spacing: 6) {
@@ -354,11 +370,13 @@ struct AccoladeDetailView: View {
 	
 	private var heroCard: some View {
 		ZStack(alignment: .topTrailing) {
+			Color(red: 0.08, green: 0.10, blue: 0.14)
+			
 			LinearGradient(
 				colors: [
-					Color.accentColor.opacity(0.75),
-					Color.accentColor.opacity(0.32),
-					Color.secondaryGroupedBackground,
+					Color.accentColor.opacity(0.78),
+					Color.accentColor.opacity(0.35),
+					Color(red: 0.09, green: 0.12, blue: 0.17),
 				],
 				startPoint: .topLeading,
 				endPoint: .bottomTrailing
@@ -384,7 +402,7 @@ struct AccoladeDetailView: View {
 				VStack(alignment: .leading, spacing: 3) {
 					Text("HOW TO EARN")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.68))
+						.foregroundStyle(.white.opacity(0.72))
 					Text(item.type.howToEarn)
 						.font(.subheadline)
 						.foregroundStyle(.white)
@@ -394,7 +412,12 @@ struct AccoladeDetailView: View {
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(18)
 		}
-		.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.environment(\.colorScheme, .dark)
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+				.strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+		)
 	}
 	
 	private var statsSummaryCard: some View {

@@ -13,8 +13,8 @@ struct LookupCell: View {
 	@Environment(\.assets) private var assets
 	@EnvironmentObject private var accountManager: AccountManager
 	
-	@ScaledMetric(relativeTo: .body) private var maxNameFieldWidth = 150
-	@ScaledMetric(relativeTo: .body) private var tagFieldWidth = 50
+	@ScaledMetric(relativeTo: .body) private var minTagFieldWidth = 54
+	@ScaledMetric(relativeTo: .body) private var maxTagFieldWidth = 84
 	
 	private var parsedQuery: (name: String, tag: String)? {
 		let trimmedName = gameName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -38,21 +38,25 @@ struct LookupCell: View {
 	}
 	
 	var body: some View {
-		HStack(spacing: 12) {
+		HStack(spacing: 10) {
 			TextField(String(localized: "Name", comment: "Bookmark/Player List: lookup name placeholder"), text: $gameName)
-				.frame(maxWidth: maxNameFieldWidth)
+				.frame(maxWidth: .infinity)
+				.layoutPriority(1)
 				.focused($focusedField, equals: .gameName)
 				.submitLabel(.next)
 				.onSubmit {
 					focusedField = .tagLine
 				}
 			
-			HStack(spacing: 4) {
+			Divider()
+				.frame(height: 20)
+			
+			HStack(spacing: 3) {
 				Text("#", comment: "Bookmark/Player List: lookup text fields")
 					.foregroundStyle(.secondary)
 				
 				TextField(String(localized: "Tag", comment: "Bookmark/Player List: lookup tag placeholder"), text: $tagLine)
-					.frame(width: tagFieldWidth)
+					.frame(minWidth: minTagFieldWidth, maxWidth: maxTagFieldWidth)
 					.focused($focusedField, equals: .tagLine)
 					.submitLabel(.search)
 					.onSubmit { lookUpPlayer() }
@@ -62,24 +66,32 @@ struct LookupCell: View {
 				focusedField = .tagLine
 			}
 			
-			Spacer(minLength: 8)
-			
 			if isLoading {
 				ProgressView()
+					.frame(width: 34, height: 34)
 			} else {
+				let canSearch = parsedQuery != nil
 				Button {
 					lookUpPlayer()
 				} label: {
 					Image(systemName: "magnifyingglass")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(canSearch ? Color.white : Color.secondary)
+						.frame(width: 34, height: 34)
+						.background(
+							canSearch ? Color.accentColor : Color.primary.opacity(0.08),
+							in: Circle()
+						)
 				}
 				.buttonStyle(.borderless)
-				.disabled(parsedQuery == nil)
+				.disabled(!canSearch)
+				.accessibilityLabel(String(localized: "Look Up Player", comment: "Bookmark/Player List: search button accessibility label"))
 			}
 		}
 		.textInputAutocapitalization(.never)
 		.autocorrectionDisabled()
 		.disabled(isLoading)
-		.frame(height: 28)
+		.frame(minHeight: 38)
 	}
 	
 	private func lookUpPlayer() {

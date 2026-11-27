@@ -37,6 +37,7 @@ struct MatchListView: View {
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@EnvironmentObject private var goalStore: SeasonGoalStore
 	@EnvironmentObject private var accountManager: AccountManager
@@ -96,8 +97,9 @@ struct MatchListView: View {
 							.padding(.horizontal, 12)
 							.buttonStyle(.plain)
 					}
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-					.clipped()
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					
 					CareerSummaryCollapsibleCard(summary: summary)
 					
@@ -143,7 +145,7 @@ struct MatchListView: View {
 											.foregroundStyle(.secondary)
 										if latest.netRRDelta != 0 {
 											Text("• \(latest.netRRDelta > 0 ? "+\(latest.netRRDelta)" : "\(latest.netRRDelta)") RR")
-												.foregroundStyle(latest.netRRDelta > 0 ? Color.green : Color.red)
+												.foregroundStyle(latest.netRRDelta > 0 ? Color.valorantPositive : Color.valorantRed)
 										}
 									}
 									.font(.caption.monospacedDigit())
@@ -155,9 +157,10 @@ struct MatchListView: View {
 							}
 							.frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
 							.padding(12)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.cardStroke(AppRadius.card, colorScheme: colorScheme)
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
 						NavigationLink {
 							if let user, let matchList {
@@ -178,9 +181,10 @@ struct MatchListView: View {
 							}
 							.frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
 							.padding(12)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.cardStroke(AppRadius.card, colorScheme: colorScheme)
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						.disabled(user == nil || matchList == nil)
 					}
 					
@@ -214,27 +218,84 @@ struct MatchListView: View {
 								.foregroundStyle(.tertiary)
 						}
 						.padding(12)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 				.padding(.bottom, 6)
 				
-				Text("Matches", comment: "Match List: section")
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(.leading, 4)
-					.padding(.top, 4)
-				
-				ForEach(shownMatches) { match in
-					MatchCell(
-						match: match,
-						userID: userID,
-						filter: filterStore.filter,
-						inList: false,
-						isCompact: isCompactListStyle
+				HStack(spacing: 8) {
+					Text("Matches", comment: "Match List: section")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+					
+					if filterStore.filter.isActive {
+						Button {
+							isEditingFilter = true
+						} label: {
+							Label(
+								String(localized: "Filtered", comment: "Match List: active filter pill"),
+								systemImage: "line.3.horizontal.decrease"
+							)
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(Color.accentColor.opacity(0.12), in: Capsule())
+						}
+						.buttonStyle(.plain)
+					}
+					
+					Spacer()
+					
+					Button {
+						withAnimation(.easeInOut(duration: 0.2)) {
+							isCompactListStyle.toggle()
+						}
+					} label: {
+						Image(systemName: isCompactListStyle ? "rectangle.grid.1x2" : "list.bullet")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.secondary)
+							.frame(width: 28, height: 28)
+							.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+					.accessibilityLabel(
+						isCompactListStyle
+							? String(localized: "Use Detailed Match Cards", comment: "Match List: compact mode toggle")
+							: String(localized: "Use Compact Match Cards", comment: "Match List: compact mode toggle")
 					)
+				}
+				.padding(.horizontal, 4)
+				.padding(.top, 4)
+				
+				if matchList != nil, shownMatches.isEmpty {
+					VStack(spacing: 8) {
+						Image(systemName: "sportscourt")
+							.font(.title2)
+							.foregroundStyle(.secondary)
+						Text("No Matches Recorded", comment: "Match List: empty matches title")
+							.font(.subheadline.weight(.semibold))
+						Text("Play a match or pull down to refresh.", comment: "Match List: empty matches subtitle")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 24)
+					.padding(.horizontal, 16)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				} else {
+					ForEach(shownMatches) { match in
+						MatchCell(
+							match: match,
+							userID: userID,
+							filter: filterStore.filter,
+							inList: false,
+							isCompact: isCompactListStyle
+						)
+					}
 				}
 				
 				if matchList?.canLoadOlderMatches == true {
@@ -248,9 +309,10 @@ struct MatchListView: View {
 						.font(.subheadline.weight(.medium))
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 12)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 			}
 			.padding(.horizontal, 16)
@@ -509,7 +571,8 @@ private struct BookmarkToolbarButton: View {
 	
 	var body: some View {
 		Button {
-			bookmarkList.toggleBookmark(for: userID, location: location!)
+			guard let location else { return }
+			bookmarkList.toggleBookmark(for: userID, location: location)
 		} label: {
 			if bookmarkList.hasBookmark(for: userID) {
 				Label(
@@ -531,6 +594,7 @@ private struct CareerSummaryCollapsibleCard: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var isExpanded = false
 	
 	var body: some View {
@@ -570,8 +634,8 @@ private struct CareerSummaryCollapsibleCard: View {
 				} label: {
 					HStack(spacing: 6) {
 						if playedActsCount > 0 {
-							Text("\(playedActsCount) Acts")
-								.font(.subheadline)
+							Text(playedActsCount == 1 ? "1 Act" : "\(playedActsCount) Acts")
+								.font(.subheadline.monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
 						Image(systemName: "chevron.right")
@@ -611,7 +675,7 @@ private struct CareerSummaryCollapsibleCard: View {
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 						Spacer()
-						Text(String(format: "%.1f %%", pct))
+						Text(String(format: "%.1f%%", Double(pct)))
 							.font(.subheadline.weight(.bold).monospacedDigit())
 							.foregroundStyle(Color.valorantBlue)
 						Text("\(thisActWins) / \(thisActGames)")
@@ -652,7 +716,7 @@ private struct CareerSummaryCollapsibleCard: View {
 						wins: thisActWins,
 						games: thisActGames,
 						highlightColor: (Double(thisActWins) / Double(thisActGames)) >= Double(0.5)
-							? Self.winTealColor
+							? Color.valorantBlue
 							: .primary
 					)
 				}
@@ -668,7 +732,8 @@ private struct CareerSummaryCollapsibleCard: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func actBadgeColumn(act: Act, info: CareerSummary.SeasonInfo?) -> some View {
@@ -712,8 +777,6 @@ private struct CareerSummaryCollapsibleCard: View {
 		}
 	}
 	
-	private static let winTealColor = Color(red: 0.37, green: 0.85, blue: 0.73)
-	
 	private func rankTimelineChart(
 		acts: [Act],
 		bySeason: [Season.ID: CareerSummary.SeasonInfo],
@@ -733,8 +796,8 @@ private struct CareerSummaryCollapsibleCard: View {
 			GeometryReader { geo in
 				let count = max(1, acts.count)
 				let columnWidth = geo.size.width / CGFloat(count)
-				let peakLineY: CGFloat = 6
-				let rankedTopY: CGFloat = 20
+				let peakLineY: CGFloat = 16
+				let rankedTopY: CGFloat = 16
 				let rankedBottomY: CGFloat = 74
 				let unrankedY: CGFloat = 96
 				
@@ -842,26 +905,21 @@ private struct CareerSummaryCollapsibleCard: View {
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text("\(formattedPct) %")
+				Text("\(formattedPct)%")
 					.font(.headline.weight(.bold).monospacedDigit())
 					.foregroundStyle(highlightColor)
 			}
 			
-			GeometryReader { geo in
-				HStack(spacing: 0) {
+			Capsule()
+				.fill(Color.valorantRed.opacity(0.9))
+				.overlay(alignment: .leading) {
 					if wins > 0 {
-						Rectangle()
-							.fill(Self.winTealColor)
-							.frame(width: wins == games ? geo.size.width : max(6, geo.size.width * CGFloat(ratio)))
-					}
-					if wins < games {
-						Rectangle()
-							.fill(Color.valorantRed.opacity(0.9))
+						HorizontalFillCapsuleShape(fraction: ratio)
+							.fill(Color.valorantBlue)
 					}
 				}
 				.clipShape(Capsule())
-			}
-			.frame(height: 8)
+				.frame(height: 8)
 			
 			Text("\(wins) / \(games)")
 				.font(.caption.monospacedDigit())

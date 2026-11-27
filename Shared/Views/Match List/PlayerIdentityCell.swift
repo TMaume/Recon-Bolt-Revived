@@ -8,67 +8,81 @@ struct PlayerIdentityCell: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
+	@Environment(\.colorScheme) private var colorScheme
 	@AppStorage("UserLabel.canCopy") private var canCopy = true
 	@State private var didCopyName = false
+	@State private var copyResetTask: Task<Void, Never>?
 	
 	var body: some View {
 		VStack(spacing: 0) {
-			HStack {
-				HStack(spacing: 4) {
-					if let user, !shouldAnonymize(user.id) {
-						Text(user.gameName)
-							.fontWeight(.semibold)
-						
-						Text("#\(user.tagLine)")
-							.foregroundStyle(.secondary)
-						
-						if didCopyName {
-							Label("Copied", systemImage: "checkmark.circle.fill")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.green)
-								.padding(.leading, 4)
+			VStack(alignment: .leading, spacing: 3) {
+				HStack(spacing: 6) {
+					HStack(spacing: 4) {
+						if let user, !shouldAnonymize(user.id) {
+							Text(user.gameName)
+								.fontWeight(.semibold)
+								.lineLimit(1)
+							
+							Text("#\(user.tagLine)")
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						} else {
+							Text("Player")
+								.fontWeight(.semibold)
+								.foregroundStyle(.secondary)
+								.placeholder(if: user == nil)
 						}
-					} else {
-						Text("Player")
-							.fontWeight(.semibold)
-							.foregroundStyle(.secondary)
-							.placeholder(if: user == nil)
 					}
+					
+					if didCopyName {
+						Label("Copied", systemImage: "checkmark.circle.fill")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(Color.valorantPositive)
+							.transition(.opacity)
+					}
+					
+					Spacer(minLength: 0)
 				}
 				.contentShape(Rectangle())
 				.onTapGesture {
 					guard canCopy, let user, !shouldAnonymize(user.id) else { return }
 					UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
 					UIImpactFeedbackGenerator(style: .light).impactOccurred()
-					withAnimation {
+					withAnimation(.easeInOut(duration: 0.15)) {
 						didCopyName = true
 					}
-					DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-						withAnimation {
+					copyResetTask?.cancel()
+					copyResetTask = Task {
+						try? await Task.sleep(for: .seconds(1.4))
+						guard !Task.isCancelled else { return }
+						withAnimation(.easeInOut(duration: 0.2)) {
 							didCopyName = false
 						}
 					}
 				}
 				
-				Spacer()
-				
-				if let identity, let title = assets?.playerTitles[identity.titleID]?.titleText {
+				if let identity, let title = assets?.playerTitles[identity.titleID]?.titleText, !title.isEmpty {
 					Text(title)
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
 				}
 			}
-			.padding()
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 			
 			if let identity {
 				Divider().zIndex(1).overlay {
-					Text("\(identity.accountLevel)")
-						.fontWeight(.semibold)
-						.foregroundStyle(.secondary)
-						.frame(minWidth: 24)
-						.padding(6)
-						.padding(.horizontal, 4)
-						.overlay(Capsule().stroke(.secondary))
-						.background(Material.ultraThin)
-						.mask(Capsule())
+					Text("LVL \(identity.accountLevel)")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.foregroundStyle(.primary)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 4)
+						.background(Color.secondaryGroupedBackground, in: Capsule())
+						.overlay(
+							Capsule()
+								.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
+						)
 				}
 			}
 			
@@ -77,6 +91,7 @@ struct PlayerIdentityCell: View {
 			
 			Divider()
 		}
+		.onDisappear { copyResetTask?.cancel() }
 		.listRowInsets(.init())
 		.listRowSeparator(.hidden, edges: .bottom) // the separator is inset, which doesn't look great
 	}

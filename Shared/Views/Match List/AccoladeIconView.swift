@@ -82,7 +82,7 @@ struct AccoladePillView: View {
 	let item: AccoladeMatchItem
 	var showNewBest: Bool = false
 	
-	private let tint = Color(red: 0.78, green: 0.67, blue: 0.34)
+	private let tint = Color.valorantGold
 	
 	var body: some View {
 		HStack(spacing: 5) {
