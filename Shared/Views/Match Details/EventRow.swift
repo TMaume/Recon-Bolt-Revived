@@ -7,13 +7,19 @@ struct EventRow: View, Animatable {
 	var opacity: Double = 1
 	
 	@Binding var roundData: RoundData
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var roundEvent: RoundEvent { event.event }
 	
 	var body: some View {
 		let proximity = roundData.proximity(of: event)
+		let tintColor = event.relativeColor ?? .secondary
 		
 		HStack(spacing: 0) {
+			Rectangle()
+				.fill(tintColor)
+				.frame(width: 3)
+			
 			roundEvent.formattedTime()
 				.padding(8)
 				.foregroundColor(event.relativeColor)
@@ -28,16 +34,20 @@ struct EventRow: View, Animatable {
 				}
 			}
 		}
-		.background {
-			event.relativeColor?.opacity(0.25 + pow(proximity, 1.3) * 0.25)
+		.background(Color.secondaryGroupedBackground)
+		.overlay {
+			tintColor.opacity(0.10 + pow(proximity, 1.3) * 0.14)
+				.allowsHitTesting(false)
 		}
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+				.strokeBorder(
+					proximity > 0.5 ? tintColor.opacity(0.45) : Color.cardBorder(for: colorScheme),
+					lineWidth: proximity > 0.5 ? 1 : 0.5
+				)
+		)
 		.opacity(opacity)
-		.background {
-			Rectangle()
-				.blendMode(.destinationOut)
-				.opacity(event.position > roundData.currentPosition ? proximity : 1)
-		}
-		.cornerRadius(6)
 		.onTapGesture {
 			withAnimation {
 				roundData.currentPosition = event.position

@@ -32,6 +32,7 @@ struct MatchPerformanceTabView: View {
 	var resolvedUsers: [Player.ID: User] = [:]
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var metric: Metric = .acs
 	@State private var sideFilter: SideFilter = .all
 	@State private var expandedRounds: Set<Int> = []
@@ -143,7 +144,8 @@ struct MatchPerformanceTabView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func roundsSection(entries: [MatchAnalytics.PlayerRoundEntry]) -> some View {
@@ -184,20 +186,22 @@ struct MatchPerformanceTabView: View {
 								}
 								.frame(width: 48, height: 18)
 								
-								HStack(spacing: 3) {
+								HStack(spacing: 2) {
 									ForEach(Array(entry.killedAgentIDs.enumerated()), id: \.offset) { _, agentID in
 										AgentImage.icon(agentID)
-											.frame(width: 22, height: 22)
-											.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-											.clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+											.frame(width: 20, height: 20)
+											.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+											.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 									}
 								}
 								
-								Spacer()
+								Spacer(minLength: 4)
 								
-								Text("\(entry.kills) / \(entry.deaths) / \(entry.assists)")
+								Text("\(entry.kills)/\(entry.deaths)/\(entry.assists)")
 									.font(.subheadline.weight(.semibold).monospacedDigit())
 									.foregroundStyle(.primary)
+									.lineLimit(1)
+									.minimumScaleFactor(0.85)
 								
 								Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
 									.font(.caption2.weight(.semibold))
@@ -246,7 +250,8 @@ struct MatchPerformanceTabView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -391,7 +396,7 @@ struct MatchPerformanceTabView: View {
 									Spacer()
 									
 									VStack(alignment: .trailing, spacing: 1) {
-										Text("\(Int((site.conversionRate * Double(100)).rounded())) %")
+										Text("\(Int((site.conversionRate * Double(100)).rounded()))%")
 											.font(.subheadline.weight(.bold).monospacedDigit())
 											.foregroundStyle(.primary)
 										Text("Conversion")
@@ -429,7 +434,8 @@ struct MatchPerformanceTabView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -487,7 +493,8 @@ struct MatchPerformanceTabView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -510,9 +517,9 @@ private struct PerformanceRoundChart: View {
 	let lobbyAvgLabel: String
 	
 	var body: some View {
-		GeometryReader { geo in
-			let w = geo.size.width
-			let h = geo.size.height
+		Canvas { context, size in
+			let w = size.width
+			let h = size.height
 			let topPad: CGFloat = 20
 			let botPad: CGFloat = 20
 			let plotH = max(20, h - topPad - botPad)
@@ -535,68 +542,76 @@ private struct PerformanceRoundChart: View {
 			let bestIndex = values.enumerated().max { $0.element < $1.element }?.offset
 			let lowIndex = values.enumerated().min { $0.element < $1.element }?.offset
 			
-			ZStack(alignment: .topLeading) {
-				// Lobby average dashed line
-				Path { p in
-					p.move(to: CGPoint(x: 0, y: avgY))
-					p.addLine(to: CGPoint(x: w, y: avgY))
-				}
-				.stroke(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-				
+			var avgPath = Path()
+			avgPath.move(to: CGPoint(x: 0, y: avgY))
+			avgPath.addLine(to: CGPoint(x: w, y: avgY))
+			context.stroke(
+				avgPath,
+				with: .color(Color.secondary.opacity(0.45)),
+				style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+			)
+			
+			let avgResolved = context.resolve(
 				Text("Ø Lobby \(lobbyAvgLabel)")
 					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
-					.position(x: max(54, w - 48), y: max(10, avgY - 10))
-				
-				// Performance line
-				Path { p in
-					for (i, pt) in points.enumerated() {
-						if i == 0 {
-							p.move(to: pt)
-						} else {
-							let prev = points[i - 1]
-							let midX = (prev.x + pt.x) * 0.5
-							p.addCurve(
-								to: pt,
-								control1: CGPoint(x: midX, y: prev.y),
-								control2: CGPoint(x: midX, y: pt.y)
-							)
-						}
+					.foregroundColor(.secondary)
+			)
+			context.draw(avgResolved, at: CGPoint(x: max(54, w - 48), y: max(10, avgY - 10)))
+			
+			let curvePath = Path { p in
+				for (i, pt) in points.enumerated() {
+					if i == 0 {
+						p.move(to: pt)
+					} else {
+						let prev = points[i - 1]
+						let midX = (prev.x + pt.x) * 0.5
+						p.addCurve(
+							to: pt,
+							control1: CGPoint(x: midX, y: prev.y),
+							control2: CGPoint(x: midX, y: pt.y)
+						)
 					}
 				}
-				.stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-				
-				// Round dots + BEST / LOW diamonds
-				ForEach(Array(points.enumerated()), id: \.offset) { idx, pt in
-					if idx == bestIndex {
-						diamond(size: 9, color: .yellow)
-							.position(pt)
+			}
+			context.stroke(
+				curvePath,
+				with: .color(Color.accentColor),
+				style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+			)
+			
+			for (idx, pt) in points.enumerated() {
+				if idx == bestIndex {
+					drawDiamond(in: &context, at: pt, size: 9, color: .valorantGold)
+					let bestText = context.resolve(
 						Text("BEST")
 							.font(.system(size: 9, weight: .bold))
-							.foregroundStyle(.secondary)
-							.position(x: min(max(pt.x, 18), w - 18), y: max(8, pt.y - 12))
-					} else if idx == lowIndex, bestIndex != lowIndex {
-						diamond(size: 8, color: .orange)
-							.position(pt)
+							.foregroundColor(.secondary)
+					)
+					context.draw(bestText, at: CGPoint(x: min(max(pt.x, 18), w - 18), y: max(8, pt.y - 12)))
+				} else if idx == lowIndex, bestIndex != lowIndex {
+					drawDiamond(in: &context, at: pt, size: 8, color: .orange)
+					let lowText = context.resolve(
 						Text("LOW")
 							.font(.system(size: 9, weight: .bold))
-							.foregroundStyle(.secondary)
-							.position(x: min(max(pt.x, 16), w - 16), y: min(h - 8, pt.y + 12))
-					} else {
-						Circle()
-							.fill(Color.accentColor)
-							.frame(width: 6, height: 6)
-							.position(pt)
-					}
+							.foregroundColor(.secondary)
+					)
+					context.draw(lowText, at: CGPoint(x: min(max(pt.x, 16), w - 16), y: min(h - 8, pt.y + 12)))
+				} else {
+					let dotRect = CGRect(x: pt.x - 3, y: pt.y - 3, width: 6, height: 6)
+					context.fill(Path(ellipseIn: dotRect), with: .color(Color.accentColor))
 				}
 			}
 		}
 	}
 	
-	private func diamond(size: CGFloat, color: Color) -> some View {
-		Rectangle()
-			.fill(color)
-			.frame(width: size, height: size)
-			.rotationEffect(.degrees(45))
+	private func drawDiamond(in context: inout GraphicsContext, at point: CGPoint, size: CGFloat, color: Color) {
+		let half = size * 0.65
+		var path = Path()
+		path.move(to: CGPoint(x: point.x, y: point.y - half))
+		path.addLine(to: CGPoint(x: point.x + half, y: point.y))
+		path.addLine(to: CGPoint(x: point.x, y: point.y + half))
+		path.addLine(to: CGPoint(x: point.x - half, y: point.y))
+		path.closeSubpath()
+		context.fill(path, with: .color(color))
 	}
 }

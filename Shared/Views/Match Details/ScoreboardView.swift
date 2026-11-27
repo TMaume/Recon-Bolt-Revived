@@ -254,6 +254,7 @@ struct ScoreboardRowView: View {
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
 	@Environment(\.seasons) private var seasons
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var agentMasteryLevel: Int?
 	@State private var didAttemptMasteryLoad = false
 	
@@ -327,8 +328,15 @@ struct ScoreboardRowView: View {
 				.fill(trailColor)
 				.frame(width: 4)
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-		.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+				.strokeBorder(
+					isFocused ? Color.valorantSelf.opacity(0.7) : Color.cardBorder(for: colorScheme),
+					lineWidth: isFocused ? 1.5 : 0.5
+				)
+		)
 		.withLocalData($playerUser, id: player.id)
 		.withLocalData($summary, id: player.id)
 		.task(id: isExpanded) {
@@ -351,7 +359,7 @@ struct ScoreboardRowView: View {
 	}
 	
 	private var leadingAccentColor: Color {
-		if player.id == data.myself?.id { return .yellow }
+		if isFocused { return .valorantSelf }
 		return data.relativeColor(of: player.teamID) ?? .valorantBlue
 	}
 	
@@ -407,7 +415,7 @@ struct ScoreboardRowView: View {
 					if analytics.matchMVPID == player.id {
 						Image(systemName: "crown.fill")
 							.font(.caption.bold())
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					} else if analytics.teamMVPByTeam[player.teamID] == player.id {
 						Image(systemName: "crown.fill")
 							.font(.caption2.bold())
@@ -440,7 +448,7 @@ struct ScoreboardRowView: View {
 	}
 	
 	private func compactHeader(stats: MatchAnalytics.PlayerMatchAnalytics?) -> some View {
-		HStack(spacing: 8) {
+		HStack(spacing: 6) {
 			agentAvatar(size: 36)
 			
 			VStack(alignment: .leading, spacing: 2) {
@@ -448,7 +456,7 @@ struct ScoreboardRowView: View {
 					if analytics.matchMVPID == player.id {
 						Image(systemName: "crown.fill")
 							.font(.caption2.bold())
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					} else if analytics.teamMVPByTeam[player.teamID] == player.id {
 						Image(systemName: "crown.fill")
 							.font(.caption2.bold())
@@ -458,6 +466,7 @@ struct ScoreboardRowView: View {
 						Text(resolvedName)
 							.font(.subheadline.weight(.bold))
 							.lineLimit(1)
+							.layoutPriority(1)
 						if !resolvedTag.isEmpty {
 							Text("#\(resolvedTag)")
 								.font(.caption)
@@ -471,38 +480,41 @@ struct ScoreboardRowView: View {
 					rankLine
 				}
 			}
-			.frame(minWidth: 92, alignment: .leading)
-			
-			Spacer(minLength: 4)
+			.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 			
 			if let stats {
 				VStack(spacing: 1) {
-					Text("\(stats.kills) / \(stats.deaths) / \(stats.assists)")
+					Text("\(stats.kills)/\(stats.deaths)/\(stats.assists)")
 						.font(.caption.weight(.bold).monospacedDigit())
 						.lineLimit(1)
+						.minimumScaleFactor(0.8)
 					Text("K/D/A")
 						.font(.system(size: 9, weight: .semibold))
 						.foregroundStyle(.secondary)
 				}
-				.frame(minWidth: 56)
+				.frame(minWidth: 50)
 				
 				VStack(spacing: 1) {
 					Text(stats.performanceScore > 0 ? "\(stats.performanceScore)" : "—")
 						.font(.caption.weight(.bold).monospacedDigit())
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
 					Text("SCORE")
 						.font(.system(size: 9, weight: .semibold))
 						.foregroundStyle(.secondary)
 				}
-				.frame(minWidth: 38)
+				.frame(minWidth: 36)
 				
 				VStack(spacing: 1) {
 					Text("\(Int(stats.acs.rounded()))")
 						.font(.caption.weight(.bold).monospacedDigit())
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
 					Text("ACS")
 						.font(.system(size: 9, weight: .semibold))
 						.foregroundStyle(.secondary)
 				}
-				.frame(minWidth: 32)
+				.frame(minWidth: 30)
 			}
 			
 			Image(systemName: isExpanded ? "chevron.up" : "chevron.down")

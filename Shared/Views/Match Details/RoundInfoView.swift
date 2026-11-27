@@ -10,23 +10,27 @@ struct RoundInfoContainer: View {
 	@State var roundData: RoundData? = nil
 	
 	@Environment(\.horizontalSizeClass) var horizontalSizeClass
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		ScrollView {
-			VStack(spacing: 0) {
+			VStack(spacing: 12) {
 				roundChooser
-					.padding(.vertical)
+					.padding(.top)
+				
+				roundPillSelector
 				
 				if let roundData = Binding($roundData) {
 					Divider()
 					
 					RoundInfoView(matchData: matchData, roundData: roundData)
-						.padding(.vertical)
+						.padding(.vertical, 8)
 				}
 			}
 			.padding(.horizontal)
 			.clipped() // keep the map zoom in bounds
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.onAppear(perform: updateRoundData)
 		.onDisappear {
 			ReviewManager.registerUsage(points: 20)
@@ -51,12 +55,57 @@ struct RoundInfoContainer: View {
 			Spacer()
 			
 			Text("Round \(roundNumber + 1) of \(roundCount)", comment: "Round Details: header")
-				.font(.headline)
-				.fontWeight(.medium)
+				.font(.headline.monospacedDigit())
+				.fontWeight(.semibold)
 			
 			Spacer()
 			
 			roundStepButton(step: +1)
+		}
+	}
+	
+	private var roundPillSelector: some View {
+		ScrollViewReader { proxy in
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 6) {
+					ForEach(matchData.details.roundResults.indices, id: \.self) { index in
+						let result = matchData.details.roundResults[index]
+						let isSelected = index == roundNumber
+						let teamColor = matchData.relativeColor(of: result.winningTeam) ?? .secondary
+						
+						Button {
+							withAnimation(.easeInOut(duration: 0.2)) {
+								roundNumber = index
+							}
+						} label: {
+							Text("R\(index + 1)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(isSelected ? Color.white : teamColor)
+								.padding(.horizontal, 10)
+								.padding(.vertical, 6)
+								.background(
+									isSelected ? teamColor : teamColor.opacity(0.14),
+									in: Capsule()
+								)
+								.overlay(
+									Capsule()
+										.strokeBorder(
+											isSelected ? Color.clear : teamColor.opacity(0.32),
+											lineWidth: 0.75
+										)
+								)
+						}
+						.buttonStyle(.plain)
+						.id(index)
+					}
+				}
+				.padding(.vertical, 2)
+			}
+			.onChange(of: roundNumber) { target in
+				withAnimation(.easeInOut(duration: 0.2)) {
+					proxy.scrollTo(target, anchor: .center)
+				}
+			}
 		}
 	}
 	
@@ -68,10 +117,8 @@ struct RoundInfoContainer: View {
 				.frame(maxWidth: .infinity)
 				.aspectRatio(1, contentMode: .fit)
 				.padding(8)
-				.background {
-					Circle()
-						.opacity(0.2)
-				}
+				.background(Color.secondaryGroupedBackground, in: Circle())
+				.overlay(Circle().strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5))
 		}
 		.disabled(!matchData.details.roundResults.indices.contains(roundNumber + step))
 	}
@@ -117,7 +164,6 @@ struct RoundInfoView: View {
 					.zIndex(event.position)
 			}
 		}
-		.drawingGroup()
 	}
 }
 

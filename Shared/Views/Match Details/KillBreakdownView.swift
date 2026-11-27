@@ -7,6 +7,7 @@ struct KillBreakdownView: View {
 	@Binding var highlight: PlayerHighlightInfo
 	@AppStorage("KillBreakdownView.isCompact")
 	private var isCompact = false
+	@Environment(\.colorScheme) private var colorScheme
 	
 	static func canDisplay(for data: MatchViewData) -> Bool {
 		data.details.teams.count == 2
@@ -19,7 +20,7 @@ struct KillBreakdownView: View {
 	
 	var body: some View {
 		let rounds = collectRoundData()
-		VStack {
+		VStack(spacing: 12) {
 			HStack {
 				Text("Kills by Round", comment: "Match Details: section")
 					.font(.headline)
@@ -34,17 +35,21 @@ struct KillBreakdownView: View {
 					)
 				}
 			}
-			.padding(.horizontal)
+			.padding(.horizontal, 14)
 			
 			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 1) {
+				HStack(spacing: 2) {
 					ForEach(rounds) { roundBreakdown(for: $0) }
 				}
-				.padding(.horizontal)
+				.padding(.horizontal, 14)
 			}
 			.onPreferenceChange(TopHeight.self) { topHeight = $0 }
 			.onPreferenceChange(BottomHeight.self) { bottomHeight = $0 }
 		}
+		.padding(.vertical, 14)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.padding(.horizontal, 16)
 	}
 	
 	private func collectRoundData() -> [Round] {
@@ -109,13 +114,16 @@ struct KillBreakdownView: View {
 			NavigationLink {
 				RoundInfoContainer(matchData: data, roundNumber: roundNumber)
 			} label: {
-				Text("\(roundNumber + 1)")
-					.font(.system(size: roundNumberSize * (isCompact ? 0.6 : 1)))
-					.bold()
-					.foregroundColor(relativeColor)
+				Text("R\(roundNumber + 1)")
+					.font(.system(size: roundNumberSize * (isCompact ? 0.56 : 0.72), weight: .bold).monospacedDigit())
+					.foregroundStyle(relativeColor ?? .primary)
 					.padding(.vertical, spacing)
 					.frame(maxWidth: .infinity)
-					.background(relativeColor?.opacity(backgroundOpacity))
+					.background((relativeColor ?? .secondary).opacity(backgroundOpacity), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+					.overlay(
+						RoundedRectangle(cornerRadius: 6, style: .continuous)
+							.strokeBorder((relativeColor ?? .secondary).opacity(0.35), lineWidth: 0.75)
+					)
 			}
 			
 			killIcons(for: round.killsByTeam[1])
@@ -164,19 +172,11 @@ struct KillBreakdownView: View {
 						.aspectRatio(1, contentMode: .fit)
 				}
 			}
-			.background(Circle().fill(relativeColor).opacity(0.5).padding(1))
-			.mask(Circle())
+			.background(Circle().fill(relativeColor).opacity(0.35).padding(1))
+			.clipShape(Circle())
 			.padding(1)
-			.overlay(Circle().strokeBorder(relativeColor))
-			.background(
-				Circle()
-					.strokeBorder(lineWidth: 3)
-					.opacity(0.5)
-					.blendMode(.destinationOut)
-					.padding(-1)
-			)
-			.compositingGroup()
-			.opacity(highlight.shouldFade(playerID) ? 0.5 : 1)
+			.overlay(Circle().strokeBorder(relativeColor, lineWidth: 1.5))
+			.opacity(highlight.shouldFade(playerID) ? 0.45 : 1)
 			.onTapGesture {
 				highlight.switchHighlight(to: player)
 			}

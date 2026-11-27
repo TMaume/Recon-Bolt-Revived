@@ -7,6 +7,8 @@ struct MatchDuelsTabView: View {
 	let focusedTeamID: Team.ID
 	var resolvedUsers: [Player.ID: User] = [:]
 	
+	@Environment(\.colorScheme) private var colorScheme
+	
 	var body: some View {
 		if let matrix = analytics.duelMatrix(for: focusedTeamID) {
 			VStack(alignment: .leading, spacing: 14) {
@@ -34,7 +36,8 @@ struct MatchDuelsTabView: View {
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(24)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -89,31 +92,32 @@ struct MatchDuelsTabView: View {
 			}
 			.padding(.horizontal, 14)
 			.padding(.vertical, 12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	// MARK: - Matrix Grid
 	
 	private func matrixGrid(matrix: MatchAnalytics.DuelMatrixData) -> some View {
-		VStack(spacing: 6) {
+		VStack(spacing: 4) {
 			// Column headers (Enemy players)
-			HStack(spacing: 6) {
+			HStack(spacing: 4) {
 				Color.clear
-					.frame(width: 42, height: 42)
+					.frame(width: 34, height: 34)
 				
 				ForEach(matrix.enemyPlayers) { enemy in
-					agentBadge(player: enemy, size: 42)
+					agentBadge(player: enemy, size: 34)
 						.frame(maxWidth: .infinity)
 				}
 			}
 			
 			// Rows (Ally players)
 			ForEach(matrix.allyPlayers) { ally in
-				HStack(spacing: 6) {
-					agentBadge(player: ally, size: 42)
-						.frame(width: 42, height: 42)
+				HStack(spacing: 4) {
+					agentBadge(player: ally, size: 34)
+						.frame(width: 34, height: 34)
 					
 					ForEach(matrix.enemyPlayers) { enemy in
 						let key = MatchAnalytics.DuelPairKey(allyID: ally.id, enemyID: enemy.id)
@@ -125,30 +129,31 @@ struct MatchDuelsTabView: View {
 				}
 			}
 		}
-		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.padding(10)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func matrixCell(_ matchup: MatchAnalytics.DuelMatchup) -> some View {
 		let a = matchup.allyKills
 		let e = matchup.enemyKills
 		let bg: Color = {
-			if a > e { return Color.green.opacity(0.22) }
+			if a > e { return Color.valorantPositive.opacity(0.22) }
 			if e > a { return Color.valorantRed.opacity(0.22) }
 			return Color.tertiaryGroupedBackground
 		}()
 		let stroke: Color = {
-			if a > e { return Color.green.opacity(0.35) }
-			if e > a { return Color.valorantRed.opacity(0.35) }
-			return Color.secondary.opacity(0.2)
+			if a > e { return Color.valorantPositive.opacity(0.38) }
+			if e > a { return Color.valorantRed.opacity(0.38) }
+			return Color.cardBorder(for: colorScheme)
 		}()
-		let leftColor: Color = a > e ? .green : (e > a ? .primary : .primary)
+		let leftColor: Color = a > e ? .valorantPositive : .primary
 		let rightColor: Color = e > a ? Color.valorantRed : (a > e ? .secondary : .primary)
 		
 		return NavigationLink {
 			DuelHistoryView(data: data, matchup: matchup, resolvedUsers: resolvedUsers)
 		} label: {
-			HStack(spacing: 2) {
+			HStack(spacing: 1) {
 				Text("\(a)")
 					.foregroundStyle(leftColor)
 				Text(":")
@@ -156,12 +161,14 @@ struct MatchDuelsTabView: View {
 				Text("\(e)")
 					.foregroundStyle(rightColor)
 			}
-			.font(.subheadline.bold().monospacedDigit())
-			.frame(maxWidth: .infinity, minHeight: 48)
-			.background(bg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+			.font(.caption.bold().monospacedDigit())
+			.lineLimit(1)
+			.minimumScaleFactor(0.75)
+			.frame(maxWidth: .infinity, minHeight: 42)
+			.background(bg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 			.overlay(
-				RoundedRectangle(cornerRadius: 10, style: .continuous)
-					.stroke(stroke, lineWidth: 1)
+				RoundedRectangle(cornerRadius: 9, style: .continuous)
+					.strokeBorder(stroke, lineWidth: 1)
 			)
 		}
 		.buttonStyle(.plain)
@@ -194,14 +201,15 @@ struct MatchDuelsTabView: View {
 				Text("WIN RATE")
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.secondary)
-				Text("\(pct) %")
+				Text("\(pct)%")
 					.font(.title3.bold().monospacedDigit())
-					.foregroundStyle(pct >= 50 ? Color.green : Color.valorantRed)
+					.foregroundStyle(pct >= 50 ? Color.valorantPositive : Color.valorantRed)
 			}
 			.frame(maxWidth: .infinity)
 		}
 		.padding(.vertical, 14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	@ViewBuilder

@@ -8,6 +8,7 @@ struct MatchHeroBanner: View {
 	let focusedPlayer: Player
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private static let heroDateFormatter: DateFormatter = {
 		let f = DateFormatter()
@@ -26,7 +27,7 @@ struct MatchHeroBanner: View {
 	var body: some View {
 		let matchInfo = data.details.matchInfo
 		let mapName = assets?.maps[matchInfo.mapID]?.displayName ?? "Map"
-		let subtitle = analytics.serverDisplayName ?? mapName
+		let subtitle = analytics.serverDisplayName.map { "\(mapName) · \($0)" } ?? mapName
 		let lengthText = Self.durationFormatter.string(from: matchInfo.gameLength) ?? ""
 		
 		VStack(spacing: 0) {
@@ -79,8 +80,9 @@ struct MatchHeroBanner: View {
 						.shadow(color: .black.opacity(0.35), radius: 8, y: 2)
 				}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-		.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		.contextMenu {
 			Button {
 				UIPasteboard.general.string = data.details.id.description
@@ -123,6 +125,7 @@ struct MatchSummaryTabView: View {
 	var competitiveUpdate: CompetitiveUpdate? = nil
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.seasons) private var seasons
 	@State private var showScoreInfo = false
 	@State private var showBreakdown = false
@@ -246,7 +249,7 @@ struct MatchSummaryTabView: View {
 				if let ownTeam, data.details.teams.count == 2 {
 					let anyWon = data.details.teams.contains(where: \.won)
 					let title = !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
-					let color: Color = !anyWon ? .secondary : (ownTeam.won ? .green : Color.valorantRed)
+					let color: Color = !anyWon ? .secondary : (ownTeam.won ? .valorantPositive : Color.valorantRed)
 					Text(title)
 						.font(.caption.weight(.heavy))
 						.foregroundStyle(color)
@@ -257,14 +260,14 @@ struct MatchSummaryTabView: View {
 				} else if let placement = data.placement(of: focusedPlayer.teamID) {
 					Text(PlacementFormatter.ordinal(placement).uppercased())
 						.font(.caption.weight(.heavy))
-						.foregroundStyle(placement == 1 ? .green : .secondary)
+						.foregroundStyle(placement == 1 ? Color.valorantPositive : Color.secondary)
 				}
 				
 				HStack(spacing: 5) {
 					if isMatchMVP {
 						Label("MATCH MVP", systemImage: "crown.fill")
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					} else if isTeamMVP {
 						Label("TEAM MVP", systemImage: "crown.fill")
 							.font(.caption2.weight(.bold))
@@ -275,11 +278,11 @@ struct MatchSummaryTabView: View {
 						let isTop3 = comparison.acsRank <= 3
 						Text("#\(comparison.acsRank) / \(comparison.totalPlayers)")
 							.font(.caption2.weight(.bold).monospacedDigit())
-							.foregroundStyle(isTop3 ? Color.green : .secondary)
+							.foregroundStyle(isTop3 ? Color.valorantPositive : .secondary)
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
 							.background(
-								(isTop3 ? Color.green : Color.secondary).opacity(0.14),
+								(isTop3 ? Color.valorantPositive : Color.secondary).opacity(0.14),
 								in: Capsule()
 							)
 					}
@@ -287,7 +290,8 @@ struct MatchSummaryTabView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Rank & RR Impact
@@ -306,7 +310,7 @@ struct MatchSummaryTabView: View {
 		
 		let delta = update.ratingEarned
 		let deltaText = delta > 0 ? "+\(delta) RR" : "\(delta) RR"
-		let deltaColor: Color = delta > 0 ? .green : (delta < 0 ? Color.valorantRed : .secondary)
+		let deltaColor: Color = delta > 0 ? .valorantPositive : (delta < 0 ? Color.valorantRed : .secondary)
 		let tierChanged = update.tierBeforeUpdate >= 3 && update.tierAfterUpdate != update.tierBeforeUpdate
 		
 		let rankedTiers = data.details.players
@@ -336,11 +340,11 @@ struct MatchSummaryTabView: View {
 								let promoted = update.tierAfterUpdate > update.tierBeforeUpdate
 								Text(promoted ? "PROMOTED" : "DEMOTED")
 									.font(.system(size: 9.5, weight: .heavy))
-									.foregroundStyle(promoted ? Color.green : Color.valorantRed)
+									.foregroundStyle(promoted ? Color.valorantPositive : Color.valorantRed)
 									.padding(.horizontal, 6)
 									.padding(.vertical, 2)
 									.background(
-										(promoted ? Color.green : Color.valorantRed).opacity(0.15),
+										(promoted ? Color.valorantPositive : Color.valorantRed).opacity(0.15),
 										in: Capsule()
 									)
 							}
@@ -366,16 +370,16 @@ struct MatchSummaryTabView: View {
 				
 				if !isImmortalPlus {
 					let progress = Double(max(0, min(100, update.tierProgressAfterUpdate))) / Double(100)
-					GeometryReader { geo in
-						ZStack(alignment: .leading) {
-							Capsule()
-								.fill(Color.secondary.opacity(0.18))
-							Capsule()
-								.fill(Color.valorantBlue)
-								.frame(width: max(6, geo.size.width * CGFloat(progress)))
+					Capsule()
+						.fill(Color.secondary.opacity(0.18))
+						.overlay(alignment: .leading) {
+							if progress > 0 {
+								HorizontalFillCapsuleShape(fraction: progress, minWidth: 6)
+									.fill(Color.valorantBlue)
+							}
 						}
-					}
-					.frame(height: 6)
+						.clipShape(Capsule())
+						.frame(height: 6)
 				}
 				
 				if update.performanceBonus > 0 || update.afkPenalty != 0 {
@@ -383,10 +387,10 @@ struct MatchSummaryTabView: View {
 						if update.performanceBonus > 0 {
 							Label("+\(update.performanceBonus) Performance Bonus", systemImage: "star.fill")
 								.font(.caption2.weight(.bold).monospacedDigit())
-								.foregroundStyle(.yellow)
+								.foregroundStyle(Color.valorantGold)
 								.padding(.horizontal, 9)
 								.padding(.vertical, 4)
-								.background(Color.yellow.opacity(0.14), in: Capsule())
+								.background(Color.valorantGold.opacity(0.14), in: Capsule())
 						}
 						
 						if update.afkPenalty != 0 {
@@ -429,7 +433,7 @@ struct MatchSummaryTabView: View {
 							} else {
 								let unit = abs(tierDiff) == 1 ? "tier" : "tiers"
 								let sign = tierDiff > 0 ? "+" : ""
-								let color: Color = tierDiff > 0 ? .green : Color.valorantRed
+								let color: Color = tierDiff > 0 ? .valorantPositive : Color.valorantRed
 								Text("\(sign)\(tierDiff) \(unit)")
 									.font(.caption2.weight(.bold).monospacedDigit())
 									.foregroundStyle(color)
@@ -442,7 +446,8 @@ struct MatchSummaryTabView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -544,7 +549,8 @@ struct MatchSummaryTabView: View {
 				}
 			}
 			.padding(16)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -616,17 +622,17 @@ struct MatchSummaryTabView: View {
 			(
 				"hs", "HS%",
 				stats.hsPercent, comparison.avgHSPercent,
-				String(format: "%.0f %%", stats.hsPercent),
-				String(format: "%.0f %%", comparison.avgHSPercent),
-				String(format: "%.0f %%", abs(stats.hsPercent - comparison.avgHSPercent)),
+				String(format: "%.0f%%", stats.hsPercent),
+				String(format: "%.0f%%", comparison.avgHSPercent),
+				String(format: "%.0f%%", abs(stats.hsPercent - comparison.avgHSPercent)),
 				comparison.hsRank
 			),
 			(
 				"kast", "KAST",
 				stats.kastPercent, comparison.avgKASTPercent,
-				String(format: "%.0f %%", stats.kastPercent),
-				String(format: "%.0f %%", comparison.avgKASTPercent),
-				String(format: "%.0f %%", abs(stats.kastPercent - comparison.avgKASTPercent)),
+				String(format: "%.0f%%", stats.kastPercent),
+				String(format: "%.0f%%", comparison.avgKASTPercent),
+				String(format: "%.0f%%", abs(stats.kastPercent - comparison.avgKASTPercent)),
 				comparison.kastRank
 			),
 			(
@@ -658,11 +664,11 @@ struct MatchSummaryTabView: View {
 				let isTop3 = comparison.acsRank <= 3
 				Text("#\(comparison.acsRank) in Lobby")
 					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(isTop3 ? Color.green : .secondary)
+					.foregroundStyle(isTop3 ? Color.valorantPositive : .secondary)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
 					.background(
-						(isTop3 ? Color.green : Color.secondary).opacity(0.14),
+						(isTop3 ? Color.valorantPositive : Color.secondary).opacity(0.14),
 						in: Capsule()
 					)
 			}
@@ -729,7 +735,7 @@ struct MatchSummaryTabView: View {
 											.fill(isBetter ? Color.green : Color.valorantRed)
 											.frame(width: max(6, geo.size.width * CGFloat(min(1, row.mine / maxVal))))
 										Rectangle()
-											.fill(Color.white.opacity(0.75))
+											.fill(Color.primary.opacity(0.75))
 											.frame(width: 2, height: 10)
 											.offset(x: max(0, min(geo.size.width - 2, geo.size.width * CGFloat(row.avg / maxVal))))
 									}
@@ -749,7 +755,8 @@ struct MatchSummaryTabView: View {
 				}
 			}
 			.padding(.vertical, 4)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -789,15 +796,20 @@ struct MatchSummaryTabView: View {
 				halfStatRow("Kills", half.kills)
 				halfStatRow("Deaths", half.deaths)
 				halfStatRow("Assists", half.assists)
-				halfStatRow("Spike Plants", half.plants)
-				halfStatRow("Defuses", half.defuses)
+				if half.plants > 0 {
+					halfStatRow("Spike Plants", half.plants)
+				}
+				if half.defuses > 0 {
+					halfStatRow("Defuses", half.defuses)
+				}
 				halfStatRow("First Bloods", half.firstBloods)
 				halfStatRow("First Deaths", half.firstDeaths)
 			}
 		}
 		.frame(maxWidth: .infinity)
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func halfStatRow(_ label: String, _ value: Int) -> some View {
@@ -842,7 +854,7 @@ struct MatchSummaryTabView: View {
 				ForEach(highlights) { item in
 					let tint: Color = item.isNegative
 						? Color.valorantRed
-						: Color(red: 0.78, green: 0.67, blue: 0.34)
+						: Color.valorantGold
 					Text(item.label)
 						.font(.caption2.weight(.bold).monospacedDigit())
 						.foregroundStyle(tint)
@@ -883,7 +895,7 @@ private struct PerformanceBellCurveView: View {
 				ZStack(alignment: .topLeading) {
 					// Shaded green performance zone (330...420)
 					curveAreaPath(width: width, height: plotHeight, startX: 330, endX: 420)
-						.fill(Color.green.opacity(0.45))
+						.fill(Color.valorantPositive.opacity(0.45))
 					
 					// Shaded teal Masterful zone (420...500)
 					curveAreaPath(width: width, height: plotHeight, startX: 420, endX: 500)
@@ -914,12 +926,15 @@ private struct PerformanceBellCurveView: View {
 						p.move(to: CGPoint(x: px, y: py))
 						p.addLine(to: CGPoint(x: px, y: plotHeight))
 					}
-					.stroke(Color.white, lineWidth: 2)
+					.stroke(Color.primary, lineWidth: 2)
 					
 					Circle()
-						.fill(Color.white)
-						.frame(width: 8, height: 8)
-						.shadow(color: .black.opacity(0.4), radius: 2)
+						.fill(Color.primary)
+						.frame(width: 9, height: 9)
+						.overlay(
+							Circle()
+								.strokeBorder(Color.secondaryGroupedBackground, lineWidth: 1.5)
+						)
 						.position(x: px, y: py)
 					
 					Text("\(score)")

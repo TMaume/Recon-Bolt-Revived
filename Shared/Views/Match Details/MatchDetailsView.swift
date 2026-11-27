@@ -20,6 +20,7 @@ struct MatchDetailsView: View {
 	
 	@State private var activeTab: Tab = .summary
 	@State private var focusedPlayerID: Player.ID
+	@State private var cachedFocusedData: MatchViewData
 	@State private var highlight = PlayerHighlightInfo()
 	@State private var groupedByTeam = true
 	@State private var isCompactScoreboard = false
@@ -32,6 +33,7 @@ struct MatchDetailsView: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private final class MenuIconCache: @unchecked Sendable {
 		static let shared = MenuIconCache()
@@ -78,6 +80,10 @@ struct MatchDetailsView: View {
 			?? data.details.players.first?.id
 			?? Player.ID()
 		self._focusedPlayerID = State(initialValue: initialFocus)
+		let initialFocusedData = (initialFocus == data.myself?.id)
+			? data
+			: MatchViewData(details: data.details, userID: initialFocus)
+		self._cachedFocusedData = State(initialValue: initialFocusedData)
 	}
 	
 	private var focusedPlayer: Player? {
@@ -87,6 +93,7 @@ struct MatchDetailsView: View {
 	}
 	
 	private func resolvedFocusedData(for focusedPlayer: Player) -> MatchViewData {
+		if focusedPlayer.id == cachedFocusedData.myself?.id { return cachedFocusedData }
 		if focusedPlayer.id == data.myself?.id { return data }
 		return MatchViewData(details: data.details, userID: focusedPlayer.id)
 	}
@@ -215,11 +222,18 @@ struct MatchDetailsView: View {
 		}
 		.sheet(isPresented: $isShowingShareSheet) {
 			MatchShareSheet(
-				data: resolvedFocusedData(for: focusedPlayer),
+				data: focusedData,
 				analytics: analytics,
 				focusedPlayer: focusedPlayer,
 				resolvedUsers: resolvedUsers
 			)
+		}
+		.onChange(of: focusedPlayerID) { newID in
+			if newID == data.myself?.id {
+				cachedFocusedData = data
+			} else {
+				cachedFocusedData = MatchViewData(details: data.details, userID: newID)
+			}
 		}
 		.task(id: data.details.id) {
 			await ensurePlayerNamesLoaded()
@@ -260,8 +274,8 @@ struct MatchDetailsView: View {
 								)
 								.overlay(
 									Capsule()
-										.stroke(
-											isSelected ? Color.white.opacity(0.14) : Color.clear,
+										.strokeBorder(
+											isSelected ? Color.cardBorder(for: colorScheme) : Color.clear,
 											lineWidth: 1
 										)
 								)
@@ -338,16 +352,18 @@ struct MatchDetailsView: View {
 							.foregroundStyle(.secondary)
 					}
 					.padding(14)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 			} else {
 				Text("Round breakdown is not available for this game mode.")
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity)
 					.padding(24)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -514,9 +530,9 @@ struct MatchDetailsView: View {
 			.background(.ultraThinMaterial, in: Capsule())
 			.overlay(
 				Capsule()
-					.stroke(Color.white.opacity(0.14), lineWidth: 1)
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
 			)
-			.shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+			.shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, y: 4)
 		}
 		.menuOrder(.fixed)
 		.buttonStyle(.plain)
@@ -904,14 +920,14 @@ private struct MatchShareSheet: View {
 					)
 					statDivider
 					statColumn(
-						value: "\(Int(stats.hsPercent.rounded())) %",
+						value: "\(Int(stats.hsPercent.rounded()))%",
 						label: "HS%",
 						delta: hsDelta,
 						isPercent: true
 					)
 					statDivider
 					statColumn(
-						value: "\(Int(stats.kastPercent.rounded())) %",
+						value: "\(Int(stats.kastPercent.rounded()))%",
 						label: "KAST",
 						delta: kastDelta,
 						isPercent: true
@@ -927,7 +943,7 @@ private struct MatchShareSheet: View {
 			}
 			
 			if !highlights.isEmpty {
-				HStack(spacing: 6) {
+				HighlightFlowLayout(spacing: 6) {
 					ForEach(Array(highlights)) { item in
 						Text(item.label)
 							.font(.system(size: 9.5, weight: .bold))
@@ -943,6 +959,7 @@ private struct MatchShareSheet: View {
 							.lineLimit(1)
 					}
 				}
+				.frame(maxWidth: .infinity, alignment: .leading)
 			}
 		}
 		.padding(18)
@@ -977,7 +994,7 @@ private struct MatchShareSheet: View {
 			
 			if let delta, delta != 0 {
 				let sign = delta > 0 ? "+" : ""
-				let suffix = isPercent ? " %" : ""
+				let suffix = isPercent ? "%" : ""
 				Text("\(sign)\(delta)\(suffix)")
 					.font(.system(size: 9.5, weight: .bold, design: .rounded))
 					.monospacedDigit()

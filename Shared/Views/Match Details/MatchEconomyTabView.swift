@@ -7,6 +7,7 @@ struct MatchEconomyTabView: View {
 	let focusedPlayer: Player
 	
 	@State private var normalizeChart = false
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		let stats = analytics.byPlayer[focusedPlayer.id]
@@ -31,7 +32,8 @@ struct MatchEconomyTabView: View {
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(24)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -77,7 +79,8 @@ struct MatchEconomyTabView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -88,14 +91,14 @@ struct MatchEconomyTabView: View {
 				.foregroundStyle(.secondary)
 			Text(value)
 				.font(.title3.bold().monospacedDigit())
-				.foregroundStyle(isGood == true ? Color.green : isGood == false ? Color.valorantRed : .primary)
+				.foregroundStyle(isGood == true ? Color.valorantPositive : isGood == false ? Color.valorantRed : .primary)
 			Text(subtitle)
 				.font(.caption2.monospacedDigit())
 				.foregroundStyle(.secondary)
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(12)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private func teamLoadoutChartCard(econ: MatchAnalytics.EconomyAnalytics) -> some View {
@@ -114,7 +117,8 @@ struct MatchEconomyTabView: View {
 				.frame(height: 140)
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func legendDot(title: String, color: Color) -> some View {
@@ -149,20 +153,22 @@ struct MatchEconomyTabView: View {
 								.foregroundStyle(pct >= 50 ? Color.valorantBlue : Color.valorantRed)
 						}
 						
-						GeometryReader { geo in
-							ZStack(alignment: .leading) {
-								Capsule().fill(Color.secondary.opacity(0.18))
-								Capsule()
-									.fill(pct >= 50 ? Color.valorantBlue : Color.valorantRed)
-									.frame(width: max(8, geo.size.width * CGFloat(item.winRate)))
+						Capsule()
+							.fill(Color.secondary.opacity(0.18))
+							.overlay(alignment: .leading) {
+								if item.winRate > 0 {
+									HorizontalFillCapsuleShape(fraction: Double(item.winRate), minWidth: 8)
+										.fill(pct >= 50 ? Color.valorantBlue : Color.valorantRed)
+								}
 							}
-						}
-						.frame(height: 6)
+							.clipShape(Capsule())
+							.frame(height: 6)
 					}
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -219,7 +225,8 @@ struct MatchEconomyTabView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 }
@@ -228,11 +235,23 @@ private struct TeamEconomyLineChart: View {
 	let rounds: [MatchAnalytics.RoundTeamEconomy]
 	
 	var body: some View {
-		GeometryReader { geo in
-			let w = geo.size.width
-			let h = geo.size.height
+		Canvas { context, size in
+			let w = size.width
+			let h = size.height
 			let maxVal = max(1, rounds.flatMap { [$0.allyLoadout, $0.enemyLoadout] }.max() ?? 1)
 			let count = rounds.count
+			
+			for fraction in [0.25, 0.5, 0.75] {
+				let y = 10 + (h - 20) * (1 - CGFloat(fraction))
+				var grid = Path()
+				grid.move(to: CGPoint(x: 0, y: y))
+				grid.addLine(to: CGPoint(x: w, y: y))
+				context.stroke(
+					grid,
+					with: .color(Color.secondary.opacity(0.16)),
+					style: StrokeStyle(lineWidth: 0.75, dash: [3, 3])
+				)
+			}
 			
 			let allyPts: [CGPoint] = rounds.enumerated().map { idx, r in
 				let x = count > 1 ? w * (CGFloat(idx) / CGFloat(count - 1)) : w * 0.5
@@ -245,12 +264,16 @@ private struct TeamEconomyLineChart: View {
 				return CGPoint(x: max(4, min(w - 4, x)), y: y)
 			}
 			
-			ZStack {
-				linePath(enemyPts)
-					.stroke(Color.valorantRed, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-				linePath(allyPts)
-					.stroke(Color.valorantBlue, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-			}
+			context.stroke(
+				linePath(enemyPts),
+				with: .color(.valorantRed),
+				style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+			)
+			context.stroke(
+				linePath(allyPts),
+				with: .color(.valorantBlue),
+				style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+			)
 		}
 	}
 	

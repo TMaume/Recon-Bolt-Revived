@@ -16,8 +16,13 @@ struct EventMap: View {
 			MagnifiableView {
 				MapImage.minimap(map.id)
 					.overlay(markersOverlay(in: map))
-					.background(Material.ultraThin)
-					.cornerRadius(16)
+					.background(Color(red: 0.08, green: 0.11, blue: 0.15))
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.overlay(
+						RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+							.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+					)
+					.environment(\.colorScheme, .dark)
 			} onMagnifyToggle: { isZoomedIn = $0 }
 				.zIndex(1)
 				.frame(maxWidth: 800, maxHeight: verticalSizeClass == .compact ? 300 : nil)

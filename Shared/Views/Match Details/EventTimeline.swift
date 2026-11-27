@@ -17,41 +17,52 @@ struct EventTimeline: View {
 		if let firstEvent = events.first, let lastEvent = events.last {
 			let heightFromBar = max(markerHeight, knobSize)
 			let heightFromIcons = iconDistance + iconSize / 2
+			let horizontalInset: CGFloat = 12
 			
 			GeometryReader { geometry in
 				let barY = geometry.size.height - heightFromBar / 2
+				let usableWidth = max(1, geometry.size.width - horizontalInset * 2)
+				let scaleFactor = usableWidth / max(1, lastEvent.position)
+				let totalDistance = max(0.001, lastEvent.position)
+				let clampedPos = max(0, min(roundData.currentPosition, totalDistance))
 				
-				let scaleFactor = geometry.size.width / lastEvent.position
 				HStack(spacing: 0) {
 					Rectangle().frame(width: 1, height: 6)
 						.foregroundStyle(.secondary)
 					Rectangle()
-						.frame(width: scaleFactor * firstEvent.position - 1)
+						.frame(width: max(0, scaleFactor * firstEvent.position - 1))
 						.foregroundStyle(.secondary)
 					Rectangle()
 						.foregroundStyle(.secondary)
-						.frame(width: scaleFactor * (roundData.currentPosition - firstEvent.position))
+						.frame(width: max(0, scaleFactor * max(0, clampedPos - firstEvent.position)))
 					Rectangle()
 						.foregroundStyle(.tertiary)
-						.foregroundColor(.primary)
 				}
 				.frame(height: 2)
+				.padding(.horizontal, horizontalInset)
 				.position(x: geometry.size.width / 2, y: barY)
-				.foregroundColor(.accentColor)
 				
 				ForEach(events) { event in
 					eventCapsule(for: event)
-						.position(x: scaleFactor * event.position, y: barY)
+						.position(x: horizontalInset + scaleFactor * event.position, y: barY)
 				}
 				
 				Circle()
 					.fill(Color.white)
+					.overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.75))
 					.frame(width: knobSize, height: knobSize)
-					.shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
-					.position(x: scaleFactor * roundData.currentPosition, y: barY)
+					.shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+					.position(x: horizontalInset + scaleFactor * clampedPos, y: barY)
+					.allowsHitTesting(false)
+				
+				Color.clear
+					.contentShape(Rectangle())
 					.gesture(
 						DragGesture(minimumDistance: 0, coordinateSpace: .named(CoordSpace.slider))
-							.onChanged { updateCurrentPosition(to: $0.location.x, scaleFactor: scaleFactor) }
+							.onChanged {
+								let localX = max(0, min(usableWidth, $0.location.x - horizontalInset))
+								updateCurrentPosition(to: localX, scaleFactor: scaleFactor, maxPosition: totalDistance)
+							}
 							.onEnded { _ in
 								guard !isSnapping else { return }
 								// snap to nearest event
@@ -62,7 +73,6 @@ struct EventTimeline: View {
 					)
 			}
 			.coordinateSpace(name: CoordSpace.slider)
-			.compositingGroup()
 			.frame(height: heightFromBar + heightFromIcons)
 			.fixedSize(horizontal: false, vertical: true)
 		}
@@ -71,10 +81,10 @@ struct EventTimeline: View {
 	private static let feedbackGenerator = UISelectionFeedbackGenerator()
 	@State private var isSnapping = false
 	
-	private func updateCurrentPosition(to sliderPosition: Double, scaleFactor: Double) {
+	private func updateCurrentPosition(to sliderPosition: Double, scaleFactor: Double, maxPosition: Double) {
 		Self.feedbackGenerator.prepare()
 		
-		let position = sliderPosition / scaleFactor
+		let position = max(0, min(maxPosition, sliderPosition / scaleFactor))
 		let snapThreshold = 5.0
 		let snapCandidate = roundData.events
 			.map { (distance: abs($0.position - position), event: $0) }
@@ -99,10 +109,6 @@ struct EventTimeline: View {
 		return Capsule()
 			.frame(width: 4, height: markerHeight)
 			.fixedSize()
-			.background {
-				Capsule().padding(-1)
-					.blendMode(.destinationOut)
-			}
 			.overlay {
 				icon(for: event.event)
 					.frame(width: iconSize, height: iconSize)
