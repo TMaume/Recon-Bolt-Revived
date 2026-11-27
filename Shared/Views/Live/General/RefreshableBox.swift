@@ -13,6 +13,7 @@ struct RefreshableBox<Content: View>: View {
 	@State private var lastRefreshDate: Date?
 	@State private var isRefreshing = false
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private struct RefreshTrigger: Equatable {
 		var isExpanded: Bool
@@ -45,11 +46,15 @@ struct RefreshableBox<Content: View>: View {
 					.groupBoxStyle(NestedGroupBoxStyle())
 			}
 		}
-		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 		.background {
-			RoundedRectangle(cornerRadius: 20, style: .continuous)
+			RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 				.fill(Color.secondaryGroupedBackground)
-				.shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 6)
+				.shadow(
+					color: colorScheme == .light ? .black.opacity(0.06) : .clear,
+					radius: 12, x: 0, y: 6
+				)
 		}
 		.task(id: RefreshTrigger(isExpanded: isExpanded, isTabActive: isTabActive)) {
 			guard isExpanded, isTabActive else { return }
@@ -106,8 +111,10 @@ struct RefreshableBox<Content: View>: View {
 			}
 			.frame(maxWidth: .infinity)
 			.padding()
-			.background(Color.tertiaryGroupedBackground)
-			.cornerRadius(8)
+			.background(
+				Color.tertiaryGroupedBackground,
+				in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+			)
 		}
 	}
 }

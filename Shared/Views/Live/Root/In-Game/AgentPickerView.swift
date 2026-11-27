@@ -46,16 +46,19 @@ struct AgentPickerView: View {
 					Text(agentName.map { "Lock In \($0)" } ?? "Lock In")
 						.bold()
 						.lineLimit(1)
+						.frame(maxWidth: .infinity)
 				}
 				.buttonStyle(.borderedProminent)
 				.disabled(selectedAgentID == nil || takenAgents.contains(selectedAgentID!))
 				.disabled(hasSelectedAgent) // can't move this out because then it'd affect the relock gesture too
 				
+				Spacer(minLength: 4)
+				
 				Button(role: .destructive) {
 					isConfirmingDodge = true
 				} label: {
 					Label("Dodge", systemImage: "rectangle.portrait.and.arrow.right")
-						.bold()
+						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 						.opacity(isDodging ? 0.25 : 1)
 						.overlay {
@@ -149,22 +152,24 @@ struct AgentPickerView: View {
 	
 	@ViewBuilder
 	func gridButton<Content: View>(isSelected: Bool, @ViewBuilder content: () -> Content) -> some View {
-		let lineWidth = isSelected ? 2.0 : 1.0
-		let cornerRadius = 8.0
+		let lineWidth = isSelected ? 2.5 : 1.0
+		let cornerRadius = 10.0
 		let backgroundInset = 2.0
 		content()
-			.cornerRadius(cornerRadius)
+			.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
 			.background(
-				RoundedRectangle(cornerRadius: cornerRadius - backgroundInset)
-					.fill(.secondary)
+				RoundedRectangle(cornerRadius: max(0, cornerRadius - backgroundInset), style: .continuous)
+					.fill(Color.primary.opacity(0.08))
 					.padding(backgroundInset)
 			)
 			.overlay(
-				RoundedRectangle(cornerRadius: cornerRadius + lineWidth)
-					.strokeBorder(lineWidth: lineWidth)
+				RoundedRectangle(cornerRadius: cornerRadius + lineWidth, style: .continuous)
+					.strokeBorder(
+						isSelected ? Color.valorantSelf : Color.primary.opacity(0.16),
+						lineWidth: lineWidth
+					)
 					.padding(-lineWidth)
 			)
-			.foregroundStyle(isSelected ? Color.valorantSelf : Color.accentColor)
 	}
 }
 

@@ -27,15 +27,19 @@ struct LiveMatchView: View {
 				.clipped()
 				.overlay(MapImage.Label(mapID: gameInfo.mapID).padding(6))
 			
-			VStack(spacing: 10) {
+			VStack(spacing: 8) {
 				gameInfo.queueLabel
-					.font(.body.weight(.medium))
-					.foregroundStyle(.secondary)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
 			}
-			.padding()
-			.background(Material.thin)
-			.cornerRadius(8)
-			.shadow(radius: 10)
+			.padding(.horizontal, 18)
+			.padding(.vertical, 12)
+			.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.overlay(
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(.primary.opacity(0.12), lineWidth: 0.75)
+			)
+			.shadow(color: .black.opacity(0.16), radius: 10, y: 4)
 		}
 	}
 	
@@ -90,6 +94,7 @@ struct LiveMatchView: View {
 		@LocalData var summary: CareerSummary?
 		@Environment(\.assets) private var assets
 		@Environment(\.shouldAnonymize) private var shouldAnonymize
+		@Environment(\.colorScheme) private var colorScheme
 		
 		init(
 			player: LiveGameInfo.PlayerInfo,
@@ -156,6 +161,9 @@ struct LiveMatchView: View {
 				
 				RankInfoView(summary: summary, size: iconSize)
 			}
+			.padding(12)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			.accentColor(relativeColor)
 			.withLocalData($playerUser, id: player.id)
 			.withLocalData($summary, id: player.id, shouldAutoUpdate: true)

@@ -31,19 +31,22 @@ struct MissionView: View {
 			
 			if !isComplete, let progress = resolved.progress {
 				VStack(spacing: 4) {
-					GeometryReader { geometry in
-						let fractionComplete = CGFloat(progress) / CGFloat(resolved.toComplete)
-						Capsule()
-							.opacity(0.1)
-						Capsule()
-							.foregroundColor(.accentColor)
-							.frame(width: geometry.size.width * fractionComplete)
-							.frame(maxWidth: .infinity, alignment: .leading)
-					}
-					.frame(height: 4)
+					let fractionComplete = resolved.toComplete > 0
+						? Double(progress) / Double(resolved.toComplete)
+						: Double(0)
+					Capsule()
+						.fill(Color.primary.opacity(0.1))
+						.overlay(alignment: .leading) {
+							if fractionComplete > 0 {
+								HorizontalFillCapsuleShape(fraction: fractionComplete, minWidth: 4)
+									.fill(Color.accentColor)
+							}
+						}
+						.clipShape(Capsule())
+						.frame(height: 4)
 					
 					Text("\(progress)/\(resolved.toComplete)")
-						.font(.caption)
+						.font(.caption.monospacedDigit())
 						.foregroundStyle(.secondary)
 						.frame(maxWidth: .infinity, alignment: .leading)
 				}

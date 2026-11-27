@@ -20,6 +20,7 @@ struct LiveGameBox: View {
 	
 	@State private var isRefreshing = false
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		VStack(spacing: 0) {
@@ -62,11 +63,15 @@ struct LiveGameBox: View {
 				.padding(.bottom, 14)
 			}
 		}
-		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 		.background {
-			RoundedRectangle(cornerRadius: 20, style: .continuous)
+			RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 				.fill(Color.secondaryGroupedBackground)
-				.shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 6)
+				.shadow(
+					color: colorScheme == .light ? .black.opacity(0.06) : .clear,
+					radius: 12, x: 0, y: 6
+				)
 		}
 		.onChange(of: activeMatch) { [activeMatch] newMatch in
 			if shouldAutoShow, activeMatch?.id != newMatch?.id {
@@ -112,13 +117,14 @@ struct LiveGameBox: View {
 					.foregroundStyle(Color.accentColor)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 12)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 			}
 			.frame(maxWidth: .infinity)
 			.padding(14)
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		} else if let currentParty = party {
 			PartyInfoBox(
 				userID: userID,

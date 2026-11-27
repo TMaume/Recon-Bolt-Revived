@@ -14,7 +14,7 @@ struct PassPlannerCard: View {
 				}
 			} label: {
 				HStack(spacing: 10) {
-					Image(systemName: isExpanded ? "lock.open.fill" : "calendar.badge.clock")
+					Image(systemName: "calendar.badge.clock")
 						.foregroundStyle(Color.accentColor)
 					Text("Pass Planner")
 						.font(.subheadline.weight(.semibold))

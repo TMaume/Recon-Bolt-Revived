@@ -128,10 +128,10 @@ struct AgentSelectView: View {
 	
 	@ViewBuilder
 	private var infoBox: some View {
-		VStack(spacing: 10) {
+		VStack(spacing: 8) {
 			if let queueID = pregameInfo.queueID {
 				QueueLabel(queue: queueID)
-					.font(.body.weight(.medium))
+					.font(.subheadline.weight(.medium))
 					.foregroundStyle(.secondary)
 			}
 			
@@ -151,10 +151,14 @@ struct AgentSelectView: View {
 				.font(.subheadline.weight(.semibold))
 				.foregroundStyle(pregameInfo.team.id.color ?? .primary)
 		}
-		.padding()
-		.background(Material.thin)
-		.cornerRadius(8)
-		.shadow(radius: 10)
+		.padding(.horizontal, 18)
+		.padding(.vertical, 12)
+		.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+				.strokeBorder(.primary.opacity(0.12), lineWidth: 0.75)
+		)
+		.shadow(color: .black.opacity(0.16), radius: 10, y: 4)
 		.padding()
 		.frame(minHeight: heroHeight)
 	}

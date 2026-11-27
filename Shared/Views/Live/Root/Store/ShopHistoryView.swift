@@ -213,7 +213,7 @@ struct ShopHistoryView: View {
 		} label: {
 			VStack(alignment: .leading, spacing: 8) {
 				HStack {
-					tier?.displayIcon.view()
+					tier?.displayIcon.view(bucket: .icon)
 						.frame(width: 16, height: 16)
 					Spacer()
 					if isWishlisted {
@@ -223,7 +223,7 @@ struct ShopHistoryView: View {
 					}
 				}
 				
-				image?.view()
+				image?.view(bucket: .icon)
 					.frame(height: 52)
 					.frame(maxWidth: .infinity)
 				
@@ -253,7 +253,7 @@ struct ShopHistoryView: View {
 				} label: {
 					HStack(spacing: 12) {
 						(stat.skin.chromas.first?.fullRender ?? stat.skin.displayIcon ?? stat.skin.levels.first?.displayIcon)?
-							.view()
+							.view(bucket: .icon)
 							.frame(width: 54, height: 28)
 						
 						VStack(alignment: .leading, spacing: 2) {
@@ -261,7 +261,7 @@ struct ShopHistoryView: View {
 								if wishlistManager.contains(stat.skin.id) {
 									Image(systemName: "heart.fill")
 										.font(.caption2)
-										.foregroundStyle(.yellow)
+										.foregroundStyle(Color.valorantGold)
 								}
 								Text(stat.skin.displayName)
 									.font(.subheadline.weight(.medium))

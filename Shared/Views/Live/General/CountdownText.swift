@@ -12,22 +12,29 @@ struct CountdownText: View {
 		$0.allowedUnits = [.day, .hour, .minute, .second]
 	}
 	
+	private static let dayFormatter = DateComponentsFormatter() <- {
+		$0.unitsStyle = .abbreviated
+		$0.allowedUnits = [.day, .hour, .minute]
+		$0.maximumUnitCount = 2
+	}
+	
 	var body: some View {
 		let now = Date.now
+		let remaining = target.timeIntervalSince(now)
 		if target <= now {
 			Text("0:00")
 				.monospacedDigit()
-		} else if target.timeIntervalSince(now) < 24 * 3600, #available(iOS 16.0, *) {
+		} else if remaining < 24 * 3600, #available(iOS 16.0, *) {
 			// this works better for sub-minute times, but shows days as hours, so we'll only use it for targets less than a day away
 			Text(timerInterval: now...target)
 				.monospacedDigit()
 		} else {
-			TimelineView(.periodic(from: Self.alignedReferenceDate, by: 1)) { context in
+			TimelineView(.periodic(from: Self.alignedReferenceDate, by: 60)) { context in
 				if context.date >= target {
 					Text("0:00")
 						.monospacedDigit()
 				} else {
-					Text(Self.formatter.string(from: context.date, to: target) ?? "0:00")
+					Text(Self.dayFormatter.string(from: context.date, to: target) ?? Self.formatter.string(from: context.date, to: target) ?? "0:00")
 						.monospacedDigit()
 				}
 			}

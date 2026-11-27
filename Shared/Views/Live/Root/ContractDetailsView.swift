@@ -209,7 +209,7 @@ struct ContractDetailsView: View {
 					} else {
 						Text("Level \(stats.currentLevel) / \(stats.totalLevels) Completed")
 							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.green)
+							.foregroundStyle(Color.valorantPositive)
 					}
 					
 					let ratio = Double(stats.levelXP) / Double(max(1, stats.levelTotalXP))

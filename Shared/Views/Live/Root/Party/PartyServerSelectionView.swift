@@ -12,6 +12,7 @@ struct PartyServerSelectionView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	init(party: Binding<Party>, userID: User.ID, isOwner: Bool) {
 		self._party = party
@@ -74,7 +75,7 @@ struct PartyServerSelectionView: View {
 									
 									Spacer()
 									
-									Text("\(ping.ping)")
+									Text("\(ping.ping) ms")
 										.font(.body.weight(.medium))
 										.monospacedDigit()
 										.foregroundStyle(pingColor(for: ping.ping))
@@ -94,8 +95,9 @@ struct PartyServerSelectionView: View {
 					}
 					.background(
 						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+						in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 					)
+					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 				}
 				
 				Text("The optimal setting balances low ping with reasonable queue times. You can select preferred servers, but queue times may increase. Preferences are not guaranteed.")

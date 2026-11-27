@@ -42,16 +42,16 @@ struct AccountXPView: View {
 					.foregroundStyle(Color.accentColor)
 			}
 			
-			GeometryReader { geo in
-				ZStack(alignment: .leading) {
-					Capsule()
-						.fill(Color.secondary.opacity(0.2))
-					Capsule()
-						.fill(Color.accentColor)
-						.frame(width: max(6, geo.size.width * CGFloat(ratio)))
+			Capsule()
+				.fill(Color.secondary.opacity(0.2))
+				.overlay(alignment: .leading) {
+					if ratio > 0 {
+						HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
+							.fill(Color.accentColor)
+					}
 				}
-			}
-			.frame(height: 6)
+				.clipShape(Capsule())
+				.frame(height: 6)
 			
 			HStack {
 				Text("\(current.formatted()) / 5 000 XP")
@@ -73,7 +73,7 @@ struct AccountXPView: View {
 				if firstWinAvailable {
 					Label("Available (+1 000 AP)", systemImage: "checkmark.circle")
 						.font(.caption.weight(.medium))
-						.foregroundStyle(.green)
+						.foregroundStyle(Color.valorantPositive)
 				} else if let next = xp.nextTimeFirstWinAvailable {
 					HStack(spacing: 4) {
 						Image(systemName: "clock")

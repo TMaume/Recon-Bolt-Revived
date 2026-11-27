@@ -79,21 +79,21 @@ struct ContractPassDetailsView: View {
 				HStack(spacing: 6) {
 					if let tierNumber {
 						Text("Tier \(tierNumber)")
-							.font(.caption.bold())
-							.foregroundStyle(isUnlocked ? Color.green : Color.accentColor)
+							.font(.caption.bold().monospacedDigit())
+							.foregroundStyle(isUnlocked ? Color.valorantPositive : Color.accentColor)
 					}
 					if let badgeText {
 						Text(badgeText)
 							.font(.caption2.bold())
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
-							.background(Color.green.opacity(0.2), in: Capsule())
-							.foregroundStyle(.green)
+							.background(Color.valorantPositive.opacity(0.2), in: Capsule())
+							.foregroundStyle(Color.valorantPositive)
 					}
 					if reward.isHighlighted {
 						Image(systemName: "sparkle")
 							.font(.caption2)
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 					}
 				}
 				
@@ -102,7 +102,7 @@ struct ContractPassDetailsView: View {
 				
 				if let xp, xp > 0 {
 					Text("\(xp.formatted()) XP")
-						.font(.caption2)
+						.font(.caption2.monospacedDigit())
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -111,7 +111,7 @@ struct ContractPassDetailsView: View {
 			
 			if isUnlocked {
 				Image(systemName: "checkmark.circle.fill")
-					.foregroundStyle(.green)
+					.foregroundStyle(Color.valorantPositive)
 			} else if let doughCost, doughCost > 0 {
 				CurrencyLabel(amount: doughCost, currencyID: .kingdomCredits)
 			} else if let vpCost, vpCost > 0 {
@@ -157,7 +157,8 @@ struct ContractPassDetailsView: View {
 			}
 		case .currency:
 			if let id = Currency.ID(reward.id) {
-				(assets?.currencies[id]?.displayIcon).view()
+				(assets?.currencies[id]?.displayIcon).view(renderingMode: .template, bucket: .icon)
+					.foregroundStyle(.primary)
 					.frame(width: 28, height: 28)
 			} else {
 				fallbackIcon("dollarsign.circle")

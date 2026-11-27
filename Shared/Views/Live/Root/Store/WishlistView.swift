@@ -15,9 +15,12 @@ struct WishlistView: View {
 	@State private var selectedSkin: WeaponSkin?
 	@State private var selectedExpression: ExpressionDetailsView.Subject?
 	@State private var cachedResolvedItems: [ResolvedWishlistItem] = []
+	@State private var cachedAppearanceTextByID: [String: String] = [:]
 	
 	private struct ResolveKey: Equatable {
 		var entries: [WishlistEntry]
+		var days: [ShopHistoryDay]
+		var accountID: User.ID?
 		var assetVersion: AssetVersion?
 	}
 	
@@ -124,8 +127,23 @@ struct WishlistView: View {
 		.background(Color.groupedBackground)
 		.navigationTitle("Wishlist")
 		.navigationBarTitleDisplayMode(.inline)
-		.task(id: ResolveKey(entries: wishlistManager.entries, assetVersion: assets?.version)) {
-			cachedResolvedItems = buildResolvedItems()
+		.task(id: ResolveKey(
+			entries: wishlistManager.entries,
+			days: shopHistoryStore.days,
+			accountID: accountManager.activeAccount?.id,
+			assetVersion: assets?.version
+		)) {
+			let items = buildResolvedItems()
+			cachedResolvedItems = items
+			let accountID = accountManager.activeAccount?.id
+			cachedAppearanceTextByID = Dictionary(uniqueKeysWithValues: items.map { item in
+				let stats = shopHistoryStore.appearanceStats(
+					for: item.entry,
+					accountID: accountID,
+					assets: assets
+				)
+				return (item.id, formattedAppearanceText(stats))
+			})
 		}
 		.lightbox(for: $fullscreenImages)
 		.navigationDestination(isPresented: Binding(
@@ -173,7 +191,7 @@ struct WishlistView: View {
 		return HStack(spacing: 12) {
 			Image(systemName: lastCheck != nil ? "checkmark.circle.fill" : "clock.fill")
 				.font(.system(size: 22))
-				.foregroundStyle(lastCheck != nil ? Color.green : Color.secondary)
+				.foregroundStyle(lastCheck != nil ? Color.valorantPositive : Color.secondary)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Daily Check")
@@ -216,7 +234,8 @@ struct WishlistView: View {
 			.disabled(isCheckingShop || storedCount == 0)
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var emptyStateCard: some View {
@@ -233,17 +252,13 @@ struct WishlistView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	@ViewBuilder
 	private func wishlistCard(for item: ResolvedWishlistItem) -> some View {
-		let stats = shopHistoryStore.appearanceStats(
-			for: item.entry,
-			accountID: accountManager.activeAccount?.id,
-			assets: assets
-		)
-		let statsText = formattedAppearanceText(stats)
+		let statsText = cachedAppearanceTextByID[item.id] ?? "Not in your shop yet"
 		
 		switch item {
 		case .skin(let entry, let skin, let weapon):
@@ -256,7 +271,7 @@ struct WishlistView: View {
 			} label: {
 				VStack(alignment: .leading, spacing: 8) {
 					HStack {
-						tier?.displayIcon.view()
+						tier?.displayIcon.view(bucket: .icon)
 							.frame(width: 20, height: 20)
 						Spacer()
 						Button {
@@ -271,7 +286,7 @@ struct WishlistView: View {
 					
 					Spacer(minLength: 4)
 					
-					image?.view()
+					image?.view(bucket: .medium)
 						.frame(height: 64)
 						.frame(maxWidth: .infinity)
 					
@@ -403,8 +418,8 @@ struct WishlistView: View {
 				
 				Group {
 					if let image {
-						image.view()
-							.cornerRadius(8)
+						image.view(bucket: .icon)
+							.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					} else {
 						Image.bundledAsset("Player Title", renderingMode: .template)
 							.resizable()
@@ -440,8 +455,9 @@ struct WishlistView: View {
 			.frame(maxWidth: .infinity, minHeight: 204, alignment: .topLeading)
 			.background(
 				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 			)
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 		.buttonStyle(.plain)
 		.contextMenu {
@@ -581,13 +597,17 @@ struct WishlistItemPicker: View {
 	var body: some View {
 		List {
 			Section {
-				Picker("Category", selection: $selectedCategory) {
-					ForEach(WishlistItemKind.allCases, id: \.self) { kind in
-						Text(kind.displayName).tag(kind)
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 8) {
+						ForEach(WishlistItemKind.allCases, id: \.self) { kind in
+							filterChip(title: kind.displayName, isSelected: selectedCategory == kind) {
+								selectedCategory = kind
+							}
+						}
 					}
+					.padding(.vertical, 4)
 				}
-				.pickerStyle(.segmented)
-				.listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+				.listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
 			}
 			
 			if let assets {
@@ -787,7 +807,7 @@ struct WishlistItemPicker: View {
 		Button(action: toggle) {
 			HStack(spacing: 12) {
 				if let image {
-					image.view()
+					image.view(bucket: .icon)
 						.frame(width: 56, height: 34)
 				} else {
 					Image.bundledAsset("Player Title", renderingMode: .template)

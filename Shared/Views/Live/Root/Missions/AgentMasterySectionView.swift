@@ -220,7 +220,7 @@ struct AgentMasteryHeroCard: View {
 					)
 				}
 				.overlay(alignment: .trailing) {
-					AgentImage.fullPortrait(summary.agentID)
+					AgentImage.fullPortrait(summary.agentID, bucket: .medium)
 						.scaledToFill()
 						.frame(width: 152, height: 156, alignment: .top)
 						.offset(x: 6, y: 8)
@@ -295,11 +295,12 @@ struct AgentMasteryHeroCard: View {
 				.background(Color(red: 0.06, green: 0.07, blue: 0.09))
 			}
 		}
-		.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		.overlay {
-			RoundedRectangle(cornerRadius: 14, style: .continuous)
+			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 				.stroke(Color.white.opacity(0.14), lineWidth: 1)
 		}
+		.environment(\.colorScheme, .dark)
 	}
 }
 
@@ -559,7 +560,7 @@ struct MasterySegmentedBar: View {
 					let fill: Double = step < actLevel ? 1 : (step == actLevel ? inLevelProgress : 0)
 					ZStack(alignment: .leading) {
 						Capsule()
-							.fill(Color.white.opacity(0.14))
+							.fill(fillColor == .white ? Color.white.opacity(0.14) : Color.primary.opacity(0.12))
 						if fill > 0 {
 							HorizontalFillCapsuleShape(fraction: fill, minWidth: 3)
 								.fill(fillColor)
@@ -594,6 +595,7 @@ struct AgentMasterySummaryBox: View {
 	var actEndDate: Date? = nil
 	
 	@State private var isExpanded = false
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		VStack(alignment: .leading, spacing: 12) {
@@ -676,7 +678,8 @@ struct AgentMasterySummaryBox: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 }
 

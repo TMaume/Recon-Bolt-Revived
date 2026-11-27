@@ -68,10 +68,10 @@ struct PartyCodeSheet: View {
 							HStack(spacing: 8) {
 								Text(party.inviteCode)
 									.monospaced()
-									.foregroundStyle(didCopyCode ? .green : .secondary)
+									.foregroundStyle(didCopyCode ? Color.valorantPositive : .secondary)
 								Image(systemName: didCopyCode ? "checkmark" : "doc.on.doc")
 									.font(.subheadline)
-									.foregroundStyle(didCopyCode ? Color.green : .secondary)
+									.foregroundStyle(didCopyCode ? Color.valorantPositive : .secondary)
 							}
 						}
 						.padding(.horizontal, 16)

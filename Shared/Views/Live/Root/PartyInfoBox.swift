@@ -24,6 +24,7 @@ struct PartyInfoBox: View {
 	@Namespace private var accessibilityNamespace
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var member: Party.Member {
 		party.members.firstElement(withID: userID)
@@ -452,9 +453,12 @@ struct PartyInfoBox: View {
 				.background {
 					if isActive {
 						Capsule()
-							.fill(Color.secondaryGroupedBackground)
+							.fill(Color.elevatedSegmentThumb)
 							.matchedGeometryEffect(id: "accessibilityThumb", in: accessibilityNamespace)
-							.shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 1)
+							.shadow(
+								color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+								radius: 3, x: 0, y: 1
+							)
 					}
 				}
 		}

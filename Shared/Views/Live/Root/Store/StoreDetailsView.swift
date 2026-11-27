@@ -11,6 +11,7 @@ struct StoreDetailsView: View {
 	@State var isNightMarketExpanded = false
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	
 	init(
@@ -54,8 +55,8 @@ struct StoreDetailsView: View {
 					}
 				} label: {
 					accessoryStoreCell(offers: offers)
-						.background(Color.tertiaryGroupedBackground)
-						.cornerRadius(8)
+						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+						.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 						.tint(.primary)
 				}
 			}
@@ -107,19 +108,11 @@ struct StoreDetailsView: View {
 			}
 			
 			ForEach(storefront.dailySkinStore.offers) { offer in
-				OfferCell(offer: offer)
-					.overlay(alignment: .topLeading) {
-						if wishlistManager.isOfferWishlisted(offer, assets: assets) {
-							Image(systemName: "heart.fill")
-								.font(.caption.bold())
-								.foregroundStyle(Color.accentColor)
-								.padding(6)
-								.background(.ultraThinMaterial, in: Circle())
-								.padding(8)
-						}
-					}
+				OfferCell(
+					offer: offer,
+					isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
+				)
 			}
-			.cornerRadius(12)
 			
 			VStack(spacing: 8) {
 				NavigationLink {
@@ -236,34 +229,18 @@ struct StoreDetailsView: View {
 			}
 		}
 		.background(Color.tertiaryGroupedBackground)
-		.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-		.overlay {
-			RoundedRectangle(cornerRadius: 16, style: .continuous)
-				.stroke(Color.separator.opacity(0.28), lineWidth: 0.5)
-		}
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
-	
-	@ScaledMetric private var priceLabelOffset = 16
 	
 	func nightMarketView(for market: Storefront.NightMarket) -> some View {
 		ForEach(market.offers) { offer in
-			OfferCell(offer: offer.offer)
-				.overlay(alignment: .bottomTrailing) {
-					VStack {
-						CurrencyLabel.multiple(for: offer.discountedCosts)
-						Text("-\(offer.discountPercent)%", comment: "Store: night market discount")
-							.font(.footnote.bold())
-							.foregroundColor(.accentColor)
-					}
-					.padding(8)
-					.frame(width: 12 * priceLabelOffset) // make sure edges aren't visibleπ
-					.background(Material.ultraThin)
-					.frame(width: 0)
-					.offset(y: -priceLabelOffset)
-					.rotationEffect(.degrees(-45), anchor: .bottom)
-				}
-				.background(Color.tertiaryGroupedBackground)
-				.cornerRadius(8)
+			OfferCell(
+				offer: offer.offer,
+				isWishlisted: wishlistManager.isOfferWishlisted(offer.offer, assets: assets),
+				nightMarketDiscountPercent: offer.discountPercent,
+				nightMarketDiscountedCost: offer.discountedCosts
+			)
 		}
 	}
 	
@@ -375,6 +352,9 @@ private struct StoreFeatureRow: View {
 
 struct OfferCell: View {
 	var offer: StoreOffer
+	var isWishlisted: Bool = false
+	var nightMarketDiscountPercent: Int? = nil
+	var nightMarketDiscountedCost: [Currency.ID: Int]? = nil
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
@@ -383,21 +363,22 @@ struct OfferCell: View {
 		let reward = offer.rewards.first!
 		let resolved = assets?.resolveSkin(.init(rawID: reward.itemID))
 		let tier = resolved?.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+		let tierColor = tier?.color?.opaque()
 		
 		NavigationLink {
 			if let resolved {
 				SkinDetailsView(skin: resolved.skin)
 			}
 		} label: {
-			VStack {
+			VStack(spacing: 10) {
 				let chroma = resolved?.skin.chromas.first
 				(chroma?.fullRender ?? chroma?.displayIcon ?? resolved?.displayIcon)?
 					.view(bucket: .banner)
 					.frame(height: 68)
 					.frame(maxWidth: .infinity)
-					.padding(.horizontal, 12)
+					.padding(.horizontal, 14)
 				
-				HStack(alignment: .lastTextBaseline) {
+				HStack(alignment: .lastTextBaseline, spacing: 8) {
 					(resolved?.skin).label()
 						.font(.body.weight(.medium))
 						.multilineTextAlignment(.leading)
@@ -405,23 +386,53 @@ struct OfferCell: View {
 					
 					Spacer()
 					
-					CurrencyLabel.multiple(for: offer.cost)
+					if let discountPercent = nightMarketDiscountPercent,
+					   let discountedCost = nightMarketDiscountedCost {
+						HStack(spacing: 6) {
+							Text("-\(discountPercent)%", comment: "Store: night market discount")
+								.font(.caption.bold().monospacedDigit())
+								.foregroundStyle(.white)
+								.padding(.horizontal, 7)
+								.padding(.vertical, 3)
+								.background(Color.accentColor, in: Capsule())
+							
+							CurrencyLabel.multiple(for: discountedCost)
+								.fontWeight(.semibold)
+						}
+					} else {
+						CurrencyLabel.multiple(for: offer.cost)
+					}
 				}
 			}
 			.overlay(alignment: .topLeading) {
 				tier?.displayIcon.view(bucket: .icon)
-					.frame(width: 20)
+					.frame(width: 20, height: 20)
 			}
 			.overlay(alignment: .topTrailing) {
-				if resolved != nil {
-					Image(systemName: "chevron.forward")
-						.font(.body.weight(.medium))
-						.imageScale(.small)
+				HStack(spacing: 6) {
+					if isWishlisted {
+						Image(systemName: "heart.fill")
+							.font(.caption.bold())
+							.foregroundStyle(Color.accentColor)
+					}
+					if resolved != nil {
+						Image(systemName: "chevron.forward")
+							.font(.body.weight(.medium))
+							.imageScale(.small)
+					}
 				}
 			}
 			.padding(12)
-			.foregroundColor(tier?.color?.opaque(), adjustedFor: colorScheme)
-			.background(tier?.color?.opaque().opacity(0.2))
+			.foregroundColor(tierColor, adjustedFor: colorScheme)
+			.background((tierColor ?? Color.tertiaryGroupedBackground).opacity(tierColor == nil ? 1 : 0.2))
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.overlay(
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(
+						tierColor?.opacity(colorScheme == .dark ? 0.38 : 0.45) ?? Color.cardBorder(for: colorScheme),
+						lineWidth: 1
+					)
+			)
 		}
 		.disabled(resolved == nil)
 	}
@@ -473,8 +484,9 @@ struct CurrencyLabel: View {
 	@ScaledMetric(relativeTo: .body) private var iconSize = 20.0
 	
 	var body: some View {
-		HStack {
-			Text("\(amount)")
+		HStack(spacing: 4) {
+			Text(amount.formatted())
+				.monospacedDigit()
 			let currency = assets?.currencies[currencyID]
 			currency?.displayIcon.view(renderingMode: .template, bucket: .icon)
 				.frame(width: iconSize, height: iconSize)
