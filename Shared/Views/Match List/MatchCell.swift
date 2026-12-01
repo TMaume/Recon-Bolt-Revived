@@ -143,6 +143,7 @@ struct MatchCell: View {
 	
 	private func broadcastCard(mapID: MapID, cardHeight: CGFloat) -> some View {
 		let myself = matchDetails?.players.firstElement(withID: userID)
+		let isGauntlet = matchDetails.map { GauntletMatchAnalytics.isGauntletMatch($0) } ?? false
 		let agentID = myself?.agentID
 		let isOVariant = (myself != nil && matchDetails != nil) ? Team.ID.isGauntletOVariant(
 			for: myself!.id,
@@ -197,7 +198,7 @@ struct MatchCell: View {
 				
 				VStack(alignment: .leading, spacing: isCompact ? 2 : 3) {
 					HStack(spacing: 6) {
-						Text(assets?.maps[mapID]?.displayName ?? "Map")
+						Text(isGauntlet ? "Gauntlet" : (assets?.maps[mapID]?.displayName ?? "Map"))
 							.font(isCompact ? .subheadline.weight(.bold) : .headline.weight(.bold))
 							.foregroundStyle(.white)
 							.lineLimit(1)
@@ -247,6 +248,11 @@ struct MatchCell: View {
 									.fixedSize(horizontal: true, vertical: false)
 							}
 						}
+						
+						if isGauntlet {
+							GauntletPowerUpTilesRow(build: GauntletMatchAnalytics.buildPlayerBuild(for: myself))
+								.padding(.top, 1)
+						}
 					}
 				}
 				.layoutPriority(1)
@@ -256,11 +262,15 @@ struct MatchCell: View {
 				HStack(spacing: 8) {
 					VStack(alignment: .trailing, spacing: 2) {
 						if let matchDetails, let myself {
-							heroMatchScore(teams: matchDetails.teams, players: matchDetails.players, ownTeamID: myself.teamID)
-								.font(.system(size: isCompact ? 17 : 20, weight: .heavy, design: .rounded))
-								.monospacedDigit()
-								.lineLimit(1)
-								.fixedSize(horizontal: true, vertical: false)
+							if isGauntlet {
+								gauntletHeroSummary(details: matchDetails, ownTeamID: myself.teamID)
+							} else {
+								heroMatchScore(teams: matchDetails.teams, players: matchDetails.players, ownTeamID: myself.teamID)
+									.font(.system(size: isCompact ? 17 : 20, weight: .heavy, design: .rounded))
+									.monospacedDigit()
+									.lineLimit(1)
+									.fixedSize(horizontal: true, vertical: false)
+							}
 						} else if matchDetails == nil && !match.isRanked {
 							Text(inList ? "Swipe" : "Open")
 								.font(.caption2.weight(.medium))
@@ -320,6 +330,52 @@ struct MatchCell: View {
 		f.allowedUnits = [.day, .hour, .minute]
 		return f
 	}()
+	
+	@ViewBuilder
+	private func gauntletHeroSummary(details: MatchDetails, ownTeamID: Team.ID) -> some View {
+		let ranked = details.rankedTeams()
+		let placement = (ranked.firstIndex(where: { $0.id == ownTeamID }) ?? 0) + 1
+		let ownTeam = ranked.first(where: { $0.id == ownTeamID })
+		let wonMatch = (ownTeam?.won == true) || placement == 1
+		let teamColor: Color = wonMatch ? .valorantPositive : (placement <= 3 ? .valorantGold : .white)
+		
+		VStack(alignment: .trailing, spacing: 3) {
+			HStack(spacing: 5) {
+				if let mascot = ownTeamID.gauntletMascotAssetName {
+					Image.bundledAsset(mascot)
+						.resizable()
+						.scaledToFit()
+						.frame(width: isCompact ? 16 : 20, height: isCompact ? 16 : 20)
+				}
+				Text(PlacementFormatter.ordinal(placement))
+					.font(.system(size: isCompact ? 16 : 19, weight: .heavy, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(teamColor)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
+			}
+			
+			if wonMatch, let endHP = ownTeam?.health?.ending {
+				HStack(spacing: 3) {
+					Image(systemName: "heart.fill")
+						.font(.system(size: 8.5, weight: .bold))
+					Text("\(endHP) HP")
+						.font(.system(size: 10.5, weight: .bold, design: .rounded))
+						.monospacedDigit()
+				}
+				.foregroundStyle(Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+				.padding(.horizontal, 6)
+				.padding(.vertical, 2)
+				.background(Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)).opacity(Double(0.18)), in: Capsule())
+				.fixedSize(horizontal: true, vertical: false)
+			} else if let roundsWon = ownTeam?.roundsWon {
+				Text("\(roundsWon)W")
+					.font(.caption2.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.white.opacity(Double(0.68)))
+					.fixedSize(horizontal: true, vertical: false)
+			}
+		}
+	}
 	
 	@ViewBuilder
 	private func heroMatchScore(teams: [Team], players: [Player], ownTeamID: Team.ID) -> some View {

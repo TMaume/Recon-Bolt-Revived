@@ -188,7 +188,47 @@ struct MatchHeroBanner: View {
 	
 	@ViewBuilder
 	private var heroScoreBadge: some View {
-		if let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
+		if data.isGauntlet,
+		   let gauntlet = analytics.gauntlet,
+		   let summary = gauntlet.teamSummary(for: focusedPlayer.teamID) {
+			let endingHP = summary.endingHealth ?? 0
+			let startingHP = summary.startingHealth ?? gauntlet.maxHP
+			let teamColor = data.relativeColor(of: focusedPlayer.teamID) ?? .white
+			
+			VStack(spacing: 6) {
+				HStack(spacing: 10) {
+					if let mascot = summary.teamID.gauntletMascotAssetName {
+						Image.bundledAsset(mascot)
+							.resizable()
+							.scaledToFit()
+							.frame(width: 36, height: 36)
+							.shadow(color: .black.opacity(Double(0.45)), radius: 4, y: 2)
+					}
+					
+					Text("\(PlacementFormatter.ordinal(summary.placement)) of \(gauntlet.orderedTeamSummaries.count)")
+						.font(.system(size: 28, weight: .black, design: .rounded))
+						.monospacedDigit()
+						.foregroundStyle(.white)
+						.shadow(color: .black.opacity(Double(0.55)), radius: 8, y: 2)
+				}
+				
+				HStack(spacing: 10) {
+					HStack(spacing: 4) {
+						Image(systemName: endingHP > 0 ? "heart.fill" : "heart")
+							.foregroundStyle(endingHP > 0 ? Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56)) : Color.white.opacity(Double(0.6)))
+						Text("\(endingHP)/\(startingHP) HP")
+							.foregroundStyle(.white)
+					}
+					
+					Text("•")
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					
+					Text("\(summary.roundsWon)W / \(max(summary.activeRoundsCount, summary.roundsWon)) Arenas")
+						.foregroundStyle(teamColor)
+				}
+				.font(.caption.weight(.bold).monospacedDigit())
+			}
+		} else if let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 		   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }),
 		   data.details.teams.count == 2 {
 			HStack(spacing: 10) {
@@ -256,6 +296,16 @@ struct MatchSummaryTabView: View {
 			}
 			
 			if let stats {
+				if let gauntlet = analytics.gauntlet {
+					if let build = gauntlet.build(for: focusedPlayer.id) {
+						gauntletDraftedBuildCard(build: build)
+					}
+					
+					gauntletStandingsCard(gauntlet: gauntlet)
+					
+					gauntletCombatSummaryCard(stats: stats)
+				}
+				
 				performanceScoreCard(stats: stats)
 				
 				if let comparison {
@@ -964,6 +1014,225 @@ struct MatchSummaryTabView: View {
 				}
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
+		}
+	}
+	
+	// MARK: - Gauntlet Summary Cards
+	
+	private func gauntletDraftedBuildCard(build: GauntletPlayerBuild) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Text("DRAFTED POWER-UPS")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+				Spacer()
+				Text("\(build.totalCasts) total casts")
+					.font(.caption2.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			.padding(.horizontal, 4)
+			
+			VStack(alignment: .leading, spacing: 12) {
+				HStack(spacing: 12) {
+					GauntletPowerUpTilesRow(build: build)
+					
+					Spacer()
+					
+					if build.glitchedCount > 0 {
+						Text("\(build.glitchedCount) Glitched")
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(GauntletVariant.glitch.tintColor)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(GauntletVariant.glitch.tintColor.opacity(Double(0.14)), in: Capsule())
+					}
+				}
+				
+				GauntletDraftedBuildDetailsView(build: build)
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func gauntletStandingsCard(gauntlet: GauntletMatchAnalytics) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("GAUNTLET STANDINGS & FINAL HP")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 0) {
+				ForEach(Array(gauntlet.orderedTeamSummaries.enumerated()), id: \.element.id) { index, team in
+					let teamColor = data.relativeColor(of: team.teamID) ?? .valorantRed
+					let isFocusedTeam = team.teamID == focusedPlayer.teamID
+					let endingHP = team.endingHealth ?? 0
+					let startingHP = max(1, team.startingHealth ?? gauntlet.maxHP)
+					let hpRatio = min(Double(1), max(Double(0), Double(endingHP) / Double(startingHP)))
+					
+					HStack(spacing: 10) {
+						Text(PlacementFormatter.ordinal(team.placement))
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(team.placement == 1 ? teamColor : .secondary)
+							.frame(width: 28, alignment: .leading)
+						
+						if let mascot = team.teamID.gauntletMascotAssetName {
+							Image.bundledAsset(mascot)
+								.resizable()
+								.scaledToFit()
+								.frame(width: 20, height: 20)
+						}
+						
+						VStack(alignment: .leading, spacing: 2) {
+							HStack(spacing: 5) {
+								Text(team.teamID.gauntletDisplayName ?? team.teamID.rawID)
+									.font(.caption.weight(isFocusedTeam ? .bold : .semibold))
+									.foregroundStyle(isFocusedTeam ? Color.valorantSelf : .primary)
+									.lineLimit(1)
+									.fixedSize(horizontal: true, vertical: false)
+								
+								Text("\(team.roundsWon)W")
+									.font(.system(size: 10, weight: .semibold).monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							
+							GeometryReader { geo in
+								ZStack(alignment: .leading) {
+									Capsule()
+										.fill(Color.tertiaryGroupedBackground)
+									if hpRatio > 0 {
+										Capsule()
+											.fill(teamColor)
+											.frame(width: max(6, geo.size.width * CGFloat(hpRatio)))
+									}
+								}
+							}
+							.frame(height: 5)
+						}
+						
+						Spacer(minLength: 8)
+						
+						VStack(alignment: .trailing, spacing: 1) {
+							Text("\(endingHP) HP")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(endingHP > 0 ? Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56)) : .secondary)
+							if endingHP == 0, let last = team.lastActiveRoundNumber {
+								Text("Elim R\(last + 1)")
+									.font(.system(size: 9.5).monospacedDigit())
+									.foregroundStyle(.secondary)
+							} else {
+								Text("\(team.totalKills)/\(team.totalDeaths) K/D")
+									.font(.system(size: 9.5).monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+						}
+					}
+					.padding(.horizontal, 12)
+					.padding(.vertical, 9)
+					.background(isFocusedTeam ? Color.valorantSelf.opacity(Double(0.08)) : Color.clear)
+					
+					if index < gauntlet.orderedTeamSummaries.count - 1 {
+						Divider().opacity(Double(0.22)).padding(.leading, 12)
+					}
+				}
+			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func gauntletCombatSummaryCard(stats: MatchAnalytics.PlayerMatchAnalytics) -> some View {
+		let totalHits = max(1, stats.headshots + stats.bodyshots + stats.legshots)
+		let hsFraction = Double(stats.headshots) / Double(totalHits)
+		let bodyFraction = Double(stats.bodyshots) / Double(totalHits)
+		let legFraction = Double(stats.legshots) / Double(totalHits)
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("COMBAT & ACCURACY")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				HStack(spacing: 0) {
+					compactStatColumn(title: "DAMAGE", value: "\(stats.totalDamage)")
+					compactStatColumn(title: "ADR / ARENA", value: "\(Int(stats.adr.rounded()))")
+					compactStatColumn(title: "FIRST BLOODS", value: "\(stats.firstBloods)")
+					compactStatColumn(title: "ABILITY CASTS", value: "\(stats.abilityCasts)")
+				}
+				
+				if stats.headshots + stats.bodyshots + stats.legshots > 0 {
+					Divider().opacity(Double(0.25))
+					
+					VStack(alignment: .leading, spacing: 6) {
+						GeometryReader { geo in
+							HStack(spacing: 2) {
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(width: max(0, geo.size.width * CGFloat(hsFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.accentColor.opacity(Double(0.75)))
+									.frame(width: max(0, geo.size.width * CGFloat(bodyFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.45)))
+									.frame(width: max(0, geo.size.width * CGFloat(legFraction)))
+							}
+						}
+						.frame(height: 8)
+						
+						HStack {
+							hitZoneLabel(color: .valorantBlue, title: "Head", count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: "Body", count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: "Leg", count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
+						}
+					}
+				}
+				
+				if let behavior = focusedPlayer.behaviorFactors,
+				   (behavior.afkRounds > 0 || (behavior.selfDamage ?? 0) > 0 || (behavior.friendlyFireOutgoing ?? 0) > 0 || (behavior.stayedInSpawnRounds ?? 0) > 0) {
+					Divider().opacity(Double(0.25))
+					HStack(spacing: 12) {
+						if behavior.afkRounds > 0 {
+							compactStatColumn(title: "AFK RNDS", value: String(format: "%.0f", behavior.afkRounds))
+						}
+						if let spawn = behavior.stayedInSpawnRounds, spawn > 0 {
+							compactStatColumn(title: "SPAWN", value: String(format: "%.0f", spawn))
+						}
+						if let ff = behavior.friendlyFireOutgoing, ff > 0 {
+							compactStatColumn(title: "FF DMG", value: "\(Int(ff.rounded()))")
+						}
+						if let sd = behavior.selfDamage, sd > 0 {
+							compactStatColumn(title: "SELF DMG", value: "\(Int(sd.rounded()))")
+						}
+					}
+				}
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func compactStatColumn(title: String, value: String) -> some View {
+		VStack(spacing: 2) {
+			Text(value)
+				.font(.subheadline.weight(.bold).monospacedDigit())
+			Text(title)
+				.font(.system(size: 9, weight: .semibold))
+				.foregroundStyle(.secondary)
+		}
+		.frame(maxWidth: .infinity)
+	}
+	
+	private func hitZoneLabel(color: Color, title: String, count: Int, pct: Int) -> some View {
+		HStack(spacing: 4) {
+			Circle().fill(color).frame(width: 7, height: 7)
+			Text("\(title) \(count) (\(pct)%)")
+				.font(.caption2.weight(.medium).monospacedDigit())
+				.foregroundStyle(.secondary)
 		}
 	}
 }

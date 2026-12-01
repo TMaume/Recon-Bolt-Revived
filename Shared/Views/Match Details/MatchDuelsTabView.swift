@@ -5,9 +5,14 @@ struct MatchDuelsTabView: View {
 	let data: MatchViewData
 	let analytics: MatchAnalytics
 	let focusedTeamID: Team.ID
+	var focusedPlayerID: Player.ID? = nil
 	var resolvedUsers: [Player.ID: User] = [:]
 	
 	@Environment(\.colorScheme) private var colorScheme
+	
+	private var effectivePlayerID: Player.ID? {
+		focusedPlayerID ?? data.myself?.id ?? data.details.players.first?.id
+	}
 	
 	var body: some View {
 		if let matrix = analytics.duelMatrix(for: focusedTeamID) {
@@ -30,6 +35,9 @@ struct MatchDuelsTabView: View {
 				
 				summaryTotalsCard(matrix: matrix)
 			}
+		} else if let playerID = effectivePlayerID,
+				  let multi = analytics.multiTeamDuelSummary(for: playerID) {
+			multiTeamDuelsContent(multi: multi)
 		} else {
 			Text("Head-to-head duel matrix is available in 2-team round matches.")
 				.font(.subheadline)
@@ -229,6 +237,173 @@ struct MatchDuelsTabView: View {
 		.frame(width: size, height: size)
 		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 		.clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+	}
+	
+	// MARK: - Multi-Team / Gauntlet Duels
+	
+	@ViewBuilder
+	private func multiTeamDuelsContent(multi: MatchAnalytics.MultiTeamDuelSummary) -> some View {
+		let pct = Int(round(multi.duelWinRate * Double(100)))
+		
+		VStack(alignment: .leading, spacing: 14) {
+			if multi.topRivalry != nil || multi.biggestMismatch != nil || multi.mostTraded != nil {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 10) {
+						if let top = multi.topRivalry {
+							highlightCard(icon: "flame.fill", title: "TOP RIVALRY", matchup: top)
+						}
+						if let mismatch = multi.biggestMismatch {
+							highlightCard(icon: "arrow.up.right", title: "BIGGEST MISMATCH", matchup: mismatch)
+						}
+						if let traded = multi.mostTraded {
+							highlightCard(icon: "arrow.triangle.2.circlepath", title: "MOST TRADED", matchup: traded)
+						}
+					}
+				}
+			}
+			
+			// Totals card
+			HStack(spacing: 0) {
+				multiStatCol("DUELS K/D", "\(multi.totalKills):\(multi.totalDeaths)", .primary)
+				multiStatCol("FIRST BLOODS", "\(multi.totalFirstBloods)", .primary)
+				multiStatCol("ASSISTS", "\(multi.totalAssists)", .primary)
+				multiStatCol("WIN RATE", "\(pct)%", pct >= 50 ? Color.valorantPositive : Color.valorantRed)
+			}
+			.padding(.vertical, 14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			
+			// 2v2 Team vs Team arena records
+			if !multi.teamRecords.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					Text("ARENA MATCHUPS BY TEAM")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 4)
+					
+					VStack(spacing: 0) {
+						ForEach(Array(multi.teamRecords.enumerated()), id: \.element.id) { index, record in
+							let teamColor = data.relativeColor(of: record.opponentTeamID) ?? .valorantRed
+							
+							HStack(spacing: 10) {
+								if let mascot = record.opponentTeamID.gauntletMascotAssetName {
+									Image.bundledAsset(mascot)
+										.resizable()
+										.scaledToFit()
+										.frame(width: 24, height: 24)
+								}
+								
+								VStack(alignment: .leading, spacing: 2) {
+									Text(record.opponentTeamID.gauntletDisplayName ?? record.opponentTeamID.rawID)
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(teamColor)
+									Text("\(record.arenasFought) arenas · \(record.damageDealt) dealt / \(record.damageTaken) taken")
+										.font(.caption2.monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+								
+								Spacer()
+								
+								HStack(spacing: 4) {
+									Text("\(record.arenasWon)W")
+										.foregroundStyle(Color.valorantPositive)
+									Text("–")
+										.foregroundStyle(.secondary)
+									Text("\(record.arenasLost)L")
+										.foregroundStyle(Color.valorantRed)
+								}
+								.font(.subheadline.weight(.bold).monospacedDigit())
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 10)
+							
+							if index < multi.teamRecords.count - 1 {
+								Divider().opacity(Double(0.25)).padding(.leading, 14)
+							}
+						}
+					}
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+			
+			// Head-to-head opponents
+			if !multi.opponentMatchups.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					Text("HEAD-TO-HEAD OPPONENTS")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 4)
+					
+					VStack(spacing: 0) {
+						ForEach(Array(multi.opponentMatchups.enumerated()), id: \.element.id) { index, matchup in
+							NavigationLink {
+								DuelHistoryView(data: data, matchup: matchup, resolvedUsers: resolvedUsers)
+							} label: {
+								HStack(spacing: 10) {
+									agentBadge(player: matchup.enemyPlayer, size: 32)
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text(matchup.enemyPlayer.resolvedDisplayName(using: resolvedUsers))
+											.font(.subheadline.weight(.semibold))
+											.foregroundStyle(.primary)
+											.lineLimit(1)
+										HStack(spacing: 6) {
+											if let oppTeam = matchup.enemyPlayer.teamID.gauntletDisplayName {
+												Text(oppTeam)
+													.foregroundStyle(data.relativeColor(of: matchup.enemyPlayer.teamID) ?? .secondary)
+											}
+											Text("\(matchup.allyDamage) dmg dealt · \(matchup.enemyDamage) taken")
+												.foregroundStyle(.secondary)
+										}
+										.font(.caption2.monospacedDigit())
+										.lineLimit(1)
+									}
+									
+									Spacer()
+									
+									HStack(spacing: 2) {
+										Text("\(matchup.allyKills)")
+											.foregroundStyle(matchup.allyKills > matchup.enemyKills ? Color.valorantPositive : (matchup.allyKills < matchup.enemyKills ? Color.valorantRed : .primary))
+										Text(":")
+											.foregroundStyle(.secondary)
+										Text("\(matchup.enemyKills)")
+											.foregroundStyle(.primary)
+									}
+									.font(.subheadline.weight(.bold).monospacedDigit())
+									
+									Image(systemName: "chevron.right")
+										.font(.caption2.weight(.semibold))
+										.foregroundStyle(.tertiary)
+								}
+								.padding(.horizontal, 14)
+								.padding(.vertical, 10)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.plain)
+							
+							if index < multi.opponentMatchups.count - 1 {
+								Divider().opacity(Double(0.25)).padding(.leading, 14)
+							}
+						}
+					}
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+		}
+	}
+	
+	private func multiStatCol(_ title: String, _ value: String, _ color: Color) -> some View {
+		VStack(spacing: 4) {
+			Text(title)
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.secondary)
+			Text(value)
+				.font(.title3.bold().monospacedDigit())
+				.foregroundStyle(color)
+		}
+		.frame(maxWidth: .infinity)
 	}
 }
 

@@ -41,8 +41,9 @@ struct MatchPerformanceTabView: View {
 	
 	var body: some View {
 		let stats = analytics.byPlayer[focusedPlayer.id]
+		let activeSideFilter: SideFilter = data.isMultiTeam ? .all : sideFilter
 		let entries = (stats?.roundEntries ?? []).filter { entry in
-			switch sideFilter {
+			switch activeSideFilter {
 			case .all: return true
 			case .attack: return entry.isAttack
 			case .defense: return !entry.isAttack
@@ -89,6 +90,14 @@ struct MatchPerformanceTabView: View {
 			
 			roundsSection(entries: entries)
 			
+			if data.isGauntlet, let build = analytics.gauntlet?.build(for: focusedPlayer.id) {
+				gauntletBuildCastsSection(build: build)
+			}
+			
+			if data.isGauntlet, let stats {
+				hitDistributionSection(stats: stats)
+			}
+			
 			opponentMatchupsSection
 			
 			sitePreferenceSection
@@ -110,12 +119,14 @@ struct MatchPerformanceTabView: View {
 		lobbyAvg: Double
 	) -> some View {
 		VStack(spacing: 14) {
-			Picker("Side", selection: $sideFilter) {
-				ForEach(SideFilter.allCases) { side in
-					Text(side.rawValue).tag(side)
+			if !data.isMultiTeam {
+				Picker("Side", selection: $sideFilter) {
+					ForEach(SideFilter.allCases) { side in
+						Text(side.rawValue).tag(side)
+					}
 				}
+				.pickerStyle(.segmented)
 			}
-			.pickerStyle(.segmented)
 			
 			if entries.isEmpty {
 				Text("No round data for this filter.")
@@ -149,7 +160,8 @@ struct MatchPerformanceTabView: View {
 	}
 	
 	private func roundsSection(entries: [MatchAnalytics.PlayerRoundEntry]) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
+		let playersByID = Dictionary(uniqueKeysWithValues: data.details.players.map { ($0.id, $0) })
+		return VStack(alignment: .leading, spacing: 8) {
 			Text("ROUNDS")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.secondary)
@@ -175,23 +187,52 @@ struct MatchPerformanceTabView: View {
 									.foregroundStyle(entry.won ? Color.valorantBlue : Color.valorantRed)
 									.frame(width: 24, alignment: .leading)
 								
-								Group {
-									if let weaponID = entry.weaponID {
-										WeaponImage.killStreamIcon(weaponID)
+								if data.isGauntlet, let oppTeamID = entry.opponentTeamID {
+									if let mascot = oppTeamID.gauntletMascotAssetName {
+										Image.bundledAsset(mascot)
+											.resizable()
 											.scaledToFit()
-											.foregroundStyle(.secondary)
-									} else {
-										Color.clear
+											.frame(width: 18, height: 18)
 									}
+									Text(oppTeamID.gauntletDisplayName ?? oppTeamID.rawID)
+										.font(.caption.weight(.semibold))
+										.foregroundStyle(data.relativeColor(of: oppTeamID) ?? .secondary)
+										.lineLimit(1)
+										.fixedSize(horizontal: true, vertical: false)
+								} else {
+									Group {
+										if let weaponID = entry.weaponID {
+											WeaponImage.killStreamIcon(weaponID)
+												.scaledToFit()
+												.foregroundStyle(.secondary)
+										} else {
+											Color.clear
+										}
+									}
+									.frame(width: 48, height: 18)
 								}
-								.frame(width: 48, height: 18)
 								
 								HStack(spacing: 2) {
-									ForEach(Array(entry.killedAgentIDs.enumerated()), id: \.offset) { _, agentID in
-										AgentImage.icon(agentID)
-											.frame(width: 20, height: 20)
-											.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-											.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+									if data.isGauntlet, !entry.killedPlayerIDs.isEmpty {
+										ForEach(entry.killedPlayerIDs, id: \.self) { victimID in
+											if let victim = playersByID[victimID], let agentID = victim.agentID {
+												AgentImage.icon(
+													agentID,
+													teamID: victim.teamID,
+													isOVariant: data.isGauntletOVariant(for: victim)
+												)
+												.frame(width: 20, height: 20)
+												.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+												.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+											}
+										}
+									} else {
+										ForEach(Array(entry.killedAgentIDs.enumerated()), id: \.offset) { _, agentID in
+											AgentImage.icon(agentID)
+												.frame(width: 20, height: 20)
+												.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+												.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+										}
 									}
 								}
 								
@@ -222,20 +263,42 @@ struct MatchPerformanceTabView: View {
 								}
 								
 								HStack {
-									Text("\(entry.isAttack ? "Attack" : "Defense") · \(entry.outcome)")
-										.font(.caption)
-										.foregroundStyle(.secondary)
-									
-									Spacer()
-									
-									NavigationLink {
-										RoundInfoContainer(matchData: data, roundNumber: entry.roundNumber)
-									} label: {
-										Label("Round Map", systemImage: "map")
-											.font(.caption.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+									if data.isGauntlet {
+										let oppLabel = entry.opponentTeamID?.gauntletDisplayName ?? "Arena"
+										Text("vs \(oppLabel) · \(entry.outcome)")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+										
+										Spacer()
+										
+										if let hpState = analytics.gauntlet?.roundSummary(for: entry.roundNumber)?.hpState(for: focusedPlayer.teamID) {
+											let hpColor: Color = hpState.delta < 0
+												? Color.valorantRed
+												: Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
+											HStack(spacing: 3) {
+												Image(systemName: hpState.after == 0 ? "heart.slash.fill" : "heart.fill")
+													.font(.system(size: 9, weight: .bold))
+												Text("\(hpState.formattedTransition) HP")
+													.font(.caption2.weight(.bold).monospacedDigit())
+											}
+											.foregroundStyle(hpColor)
+										}
+									} else {
+										Text("\(entry.isAttack ? "Attack" : "Defense") · \(entry.outcome)")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+										
+										Spacer()
+										
+										NavigationLink {
+											RoundInfoContainer(matchData: data, roundNumber: entry.roundNumber)
+										} label: {
+											Label("Round Map", systemImage: "map")
+												.font(.caption.weight(.semibold))
+												.foregroundStyle(Color.accentColor)
+										}
+										.buttonStyle(.plain)
 									}
-									.buttonStyle(.plain)
 								}
 							}
 							.padding(.bottom, 12)
@@ -507,6 +570,113 @@ struct MatchPerformanceTabView: View {
 			return "Melee"
 		}
 		return "Weapon"
+	}
+	
+	private func gauntletBuildCastsSection(build: GauntletPlayerBuild) -> some View {
+		let maxCasts = max(1, build.slots.map(\.totalCasts).max() ?? 1)
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("DRAFTED POWER-UP CASTS")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 10) {
+				ForEach(build.slots) { slot in
+					HStack(spacing: 10) {
+						Text(slot.slot.keyLabel)
+							.font(.system(size: 10, weight: .black).monospaced())
+							.foregroundStyle(.white)
+							.frame(width: 20, height: 20)
+							.background(slot.isEmpty ? Color.secondary.opacity(Double(0.4)) : slot.slot.accentColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+						
+						VStack(alignment: .leading, spacing: 3) {
+							HStack(spacing: 6) {
+								Text(slot.displayTitle)
+									.font(.caption.weight(.semibold))
+									.lineLimit(1)
+								
+								if slot.primaryVariant != .base, !slot.isEmpty {
+									Text(slot.primaryVariant.displayName)
+										.font(.system(size: 9, weight: .bold))
+										.foregroundStyle(slot.primaryVariant.tintColor)
+										.padding(.horizontal, 5)
+										.padding(.vertical, 1)
+										.background(slot.primaryVariant.tintColor.opacity(Double(0.15)), in: Capsule())
+								}
+								
+								if slot.currentLevel > 0 {
+									Text("Lv.\(slot.currentLevel)")
+										.font(.system(size: 9, weight: .bold).monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+							}
+							
+							GeometryReader { geo in
+								let fraction = min(Double(1), max(Double(0), Double(slot.totalCasts) / Double(maxCasts)))
+								ZStack(alignment: .leading) {
+									Capsule().fill(Color.tertiaryGroupedBackground)
+									if slot.totalCasts > 0 {
+										Capsule()
+											.fill(slot.primaryVariant != .base ? slot.primaryVariant.tintColor : slot.slot.accentColor)
+											.frame(width: max(6, geo.size.width * CGFloat(fraction)))
+									}
+								}
+							}
+							.frame(height: 6)
+						}
+						
+						Text("\(slot.totalCasts)")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.frame(width: 32, alignment: .trailing)
+					}
+				}
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func hitDistributionSection(stats: MatchAnalytics.PlayerMatchAnalytics) -> some View {
+		let totalHits = stats.headshots + stats.bodyshots + stats.legshots
+		return Group {
+			if totalHits > 0 {
+				VStack(alignment: .leading, spacing: 8) {
+					Text("HIT DISTRIBUTION")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 4)
+					
+					VStack(spacing: 10) {
+						GeometryReader { geo in
+							HStack(spacing: 2) {
+								RoundedRectangle(cornerRadius: 4, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(width: max(0, geo.size.width * CGFloat(stats.headshots) / CGFloat(totalHits)))
+								RoundedRectangle(cornerRadius: 4, style: .continuous)
+									.fill(Color.accentColor.opacity(Double(0.75)))
+									.frame(width: max(0, geo.size.width * CGFloat(stats.bodyshots) / CGFloat(totalHits)))
+								RoundedRectangle(cornerRadius: 4, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.45)))
+									.frame(width: max(0, geo.size.width * CGFloat(stats.legshots) / CGFloat(totalHits)))
+							}
+						}
+						.frame(height: 10)
+						
+						HStack {
+							roundDetailMetric("Headshots", "\(stats.headshots) (\(Int((Double(stats.headshots) * Double(100) / Double(totalHits)).rounded()))%)")
+							Spacer()
+							roundDetailMetric("Bodyshots", "\(stats.bodyshots) (\(Int((Double(stats.bodyshots) * Double(100) / Double(totalHits)).rounded()))%)")
+							Spacer()
+							roundDetailMetric("Legshots", "\(stats.legshots) (\(Int((Double(stats.legshots) * Double(100) / Double(totalHits)).rounded()))%)")
+						}
+					}
+					.padding(14)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+		}
 	}
 }
 

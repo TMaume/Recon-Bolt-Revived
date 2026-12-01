@@ -102,6 +102,9 @@ struct MatchDetailsView: View {
 		if data.details.teams.count == 2 && !data.details.roundResults.isEmpty {
 			return Tab.allCases
 		}
+		if data.isGauntlet && !data.details.roundResults.isEmpty {
+			return [.summary, .scoreboard, .rounds, .duels, .performance]
+		}
 		if !data.details.roundResults.isEmpty {
 			return [.summary, .scoreboard, .rounds, .performance]
 		}
@@ -161,13 +164,14 @@ struct MatchDetailsView: View {
 							)
 							
 						case .rounds:
-							roundsTab(focusedData: focusedData)
+							roundsTab(focusedData: focusedData, focusedPlayer: focusedPlayer)
 							
 						case .duels:
 							MatchDuelsTabView(
 								data: focusedData,
 								analytics: analytics,
 								focusedTeamID: focusedPlayer.teamID,
+								focusedPlayerID: focusedPlayer.id,
 								resolvedUsers: resolvedUsers
 							)
 							
@@ -268,11 +272,30 @@ struct MatchDetailsView: View {
 				.frame(width: 18, height: 18)
 				.foregroundStyle(.secondary)
 			
-			Text(mapName)
+			Text(data.isGauntlet ? "Gauntlet" : mapName)
 				.font(.subheadline.weight(.bold))
 				.lineLimit(1)
 			
-			if data.details.teams.count == 2,
+			if data.isGauntlet,
+			   let teamSummary = analytics.gauntlet?.teamSummary(for: focusedPlayer.teamID) {
+				let teamColor = data.relativeColor(of: focusedPlayer.teamID) ?? .valorantBlue
+				Text("\(PlacementFormatter.ordinal(teamSummary.placement)) of \(data.details.teams.count)")
+					.font(.subheadline.weight(.bold).monospacedDigit())
+					.foregroundColor(teamColor)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
+				
+				if let endingHP = teamSummary.endingHealth, endingHP > 0 {
+					HStack(spacing: 2) {
+						Image(systemName: "heart.fill")
+							.font(.system(size: 10, weight: .bold))
+						Text("\(endingHP)")
+							.font(.caption.weight(.bold).monospacedDigit())
+					}
+					.foregroundStyle(Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56)))
+					.fixedSize(horizontal: true, vertical: false)
+				}
+			} else if data.details.teams.count == 2,
 			   let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 			   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }) {
 				(
@@ -292,9 +315,16 @@ struct MatchDetailsView: View {
 	// MARK: - Rounds Tab
 	
 	@ViewBuilder
-	private func roundsTab(focusedData: MatchViewData) -> some View {
+	private func roundsTab(focusedData: MatchViewData, focusedPlayer: Player) -> some View {
 		VStack(spacing: 16) {
-			if KillBreakdownView.canDisplay(for: focusedData) {
+			if focusedData.isGauntlet {
+				GauntletRoundsView(
+					data: focusedData,
+					analytics: analytics,
+					focusedPlayer: focusedPlayer,
+					resolvedUsers: resolvedUsers
+				)
+			} else if KillBreakdownView.canDisplay(for: focusedData) {
 				KillBreakdownView(data: focusedData, highlight: $highlight)
 					.padding(.horizontal, -16) // KillBreakdownView handles its own horizontal insets
 				
@@ -683,7 +713,8 @@ private struct MatchShareSheet: View {
 	}
 	
 	private var agentAsset: AssetImage? {
-		focusedPlayer.agentID.flatMap { assets?.agents[$0]?.displayIcon }
+		guard focusedPlayer.agentID != .abilityDraftAgent else { return nil }
+		return focusedPlayer.agentID.flatMap { assets?.agents[$0]?.displayIcon }
 	}
 	
 	private var tierIconAsset: AssetImage? {
@@ -751,7 +782,15 @@ private struct MatchShareSheet: View {
 	private func matchCardCanvas(images: [AssetImage: UIImage], clipCorners: Bool) -> some View {
 		let info = data.details.matchInfo
 		let mapName = assets?.maps[info.mapID]?.displayName ?? "Map"
-		let agentName = focusedPlayer.agentID.flatMap { assets?.agents[$0]?.displayName }
+		let gauntlet = analytics.gauntlet
+		let gauntletTeam = data.isGauntlet ? gauntlet?.teamSummary(for: focusedPlayer.teamID) : nil
+		let gauntletBuild = data.isGauntlet ? gauntlet?.build(for: focusedPlayer.id) : nil
+		let agentName: String? = {
+			if data.isGauntlet {
+				return focusedPlayer.teamID.gauntletDisplayName ?? "Gauntlet Robot"
+			}
+			return focusedPlayer.agentID.flatMap { assets?.agents[$0]?.displayName }
+		}()
 		let stats = analytics.byPlayer[focusedPlayer.id]
 		let comparison = analytics.lobbyComparison(for: focusedPlayer.id)
 		let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID })
@@ -759,6 +798,14 @@ private struct MatchShareSheet: View {
 		let highlights = (stats?.highlights ?? []).filter { !$0.isNegative }.prefix(4)
 		
 		let outcome: (title: String, color: Color) = {
+			if data.isGauntlet, let gauntletTeam {
+				let totalTeams = gauntlet?.orderedTeamSummaries.count ?? 8
+				let ordinal = PlacementFormatter.ordinal(gauntletTeam.placement).uppercased()
+				if gauntletTeam.won || gauntletTeam.placement == 1 {
+					return ("\(ordinal) OF \(totalTeams) · VICTORY", Color(red: 0.24, green: 0.85, blue: 0.50))
+				}
+				return ("\(ordinal) OF \(totalTeams) · ELIMINATED", Color(red: 0.96, green: 0.34, blue: 0.42))
+			}
 			guard let own = ownTeam, let enemy = enemyTeam else {
 				return ("MATCH", .white.opacity(0.7))
 			}
@@ -792,13 +839,50 @@ private struct MatchShareSheet: View {
 					.foregroundStyle(.white.opacity(0.48))
 			}
 			
-			VStack(alignment: .leading, spacing: 2) {
+			VStack(alignment: .leading, spacing: 4) {
 				Text(outcome.title)
 					.font(.system(size: 13, weight: .heavy))
 					.tracking(0.8)
 					.foregroundStyle(outcome.color)
 				
-				if let own = ownTeam, let enemy = enemyTeam {
+				if data.isGauntlet, let gauntletTeam {
+					HStack(alignment: .center, spacing: 10) {
+						if let mascot = focusedPlayer.teamID.gauntletMascotAssetName {
+							Image.bundledAsset(mascot)
+								.resizable()
+								.scaledToFit()
+								.frame(width: 34, height: 34)
+						}
+						
+						Text(PlacementFormatter.ordinal(gauntletTeam.placement))
+							.font(.system(size: 40, weight: .heavy, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+						
+						Text("\(gauntletTeam.roundsWon)W")
+							.font(.system(size: 15, weight: .bold, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white.opacity(0.72))
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color.white.opacity(0.08), in: Capsule())
+						
+						if gauntletTeam.won || gauntletTeam.placement == 1,
+						   let endHP = gauntletTeam.endingHealth {
+							HStack(spacing: 4) {
+								Image(systemName: "heart.fill")
+									.font(.system(size: 11, weight: .bold))
+								Text("\(endHP) HP")
+									.font(.system(size: 14, weight: .heavy, design: .rounded))
+									.monospacedDigit()
+							}
+							.foregroundStyle(Color(red: 0.24, green: 0.85, blue: 0.50))
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color(red: 0.24, green: 0.85, blue: 0.50).opacity(Double(0.16)), in: Capsule())
+						}
+					}
+				} else if let own = ownTeam, let enemy = enemyTeam {
 					HStack(spacing: 8) {
 						Text("\(own.roundsWon)")
 							.foregroundStyle(.white)
@@ -814,7 +898,14 @@ private struct MatchShareSheet: View {
 			
 			HStack(spacing: 12) {
 				Group {
-					if let agentAsset, let ui = images[agentAsset] {
+					if focusedPlayer.agentID == .abilityDraftAgent || data.isGauntlet,
+					   let roboAsset = focusedPlayer.teamID.gauntletRoboAssetName(
+						isOVariant: data.isGauntletOVariant(for: focusedPlayer)
+					   ) {
+						Image.bundledAsset(roboAsset)
+							.resizable()
+							.scaledToFill()
+					} else if let agentAsset, let ui = images[agentAsset] {
 						Image(uiImage: ui)
 							.resizable()
 							.scaledToFill()
@@ -912,12 +1003,21 @@ private struct MatchShareSheet: View {
 						isPercent: true
 					)
 					statDivider
-					statColumn(
-						value: "\(Int(stats.kastPercent.rounded()))%",
-						label: "KAST",
-						delta: kastDelta,
-						isPercent: true
-					)
+					if data.isGauntlet, let gauntletTeam {
+						statColumn(
+							value: "\(gauntletTeam.roundsWon)W",
+							label: "ARENAS",
+							delta: nil,
+							isPercent: false
+						)
+					} else {
+						statColumn(
+							value: "\(Int(stats.kastPercent.rounded()))%",
+							label: "KAST",
+							delta: kastDelta,
+							isPercent: true
+						)
+					}
 				}
 				.padding(.vertical, 13)
 				.padding(.horizontal, 4)
@@ -925,6 +1025,14 @@ private struct MatchShareSheet: View {
 				.overlay {
 					RoundedRectangle(cornerRadius: 14, style: .continuous)
 						.stroke(.white.opacity(0.08), lineWidth: 1)
+				}
+			}
+			
+			if data.isGauntlet, let gauntletBuild {
+				HStack(spacing: 8) {
+					ForEach(gauntletBuild.slots) { slot in
+						shareCardPowerUpTile(slot: slot, images: images)
+					}
 				}
 			}
 			
@@ -956,6 +1064,72 @@ private struct MatchShareSheet: View {
 				.padding(12)
 		}
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
+	}
+	
+	private func shareCardPowerUpTile(slot: GauntletDraftedSlot, images: [AssetImage: UIImage]) -> some View {
+		let isEmpty = slot.isEmpty
+		let variant = slot.primaryVariant
+		let tint: Color = variant != .base ? variant.tintColor : .white
+		let abilityAsset = slot.catalogEntry?.catalogAbility.flatMap { assets?.agents[$0.agentID]?.ability($0.agentSlot)?.displayIcon }
+		
+		return VStack(spacing: 4) {
+			ZStack(alignment: .topTrailing) {
+				RoundedRectangle(cornerRadius: 8, style: .continuous)
+					.fill(variant != .base ? variant.tintColor.opacity(Double(0.18)) : Color.white.opacity(Double(0.08)))
+					.frame(width: 34, height: 34)
+					.overlay(
+						RoundedRectangle(cornerRadius: 8, style: .continuous)
+							.stroke(variant != .base ? variant.tintColor.opacity(Double(0.7)) : Color.white.opacity(Double(0.14)), lineWidth: 1)
+					)
+					.overlay {
+						if isEmpty {
+							Text(slot.slot.keyLabel)
+								.font(.system(size: 11, weight: .bold))
+								.foregroundStyle(.white.opacity(Double(0.35)))
+						} else if let abilityAsset, let ui = images[abilityAsset] {
+							Image(uiImage: ui)
+								.renderingMode(.template)
+								.resizable()
+								.scaledToFit()
+								.frame(width: 20, height: 20)
+								.foregroundStyle(tint)
+						} else {
+							Image(systemName: slot.catalogEntry?.symbolName ?? slot.slot.defaultSymbol)
+								.font(.system(size: 14, weight: .semibold))
+								.foregroundStyle(tint)
+						}
+					}
+				
+				if let badge = variant.shortBadge, !isEmpty {
+					Text(badge)
+						.font(.system(size: 7, weight: .black))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 3.5)
+						.padding(.vertical, 1)
+						.background(variant.tintColor, in: Capsule())
+						.offset(x: 4, y: -4)
+				}
+			}
+			
+			HStack(spacing: 2) {
+				ForEach(1...3, id: \.self) { level in
+					RoundedRectangle(cornerRadius: 1, style: .continuous)
+						.fill(!isEmpty && level <= slot.currentLevel ? (variant != .base ? variant.tintColor : Color.valorantRed) : Color.white.opacity(Double(0.2)))
+						.frame(width: 9, height: 2.5)
+				}
+			}
+			.opacity(slot.slot == .ultimate ? Double(0) : Double(1))
+			
+			Text(isEmpty ? slot.slot.keyLabel : slot.displayTitle)
+				.font(.system(size: 8.5, weight: .semibold))
+				.foregroundStyle(.white.opacity(isEmpty ? Double(0.35) : Double(0.78)))
+				.lineLimit(1)
+				.minimumScaleFactor(0.7)
+		}
+		.frame(maxWidth: .infinity)
+		.padding(.vertical, 6)
+		.padding(.horizontal, 4)
+		.background(Color.white.opacity(Double(0.05)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 	}
 	
 	private var statDivider: some View {
@@ -1007,6 +1181,15 @@ private struct MatchShareSheet: View {
 		}
 		if let tierIconAsset, loaded[tierIconAsset] == nil {
 			toPreload.append(tierIconAsset)
+		}
+		if data.isGauntlet, let slots = analytics.gauntlet?.build(for: focusedPlayer.id)?.slots {
+			for slot in slots {
+				if let ability = slot.catalogEntry?.catalogAbility,
+				   let asset = assets?.agents[ability.agentID]?.ability(ability.agentSlot)?.displayIcon,
+				   loaded[asset] == nil {
+					toPreload.append(asset)
+				}
+			}
 		}
 		for asset in toPreload {
 			if let cached = imageManager.cachedImage(for: asset, bucket: .icon) {

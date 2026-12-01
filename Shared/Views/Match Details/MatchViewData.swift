@@ -13,6 +13,10 @@ struct MatchViewData {
 	var isMultiTeam: Bool {
 		details.teams.count > 2
 	}
+
+	var isGauntlet: Bool {
+		GauntletMatchAnalytics.isGauntletMatch(details)
+	}
 	
 	init(details: MatchDetails, userID: Player.ID?) {
 		self.details = details

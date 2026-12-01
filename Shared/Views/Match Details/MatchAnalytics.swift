@@ -46,6 +46,8 @@ final class MatchAnalytics {
 		var ceremony: String
 		var headshots: Int
 		var totalHits: Int
+		var opponentTeamID: Team.ID? = nil
+		var killedPlayerIDs: [Player.ID] = []
 	}
 	
 	struct PlayerMatchAnalytics {
@@ -215,6 +217,33 @@ final class MatchAnalytics {
 		var allyFirstBloods: Int
 		var allyDuelWinRate: Double
 	}
+
+	struct TeamDuelRecord: Identifiable {
+		var id: Team.ID { opponentTeamID }
+		var opponentTeamID: Team.ID
+		var arenasFought: Int
+		var arenasWon: Int
+		var arenasLost: Int
+		var teamKills: Int
+		var teamDeaths: Int
+		var damageDealt: Int
+		var damageTaken: Int
+	}
+
+	struct MultiTeamDuelSummary {
+		var focusedPlayer: Player
+		var focusedTeamID: Team.ID
+		var totalKills: Int
+		var totalDeaths: Int
+		var totalAssists: Int
+		var totalFirstBloods: Int
+		var duelWinRate: Double
+		var teamRecords: [TeamDuelRecord]
+		var opponentMatchups: [DuelMatchup]
+		var topRivalry: DuelMatchup?
+		var biggestMismatch: DuelMatchup?
+		var mostTraded: DuelMatchup?
+	}
 	
 	enum BuyType: String, CaseIterable, Identifiable {
 		case pistol = "Pistol Round"
@@ -272,6 +301,7 @@ final class MatchAnalytics {
 	}
 	
 	let details: MatchDetails
+	let gauntlet: GauntletMatchAnalytics?
 	let byPlayer: [Player.ID: PlayerMatchAnalytics]
 	let matchMVPID: Player.ID?
 	let teamMVPByTeam: [Team.ID: Player.ID]
@@ -284,12 +314,15 @@ final class MatchAnalytics {
 	private let cacheLock = NSLock()
 	private var cachedLobbyComparisons: [Player.ID: LobbyComparison?] = [:]
 	private var cachedDuelMatrices: [Team.ID: DuelMatrixData?] = [:]
+	private var cachedMultiTeamDuels: [Player.ID: MultiTeamDuelSummary?] = [:]
 	private var cachedEconomyAnalytics: [Team.ID: EconomyAnalytics?] = [:]
 	private var cachedOpponentMatchups: [Player.ID: [OpponentMatchupRow]] = [:]
 	private var cachedAccolades: [Player.ID: [AccoladeMatchItem]] = [:]
 	
 	init(details: MatchDetails) {
 		self.details = details
+		let gauntlet = GauntletMatchAnalytics(details: details)
+		self.gauntlet = gauntlet
 		self.serverDisplayName = Self.parseServerName(from: details.matchInfo.gamePodID)
 		
 		let activePlayers = details.players.filter { $0.teamID != .neutral }
@@ -408,9 +441,15 @@ final class MatchAnalytics {
 			var damageByWeapon: [Weapon.ID: Int] = [:]
 			var headshotsByWeapon: [Weapon.ID: Int] = [:]
 			var roundsUsedByWeapon: [Weapon.ID: Int] = [:]
+			var participatedRounds = 0
 			
 			for round in precomputedRounds {
-				let won = round.winningTeam == player.teamID
+				let arena = gauntlet?.roundSummary(for: round.number)?.arena(for: player.teamID)
+				if gauntlet != nil && arena == nil {
+					continue
+				}
+				participatedRounds += 1
+				let won = arena.map { $0.winningTeamID == player.teamID } ?? (round.winningTeam == player.teamID)
 				let isAtk = isAttackTeam(player.teamID, roundNumber: round.number)
 				
 				if isAtk {
@@ -421,7 +460,26 @@ final class MatchAnalytics {
 					if won { defHalf.roundsWon += 1 }
 				}
 				
-				let allKills = round.allKills
+				let allKills: [Kill]
+				let roundOpponents: Set<Player.ID>
+				let roundOpponentTeamID: Team.ID?
+				if let arena {
+					let arenaTeamSet = Set(arena.teamIDs)
+					allKills = round.allKills.filter {
+						arenaTeamSet.contains(teamByPlayer[$0.victim] ?? .neutral)
+							|| ($0.killer.flatMap { teamByPlayer[$0] }.map { arenaTeamSet.contains($0) } ?? false)
+					}
+					roundOpponents = Set(
+						arena.teamIDs
+							.filter { $0 != player.teamID }
+							.flatMap { playersByTeam[$0] ?? [] }
+					)
+					roundOpponentTeamID = arena.teamIDs.first { $0 != player.teamID }
+				} else {
+					allKills = round.allKills
+					roundOpponents = opponents
+					roundOpponentTeamID = nil
+				}
 				
 				if let firstKill = allKills.first {
 					if firstKill.killer == player.id {
@@ -448,6 +506,7 @@ final class MatchAnalytics {
 				// Kills, deaths, assists, killed enemy agents in this round
 				var roundKills = 0
 				var killedAgents: [Agent.ID] = []
+				var killedPlayerIDs: [Player.ID] = []
 				var roundAssists = 0
 				var diedTime: Int?
 				var killerOfPlayer: Player.ID?
@@ -456,6 +515,7 @@ final class MatchAnalytics {
 				for k in allKills {
 					if k.killer == player.id && teamByPlayer[k.victim] != player.teamID {
 						roundKills += 1
+						killedPlayerIDs.append(k.victim)
 						if let victimAgent = agentByPlayer[k.victim] {
 							killedAgents.append(victimAgent)
 						}
@@ -522,9 +582,9 @@ final class MatchAnalytics {
 				}
 				
 				// Clutch detection: walk kills in chronological order to check if player ended up last alive on their team vs enemies.
-				if teammates.count > 1 && !opponents.isEmpty {
+				if teammates.count > 1 && !roundOpponents.isEmpty {
 					var aliveAllies = teammates
-					var aliveEnemies = opponents
+					var aliveEnemies = roundOpponents
 					var maxClutchOpponents = 0
 					for k in allKills {
 						aliveAllies.remove(k.victim)
@@ -537,7 +597,7 @@ final class MatchAnalytics {
 						if won {
 							clutchesWon += 1
 							clutchWonSizes[maxClutchOpponents, default: 0] += 1
-						} else if diedTime != nil || round.winningTeam != player.teamID {
+						} else if diedTime != nil || !won {
 							clutchesLost += 1
 							clutchLostSizes[maxClutchOpponents, default: 0] += 1
 						}
@@ -619,7 +679,9 @@ final class MatchAnalytics {
 					outcome: round.outcomeRawValue,
 					ceremony: round.ceremony,
 					headshots: rHS,
-					totalHits: rHits
+					totalHits: rHits,
+					opponentTeamID: roundOpponentTeamID,
+					killedPlayerIDs: killedPlayerIDs
 				))
 			}
 			
@@ -628,16 +690,17 @@ final class MatchAnalytics {
 				totalDamage = dmgArr.reduce(0) { $0 + $1.damage }
 			}
 			
-			let adr = Double(totalDamage) / Double(roundsPlayed)
+			let effectiveRoundsForADR = (gauntlet != nil && participatedRounds > 0) ? participatedRounds : roundsPlayed
+			let adr = Double(totalDamage) / Double(effectiveRoundsForADR)
 			let totalHits = headshots + bodyshots + legshots
 			let hsPercent = totalHits > 0 ? (Double(headshots) * Double(100) / Double(totalHits)) : Double(0)
-			let evaluatedRounds = max(1, details.roundResults.count)
+			let evaluatedRounds = gauntlet != nil ? max(1, participatedRounds) : max(1, details.roundResults.count)
 			let kastPercent = details.roundResults.isEmpty
 				? Double(0)
 				: (Double(kastRounds) * Double(100) / Double(evaluatedRounds))
-			let fkPerRound = Double(firstBloods) / Double(roundsPlayed)
+			let fkPerRound = Double(firstBloods) / Double(effectiveRoundsForADR)
 			
-			let abilityCasts = stats?.abilityCasts.map { $0.first + $0.second + $0.signature + $0.ultimate } ?? 0
+			let abilityCasts = stats?.abilityCasts?.totalCasts ?? 0
 			
 			// Calibrated 0...500 Fights & Support scores (250 = lobby average, 330+ = strong, 420+ = Masterful)
 			let rp = Double(roundsPlayed)
@@ -785,9 +848,13 @@ final class MatchAnalytics {
 			return lhs.score < rhs.score
 		}?.id
 		
+		let teamsByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
 		var teamMVPs: [Team.ID: Player.ID] = [:]
 		for (teamID, teamPlayers) in Dictionary(grouping: activePlayers, by: \.teamID) {
-			if let best = teamPlayers.max(by: { (tempStats[$0.id]?.acs ?? 0) < (tempStats[$1.id]?.acs ?? 0) }) {
+			if let explicitMVP = teamsByID[teamID]?.mvp,
+			   teamPlayers.contains(where: { $0.id == explicitMVP }) {
+				teamMVPs[teamID] = explicitMVP
+			} else if let best = teamPlayers.max(by: { (tempStats[$0.id]?.acs ?? 0) < (tempStats[$1.id]?.acs ?? 0) }) {
 				teamMVPs[teamID] = best.id
 			}
 		}
@@ -890,32 +957,6 @@ final class MatchAnalytics {
 			var leg = 0
 		}
 		
-		func weaponInfo(from damage: Kill.Damage) -> (Weapon.ID?, String?) {
-			switch damage.type {
-			case .weapon:
-				let wid = UUID(uuidString: damage.source).flatMap { Weapon.ID($0.uuidString.lowercased()) }
-				return (wid, wid == nil ? "Weapon" : nil)
-			case .melee:
-				return (.melee, "Melee")
-			case .ability:
-				let slot = damage.remappedAbilitySlot
-				return (nil, slot.isEmpty ? "Ability" : slot)
-			case .bomb:
-				return (nil, "Spike")
-			case .fall:
-				return (nil, "Fall")
-			default:
-				return (nil, damage.source.isEmpty ? nil : damage.source)
-			}
-		}
-		
-		func distanceMeters(from actorID: Player.ID, to victimPos: Position, in locations: [PlayerLocation]) -> Double? {
-			guard let pos = locations.first(where: { $0.subject == actorID })?.position else { return nil }
-			let dist = hypot(pos.x - victimPos.x, pos.y - victimPos.y) / Double(100)
-			guard dist.isFinite, dist >= Double(0) else { return nil }
-			return dist
-		}
-		
 		var matchups: [DuelPairKey: DuelMatchup] = [:]
 		for a in allies {
 			for e in enemies {
@@ -970,7 +1011,7 @@ final class MatchAnalytics {
 			
 			for kill in killsInRound {
 				let isFirst = (kill.roundTimeMillis == firstKill?.roundTimeMillis && kill.killer == firstKill?.killer && kill.victim == firstKill?.victim)
-				let (finishingWeaponID, finishingFallback) = weaponInfo(from: kill.finishingDamage)
+				let (finishingWeaponID, finishingFallback) = Self.duelWeaponInfo(from: kill.finishingDamage)
 				
 				if let killer = kill.killer {
 					if let fw = finishingWeaponID {
@@ -982,7 +1023,7 @@ final class MatchAnalytics {
 						let key = DuelPairKey(allyID: killer, enemyID: kill.victim)
 						let dealt = roundDamage[PairDamageKey(attacker: killer, receiver: kill.victim)] ?? PairDamageTally()
 						let received = roundDamage[PairDamageKey(attacker: kill.victim, receiver: killer)] ?? PairDamageTally()
-						let range = distanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
+						let range = Self.duelDistanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
 						
 						matchups[key]?.allyKills += 1
 						if isFirst { matchups[key]?.allyFirstBloods += 1 }
@@ -1017,7 +1058,7 @@ final class MatchAnalytics {
 						let key = DuelPairKey(allyID: kill.victim, enemyID: killer)
 						let dealt = roundDamage[PairDamageKey(attacker: kill.victim, receiver: killer)] ?? PairDamageTally()
 						let received = roundDamage[PairDamageKey(attacker: killer, receiver: kill.victim)] ?? PairDamageTally()
-						let range = distanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
+						let range = Self.duelDistanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
 						
 						matchups[key]?.enemyKills += 1
 						if isFirst { matchups[key]?.enemyFirstBloods += 1 }
@@ -1056,7 +1097,7 @@ final class MatchAnalytics {
 						let key = DuelPairKey(allyID: assistantID, enemyID: kill.victim)
 						let dealt = roundDamage[PairDamageKey(attacker: assistantID, receiver: kill.victim)] ?? PairDamageTally()
 						let received = roundDamage[PairDamageKey(attacker: kill.victim, receiver: assistantID)] ?? PairDamageTally()
-						let range = distanceMeters(from: assistantID, to: kill.victimPosition, in: kill.playerLocations)
+						let range = Self.duelDistanceMeters(from: assistantID, to: kill.victimPosition, in: kill.playerLocations)
 						
 						matchups[key]?.allyAssists += 1
 						eventCounter += 1
@@ -1114,6 +1155,377 @@ final class MatchAnalytics {
 		}
 		
 		let nonZero = matchups.values.filter { $0.totalDuels > 0 }
+		let highlights = Self.resolveDuelHighlights(from: nonZero)
+		
+		let totalAllyKills = nonZero.reduce(0) { $0 + $1.allyKills }
+		let totalEnemyKills = nonZero.reduce(0) { $0 + $1.enemyKills }
+		let totalDuels = totalAllyKills + totalEnemyKills
+		let allyFBs = nonZero.reduce(0) { $0 + $1.allyFirstBloods }
+		let winRate = totalDuels > 0 ? Double(totalAllyKills) / Double(totalDuels) : Double(0)
+		
+		return DuelMatrixData(
+			allyPlayers: allies,
+			enemyPlayers: enemies,
+			cells: matchups,
+			topRivalry: highlights.topRivalry,
+			biggestMismatch: highlights.biggestMismatch,
+			mostTraded: highlights.mostTraded,
+			totalDuels: totalDuels,
+			allyFirstBloods: allyFBs,
+			allyDuelWinRate: winRate
+		)
+	}
+	
+	func multiTeamDuelSummary(for playerID: Player.ID) -> MultiTeamDuelSummary? {
+		cacheLock.lock()
+		if let cached = cachedMultiTeamDuels[playerID] {
+			cacheLock.unlock()
+			return cached
+		}
+		cacheLock.unlock()
+		
+		let result = computeMultiTeamDuelSummary(for: playerID)
+		
+		cacheLock.lock()
+		cachedMultiTeamDuels[playerID] = result
+		cacheLock.unlock()
+		return result
+	}
+	
+	private func computeMultiTeamDuelSummary(for playerID: Player.ID) -> MultiTeamDuelSummary? {
+		guard details.teams.count > 2,
+			  let focusedPlayer = details.players.first(where: { $0.id == playerID }),
+			  focusedPlayer.teamID != .neutral else {
+			return nil
+		}
+		
+		let focusedTeamID = focusedPlayer.teamID
+		let enemies = details.players.filter { $0.teamID != .neutral && $0.teamID != focusedTeamID }
+		guard !enemies.isEmpty else { return nil }
+		
+		let teamByPlayer = Dictionary(uniqueKeysWithValues: details.players.map { ($0.id, $0.teamID) })
+		let enemyMap = Dictionary(uniqueKeysWithValues: enemies.map { ($0.id, $0) })
+		
+		struct PairDamageKey: Hashable {
+			let attacker: Player.ID
+			let receiver: Player.ID
+		}
+		
+		struct PairDamageTally {
+			var damage = 0
+			var head = 0
+			var body = 0
+			var leg = 0
+		}
+		
+		var matchups: [Player.ID: DuelMatchup] = [:]
+		for enemy in enemies {
+			matchups[enemy.id] = DuelMatchup(
+				allyPlayer: focusedPlayer,
+				enemyPlayer: enemy,
+				allyKills: 0,
+				enemyKills: 0,
+				allyAssists: 0,
+				allyFirstBloods: 0,
+				enemyFirstBloods: 0,
+				allyDamage: 0,
+				enemyDamage: 0,
+				allyHeadshots: 0,
+				enemyHeadshots: 0,
+				events: []
+			)
+		}
+		
+		var teamRecordsByID: [Team.ID: TeamDuelRecord] = [:]
+		var eventCounter = 0
+		
+		for round in precomputedRounds {
+			let roundArena = gauntlet?.roundSummary(for: round.number)?.arena(for: focusedTeamID)
+			if gauntlet != nil && roundArena == nil {
+				continue
+			}
+			
+			let allyWonRound = roundArena.map { $0.winningTeamID == focusedTeamID } ?? (round.winningTeam == focusedTeamID)
+			
+			if let arena = roundArena {
+				let arenaTeams = Set(arena.teamIDs)
+				let myTeamKills = arena.killsByTeam[focusedTeamID] ?? 0
+				let myTeamDeaths = arena.deathsByTeam[focusedTeamID] ?? 0
+				for oppTeamID in arena.teamIDs where oppTeamID != focusedTeamID {
+					var rec = teamRecordsByID[oppTeamID] ?? TeamDuelRecord(
+						opponentTeamID: oppTeamID,
+						arenasFought: 0,
+						arenasWon: 0,
+						arenasLost: 0,
+						teamKills: 0,
+						teamDeaths: 0,
+						damageDealt: 0,
+						damageTaken: 0
+					)
+					rec.arenasFought += 1
+					if arena.winningTeamID == focusedTeamID {
+						rec.arenasWon += 1
+					} else if arena.winningTeamID == oppTeamID {
+						rec.arenasLost += 1
+					}
+					rec.teamKills += myTeamKills
+					rec.teamDeaths += myTeamDeaths
+					for ps in round.playerStats {
+						guard let actorTeam = teamByPlayer[ps.subject] else { continue }
+						for dmg in ps.damageDealt {
+							guard let receiverTeam = teamByPlayer[dmg.receiver], arenaTeams.contains(receiverTeam) else { continue }
+							if actorTeam == focusedTeamID && receiverTeam == oppTeamID {
+								rec.damageDealt += dmg.damage
+							} else if actorTeam == oppTeamID && receiverTeam == focusedTeamID {
+								rec.damageTaken += dmg.damage
+							}
+						}
+					}
+					teamRecordsByID[oppTeamID] = rec
+				}
+			}
+			
+			var roundDamage: [PairDamageKey: PairDamageTally] = [:]
+			for ps in round.playerStats {
+				for dmg in ps.damageDealt {
+					let key = PairDamageKey(attacker: ps.subject, receiver: dmg.receiver)
+					var tally = roundDamage[key] ?? PairDamageTally()
+					tally.damage += dmg.damage
+					tally.head += dmg.headshots
+					tally.body += dmg.bodyshots
+					tally.leg += dmg.legshots
+					roundDamage[key] = tally
+				}
+			}
+			
+			var lastWeaponByPlayer: [Player.ID: Weapon.ID] = [:]
+			for ps in round.playerStats {
+				if let w = round.economyByPlayer[ps.subject]?.weapon ?? ps.economy.weapon {
+					lastWeaponByPlayer[ps.subject] = w
+				}
+			}
+			func armor(for targetID: Player.ID) -> Armor.ID? {
+				round.economyByPlayer[targetID]?.armor ?? round.statsByPlayer[targetID]?.economy.armor
+			}
+			
+			let scopedKills: [Kill]
+			if let arena = roundArena {
+				let arenaTeams = Set(arena.teamIDs)
+				scopedKills = round.allKills.filter {
+					arenaTeams.contains(teamByPlayer[$0.victim] ?? .neutral)
+						|| ($0.killer.flatMap { teamByPlayer[$0] }.map { arenaTeams.contains($0) } ?? false)
+				}
+			} else {
+				scopedKills = round.allKills
+			}
+			let firstKill = scopedKills.first
+			
+			for kill in scopedKills {
+				let isFirst = (kill.roundTimeMillis == firstKill?.roundTimeMillis && kill.killer == firstKill?.killer && kill.victim == firstKill?.victim)
+				let (finishingWeaponID, finishingFallback) = Self.duelWeaponInfo(from: kill.finishingDamage)
+				
+				if let killer = kill.killer {
+					if let fw = finishingWeaponID {
+						lastWeaponByPlayer[killer] = fw
+					}
+					
+					if killer == playerID, enemyMap[kill.victim] != nil {
+						let dealt = roundDamage[PairDamageKey(attacker: playerID, receiver: kill.victim)] ?? PairDamageTally()
+						let received = roundDamage[PairDamageKey(attacker: kill.victim, receiver: playerID)] ?? PairDamageTally()
+						let range = Self.duelDistanceMeters(from: playerID, to: kill.victimPosition, in: kill.playerLocations)
+						
+						matchups[kill.victim]?.allyKills += 1
+						if isFirst { matchups[kill.victim]?.allyFirstBloods += 1 }
+						eventCounter += 1
+						matchups[kill.victim]?.events.append(DuelKillEvent(
+							id: "\(round.number)-\(kill.roundTimeMillis)-mt-kill-\(eventCounter)",
+							roundNumber: round.number,
+							roundTimeMillis: kill.roundTimeMillis,
+							outcome: .kill,
+							killerIsAlly: true,
+							isFirstBlood: isFirst,
+							allyWonRound: allyWonRound,
+							weaponID: finishingWeaponID,
+							allyWeaponID: finishingWeaponID ?? lastWeaponByPlayer[playerID],
+							allyWeaponFallbackName: finishingWeaponID == nil ? finishingFallback : nil,
+							enemyWeaponID: lastWeaponByPlayer[kill.victim],
+							enemyWeaponFallbackName: nil,
+							allyArmorID: armor(for: playerID),
+							enemyArmorID: armor(for: kill.victim),
+							damageDealt: dealt.damage,
+							dealtHeadshots: dealt.head,
+							dealtBodyshots: dealt.body,
+							dealtLegshots: dealt.leg,
+							damageReceived: received.damage,
+							receivedHeadshots: received.head,
+							receivedBodyshots: received.body,
+							receivedLegshots: received.leg,
+							rangeMeters: range
+						))
+					} else if kill.victim == playerID, enemyMap[killer] != nil {
+						let dealt = roundDamage[PairDamageKey(attacker: playerID, receiver: killer)] ?? PairDamageTally()
+						let received = roundDamage[PairDamageKey(attacker: killer, receiver: playerID)] ?? PairDamageTally()
+						let range = Self.duelDistanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
+						
+						matchups[killer]?.enemyKills += 1
+						if isFirst { matchups[killer]?.enemyFirstBloods += 1 }
+						eventCounter += 1
+						matchups[killer]?.events.append(DuelKillEvent(
+							id: "\(round.number)-\(kill.roundTimeMillis)-mt-death-\(eventCounter)",
+							roundNumber: round.number,
+							roundTimeMillis: kill.roundTimeMillis,
+							outcome: .death,
+							killerIsAlly: false,
+							isFirstBlood: isFirst,
+							allyWonRound: allyWonRound,
+							weaponID: finishingWeaponID,
+							allyWeaponID: lastWeaponByPlayer[playerID],
+							allyWeaponFallbackName: nil,
+							enemyWeaponID: finishingWeaponID ?? lastWeaponByPlayer[killer],
+							enemyWeaponFallbackName: finishingWeaponID == nil ? finishingFallback : nil,
+							allyArmorID: armor(for: playerID),
+							enemyArmorID: armor(for: killer),
+							damageDealt: dealt.damage,
+							dealtHeadshots: dealt.head,
+							dealtBodyshots: dealt.body,
+							dealtLegshots: dealt.leg,
+							damageReceived: received.damage,
+							receivedHeadshots: received.head,
+							receivedBodyshots: received.body,
+							receivedLegshots: received.leg,
+							rangeMeters: range
+						))
+					}
+				}
+				
+				if enemyMap[kill.victim] != nil, kill.assistants.contains(playerID), kill.killer != playerID {
+					let dealt = roundDamage[PairDamageKey(attacker: playerID, receiver: kill.victim)] ?? PairDamageTally()
+					let received = roundDamage[PairDamageKey(attacker: kill.victim, receiver: playerID)] ?? PairDamageTally()
+					let range = Self.duelDistanceMeters(from: playerID, to: kill.victimPosition, in: kill.playerLocations)
+					
+					matchups[kill.victim]?.allyAssists += 1
+					eventCounter += 1
+					matchups[kill.victim]?.events.append(DuelKillEvent(
+						id: "\(round.number)-\(kill.roundTimeMillis)-mt-assist-\(eventCounter)",
+						roundNumber: round.number,
+						roundTimeMillis: kill.roundTimeMillis,
+						outcome: .assist,
+						killerIsAlly: false,
+						isFirstBlood: false,
+						allyWonRound: allyWonRound,
+						weaponID: lastWeaponByPlayer[playerID],
+						allyWeaponID: lastWeaponByPlayer[playerID],
+						allyWeaponFallbackName: nil,
+						enemyWeaponID: lastWeaponByPlayer[kill.victim],
+						enemyWeaponFallbackName: nil,
+						allyArmorID: armor(for: playerID),
+						enemyArmorID: armor(for: kill.victim),
+						damageDealt: dealt.damage,
+						dealtHeadshots: dealt.head,
+						dealtBodyshots: dealt.body,
+						dealtLegshots: dealt.leg,
+						damageReceived: received.damage,
+						receivedHeadshots: received.head,
+						receivedBodyshots: received.body,
+						receivedLegshots: received.leg,
+						rangeMeters: range
+					))
+				}
+			}
+			
+			for ps in round.playerStats {
+				if ps.subject == playerID {
+					for dmg in ps.damageDealt where enemyMap[dmg.receiver] != nil {
+						matchups[dmg.receiver]?.allyDamage += dmg.damage
+						matchups[dmg.receiver]?.allyHeadshots += dmg.headshots
+					}
+				} else if enemyMap[ps.subject] != nil {
+					for dmg in ps.damageDealt where dmg.receiver == playerID {
+						matchups[ps.subject]?.enemyDamage += dmg.damage
+						matchups[ps.subject]?.enemyHeadshots += dmg.headshots
+					}
+				}
+			}
+		}
+		
+		for key in Array(matchups.keys) {
+			matchups[key]?.events.sort {
+				if $0.roundNumber != $1.roundNumber { return $0.roundNumber < $1.roundNumber }
+				return $0.roundTimeMillis < $1.roundTimeMillis
+			}
+		}
+		
+		let engagedMatchups = matchups.values
+			.filter { $0.totalDuels > 0 || $0.allyAssists > 0 || $0.allyDamage > 0 || $0.enemyDamage > 0 }
+			.sorted { lhs, rhs in
+				if lhs.totalDuels != rhs.totalDuels { return lhs.totalDuels > rhs.totalDuels }
+				if lhs.allyKills != rhs.allyKills { return lhs.allyKills > rhs.allyKills }
+				return (lhs.allyDamage + lhs.enemyDamage) > (rhs.allyDamage + rhs.enemyDamage)
+			}
+		
+		let nonZero = engagedMatchups.filter { $0.totalDuels > 0 }
+		let highlights = Self.resolveDuelHighlights(from: nonZero)
+		
+		let totalKills = engagedMatchups.reduce(0) { $0 + $1.allyKills }
+		let totalDeaths = engagedMatchups.reduce(0) { $0 + $1.enemyKills }
+		let totalAssists = engagedMatchups.reduce(0) { $0 + $1.allyAssists }
+		let totalFBs = engagedMatchups.reduce(0) { $0 + $1.allyFirstBloods }
+		let totalDuels = totalKills + totalDeaths
+		let winRate = totalDuels > 0 ? Double(totalKills) / Double(totalDuels) : Double(0)
+		
+		let sortedTeamRecords = teamRecordsByID.values.sorted { lhs, rhs in
+			if lhs.arenasFought != rhs.arenasFought { return lhs.arenasFought > rhs.arenasFought }
+			if lhs.arenasWon != rhs.arenasWon { return lhs.arenasWon > rhs.arenasWon }
+			return lhs.damageDealt > rhs.damageDealt
+		}
+		
+		return MultiTeamDuelSummary(
+			focusedPlayer: focusedPlayer,
+			focusedTeamID: focusedTeamID,
+			totalKills: totalKills,
+			totalDeaths: totalDeaths,
+			totalAssists: totalAssists,
+			totalFirstBloods: totalFBs,
+			duelWinRate: winRate,
+			teamRecords: sortedTeamRecords,
+			opponentMatchups: engagedMatchups,
+			topRivalry: highlights.topRivalry,
+			biggestMismatch: highlights.biggestMismatch,
+			mostTraded: highlights.mostTraded
+		)
+	}
+	
+	private static func duelWeaponInfo(from damage: Kill.Damage) -> (Weapon.ID?, String?) {
+		switch damage.type {
+		case .weapon:
+			let wid = UUID(uuidString: damage.source).flatMap { Weapon.ID($0.uuidString.lowercased()) }
+			return (wid, wid == nil ? "Weapon" : nil)
+		case .melee:
+			return (.melee, "Melee")
+		case .ability:
+			let slot = damage.remappedAbilitySlot
+			return (nil, slot.isEmpty ? "Ability" : slot)
+		case .bomb:
+			return (nil, "Spike")
+		case .fall:
+			return (nil, "Fall")
+		default:
+			return (nil, damage.source.isEmpty ? nil : damage.source)
+		}
+	}
+	
+	private static func duelDistanceMeters(from actorID: Player.ID, to victimPos: Position, in locations: [PlayerLocation]) -> Double? {
+		guard let pos = locations.first(where: { $0.subject == actorID })?.position else { return nil }
+		let dist = hypot(pos.x - victimPos.x, pos.y - victimPos.y) / Double(100)
+		guard dist.isFinite, dist >= Double(0) else { return nil }
+		return dist
+	}
+	
+	private static func resolveDuelHighlights(from nonZero: [DuelMatchup]) -> (
+		topRivalry: DuelMatchup?,
+		biggestMismatch: DuelMatchup?,
+		mostTraded: DuelMatchup?
+	) {
 		let topRivalry = nonZero.max { lhs, rhs in
 			if lhs.totalDuels != rhs.totalDuels { return lhs.totalDuels < rhs.totalDuels }
 			return (lhs.allyDamage + lhs.enemyDamage) < (rhs.allyDamage + rhs.enemyDamage)
@@ -1129,24 +1541,7 @@ final class MatchAnalytics {
 				if lMin != rMin { return lMin < rMin }
 				return lhs.totalDuels < rhs.totalDuels
 			}
-		
-		let totalAllyKills = nonZero.reduce(0) { $0 + $1.allyKills }
-		let totalEnemyKills = nonZero.reduce(0) { $0 + $1.enemyKills }
-		let totalDuels = totalAllyKills + totalEnemyKills
-		let allyFBs = nonZero.reduce(0) { $0 + $1.allyFirstBloods }
-		let winRate = totalDuels > 0 ? Double(totalAllyKills) / Double(totalDuels) : Double(0)
-		
-		return DuelMatrixData(
-			allyPlayers: allies,
-			enemyPlayers: enemies,
-			cells: matchups,
-			topRivalry: topRivalry,
-			biggestMismatch: biggestMismatch,
-			mostTraded: mostTraded,
-			totalDuels: totalDuels,
-			allyFirstBloods: allyFBs,
-			allyDuelWinRate: winRate
-		)
+		return (topRivalry, biggestMismatch, mostTraded)
 	}
 	
 	func economyAnalytics(for allyTeamID: Team.ID) -> EconomyAnalytics? {
@@ -1264,15 +1659,22 @@ final class MatchAnalytics {
 		cacheLock.unlock()
 		
 		let result: [OpponentMatchupRow] = {
-			guard let player = details.players.first(where: { $0.id == playerID }),
-				  let matrix = duelMatrix(for: player.teamID) else {
+			guard let player = details.players.first(where: { $0.id == playerID }) else {
 				return []
 			}
-			return matrix.enemyPlayers.compactMap { enemy in
-				let key = DuelPairKey(allyID: playerID, enemyID: enemy.id)
-				guard let m = matrix.cells[key] else { return nil }
-				return OpponentMatchupRow(
-					opponent: enemy,
+			let matchups: [DuelMatchup]
+			if let matrix = duelMatrix(for: player.teamID) {
+				matchups = matrix.enemyPlayers.compactMap { enemy in
+					matrix.cells[DuelPairKey(allyID: playerID, enemyID: enemy.id)]
+				}
+			} else if let multi = multiTeamDuelSummary(for: playerID) {
+				matchups = multi.opponentMatchups
+			} else {
+				return []
+			}
+			return matchups.map { m in
+				OpponentMatchupRow(
+					opponent: m.enemyPlayer,
 					myKills: m.allyKills,
 					theirKills: m.enemyKills,
 					damageDealt: m.allyDamage,
@@ -1287,7 +1689,8 @@ final class MatchAnalytics {
 				let lTotal = lhs.myKills + lhs.theirKills
 				let rTotal = rhs.myKills + rhs.theirKills
 				if lTotal != rTotal { return lTotal > rTotal }
-				return lhs.myKills > rhs.myKills
+				if lhs.myKills != rhs.myKills { return lhs.myKills > rhs.myKills }
+				return lhs.damageDealt > rhs.damageDealt
 			}
 		}()
 		

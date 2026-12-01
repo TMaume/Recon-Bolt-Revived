@@ -28,7 +28,9 @@ struct ScoreboardView: View {
 	
 	var body: some View {
 		VStack(alignment: .leading, spacing: 14) {
-			if data.isMultiTeam {
+			if data.isGauntlet, groupedByTeam, let gauntlet = analytics.gauntlet {
+				gauntletTeamSections(gauntlet: gauntlet)
+			} else if data.isMultiTeam {
 				multiTeamSections
 			} else if groupedByTeam {
 				teamSections
@@ -144,6 +146,8 @@ struct ScoreboardView: View {
 							Text(teamName)
 								.font(.caption.weight(.semibold))
 								.foregroundStyle(teamColor)
+								.lineLimit(1)
+								.fixedSize(horizontal: true, vertical: false)
 						}
 						
 						if team.id == focusedTeamID {
@@ -154,12 +158,12 @@ struct ScoreboardView: View {
 						
 						Spacer()
 						
-						if team.pointCount > 0 {
-							Text("\(team.pointCount) pts")
+						if let health = team.health, health.starting > 0 {
+							Text("\(health.ending)/\(health.starting) HP")
 								.font(.caption.monospacedDigit())
 								.foregroundStyle(.secondary)
-						} else if let health = team.health, health.starting > 0 {
-							Text("\(health.ending)/\(health.starting) HP")
+						} else if team.pointCount > 0 {
+							Text("\(team.pointCount) pts")
 								.font(.caption.monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
@@ -183,6 +187,28 @@ struct ScoreboardView: View {
 					}
 				}
 			}
+		}
+	}
+	
+	@ViewBuilder
+	private func gauntletTeamSections(gauntlet: GauntletMatchAnalytics) -> some View {
+		let playersByTeam = Dictionary(grouping: data.details.players, by: \.teamID)
+		ForEach(gauntlet.orderedTeamSummaries) { teamSummary in
+			let teamPlayers = sortedPlayers(playersByTeam[teamSummary.teamID] ?? [])
+			GauntletTeamCardView(
+				teamSummary: teamSummary,
+				players: teamPlayers,
+				data: data,
+				analytics: analytics,
+				gauntlet: gauntlet,
+				focusedPlayerID: focusedPlayerID,
+				isFocusedTeam: teamSummary.teamID == focusedTeamID,
+				expandedPlayers: expandedPlayers,
+				resolvedUsers: resolvedUsers,
+				highlight: $highlight,
+				onToggleExpand: toggleExpand,
+				onSelectFocus: { id in onSelectFocus?(id) }
+			)
 		}
 	}
 	
@@ -755,6 +781,533 @@ struct ScoreboardRowView: View {
 			.font(.caption.weight(.bold))
 			.frame(width: 14)
 		}
+	}
+}
+
+// MARK: - Gauntlet Scoreboard Components
+
+struct GauntletTeamCardView: View {
+	let teamSummary: GauntletTeamSummary
+	let players: [Player]
+	let data: MatchViewData
+	let analytics: MatchAnalytics
+	let gauntlet: GauntletMatchAnalytics
+	let focusedPlayerID: Player.ID
+	let isFocusedTeam: Bool
+	let expandedPlayers: Set<Player.ID>
+	let resolvedUsers: [Player.ID: User]
+	@Binding var highlight: PlayerHighlightInfo
+	let onToggleExpand: (Player.ID) -> Void
+	let onSelectFocus: (Player.ID) -> Void
+	
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private var teamColor: Color {
+		data.relativeColor(of: teamSummary.teamID) ?? .valorantRed
+	}
+	
+	var body: some View {
+		let endingHP = teamSummary.endingHealth ?? 0
+		let startingHP = teamSummary.startingHealth ?? gauntlet.maxHP
+		let isWinner = teamSummary.placement == 1 || teamSummary.won
+		
+		HStack(spacing: 0) {
+			// Left colored mascot rail
+			ZStack {
+				Rectangle()
+					.fill(teamColor.opacity(endingHP > 0 || isWinner ? Double(0.92) : Double(0.78)))
+				
+				VStack(spacing: 4) {
+					if let mascot = teamSummary.teamID.gauntletMascotAssetName {
+						Image.bundledAsset(mascot)
+							.resizable()
+							.scaledToFit()
+							.frame(width: 28, height: 28)
+							.shadow(color: .black.opacity(Double(0.28)), radius: 2, y: 1)
+					} else {
+						Text("#\(teamSummary.placement)")
+							.font(.caption.weight(.black))
+							.foregroundStyle(.white)
+					}
+				}
+			}
+			.frame(width: 40)
+			.frame(maxHeight: .infinity)
+			
+			VStack(spacing: 0) {
+				// Team header row with placement, remaining HP heart, and K/D/A/ACS headers
+				HStack(spacing: 6) {
+					Text(PlacementFormatter.ordinal(teamSummary.placement))
+						.font(.subheadline.weight(.bold))
+						.foregroundStyle(isWinner ? teamColor : .primary)
+					
+					if teamSummary.startingHealth != nil || teamSummary.endingHealth != nil {
+						hpBadge(ending: endingHP, starting: startingHP, isWinner: isWinner)
+					}
+					
+					if isFocusedTeam {
+						Image(systemName: "person.fill")
+							.font(.system(size: 10, weight: .bold))
+							.foregroundStyle(Color.valorantSelf)
+							.padding(4)
+							.background(Color.valorantSelf.opacity(Double(0.18)), in: Circle())
+					}
+					
+					if endingHP == 0, let lastRound = teamSummary.lastActiveRoundNumber {
+						Text("R\(lastRound + 1)")
+							.font(.system(size: 10, weight: .semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+							.padding(.horizontal, 5)
+							.padding(.vertical, 2)
+							.background(Color.tertiaryGroupedBackground, in: Capsule())
+					}
+					
+					Spacer(minLength: 4)
+					
+					HStack(spacing: 6) {
+						Text("K").frame(width: 22, alignment: .trailing)
+						Text("D").frame(width: 22, alignment: .trailing)
+						Text("A").frame(width: 18, alignment: .trailing)
+						Text("ACS").frame(width: 32, alignment: .trailing)
+						Color.clear.frame(width: 12)
+					}
+					.font(.system(size: 10, weight: .semibold))
+					.foregroundStyle(.secondary)
+				}
+				.padding(.horizontal, 10)
+				.padding(.vertical, 8)
+				
+				Divider().opacity(Double(0.25))
+				
+				ForEach(Array(players.enumerated()), id: \.element.id) { index, player in
+					GauntletPlayerRowView(
+						player: player,
+						data: data,
+						analytics: analytics,
+						build: gauntlet.build(for: player.id),
+						isFocused: player.id == focusedPlayerID,
+						isTeamMVP: teamSummary.mvpPlayerID == player.id,
+						isExpanded: expandedPlayers.contains(player.id),
+						resolvedUsers: resolvedUsers,
+						onToggleExpand: { onToggleExpand(player.id) },
+						onFocus: { onSelectFocus(player.id) }
+					)
+					
+					if index < players.count - 1 {
+						Divider()
+							.opacity(Double(0.22))
+							.padding(.leading, 52)
+					}
+				}
+			}
+		}
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+				.strokeBorder(
+					isFocusedTeam
+						? Color.valorantSelf.opacity(Double(0.85))
+						: (isWinner ? teamColor.opacity(Double(0.75)) : Color.cardBorder(for: colorScheme)),
+					lineWidth: (isFocusedTeam || isWinner) ? 1.5 : 0.6
+				)
+		)
+	}
+	
+	private func hpBadge(ending: Int, starting: Int, isWinner: Bool) -> some View {
+		let mintColor = Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
+		let hpColor: Color = ending > 0 ? (isWinner ? mintColor : .primary) : .secondary
+		let bgColor: Color = ending > 0
+			? (isWinner ? mintColor.opacity(Double(0.16)) : Color.tertiaryGroupedBackground)
+			: Color.tertiaryGroupedBackground.opacity(Double(0.7))
+		
+		return HStack(spacing: 3) {
+			Image(systemName: ending > 0 ? "heart.fill" : "heart")
+				.font(.system(size: 10, weight: .bold))
+			Text("\(ending)")
+				.font(.caption.weight(.bold).monospacedDigit())
+			if ending > 0 {
+				Text("/\(starting)")
+					.font(.system(size: 9, weight: .medium).monospacedDigit())
+					.opacity(Double(0.7))
+			}
+		}
+		.foregroundStyle(hpColor)
+		.padding(.horizontal, 7)
+		.padding(.vertical, 2)
+		.background(bgColor, in: Capsule())
+	}
+}
+
+struct GauntletPlayerRowView: View {
+	let player: Player
+	let data: MatchViewData
+	let analytics: MatchAnalytics
+	let build: GauntletPlayerBuild?
+	let isFocused: Bool
+	let isTeamMVP: Bool
+	let isExpanded: Bool
+	let resolvedUsers: [Player.ID: User]
+	let onToggleExpand: () -> Void
+	let onFocus: () -> Void
+	
+	@LocalData var playerUser: User?
+	@Environment(\.shouldAnonymize) private var shouldAnonymize
+	
+	init(
+		player: Player,
+		data: MatchViewData,
+		analytics: MatchAnalytics,
+		build: GauntletPlayerBuild?,
+		isFocused: Bool,
+		isTeamMVP: Bool,
+		isExpanded: Bool,
+		resolvedUsers: [Player.ID: User],
+		onToggleExpand: @escaping () -> Void,
+		onFocus: @escaping () -> Void
+	) {
+		self.player = player
+		self.data = data
+		self.analytics = analytics
+		self.build = build
+		self.isFocused = isFocused
+		self.isTeamMVP = isTeamMVP
+		self.isExpanded = isExpanded
+		self.resolvedUsers = resolvedUsers
+		self.onToggleExpand = onToggleExpand
+		self.onFocus = onFocus
+		self._playerUser = .init(id: player.id)
+	}
+	
+	private var displayName: String {
+		if shouldAnonymize(player.id) { return "Player" }
+		if !player.gameName.isEmpty { return player.gameName }
+		if let u = resolvedUsers[player.id], !u.gameName.isEmpty { return u.gameName }
+		if let u = playerUser, !u.gameName.isEmpty { return u.gameName }
+		return player.resolvedDisplayName(using: resolvedUsers)
+	}
+	
+	private var displayTag: String {
+		if shouldAnonymize(player.id) { return "" }
+		if !player.tagLine.isEmpty { return player.tagLine }
+		if let u = resolvedUsers[player.id], !u.tagLine.isEmpty { return u.tagLine }
+		if let u = playerUser, !u.tagLine.isEmpty { return u.tagLine }
+		return player.resolvedTagLine(using: resolvedUsers)
+	}
+	
+	var body: some View {
+		let stats = analytics.byPlayer[player.id]
+		let kills = stats?.kills ?? player.stats?.kills ?? 0
+		let deaths = stats?.deaths ?? player.stats?.deaths ?? 0
+		let assists = stats?.assists ?? player.stats?.assists ?? 0
+		let acs = Int((stats?.acs ?? Double(player.score) / Double(max(1, player.stats?.roundsPlayed ?? 1))).rounded())
+		
+		VStack(spacing: 0) {
+			HStack(alignment: .center, spacing: 8) {
+				if let agentID = player.agentID {
+					AgentImage.icon(
+						agentID,
+						teamID: player.teamID,
+						isOVariant: data.isGauntletOVariant(for: player)
+					)
+					.frame(width: 34, height: 34)
+					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+					.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+				}
+				
+				VStack(alignment: .leading, spacing: 5) {
+					HStack(spacing: 4) {
+						if isTeamMVP {
+							Image(systemName: "crown.fill")
+								.font(.system(size: 10))
+								.foregroundStyle(.yellow)
+						}
+						
+						Text(displayName)
+							.font(.subheadline.weight(isFocused ? .bold : .semibold))
+							.foregroundStyle(isFocused ? Color.valorantSelf : .primary)
+							.lineLimit(1)
+						
+						if !displayTag.isEmpty {
+							Text("#\(displayTag)")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
+					}
+					
+					if let build {
+						GauntletPowerUpTilesRow(build: build)
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+				
+				HStack(spacing: 6) {
+					Text("\(kills)")
+						.frame(width: 22, alignment: .trailing)
+					Text("\(deaths)")
+						.frame(width: 22, alignment: .trailing)
+					Text("\(assists)")
+						.frame(width: 18, alignment: .trailing)
+					Text("\(acs)")
+						.frame(width: 32, alignment: .trailing)
+					Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+						.font(.system(size: 10, weight: .semibold))
+						.foregroundStyle(.secondary)
+						.frame(width: 12)
+				}
+				.font(.subheadline.weight(.semibold).monospacedDigit())
+				.foregroundStyle(.primary)
+			}
+			.padding(.horizontal, 10)
+			.padding(.vertical, 9)
+			.contentShape(Rectangle())
+			.onTapGesture {
+				onToggleExpand()
+			}
+			
+			if isExpanded {
+				Divider().opacity(Double(0.22))
+					.padding(.horizontal, 10)
+				
+				VStack(alignment: .leading, spacing: 10) {
+					HStack(spacing: 8) {
+						if !isFocused {
+							Button {
+								onFocus()
+							} label: {
+								Label("Focus Player", systemImage: "scope")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(Color.accentColor)
+									.padding(.horizontal, 10)
+									.padding(.vertical, 6)
+									.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+							}
+							.buttonStyle(.plain)
+						}
+						
+						TransparentNavigationLink {
+							MatchListView(userID: player.id)
+						} label: {
+							HStack(spacing: 5) {
+								Image(systemName: "person.circle")
+								Text("Open Profile")
+							}
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.primary)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 6)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+						}
+						.buttonStyle(.plain)
+						
+						Spacer()
+					}
+					
+					if let build {
+						GauntletDraftedBuildDetailsView(build: build)
+					}
+					
+					if let stats {
+						HStack(spacing: 12) {
+							compactMetric(label: "ADR", value: "\(Int(stats.adr.rounded()))")
+							compactMetric(label: "HS%", value: "\(Int(stats.hsPercent.rounded()))%")
+							compactMetric(label: "KAST", value: "\(Int(stats.kastPercent.rounded()))%")
+							compactMetric(label: "DMG", value: "\(stats.totalDamage)")
+							if let behavior = player.behaviorFactors {
+								if let ffOut = behavior.friendlyFireOutgoing, ffOut > 0 {
+									compactMetric(label: "FF Out", value: "\(Int(ffOut.rounded()))")
+								}
+								if let selfDmg = behavior.selfDamage, selfDmg > 0 {
+									compactMetric(label: "Self", value: "\(Int(selfDmg.rounded()))")
+								}
+							}
+							Spacer(minLength: 0)
+						}
+					}
+				}
+				.padding(.horizontal, 10)
+				.padding(.vertical, 10)
+			}
+		}
+		.withLocalData($playerUser, id: player.id)
+	}
+	
+	private func compactMetric(label: String, value: String) -> some View {
+		VStack(alignment: .leading, spacing: 1) {
+			Text(value)
+				.font(.caption.weight(.bold).monospacedDigit())
+			Text(label)
+				.font(.system(size: 9, weight: .semibold))
+				.foregroundStyle(.secondary)
+		}
+	}
+}
+
+struct GauntletPowerUpTilesRow: View {
+	let build: GauntletPlayerBuild
+	
+	var body: some View {
+		HStack(spacing: 5) {
+			ForEach(build.slots) { slot in
+				tile(for: slot)
+			}
+		}
+	}
+	
+	private func tile(for slot: GauntletDraftedSlot) -> some View {
+		let isEmpty = slot.isEmpty
+		let variant = slot.primaryVariant
+		let borderTint: Color = {
+			if isEmpty { return Color.secondary.opacity(Double(0.25)) }
+			if variant != .base { return variant.tintColor }
+			return Color.primary.opacity(Double(0.26))
+		}()
+		let fillTint: Color = {
+			if isEmpty { return Color.tertiaryGroupedBackground.opacity(Double(0.45)) }
+			if variant != .base { return variant.tintColor.opacity(Double(0.14)) }
+			return Color.tertiaryGroupedBackground
+		}()
+		let pipColor: Color = variant != .base ? variant.tintColor : Color.valorantRed
+		
+		return VStack(spacing: 2.5) {
+			ZStack(alignment: .topTrailing) {
+				RoundedRectangle(cornerRadius: 5, style: .continuous)
+					.fill(fillTint)
+					.frame(width: 24, height: 24)
+					.overlay(
+						RoundedRectangle(cornerRadius: 5, style: .continuous)
+							.strokeBorder(borderTint, lineWidth: variant != .base ? 1.2 : 0.75)
+					)
+					.overlay(
+						Group {
+							if isEmpty {
+								Text(slot.slot.keyLabel)
+									.font(.system(size: 9, weight: .bold))
+									.foregroundStyle(.tertiary)
+							} else if let catalog = slot.catalogEntry?.catalogAbility {
+								AgentImage.ability(catalog.agentID, slot: catalog.agentSlot)
+									.frame(width: 15, height: 15)
+									.foregroundStyle(variant != .base ? variant.tintColor : .primary)
+							} else {
+								Image(systemName: slot.catalogEntry?.symbolName ?? slot.slot.defaultSymbol)
+									.font(.system(size: 11, weight: .semibold))
+									.foregroundStyle(variant != .base ? variant.tintColor : .primary)
+							}
+						}
+					)
+				
+				if let badge = variant.shortBadge, !isEmpty {
+					Text(badge)
+						.font(.system(size: 6.5, weight: .black))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 2.5)
+						.padding(.vertical, 0.5)
+						.background(variant.tintColor, in: Capsule())
+						.offset(x: 3, y: -3)
+				}
+			}
+			
+			// 3 level pips below upgradable slots (ultimate does not upgrade)
+			HStack(spacing: 1.5) {
+				ForEach(1...3, id: \.self) { level in
+					RoundedRectangle(cornerRadius: 1, style: .continuous)
+						.fill(!isEmpty && level <= slot.currentLevel ? pipColor : Color.secondary.opacity(Double(0.28)))
+						.frame(width: 6.5, height: 2.5)
+				}
+			}
+			.opacity(slot.slot == .ultimate ? Double(0) : Double(1))
+		}
+	}
+}
+
+struct GauntletDraftedBuildDetailsView: View {
+	let build: GauntletPlayerBuild
+	
+	var body: some View {
+		VStack(spacing: 6) {
+			ForEach(build.slots) { slot in
+				HStack(spacing: 8) {
+					Text(slot.slot.keyLabel)
+						.font(.system(size: 10, weight: .black).monospaced())
+						.foregroundStyle(.white)
+						.frame(width: 18, height: 18)
+						.background(slot.isEmpty ? Color.secondary.opacity(Double(0.4)) : slot.slot.accentColor, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+					
+					if let catalog = slot.catalogEntry?.catalogAbility {
+						AgentImage.ability(catalog.agentID, slot: catalog.agentSlot)
+							.frame(width: 16, height: 16)
+							.foregroundStyle(slot.primaryVariant != .base ? slot.primaryVariant.tintColor : .primary)
+					} else {
+						Image(systemName: slot.catalogEntry?.symbolName ?? slot.slot.defaultSymbol)
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(slot.primaryVariant != .base ? slot.primaryVariant.tintColor : .secondary)
+							.frame(width: 16)
+					}
+					
+					VStack(alignment: .leading, spacing: 2) {
+						HStack(spacing: 5) {
+							Text(slot.displayTitle)
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(slot.isEmpty ? .secondary : .primary)
+								.lineLimit(1)
+							
+							if slot.primaryVariant != .base, !slot.isEmpty {
+								Text(slot.variantDisplayName(for: slot.primaryVariant))
+									.font(.system(size: 9, weight: .bold))
+									.foregroundStyle(slot.primaryVariant.tintColor)
+									.padding(.horizontal, 5)
+									.padding(.vertical, 1)
+									.background(slot.primaryVariant.tintColor.opacity(Double(0.15)), in: Capsule())
+							}
+						}
+						
+						if slot.slot != .ultimate, !slot.steps.isEmpty {
+							HStack(spacing: 4) {
+								ForEach(slot.steps) { step in
+									let stepText: String = {
+										if let badge = step.variant.shortBadge {
+											return "Lv.\(step.level) \(badge) ×\(step.casts)"
+										}
+										return "Lv.\(step.level) ×\(step.casts)"
+									}()
+									Text(stepText)
+										.font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+										.foregroundStyle(step.variant == .base ? .secondary : step.variant.tintColor)
+										.lineLimit(1)
+										.fixedSize(horizontal: true, vertical: false)
+										.padding(.horizontal, 6)
+										.padding(.vertical, 2)
+										.background(
+											step.variant == .base
+												? Color.tertiaryGroupedBackground
+												: step.variant.tintColor.opacity(Double(0.12)),
+											in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+										)
+								}
+							}
+						}
+					}
+					
+					Spacer()
+					
+					if !slot.isEmpty {
+						VStack(alignment: .trailing, spacing: 1) {
+							if slot.slot != .ultimate {
+								Text("Lv.\(slot.currentLevel)")
+									.font(.caption2.weight(.bold).monospacedDigit())
+							}
+							Text("×\(slot.totalCasts)")
+								.font(.system(size: 10).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.padding(.vertical, 3)
+			}
+		}
+		.padding(8)
+		.background(Color.tertiaryGroupedBackground.opacity(Double(0.5)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 	}
 }
 
