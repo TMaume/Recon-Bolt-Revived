@@ -9,6 +9,7 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 	
 	@State private var search = ""
 	@State private var cachedSortedOwned: [Item] = []
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private struct CacheKey: Equatable {
 		let allCount: Int
@@ -30,16 +31,17 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 			? sortedOwned
 			: sortedOwned.filter { $0.searchableText.localizedCaseInsensitiveContains(query) }
 		
-		List {
-			if query.isEmpty, Deselector.self != EmptyView.self {
-				Section {
+		ScrollView {
+			VStack(alignment: .leading, spacing: 14) {
+				LoadoutPickerSearchField(prompt: String(localized: "Search", comment: "Search placeholder"), text: $search)
+				
+				if query.isEmpty, Deselector.self != EmptyView.self {
 					deselector()
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
-			}
-			
-			Section {
+				
 				if results.isEmpty && !query.isEmpty {
-					VStack(spacing: 4) {
+					VStack(spacing: 6) {
 						Text("No matching items")
 							.font(.headline)
 						Text("Try adjusting your search.")
@@ -47,23 +49,34 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 							.foregroundStyle(.secondary)
 					}
 					.frame(maxWidth: .infinity)
-					.padding(.vertical, 18)
-				} else {
-					ForEach(results) { item in
-						rowContent(item)
+					.padding(.vertical, 28)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				} else if !results.isEmpty {
+					LazyVStack(spacing: 0) {
+						ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
+							if index > 0 {
+								SettingsRowDivider(leadingInset: 14)
+							}
+							rowContent(item)
+						}
 					}
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
-			} footer: {
-				VStack(alignment: .leading) {
+				
+				VStack(alignment: .leading, spacing: 2) {
 					Text("\(ownedItems.count)/\(allItems.count) owned", comment: "Loadout Item Picker: number of items owned out of all such items in the game")
 					let missing = ownedItems.lazy.filter { allItems[$0] == nil }.count
 					if missing > 0 {
 						Text("\(missing) hidden due to outdated assets", comment: "Loadout Item Picker: number of hidden items—this should never show nowadays")
 					}
 				}
+				.font(.footnote.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 6)
 			}
+			.padding(16)
 		}
-		.searchable(text: $search)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.task(id: CacheKey(allCount: allItems.count, ownedItems: ownedItems)) {
 			cachedSortedOwned = ownedItems
 				.compactMap { allItems[$0] }
@@ -79,17 +92,19 @@ struct SelectableRow<Content: View>: View {
 	
 	var body: some View {
 		Button(action: select) {
-			HStack {
+			HStack(spacing: 12) {
 				content()
 					.foregroundColor(.primary)
-				Spacer()
-				Image(systemName: "checkmark")
-					.foregroundStyle(Color.accentColor)
-					.opacity(isSelected ? 1 : 0)
+				Spacer(minLength: 8)
+				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+					.font(.body.weight(.semibold))
+					.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.35))
 			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 11)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 	}
 }
 

@@ -46,11 +46,7 @@ struct GunCustomizer: View {
 		let tierColor = tier?.color?.opaque()
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text(activeResolved.skin.displayName)
-				.font(.footnote.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader(LocalizedStringKey(activeResolved.skin.displayName), systemImage: "scope", tint: tierColor ?? .accentColor)
 			
 			VStack(spacing: 0) {
 				ZStack {
@@ -90,52 +86,44 @@ struct GunCustomizer: View {
 				}
 				
 				if activeResolved.skin.chromas.count > 1 {
-					Divider().opacity(0.35)
+					Divider().opacity(0.25)
 					chromaPicker(for: activeResolved, currentChroma: chroma)
 						.padding(.vertical, 12)
 						.padding(.horizontal, 12)
 				}
 				
 				if activeResolved.skin.levels.count > 1 {
-					Divider().opacity(0.35)
+					Divider().opacity(0.25)
 					levelPicker(for: activeResolved)
 						.padding(.vertical, 14)
 						.padding(.horizontal, 12)
 				}
 				
 				if !activeResolved.skin.themeID.isFree {
-					Divider().opacity(0.35)
+					Divider().opacity(0.25)
 					NavigationLink {
 						SkinDetailsView(skin: activeResolved.skin, inventory: inventory)
 					} label: {
 						customizerRow(icon: "info.circle", title: Text("View Skin Details", comment: "Gun Customizer: button"))
 					}
-					.buttonStyle(.tactileRow)
+					.buttonStyle(.reconCardPress)
 				}
 				
-				Divider().opacity(0.35)
+				Divider().opacity(0.25)
 				NavigationLink {
 					SkinPicker(gun: $gun, inventory: inventory)
 				} label: {
 					customizerRow(icon: "paintbrush", title: Text("Change Skin", comment: "Gun Customizer: button"))
 				}
-				.buttonStyle(.tactileRow)
+				.buttonStyle(.reconCardPress)
 			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-			)
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tierColor)
 		}
 	}
 	
 	private var buddyCard: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Buddy", comment: "Gun Customizer: section")
-				.font(.footnote.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Buddy", systemImage: "sparkles")
 			
 			VStack(spacing: 0) {
 				HStack(spacing: 14) {
@@ -161,7 +149,7 @@ struct GunCustomizer: View {
 						Spacer(minLength: 8)
 						
 						Button {
-							withAnimation(.easeInOut(duration: 0.15)) {
+							withAnimation(.easeInOut(duration: Double(0.15))) {
 								gun.buddy = nil
 							}
 						} label: {
@@ -172,7 +160,7 @@ struct GunCustomizer: View {
 								.padding(.vertical, 6)
 								.background(Color.red.opacity(0.12), in: Capsule())
 						}
-						.buttonStyle(.tactileRow)
+						.buttonStyle(.reconCardPress)
 					} else {
 						ZStack {
 							RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
@@ -192,20 +180,16 @@ struct GunCustomizer: View {
 				}
 				.padding(14)
 				
-				Divider().opacity(0.35)
+				Divider().opacity(0.25)
 				
 				NavigationLink {
 					BuddyPicker(weapon: gun.id, loadout: $loadout, inventory: inventory)
 				} label: {
 					customizerRow(icon: "sparkles", title: Text("Change Buddy"))
 				}
-				.buttonStyle(.tactileRow)
+				.buttonStyle(.reconCardPress)
 			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-			)
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -241,7 +225,7 @@ struct GunCustomizer: View {
 					let isOwned = index == 0 || inventory.owns(chroma.id)
 					let isSelected = chroma.id == (currentChroma?.id ?? gun.skin.chroma)
 					Button {
-						withAnimation(.easeInOut(duration: 0.15)) {
+						withAnimation(.easeInOut(duration: Double(0.15))) {
 							gun.skin.chroma = chroma.id
 						}
 					} label: {
@@ -271,7 +255,7 @@ struct GunCustomizer: View {
 							.frame(minWidth: 44, minHeight: 44)
 							.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					.disabled(!isOwned)
 					.saturation(isOwned ? 1 : 0)
 					.opacity(isOwned ? 1 : 0.45)
@@ -297,7 +281,7 @@ struct GunCustomizer: View {
 							.frame(height: 2)
 						
 						Button {
-							withAnimation(.easeInOut(duration: 0.15)) {
+							withAnimation(.easeInOut(duration: Double(0.15))) {
 								gun.skin.level = level.id
 							}
 						} label: {
@@ -329,7 +313,7 @@ struct GunCustomizer: View {
 							.frame(width: 44, height: 44)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.reconCardPress)
 						.disabled(!isOwned)
 						.opacity(isOwned ? 1 : 0.5)
 						

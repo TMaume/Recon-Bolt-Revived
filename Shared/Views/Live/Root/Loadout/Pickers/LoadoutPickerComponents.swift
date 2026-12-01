@@ -63,10 +63,19 @@ struct LoadoutPickerFilterMenu: View {
 				Circle()
 					.fill(isFiltered ? Color.accentColor : Color.secondaryGroupedBackground)
 					.overlay {
-						if !isFiltered {
-							Circle()
-								.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
-						}
+						Circle()
+							.strokeBorder(
+								LinearGradient(
+									colors: isFiltered
+										? [Color.accentColor.opacity(0.75), Color.accentColor.opacity(0.2)]
+										: (colorScheme == .dark
+											? [Color.white.opacity(0.16), Color.white.opacity(0.04)]
+											: [Color.black.opacity(0.08), Color.black.opacity(0.02)]),
+									startPoint: .top,
+									endPoint: .bottom
+								),
+								lineWidth: 0.75
+							)
 					}
 					.frame(width: 30, height: 30)
 				
@@ -103,15 +112,12 @@ struct LoadoutPickerSearchField: View {
 						.foregroundStyle(.secondary)
 				}
 				.buttonStyle(.plain)
+				.accessibilityLabel("Clear search")
 			}
 		}
-		.padding(.horizontal, 12)
-		.padding(.vertical, 9)
-		.background(Color.secondaryGroupedBackground, in: Capsule())
-		.overlay {
-			Capsule()
-				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
-		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 10)
+		.reconSurface(radius: 999, colorScheme: colorScheme)
 	}
 }
 
@@ -124,31 +130,39 @@ struct LoadoutPickerStatsPill: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		HStack(spacing: 8) {
+		HStack(spacing: 0) {
 			statColumn(value: total, label: "Total", color: .secondary)
+			pillDivider
 			statColumn(value: shown, label: "Shown", color: .primary)
 			if let favorites {
+				pillDivider
 				statColumn(value: favorites, label: "Favorites", color: .valorantGold)
 			}
+			pillDivider
 			statColumn(value: owned, label: "Owned", color: .valorantPositive)
 		}
-		.padding(.horizontal, 14)
+		.padding(.horizontal, 12)
 		.padding(.vertical, 10)
 		.frame(maxWidth: .infinity)
-		.background(Color.secondaryGroupedBackground, in: Capsule())
-		.overlay {
-			Capsule()
-				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
-		}
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private var pillDivider: some View {
+		Rectangle()
+			.fill(Color.primary.opacity(0.08))
+			.frame(width: 1, height: 22)
 	}
 	
 	private func statColumn(value: Int, label: String, color: Color) -> some View {
-		VStack(spacing: 1) {
+		VStack(spacing: 2) {
 			Text("\(value)")
-				.font(.subheadline.weight(.semibold).monospacedDigit())
+				.font(.system(.subheadline, design: .rounded).weight(.bold))
+				.monospacedDigit()
 				.foregroundStyle(color)
 			Text(label)
-				.font(.caption2)
+				.font(.system(size: 10, weight: .bold))
+				.tracking(0.8)
+				.textCase(.uppercase)
 				.foregroundStyle(.secondary)
 				.lineLimit(1)
 		}
@@ -170,10 +184,13 @@ struct LoadoutActionCircleButton: View {
 		Button(action: action) {
 			ZStack {
 				Circle()
-					.fill(Color.tertiaryGroupedBackground)
+					.fill(isActive ? activeColor.opacity(0.16) : Color.tertiaryGroupedBackground)
 					.overlay {
 						Circle()
-							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+							.strokeBorder(
+								isActive ? activeColor.opacity(0.45) : Color.cardBorder(for: colorScheme),
+								lineWidth: isActive ? 1.0 : 0.75
+							)
 					}
 					.frame(width: 34, height: 34)
 				
@@ -191,7 +208,7 @@ struct LoadoutActionCircleButton: View {
 				}
 			}
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 		.disabled(isLoading || isDisabled)
 	}
 }

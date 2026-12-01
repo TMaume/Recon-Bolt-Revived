@@ -28,79 +28,108 @@ struct LevelBorderPicker: View {
 				: []
 			let activeBorder = resolvedBorder(for: selection, sortedBorders: sortedBorders)
 			
-			List {
-				Section {
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
 					previewHeader(activeBorder: activeBorder)
-				}
-				
-				Section {
-					SelectableRow(
-						isSelected: selection.isPseudoNull,
-						select: { selection = LevelBorder.ID(rawID: .stupidNullID) }
-					) {
-						HStack(spacing: 12) {
-							Image(systemName: "wand.and.stars")
-								.font(.title3)
-								.foregroundStyle(Color.accentColor)
-								.frame(width: 44, height: 44)
-								.background(
-									Color.tertiaryGroupedBackground,
-									in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-								)
-							
-							VStack(alignment: .leading, spacing: 2) {
-								Text("Automatic")
-									.font(.body.weight(.medium))
-								if let autoBorder = resolvedBorder(for: LevelBorder.ID(rawID: .stupidNullID), sortedBorders: sortedBorders) {
-									Text("Matches your account level (\(autoBorder.displayName))")
-										.font(.caption)
-										.foregroundStyle(.secondary)
-								} else {
-									Text("Matches your current account level")
-										.font(.caption)
-										.foregroundStyle(.secondary)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.padding(16)
+						.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+					
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Default", systemImage: "wand.and.stars")
+						
+						SelectableRow(
+							isSelected: selection.isPseudoNull,
+							select: { selection = LevelBorder.ID(rawID: .stupidNullID) }
+						) {
+							HStack(spacing: 12) {
+								Image(systemName: "wand.and.stars")
+									.font(.title3)
+									.foregroundStyle(Color.accentColor)
+									.frame(width: 44, height: 44)
+									.background(
+										Color.tertiaryGroupedBackground,
+										in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+									)
+								
+								VStack(alignment: .leading, spacing: 2) {
+									Text("Automatic")
+										.font(.body.weight(.medium))
+									if let autoBorder = resolvedBorder(for: LevelBorder.ID(rawID: .stupidNullID), sortedBorders: sortedBorders) {
+										Text("Matches your account level (\(autoBorder.displayName))")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+									} else {
+										Text("Matches your current account level")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+									}
 								}
 							}
 						}
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 					}
-				} header: {
-					Text("Default")
-				}
-				
-				if sortedBorders.isEmpty {
-					Section {
+					
+					if sortedBorders.isEmpty {
 						Text("Level border assets are still loading. Pull down in Assets Settings to refresh if needed.")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
-					}
-				} else {
-					Section {
-						ForEach(unlockedBorders) { border in
-							SelectableRow(selection: $selection, item: border.id) {
-								borderRowContent(border, isLocked: false)
+							.frame(maxWidth: .infinity, alignment: .leading)
+							.padding(16)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					} else {
+						VStack(alignment: .leading, spacing: 8) {
+							ReconSectionHeader("Unlocked Borders", systemImage: "checkmark.shield.fill") {
+								Text("\(unlockedBorders.count)")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(.secondary)
 							}
-						}
-					} header: {
-						Text("Unlocked Borders (\(unlockedBorders.count))")
-					}
-					
-					if !lockedBorders.isEmpty {
-						Section {
-							ForEach(lockedBorders) { border in
-								HStack {
-									borderRowContent(border, isLocked: true)
-									Spacer()
-									Image(systemName: "lock.fill")
-										.font(.caption)
-										.foregroundStyle(.secondary)
+							
+							LazyVStack(spacing: 0) {
+								ForEach(Array(unlockedBorders.enumerated()), id: \.element.id) { index, border in
+									if index > 0 {
+										SettingsRowDivider(leadingInset: 70)
+									}
+									SelectableRow(selection: $selection, item: border.id) {
+										borderRowContent(border, isLocked: false)
+									}
 								}
 							}
-						} header: {
-							Text("Locked Borders (\(lockedBorders.count))")
+							.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+						}
+						
+						if !lockedBorders.isEmpty {
+							VStack(alignment: .leading, spacing: 8) {
+								ReconSectionHeader("Locked Borders", systemImage: "lock.fill") {
+									Text("\(lockedBorders.count)")
+										.font(.caption.weight(.bold).monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+								
+								LazyVStack(spacing: 0) {
+									ForEach(Array(lockedBorders.enumerated()), id: \.element.id) { index, border in
+										if index > 0 {
+											SettingsRowDivider(leadingInset: 70)
+										}
+										HStack {
+											borderRowContent(border, isLocked: true)
+											Spacer()
+											Image(systemName: "lock.fill")
+												.font(.caption)
+												.foregroundStyle(.secondary)
+										}
+										.padding(.horizontal, 14)
+										.padding(.vertical, 11)
+									}
+								}
+								.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+							}
 						}
 					}
 				}
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.task(id: assets.version) {
 				cachedSortedBorders = assets.levelBorders.values.sorted { $0.startingLevel < $1.startingLevel }
 			}

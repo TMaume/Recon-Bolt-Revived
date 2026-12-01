@@ -29,10 +29,13 @@ struct LoadoutPresetsView: View {
 				)
 				
 				VStack(alignment: .leading, spacing: 8) {
-					Text("Saved Presets")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.padding(.horizontal, 4)
+					ReconSectionHeader("Saved Presets", systemImage: "square.stack.3d.up.fill") {
+						if !items.isEmpty {
+							Text("\(items.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
 					
 					if items.isEmpty {
 						EmptyPresetsCard(
@@ -58,7 +61,7 @@ struct LoadoutPresetsView: View {
 									} label: {
 										loadoutPresetRow(preset)
 									}
-									.buttonStyle(.tactileRow)
+									.buttonStyle(.reconCardPress)
 									
 									Button {
 										loadout = preset.applying(to: loadout)
@@ -71,7 +74,7 @@ struct LoadoutPresetsView: View {
 											.padding(.vertical, 6)
 											.background(Color.accentColor.opacity(0.14), in: Capsule())
 									}
-									.buttonStyle(.tactileRow)
+									.buttonStyle(.reconCardPress)
 									.padding(.trailing, 14)
 								}
 								.contextMenu {
@@ -120,11 +123,7 @@ struct LoadoutPresetsView: View {
 								}
 							}
 						}
-						.background(
-							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-						)
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
@@ -135,14 +134,14 @@ struct LoadoutPresetsView: View {
 		.navigationTitle("Loadout Presets")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .topBarLeading) {
+			ToolbarItem(placement: .navigationBarLeading) {
 				Button { dismiss() } label: {
 					Image(systemName: "xmark")
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(Color.accentColor)
 				}
 			}
-			ToolbarItem(placement: .topBarTrailing) {
+			ToolbarItem(placement: .navigationBarTrailing) {
 				Button {
 					showingNewSheet = true
 				} label: {
@@ -270,6 +269,7 @@ private struct NewLoadoutPresetSheet: View {
 	@EnvironmentObject private var presetManager: LoadoutPresetManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var name: String = ""
 	@State private var isPinned = false
@@ -285,108 +285,183 @@ private struct NewLoadoutPresetSheet: View {
 	
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section("Details") {
-					TextField("Preset Name", text: $name)
-					
-					Button {
-						showingBannerPicker = true
-					} label: {
-						HStack(spacing: 12) {
-							PresetThumbnailView(
-								bannerCardID: bannerCardID,
-								bannerImageData: bannerImageData,
-								fallbackIcon: "square.stack.3d.up.fill",
-								size: 40,
-								cornerRadius: 8
-							)
-							
-							VStack(alignment: .leading, spacing: 2) {
-								Text("Banner Image")
-									.foregroundStyle(.primary)
-								Text(bannerDescription)
-									.font(.caption)
-									.foregroundStyle(.secondary)
-							}
-							
-							Spacer()
-							
-							Text("Choose")
-								.font(.subheadline.weight(.medium))
-								.foregroundStyle(Color.accentColor)
-						}
-					}
-					
-					if bannerCardID != nil || bannerImageData != nil {
-						Button("Remove Banner", role: .destructive) {
-							bannerCardID = nil
-							bannerImageData = nil
-						}
-					}
-					
-					Toggle(isOn: $isPinned) {
-						Label("Pin to Top", systemImage: "pin")
-					}
-				}
-				
-				Section("Included Items") {
-					Toggle("Player Card", isOn: $includeCard)
-					Toggle("Player Title", isOn: $includeTitle)
-					Toggle("Expressions", isOn: $includeExpressions)
-					Toggle("All Weapons", isOn: $includeAllWeapons)
-					
-					if !includeAllWeapons {
-						let availableWeapons = Weapon.ID.orderInCollection.filter { currentLoadout.guns[$0] != nil }
-						let allSelected = !availableWeapons.isEmpty && availableWeapons.allSatisfy { selectedWeapons.contains($0) }
-						Button {
-							if allSelected {
-								selectedWeapons.removeAll()
-							} else {
-								selectedWeapons.formUnion(availableWeapons)
-							}
-						} label: {
-							HStack {
-								Text(allSelected ? "Clear Weapon Selection" : "Select All Weapons")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
-								Spacer()
-								Text("\(selectedWeapons.count)/\(availableWeapons.count)")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-						}
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Details", systemImage: "square.stack.3d.up.fill")
 						
-						ForEach(Weapon.ID.orderInCollection, id: \.self) { weaponID in
-							if currentLoadout.guns[weaponID] != nil,
-							   let weapon = assets?.weapons[weaponID] {
-								let isSelected = selectedWeapons.contains(weaponID)
+						SettingsCard {
+							TextField("Preset Name", text: $name)
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 13)
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Button {
+								showingBannerPicker = true
+							} label: {
+								HStack(spacing: 12) {
+									PresetThumbnailView(
+										bannerCardID: bannerCardID,
+										bannerImageData: bannerImageData,
+										fallbackIcon: "square.stack.3d.up.fill",
+										size: 40,
+										cornerRadius: 8
+									)
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text("Banner Image")
+											.font(.body.weight(.medium))
+											.foregroundStyle(.primary)
+										Text(bannerDescription)
+											.font(.caption)
+											.foregroundStyle(.secondary)
+									}
+									
+									Spacer()
+									
+									Text("Choose")
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(Color.accentColor)
+								}
+								.padding(.horizontal, 14)
+								.padding(.vertical, 11)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.reconCardPress)
+							
+							if bannerCardID != nil || bannerImageData != nil {
+								SettingsRowDivider(leadingInset: 14)
+								
+								Button(role: .destructive) {
+									bannerCardID = nil
+									bannerImageData = nil
+								} label: {
+									HStack {
+										SettingsIconLabel(icon: "trash", title: "Remove Banner", isDestructiveStyle: true)
+										Spacer()
+									}
+									.padding(.horizontal, 14)
+									.padding(.vertical, 12)
+									.contentShape(Rectangle())
+								}
+								.buttonStyle(.reconCardPress)
+							}
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Toggle(isOn: $isPinned) {
+								Label("Pin to Top", systemImage: "pin")
+									.font(.body.weight(.medium))
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 11)
+						}
+					}
+					
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Included Items", systemImage: "checklist")
+						
+						SettingsCard {
+							Toggle("Player Card", isOn: $includeCard)
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 12)
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Toggle("Player Title", isOn: $includeTitle)
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 12)
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Toggle("Expressions", isOn: $includeExpressions)
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 12)
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Toggle("All Weapons", isOn: $includeAllWeapons.animation(.spring(response: Double(0.28), dampingFraction: Double(0.84))))
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 12)
+							
+							if !includeAllWeapons {
+								let availableWeapons = Weapon.ID.orderInCollection.filter { currentLoadout.guns[$0] != nil }
+								let allSelected = !availableWeapons.isEmpty && availableWeapons.allSatisfy { selectedWeapons.contains($0) }
+								
+								SettingsRowDivider(leadingInset: 14)
+								
 								Button {
-									if isSelected {
-										selectedWeapons.remove(weaponID)
+									if allSelected {
+										selectedWeapons.removeAll()
 									} else {
-										selectedWeapons.insert(weaponID)
+										selectedWeapons.formUnion(availableWeapons)
 									}
 								} label: {
 									HStack {
-										Text(weapon.displayName)
-											.foregroundStyle(.primary)
+										Text(allSelected ? "Clear Weapon Selection" : "Select All Weapons")
+											.font(.subheadline.weight(.semibold))
+											.foregroundStyle(Color.accentColor)
 										Spacer()
-										if let gun = currentLoadout.guns[weaponID],
-										   let resolved = assets?.resolveSkin(gun.skin.level) {
-											Text(resolved.skin.displayName)
-												.font(.caption)
-												.foregroundStyle(.secondary)
-												.lineLimit(1)
+										Text("\(selectedWeapons.count)/\(availableWeapons.count)")
+											.font(.caption.weight(.bold).monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
+									.padding(.horizontal, 14)
+									.padding(.vertical, 11)
+									.contentShape(Rectangle())
+								}
+								.buttonStyle(.reconCardPress)
+								
+								ForEach(availableWeapons, id: \.self) { weaponID in
+									if let weapon = assets?.weapons[weaponID] {
+										SettingsRowDivider(leadingInset: 14)
+										
+										let isSelected = selectedWeapons.contains(weaponID)
+										Button {
+											if isSelected {
+												selectedWeapons.remove(weaponID)
+											} else {
+												selectedWeapons.insert(weaponID)
+											}
+										} label: {
+											HStack(spacing: 10) {
+												Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+													.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+												
+												Text(weapon.displayName)
+													.font(.body.weight(.medium))
+													.foregroundStyle(.primary)
+												
+												Spacer()
+												
+												if let gun = currentLoadout.guns[weaponID],
+												   let resolved = assets?.resolveSkin(gun.skin.level) {
+													Text(resolved.skin.displayName)
+														.font(.caption)
+														.foregroundStyle(.secondary)
+														.lineLimit(1)
+												}
+											}
+											.padding(.horizontal, 14)
+											.padding(.vertical, 11)
+											.contentShape(Rectangle())
 										}
-										Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-											.foregroundStyle(isSelected ? Color.accentColor : .secondary)
+										.buttonStyle(.reconCardPress)
 									}
 								}
 							}
 						}
 					}
 				}
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("New Loadout Preset")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -467,6 +542,7 @@ struct LoadoutPresetInspectorView: View {
 	@EnvironmentObject private var presetManager: LoadoutPresetManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showingRename = false
 	@State private var renameText = ""
@@ -482,171 +558,291 @@ struct LoadoutPresetInspectorView: View {
 	]
 	
 	var body: some View {
-		List {
-			Section {
-				HStack(spacing: 14) {
-					PresetThumbnailView(
-						bannerCardID: preset.bannerCardID,
-						bannerImageData: preset.bannerImageData,
-						fallbackIcon: "square.stack.3d.up.fill",
-						size: 58,
-						cornerRadius: 12
-					)
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				VStack(alignment: .leading, spacing: 14) {
+					HStack(spacing: 14) {
+						PresetThumbnailView(
+							bannerCardID: preset.bannerCardID,
+							bannerImageData: preset.bannerImageData,
+							fallbackIcon: "square.stack.3d.up.fill",
+							size: 58,
+							cornerRadius: 12
+						)
+						
+						VStack(alignment: .leading, spacing: 4) {
+							HStack(spacing: 6) {
+								Text(preset.name)
+									.font(.title3.weight(.bold))
+								if preset.isPinned {
+									Image(systemName: "pin.fill")
+										.font(.caption)
+										.foregroundStyle(Color.valorantGold)
+								}
+							}
+							Text(preset.summaryLine)
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+							Text("Updated \(preset.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						
+						Spacer(minLength: 0)
+					}
 					
-					VStack(alignment: .leading, spacing: 4) {
-						HStack(spacing: 6) {
-							Text(preset.name)
-								.font(.title3.weight(.semibold))
-							if preset.isPinned {
-								Image(systemName: "pin.fill")
-									.font(.caption)
-									.foregroundStyle(Color.valorantGold)
+					Button {
+						onApply(preset.applying(to: currentLoadout))
+						dismiss()
+					} label: {
+						HStack(spacing: 8) {
+							Image(systemName: "checkmark.circle.fill")
+							Text("Equip Preset")
+								.font(.body.weight(.semibold))
+						}
+						.foregroundStyle(.white)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 12)
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				.padding(16)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Customize", systemImage: "slider.horizontal.3")
+					
+					SettingsCard {
+						Toggle(
+							isOn: Binding(
+								get: { preset.isPinned },
+								set: { newValue in
+									preset.isPinned = newValue
+									presetManager.update(preset, refreshTimestamp: false)
+								}
+							)
+						) {
+							SettingsIconLabel(icon: "pin", title: "Pin to Top")
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						
+						SettingsRowDivider()
+						
+						Button {
+							showingBannerPicker = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "photo", title: "Change Banner")
+								Spacer()
+								Image(systemName: "chevron.right")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.tertiary)
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button {
+							renameText = preset.name
+							showingRename = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "pencil", title: "Rename Preset")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button {
+							showingOverwriteConfirmation = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "arrow.triangle.2.circlepath", title: "Overwrite with Current Loadout")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button(role: .destructive) {
+							showingDeleteConfirmation = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "trash", title: "Delete Preset", isDestructiveStyle: true)
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+					}
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Included Sections", systemImage: "checkmark.circle.fill")
+					
+					SettingsCard {
+						Toggle(
+							"Player Card",
+							isOn: Binding(
+								get: { preset.includeCard },
+								set: { newValue in
+									preset.includeCard = newValue
+									presetManager.update(preset)
+								}
+							)
+						)
+						.font(.body.weight(.medium))
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						
+						SettingsRowDivider(leadingInset: 16)
+						
+						Toggle(
+							"Player Title",
+							isOn: Binding(
+								get: { preset.includeTitle },
+								set: { newValue in
+									preset.includeTitle = newValue
+									presetManager.update(preset)
+								}
+							)
+						)
+						.font(.body.weight(.medium))
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						
+						SettingsRowDivider(leadingInset: 16)
+						
+						Toggle(
+							"Expressions",
+							isOn: Binding(
+								get: { preset.includeExpressions },
+								set: { newValue in
+									preset.includeExpressions = newValue
+									presetManager.update(preset)
+								}
+							)
+						)
+						.font(.body.weight(.medium))
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+					}
+				}
+				
+				if preset.includeCard || preset.includeTitle {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Identity", systemImage: "person.text.rectangle")
+						
+						SettingsCard {
+							if preset.includeCard {
+								PlayerCardImage.wide(preset.loadout.identity.card)
+									.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+									.padding(12)
+							}
+							if preset.includeCard && preset.includeTitle {
+								SettingsRowDivider(leadingInset: 16)
+							}
+							if preset.includeTitle {
+								HStack {
+									Text("Title")
+										.font(.body.weight(.medium))
+									Spacer()
+									PlayerTitleLabel(titleID: preset.loadout.identity.title)
+										.foregroundStyle(.secondary)
+								}
+								.padding(.horizontal, 16)
+								.padding(.vertical, 12)
 							}
 						}
-						Text(preset.summaryLine)
-							.font(.subheadline)
+					}
+				}
+				
+				if preset.includeExpressions {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Expressions", systemImage: "paintbrush.pointed.fill")
+						
+						SettingsCard {
+							ForEach(0..<4, id: \.self) { index in
+								if index > 0 {
+									SettingsRowDivider(leadingInset: 16)
+								}
+								let expr = preset.loadout.expressions[index] ?? .empty
+								HStack {
+									Text(Self.expressionSlotNames[index] ?? "Slot \(index + 1)")
+										.font(.body.weight(.medium))
+									Spacer()
+									if expr.isEmpty {
+										Text("Empty")
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+									} else {
+										ExpressionImageView(expression: expr)
+											.frame(width: 30, height: 30)
+											.padding(4)
+											.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+									}
+								}
+								.padding(.horizontal, 16)
+								.padding(.vertical, 10)
+							}
+						}
+					}
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Weapons", systemImage: "scope") {
+						Text("\(preset.activeWeaponIDs.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
 							.foregroundStyle(.secondary)
-						Text("Updated \(preset.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-							.font(.caption)
-							.foregroundStyle(.secondary)
 					}
-				}
-				.padding(.vertical, 4)
-				
-				Button {
-					onApply(preset.applying(to: currentLoadout))
-					dismiss()
-				} label: {
-					Label("Equip Preset", systemImage: "checkmark.circle.fill")
-						.font(.headline)
-						.foregroundStyle(Color.accentColor)
-				}
-			}
-			
-			Section("Customize") {
-				Toggle(
-					isOn: Binding(
-						get: { preset.isPinned },
-						set: { newValue in
-							preset.isPinned = newValue
-							presetManager.update(preset, refreshTimestamp: false)
+					
+					LazyVStack(spacing: 0) {
+						let activeGuns = preset.activeWeaponIDs.compactMap { gunID -> (Weapon.ID, WeaponInfo, ResolvedLevel)? in
+							guard let gun = preset.loadout.guns[gunID],
+							      let weapon = assets?.weapons[gunID],
+							      let resolved = assets?.resolveSkin(gun.skin.level) else { return nil }
+							return (gunID, weapon, resolved)
 						}
-					)
-				) {
-					Label("Pin to Top", systemImage: "pin")
-				}
-				
-				Button {
-					showingBannerPicker = true
-				} label: {
-					Label("Change Banner", systemImage: "photo")
-				}
-				
-				Button {
-					renameText = preset.name
-					showingRename = true
-				} label: {
-					Label("Rename Preset", systemImage: "pencil")
-				}
-				
-				Button {
-					showingOverwriteConfirmation = true
-				} label: {
-					Label("Overwrite with Current Loadout", systemImage: "arrow.triangle.2.circlepath")
-				}
-				
-				Button(role: .destructive) {
-					showingDeleteConfirmation = true
-				} label: {
-					Label("Delete Preset", systemImage: "trash")
-				}
-			}
-			
-			Section("Included Sections") {
-				Toggle(
-					"Player Card",
-					isOn: Binding(
-						get: { preset.includeCard },
-						set: { newValue in
-							preset.includeCard = newValue
-							presetManager.update(preset)
-						}
-					)
-				)
-				Toggle(
-					"Player Title",
-					isOn: Binding(
-						get: { preset.includeTitle },
-						set: { newValue in
-							preset.includeTitle = newValue
-							presetManager.update(preset)
-						}
-					)
-				)
-				Toggle(
-					"Expressions",
-					isOn: Binding(
-						get: { preset.includeExpressions },
-						set: { newValue in
-							preset.includeExpressions = newValue
-							presetManager.update(preset)
-						}
-					)
-				)
-			}
-			
-			if preset.includeCard || preset.includeTitle {
-				Section("Identity") {
-					if preset.includeCard {
-						PlayerCardImage.wide(preset.loadout.identity.card)
-							.cornerRadius(8)
-					}
-					if preset.includeTitle {
-						HStack {
-							Text("Title")
-							Spacer()
-							PlayerTitleLabel(titleID: preset.loadout.identity.title)
-								.foregroundStyle(.secondary)
-						}
-					}
-				}
-			}
-			
-			if preset.includeExpressions {
-				Section("Expressions") {
-					ForEach(0..<4, id: \.self) { index in
-						let expr = preset.loadout.expressions[index] ?? .empty
-						HStack {
-							Text(Self.expressionSlotNames[index] ?? "Slot \(index + 1)")
-							Spacer()
-							if expr.isEmpty {
-								Text("Empty")
+						ForEach(Array(activeGuns.enumerated()), id: \.element.0) { index, item in
+							if index > 0 {
+								SettingsRowDivider(leadingInset: 16)
+							}
+							HStack {
+								Text(item.1.displayName)
+									.font(.body.weight(.medium))
+								Spacer()
+								Text(item.2.skin.displayName)
+									.font(.subheadline)
 									.foregroundStyle(.secondary)
-							} else {
-								ExpressionImageView(expression: expr)
-									.frame(width: 28, height: 28)
+									.lineLimit(1)
 							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 11)
 						}
 					}
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 			}
-			
-			Section("Weapons (\(preset.activeWeaponIDs.count))") {
-				ForEach(preset.activeWeaponIDs, id: \.self) { gunID in
-					if let gun = preset.loadout.guns[gunID],
-					   let weapon = assets?.weapons[gunID],
-					   let resolved = assets?.resolveSkin(gun.skin.level) {
-						HStack {
-							Text(weapon.displayName)
-							Spacer()
-							Text(resolved.skin.displayName)
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
-						}
-					}
-				}
-			}
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(preset.name)
 		.navigationBarTitleDisplayMode(.inline)
 		.sheet(isPresented: $showingBannerPicker) {
@@ -742,15 +938,17 @@ struct FavoritesPresetsView: View {
 						Spacer()
 					}
 					.padding(14)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-					.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .accentColor)
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
-					Text("Saved Presets")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.padding(.horizontal, 4)
+					ReconSectionHeader("Saved Presets", systemImage: "star.square.on.square.fill", tint: .valorantGold) {
+						if !items.isEmpty {
+							Text("\(items.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
 					
 					if items.isEmpty {
 						EmptyPresetsCard(
@@ -774,7 +972,7 @@ struct FavoritesPresetsView: View {
 									} label: {
 										favoritesPresetRow(preset)
 									}
-									.buttonStyle(.tactileRow)
+									.buttonStyle(.reconCardPress)
 									
 									Button {
 										Task { await applyPreset(preset) }
@@ -786,7 +984,7 @@ struct FavoritesPresetsView: View {
 											.padding(.vertical, 6)
 											.background(Color.accentColor.opacity(0.14), in: Capsule())
 									}
-									.buttonStyle(.tactileRow)
+									.buttonStyle(.reconCardPress)
 									.disabled(favoritesManager.isApplyingPreset)
 									.padding(.trailing, 14)
 								}
@@ -836,11 +1034,7 @@ struct FavoritesPresetsView: View {
 								}
 							}
 						}
-						.background(
-							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-						)
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
@@ -851,14 +1045,14 @@ struct FavoritesPresetsView: View {
 		.navigationTitle("Favorites Presets")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .topBarLeading) {
+			ToolbarItem(placement: .navigationBarLeading) {
 				Button { dismiss() } label: {
 					Image(systemName: "xmark")
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(Color.accentColor)
 				}
 			}
-			ToolbarItem(placement: .topBarTrailing) {
+			ToolbarItem(placement: .navigationBarTrailing) {
 				Button {
 					showingNewSheet = true
 				} label: {
@@ -1028,6 +1222,7 @@ private struct NewFavoritesPresetSheet: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var name = ""
 	@State private var isPinned = false
@@ -1047,80 +1242,132 @@ private struct NewFavoritesPresetSheet: View {
 	
 	var body: some View {
 		NavigationStack {
-			Form {
-				Section("Details") {
-					TextField("Preset Name", text: $name)
-					
-					Button {
-						showingBannerPicker = true
-					} label: {
-						HStack(spacing: 12) {
-							PresetThumbnailView(
-								bannerCardID: bannerCardID,
-								bannerImageData: bannerImageData,
-								fallbackIcon: "star.square.on.square",
-								size: 40,
-								cornerRadius: 8
-							)
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Details", systemImage: "star.square.on.square.fill", tint: .valorantGold)
+						
+						SettingsCard {
+							TextField("Preset Name", text: $name)
+								.font(.body.weight(.medium))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 13)
 							
-							VStack(alignment: .leading, spacing: 2) {
-								Text("Banner Image")
-									.foregroundStyle(.primary)
-								Text(bannerDescription)
-									.font(.caption)
-									.foregroundStyle(.secondary)
+							SettingsRowDivider(leadingInset: 14)
+							
+							Button {
+								showingBannerPicker = true
+							} label: {
+								HStack(spacing: 12) {
+									PresetThumbnailView(
+										bannerCardID: bannerCardID,
+										bannerImageData: bannerImageData,
+										fallbackIcon: "star.square.on.square",
+										size: 40,
+										cornerRadius: 8
+									)
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text("Banner Image")
+											.font(.body.weight(.medium))
+											.foregroundStyle(.primary)
+										Text(bannerDescription)
+											.font(.caption)
+											.foregroundStyle(.secondary)
+									}
+									
+									Spacer()
+									
+									Text("Choose")
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(Color.accentColor)
+								}
+								.padding(.horizontal, 14)
+								.padding(.vertical, 11)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.reconCardPress)
+							
+							if bannerCardID != nil || bannerImageData != nil {
+								SettingsRowDivider(leadingInset: 14)
+								
+								Button(role: .destructive) {
+									bannerCardID = nil
+									bannerImageData = nil
+								} label: {
+									HStack {
+										SettingsIconLabel(icon: "trash", title: "Remove Banner", isDestructiveStyle: true)
+										Spacer()
+									}
+									.padding(.horizontal, 14)
+									.padding(.vertical, 12)
+									.contentShape(Rectangle())
+								}
+								.buttonStyle(.reconCardPress)
 							}
 							
-							Spacer()
+							SettingsRowDivider(leadingInset: 14)
 							
-							Text("Choose")
-								.font(.subheadline.weight(.medium))
-								.foregroundStyle(Color.accentColor)
-						}
-					}
-					
-					if bannerCardID != nil || bannerImageData != nil {
-						Button("Remove Banner", role: .destructive) {
-							bannerCardID = nil
-							bannerImageData = nil
-						}
-					}
-					
-					Toggle(isOn: $isPinned) {
-						Label("Pin to Top", systemImage: "pin")
-					}
-				}
-				
-				Section {
-					HStack {
-						Text("In-Game Favorites")
-						Spacer()
-						if isRefreshingFavorites {
-							ProgressView()
-								.controlSize(.small)
-						} else {
-							Text("\(currentFavoriteCount) items")
-								.foregroundStyle(.secondary)
-								.monospacedDigit()
-						}
-					}
-					
-					Button {
-						Task {
-							isRefreshingFavorites = true
-							await load { client in
-								await favoritesManager.refresh(using: client)
+							Toggle(isOn: $isPinned) {
+								Label("Pin to Top", systemImage: "pin")
+									.font(.body.weight(.medium))
 							}
-							isRefreshingFavorites = false
+							.padding(.horizontal, 14)
+							.padding(.vertical, 11)
 						}
-					} label: {
-						Label("Refresh From VALORANT", systemImage: "arrow.clockwise")
 					}
-					.disabled(isRefreshingFavorites)
-				} footer: {
-					Text("Captures your current in-game VALORANT favorites (skins, cards, sprays, buddies, and titles).")
+					
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("In-Game Favorites", systemImage: "star.fill", tint: .valorantGold)
+						
+						SettingsCard {
+							HStack {
+								Text("In-Game Favorites")
+									.font(.body.weight(.medium))
+								Spacer()
+								if isRefreshingFavorites {
+									ProgressView()
+										.controlSize(.small)
+								} else {
+									Text("\(currentFavoriteCount) items")
+										.font(.subheadline.weight(.bold).monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 13)
+							
+							SettingsRowDivider(leadingInset: 14)
+							
+							Button {
+								Task {
+									isRefreshingFavorites = true
+									await load { client in
+										await favoritesManager.refresh(using: client)
+									}
+									isRefreshingFavorites = false
+								}
+							} label: {
+								HStack {
+									Label("Refresh From VALORANT", systemImage: "arrow.clockwise")
+										.font(.body.weight(.medium))
+										.foregroundStyle(Color.accentColor)
+									Spacer()
+								}
+								.padding(.horizontal, 14)
+								.padding(.vertical, 12)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.reconCardPress)
+							.disabled(isRefreshingFavorites)
+						}
+						
+						SettingsFooter("Captures your current in-game VALORANT favorites (skins, cards, sprays, buddies, and titles).")
+					}
 				}
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("New Favorites Preset")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -1202,6 +1449,7 @@ struct FavoritesPresetInspectorView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showingRename = false
 	@State private var renameText = ""
@@ -1227,139 +1475,230 @@ struct FavoritesPresetInspectorView: View {
 	var body: some View {
 		let resolved = cachedResolvedItems
 		
-		List {
-			Section {
-				HStack(spacing: 14) {
-					PresetThumbnailView(
-						bannerCardID: preset.bannerCardID,
-						bannerImageData: preset.bannerImageData,
-						fallbackIcon: "star.square.on.square",
-						size: 58,
-						cornerRadius: 12
-					)
-					
-					VStack(alignment: .leading, spacing: 4) {
-						HStack(spacing: 6) {
-							Text(preset.name)
-								.font(.title3.weight(.semibold))
-							if preset.isPinned {
-								Image(systemName: "pin.fill")
-									.font(.caption)
-									.foregroundStyle(Color.valorantGold)
-							}
-						}
-						Text(preset.subtitleLine)
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-					}
-				}
-				.padding(.vertical, 4)
-				
-				Button {
-					Task { await applyPreset() }
-				} label: {
-					HStack {
-						Label(
-							applyProgress == nil ? "Apply Favorites Preset" : "Applying...",
-							systemImage: "checkmark.circle.fill"
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				VStack(alignment: .leading, spacing: 14) {
+					HStack(spacing: 14) {
+						PresetThumbnailView(
+							bannerCardID: preset.bannerCardID,
+							bannerImageData: preset.bannerImageData,
+							fallbackIcon: "star.square.on.square",
+							size: 58,
+							cornerRadius: 12
 						)
-						.font(.headline)
-						.foregroundStyle(Color.accentColor)
 						
-						Spacer()
-						
-						if let applyProgress {
-							Text("\(applyProgress.completed)/\(applyProgress.total)")
-								.font(.caption.monospacedDigit())
+						VStack(alignment: .leading, spacing: 4) {
+							HStack(spacing: 6) {
+								Text(preset.name)
+									.font(.title3.weight(.bold))
+								if preset.isPinned {
+									Image(systemName: "pin.fill")
+										.font(.caption)
+										.foregroundStyle(Color.valorantGold)
+								}
+							}
+							Text(preset.subtitleLine)
+								.font(.subheadline)
 								.foregroundStyle(.secondary)
 						}
+						
+						Spacer(minLength: 0)
+					}
+					
+					Button {
+						Task { await applyPreset() }
+					} label: {
+						HStack(spacing: 8) {
+							if let applyProgress {
+								ProgressView()
+									.tint(.white)
+									.controlSize(.small)
+								Text("Applying \(applyProgress.completed)/\(applyProgress.total)...")
+									.font(.body.weight(.semibold).monospacedDigit())
+							} else {
+								Image(systemName: "checkmark.circle.fill")
+								Text("Apply Favorites Preset")
+									.font(.body.weight(.semibold))
+							}
+						}
+						.foregroundStyle(.white)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 12)
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					}
+					.buttonStyle(.reconCardPress)
+					.disabled(favoritesManager.isApplyingPreset)
+				}
+				.padding(16)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantGold)
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Customize", systemImage: "slider.horizontal.3")
+					
+					SettingsCard {
+						Toggle(
+							isOn: Binding(
+								get: { preset.isPinned },
+								set: { newValue in
+									preset.isPinned = newValue
+									presetManager.updateFavoritesPreset(preset, refreshTimestamp: false)
+								}
+							)
+						) {
+							SettingsIconLabel(icon: "pin", title: "Pin to Top")
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						
+						SettingsRowDivider()
+						
+						Button {
+							showingBannerPicker = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "photo", title: "Change Banner")
+								Spacer()
+								Image(systemName: "chevron.right")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.tertiary)
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button {
+							renameText = preset.name
+							showingRename = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "pencil", title: "Rename Preset")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button {
+							showingOverwriteConfirmation = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "arrow.triangle.2.circlepath", title: "Overwrite with Current In-Game Favorites")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						
+						SettingsRowDivider()
+						
+						Button(role: .destructive) {
+							showingDeleteConfirmation = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "trash", title: "Delete Preset", isDestructiveStyle: true)
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
 					}
 				}
-				.disabled(favoritesManager.isApplyingPreset)
-			}
-			
-			Section("Customize") {
-				Toggle(
-					isOn: Binding(
-						get: { preset.isPinned },
-						set: { newValue in
-							preset.isPinned = newValue
-							presetManager.updateFavoritesPreset(preset, refreshTimestamp: false)
-						}
-					)
-				) {
-					Label("Pin to Top", systemImage: "pin")
-				}
 				
-				Button {
-					showingBannerPicker = true
-				} label: {
-					Label("Change Banner", systemImage: "photo")
-				}
-				
-				Button {
-					renameText = preset.name
-					showingRename = true
-				} label: {
-					Label("Rename Preset", systemImage: "pencil")
-				}
-				
-				Button {
-					showingOverwriteConfirmation = true
-				} label: {
-					Label("Overwrite with Current In-Game Favorites", systemImage: "arrow.triangle.2.circlepath")
-				}
-				
-				Button(role: .destructive) {
-					showingDeleteConfirmation = true
-				} label: {
-					Label("Delete Preset", systemImage: "trash")
-				}
-			}
-			
-			Section("Items (\(preset.itemIDs.count))") {
-				if resolved.isEmpty {
-					Text("No items in this preset.")
-						.foregroundStyle(.secondary)
-				} else {
-					ForEach(resolved) { item in
-						HStack(spacing: 12) {
-							if let icon = item.icon {
-								icon.view(bucket: .icon)
-									.frame(width: 34, height: 34)
-									.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-							} else {
-								RoundedRectangle(cornerRadius: 6, style: .continuous)
-									.fill(Color.tertiaryGroupedBackground)
-									.frame(width: 34, height: 34)
-									.overlay {
-										Image(systemName: "star.fill")
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Items", systemImage: "star.square.on.square.fill", tint: .valorantGold) {
+						Text("\(preset.itemIDs.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					if resolved.isEmpty {
+						Text("No items in this preset.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .leading)
+							.padding(16)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					} else {
+						LazyVStack(spacing: 0) {
+							ForEach(Array(resolved.enumerated()), id: \.element.id) { index, item in
+								if index > 0 {
+									SettingsRowDivider(leadingInset: 62)
+								}
+								HStack(spacing: 12) {
+									if let icon = item.icon {
+										icon.view(bucket: .icon)
+											.frame(width: 34, height: 34)
+											.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+									} else {
+										RoundedRectangle(cornerRadius: 6, style: .continuous)
+											.fill(Color.tertiaryGroupedBackground)
+											.frame(width: 34, height: 34)
+											.overlay {
+												Image(systemName: "star.fill")
+													.font(.caption)
+													.foregroundStyle(.secondary)
+											}
+									}
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text(item.title)
+											.font(.subheadline.weight(.medium))
+											.lineLimit(1)
+										Text(item.category)
 											.font(.caption)
 											.foregroundStyle(.secondary)
 									}
-							}
-							
-							VStack(alignment: .leading, spacing: 2) {
-								Text(item.title)
-									.font(.subheadline.weight(.medium))
-									.lineLimit(1)
-								Text(item.category)
-									.font(.caption)
-									.foregroundStyle(.secondary)
+									
+									Spacer(minLength: 8)
+									
+									Button(role: .destructive) {
+										withAnimation {
+											preset.itemIDs.removeAll { $0 == item.id }
+											presetManager.updateFavoritesPreset(preset)
+										}
+									} label: {
+										Image(systemName: "minus.circle.fill")
+											.font(.body)
+											.foregroundStyle(Color.valorantRed.opacity(0.88))
+											.frame(width: 30, height: 30)
+											.contentShape(Circle())
+									}
+									.buttonStyle(.reconCardPress)
+									.accessibilityLabel("Remove")
+								}
+								.padding(.horizontal, 14)
+								.padding(.vertical, 10)
+								.contextMenu {
+									Button(role: .destructive) {
+										withAnimation {
+											preset.itemIDs.removeAll { $0 == item.id }
+											presetManager.updateFavoritesPreset(preset)
+										}
+									} label: {
+										Label("Remove", systemImage: "trash")
+									}
+								}
 							}
 						}
-						.swipeActions(edge: .trailing) {
-							Button(role: .destructive) {
-								preset.itemIDs.removeAll { $0 == item.id }
-								presetManager.updateFavoritesPreset(preset)
-							} label: {
-								Label("Remove", systemImage: "trash")
-							}
-						}
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(preset.name)
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: ItemsKey(itemIDs: preset.itemIDs, version: assets?.version)) {
@@ -1560,13 +1899,20 @@ private struct PresetInfoBannerCard: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		Text(text)
-			.font(.subheadline)
-			.foregroundStyle(.secondary)
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.padding(16)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		HStack(alignment: .top, spacing: 12) {
+			Image(systemName: "sparkles")
+				.font(.system(size: 14, weight: .bold))
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 28, height: 28)
+				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			Text(text)
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.frame(maxWidth: .infinity, alignment: .leading)
+		}
+		.padding(14)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 }
 
@@ -1593,12 +1939,11 @@ private struct EmptyPresetsCard: View {
 					.padding(.vertical, 10)
 					.background(Color.accentColor, in: Capsule())
 			}
-			.buttonStyle(.tactileRow)
+			.buttonStyle(.reconCardPress)
 			.padding(.top, 2)
 		}
 		.frame(maxWidth: .infinity)
 		.padding(22)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 }
