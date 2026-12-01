@@ -16,15 +16,22 @@ let isInSwiftUIPreview = false
 
 extension Color {
 	static let separator = Color(.separator)
+	#if !WIDGETS
+	static let groupedBackground = adaptive(light: (0xF3, 0xF5, 0xF9), dark: (0x0A, 0x0D, 0x12))
+	static let secondaryGroupedBackground = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x13, 0x18, 0x22))
+	static let tertiaryGroupedBackground = adaptive(light: (0xEA, 0xF0, 0xF6), dark: (0x1B, 0x22, 0x30))
+	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x24, 0x2D, 0x3F))
+	#else
 	static let groupedBackground = Self(.systemGroupedBackground)
 	static let secondaryGroupedBackground = Self(.secondarySystemGroupedBackground)
 	static let tertiaryGroupedBackground = Self(.tertiarySystemGroupedBackground)
+	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x3A, 0x3A, 0x3C))
+	#endif
 	static let valorantBlue = adaptive(light: (0x12, 0xA0, 0x9F), dark: (0x66, 0xC2, 0xA9))
 	static let valorantRed = adaptive(light: (0xDA, 0x2A, 0x58), dark: (0xF0, 0x5C, 0x57))
 	static let valorantSelf = adaptive(light: (0x00, 0x2A, 0xA3), dark: (0xEA, 0xEE, 0xB2))
 	static let valorantGold = adaptive(light: (0xA6, 0x74, 0x00), dark: (0xF2, 0xC9, 0x4C))
 	static let valorantPositive = adaptive(light: (0x12, 0x8A, 0x4E), dark: (0x34, 0xD3, 0x7B))
-	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x3A, 0x3A, 0x3C))
 	static let cardHairline = Self(uiColor: UIColor { traits in
 		traits.userInterfaceStyle == .dark
 			? UIColor.white.withAlphaComponent(0.08)
@@ -65,10 +72,19 @@ extension View {
 		frame(width: size, height: size, alignment: alignment)
 	}
 	
-	func cardStroke(_ radius: CGFloat, colorScheme: ColorScheme, lineWidth: CGFloat = 0.5) -> some View {
+	func cardStroke(_ radius: CGFloat, colorScheme: ColorScheme, lineWidth: CGFloat = 0.75) -> some View {
 		overlay {
 			RoundedRectangle(cornerRadius: radius, style: .continuous)
-				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: lineWidth)
+				.strokeBorder(
+					LinearGradient(
+						colors: colorScheme == .dark
+							? [Color.white.opacity(0.14), Color.white.opacity(0.03)]
+							: [Color.black.opacity(0.08), Color.black.opacity(0.03)],
+						startPoint: .top,
+						endPoint: .bottom
+					),
+					lineWidth: lineWidth
+				)
 		}
 	}
 }

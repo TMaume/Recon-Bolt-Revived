@@ -7,10 +7,12 @@ struct SettingsHeroCard: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		VStack(alignment: .leading, spacing: 10) {
+		VStack(alignment: .leading, spacing: 12) {
 			Image(systemName: icon)
-				.font(.system(size: 30, weight: .regular))
+				.font(.system(size: 20, weight: .semibold))
 				.foregroundStyle(.tint)
+				.frame(width: 44, height: 44)
+				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			
 			Text(title)
 				.font(.title3.bold())
@@ -23,11 +25,7 @@ struct SettingsHeroCard: View {
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(18)
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
-		)
-		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 }
 
@@ -39,11 +37,7 @@ struct SettingsCard<Content: View>: View {
 		VStack(spacing: 0) {
 			content
 		}
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-		)
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 }
 
@@ -56,7 +50,9 @@ struct SettingsSectionHeader: View {
 	
 	var body: some View {
 		Text(title)
-			.font(.body.weight(.medium))
+			.font(.system(size: 11.5, weight: .bold))
+			.tracking(1.1)
+			.textCase(.uppercase)
 			.foregroundStyle(.secondary)
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(.horizontal, 8)
