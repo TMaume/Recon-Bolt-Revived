@@ -3,6 +3,7 @@
 <img src="Resources/GitHub/Banner.png" alt="Recon Bolt Revived" width="100%" />
 
 <br />
+<br />
 
 [![Latest Release](https://img.shields.io/github/v/release/TMaume/Recon-Bolt-Revived?style=for-the-badge&color=F0054F&label=Release)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2016.0%2B-0A0D12?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/TMaume/Recon-Bolt-Revived)
