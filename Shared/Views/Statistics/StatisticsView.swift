@@ -238,16 +238,14 @@ struct StatisticsView: View {
 		}
 		.sheet(isPresented: $showingMatchLoader) {
 			NavigationStack {
-				Form {
-					LoadingSection(matchList: matchList, fetchedMatches: $fetchedMatches)
-				}
-				.navigationTitle("Load Matches")
-				.navigationBarTitleDisplayMode(.inline)
-				.toolbar {
-					ToolbarItem(placement: .confirmationAction) {
-						Button("Done") { showingMatchLoader = false }
+				LoadingSection(matchList: matchList, fetchedMatches: $fetchedMatches)
+					.navigationTitle("Load Matches")
+					.navigationBarTitleDisplayMode(.inline)
+					.toolbar {
+						ToolbarItem(placement: .confirmationAction) {
+							Button("Done") { showingMatchLoader = false }
+						}
 					}
-				}
 			}
 		}
 		.task(id: matchList.matches.count) {
@@ -593,69 +591,153 @@ struct StatisticsView: View {
 		@Environment(\.dismiss) private var dismiss
 		@Environment(\.assets) private var assets
 		@Environment(\.seasons) private var seasons
+		@Environment(\.colorScheme) private var colorScheme
 		
 		var body: some View {
-			Form {
-				Section("Date Range") {
-					Picker("Period", selection: $dateRange) {
-						ForEach(DateRangeFilter.allCases) { option in
-							Text(option.rawValue).tag(option)
-						}
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Date Range", systemImage: "calendar")
+						
+						ReconSegmentedBar(
+							options: DateRangeFilter.allCases,
+							selection: $dateRange,
+							isScrollable: true,
+							label: \.rawValue
+						)
 					}
-				}
-				
-				if !availableSeasons.isEmpty {
-					Section("Act / Season") {
-						Picker("Season", selection: $selectedSeasonID) {
-							Text("All Acts").tag(nil as Season.ID?)
-							ForEach(availableSeasons, id: \.self) { seasonID in
-								let act = seasons?.act(seasonID)
-								Text(act?.nameWithEpisode ?? act?.name ?? "Unknown Act")
-									.tag(seasonID as Season.ID?)
+					
+					if !availableSeasons.isEmpty {
+						VStack(alignment: .leading, spacing: 8) {
+							ReconSectionHeader("Act / Season", systemImage: "flag.fill")
+							
+							SettingsCard {
+								Menu {
+									Button {
+										selectedSeasonID = nil
+									} label: {
+										HStack {
+											Text("All Acts")
+											if selectedSeasonID == nil {
+												Image(systemName: "checkmark")
+											}
+										}
+									}
+									
+									ForEach(availableSeasons, id: \.self) { seasonID in
+										let act = seasons?.act(seasonID)
+										Button {
+											selectedSeasonID = seasonID
+										} label: {
+											HStack {
+												Text(act?.nameWithEpisode ?? act?.name ?? "Unknown Act")
+												if selectedSeasonID == seasonID {
+													Image(systemName: "checkmark")
+												}
+											}
+										}
+									}
+								} label: {
+									HStack(spacing: 12) {
+										Image(systemName: "calendar.badge.clock")
+											.font(.system(size: 15, weight: .semibold))
+											.foregroundStyle(Color.accentColor)
+											.frame(width: 28, height: 28)
+											.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+										
+										Text("Season")
+											.font(.body.weight(.medium))
+											.foregroundStyle(.primary)
+										
+										Spacer(minLength: 8)
+										
+										let selectedAct = selectedSeasonID.flatMap { seasons?.act($0) }
+										Text(selectedSeasonID == nil ? "All Acts" : (selectedAct?.nameWithEpisode ?? selectedAct?.name ?? "Unknown Act"))
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+											.lineLimit(1)
+										
+										Image(systemName: "chevron.up.chevron.down")
+											.font(.caption2.weight(.semibold))
+											.foregroundStyle(.tertiary)
+									}
+									.padding(.horizontal, 14)
+									.padding(.vertical, 12)
+									.contentShape(Rectangle())
+								}
+								.buttonStyle(.reconCardPress)
 							}
 						}
 					}
-				}
-				
-				Section("Filters") {
-					FilterPicker(
-						title: String(localized: "Queues", comment: "Statistics filter: button"),
-						allAllowedLabel: String(localized: "Any Queue", comment: "Statistics filter: shown when every queue is allowed"),
-						allowedLabel: { String(localized: "\($0) queues selected", comment: "Statistics Filter: shown when not every queue is allowed") },
-						allowAllButton: String(localized: "Allow All Queues", defaultValue: "Allow All", comment: "Statistics Filter: button to allow all queues"),
-						allowNoneButton: String(localized: "Exclude All Queues", defaultValue: "Exclude All", comment: "Statistics Filter: button to exclude all queues"),
-						excluded: $excludedQueues
-					)
 					
-					FilterPicker(
-						title: String(localized: "Maps", comment: "Statistics filter: button"),
-						allAllowedLabel: String(localized: "Any Map"),
-						allowedLabel: { "\($0) maps selected" },
-						allowAllButton: String(localized: "Allow All"),
-						allowNoneButton: String(localized: "Exclude All"),
-						excluded: $excludedMaps
-					)
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Filters", systemImage: "line.3.horizontal.decrease.circle.fill")
+						
+						SettingsCard {
+							FilterPicker(
+								title: String(localized: "Queues", comment: "Statistics filter: button"),
+								systemImage: "list.bullet",
+								allAllowedLabel: String(localized: "Any Queue", comment: "Statistics filter: shown when every queue is allowed"),
+								allowedLabel: { String(localized: "\($0) queues selected", comment: "Statistics Filter: shown when not every queue is allowed") },
+								allowAllButton: String(localized: "Allow All Queues", defaultValue: "Allow All", comment: "Statistics Filter: button to allow all queues"),
+								allowNoneButton: String(localized: "Exclude All Queues", defaultValue: "Exclude All", comment: "Statistics Filter: button to exclude all queues"),
+								excluded: $excludedQueues
+							)
+							
+							SettingsRowDivider(leadingInset: 54)
+							
+							FilterPicker(
+								title: String(localized: "Maps", comment: "Statistics filter: button"),
+								systemImage: "map",
+								allAllowedLabel: String(localized: "Any Map"),
+								allowedLabel: { "\($0) maps selected" },
+								allowAllButton: String(localized: "Allow All"),
+								allowNoneButton: String(localized: "Exclude All"),
+								excluded: $excludedMaps
+							)
+							
+							SettingsRowDivider(leadingInset: 54)
+							
+							FilterPicker(
+								title: String(localized: "Agents", comment: "Statistics filter: button"),
+								systemImage: "person.2.fill",
+								allAllowedLabel: String(localized: "Any Agent", comment: "Statistics filter: shown when every agent is allowed"),
+								allowedLabel: { String(localized: "\($0) agents selected", comment: "Statistics Filter: shown when not every agent is allowed") },
+								allowAllButton: String(localized: "Allow All Agents", defaultValue: "Allow All", comment: "Statistics Filter: button to allow all agents"),
+								allowNoneButton: String(localized: "Exclude All Agents", defaultValue: "Exclude All", comment: "Statistics Filter: button to exclude all agents"),
+								excluded: $excludedAgents
+							)
+						}
+					}
 					
-					FilterPicker(
-						title: String(localized: "Agents", comment: "Statistics filter: button"),
-						allAllowedLabel: String(localized: "Any Agent", comment: "Statistics filter: shown when every agent is allowed"),
-						allowedLabel: { String(localized: "\($0) agents selected", comment: "Statistics Filter: shown when not every agent is allowed") },
-						allowAllButton: String(localized: "Allow All Agents", defaultValue: "Allow All", comment: "Statistics Filter: button to allow all agents"),
-						allowNoneButton: String(localized: "Exclude All Agents", defaultValue: "Exclude All", comment: "Statistics Filter: button to exclude all agents"),
-						excluded: $excludedAgents
-					)
-				}
-				
-				Section {
-					Button("Reset All Filters", role: .destructive) {
-						excludedQueues = StatisticsView.defaultExcludedQueues
-						excludedMaps = []
-						excludedAgents = []
-						dateRange = .allTime
-						selectedSeasonID = nil
+					SettingsCard {
+						Button(role: .destructive) {
+							withAnimation {
+								excludedQueues = StatisticsView.defaultExcludedQueues
+								excludedMaps = []
+								excludedAgents = []
+								dateRange = .allTime
+								selectedSeasonID = nil
+							}
+						} label: {
+							HStack {
+								SettingsIconLabel(
+									icon: "arrow.counterclockwise",
+									title: "Reset All Filters",
+									isDestructiveStyle: true
+								)
+								Spacer()
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
 					}
 				}
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Filter Statistics")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -668,6 +750,7 @@ struct StatisticsView: View {
 	
 	private struct FilterPicker<ID: FilterableID>: View {
 		var title: String
+		var systemImage: String
 		var allAllowedLabel: String
 		var allowedLabel: (Int) -> String
 		var allowAllButton: String
@@ -676,28 +759,71 @@ struct StatisticsView: View {
 		@Binding var excluded: Set<ID>
 		
 		@Environment(\.assets) private var assets
+		@Environment(\.colorScheme) private var colorScheme
 		
 		var body: some View {
 			let all = ID.knownIDs(assets: assets)
 			let allowed = Set(all).subtracting(excluded)
 			NavigationLink {
-				List(all, id: \.self) { id in
-					listRow(for: id)
-				}
-				.navigationTitle(title)
-				.toolbar {
-					ToolbarItemGroup(placement: .bottomBar) {
-						Button(allowAllButton) { excluded = [] }
+				ScrollView {
+					VStack(alignment: .leading, spacing: 14) {
+						HStack(spacing: 10) {
+							Button {
+								excluded = []
+							} label: {
+								Text(allowAllButton)
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(excluded.isEmpty ? .secondary : Color.accentColor)
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 10)
+									.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+							}
+							.buttonStyle(.reconCardPress)
 							.disabled(excluded.isEmpty)
-						
-						Button(allowNoneButton) { excluded = Set(all) }
+							
+							Button {
+								excluded = Set(all)
+							} label: {
+								Text(allowNoneButton)
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(allowed.isEmpty ? .secondary : Color.valorantRed)
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 10)
+									.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+							}
+							.buttonStyle(.reconCardPress)
 							.disabled(allowed.isEmpty)
+						}
+						
+						LazyVStack(spacing: 0) {
+							ForEach(Array(all.enumerated()), id: \.element) { index, id in
+								if index > 0 {
+									SettingsRowDivider(leadingInset: 60)
+								}
+								listRow(for: id)
+							}
+						}
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
+					.padding(16)
 				}
+				.background(Color.groupedBackground.ignoresSafeArea())
+				.navigationTitle(title)
+				.navigationBarTitleDisplayMode(.inline)
 			} label: {
-				HStack {
+				HStack(spacing: 12) {
+					Image(systemName: systemImage)
+						.font(.system(size: 14, weight: .semibold))
+						.foregroundStyle(Color.accentColor)
+						.frame(width: 28, height: 28)
+						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
 					Text(title)
-					Spacer()
+						.font(.body.weight(.medium))
+						.foregroundStyle(.primary)
+					
+					Spacer(minLength: 8)
+					
 					Group {
 						if excluded.isEmpty {
 							Text(allAllowedLabel)
@@ -707,32 +833,49 @@ struct StatisticsView: View {
 							Text(allowedLabel(allowed.count))
 						}
 					}
+					.font(.subheadline)
 					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					
+					Image(systemName: "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
 				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 12)
+				.contentShape(Rectangle())
 			}
+			.buttonStyle(.reconCardPress)
 		}
 		
 		func listRow(for id: ID) -> some View {
 			Button {
 				excluded.formSymmetricDifference([id])
 			} label: {
-				HStack {
+				HStack(spacing: 12) {
 					let isAllowed = !excluded.contains(id)
 					
 					id.icon
 						.saturation(isAllowed ? 1 : 0)
-						.frame(height: 40)
+						.frame(width: 36, height: 36)
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					id.label
-						.tint(.primary)
-						.opacity(isAllowed ? 1 : 0.5)
+						.font(.body.weight(.medium))
+						.foregroundStyle(.primary)
+						.opacity(isAllowed ? 1 : 0.48)
 					
 					Spacer()
 					
-					Image(systemName: "checkmark")
-						.opacity(isAllowed ? 1 : 0)
+					Image(systemName: isAllowed ? "checkmark.circle.fill" : "circle")
+						.font(.body.weight(.semibold))
+						.foregroundStyle(isAllowed ? Color.accentColor : Color.secondary.opacity(0.5))
 				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 10)
+				.contentShape(Rectangle())
 			}
+			.buttonStyle(.reconCardPress)
 		}
 	}
 }

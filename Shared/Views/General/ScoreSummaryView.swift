@@ -18,9 +18,13 @@ struct ScoreSummaryView: View {
 				let rank = (team.placement ?? 0) > 0 ? team.placement! : rankIndex + 1
 				Text(PlacementFormatter.ordinal(rank))
 					.foregroundColor(team.won || rank == 1 ? .valorantBlue : .primary)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
 			} else if let winner = ranked.first {
 				Text(verbatim: "\(winner.pointCount)")
 					.foregroundColor(.valorantBlue)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
 			}
 		} else {
 			let sorted = teams.sorted(on: \.pointCount)
@@ -37,9 +41,13 @@ struct ScoreSummaryView: View {
 						.foregroundColor(.valorantRed)
 				}
 				.monospacedDigit()
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
 			} else if let onlyTeam = sorted.first {
 				Text(verbatim: "\(onlyTeam.pointCount) points")
 					.monospacedDigit()
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
 			}
 		}
 	}

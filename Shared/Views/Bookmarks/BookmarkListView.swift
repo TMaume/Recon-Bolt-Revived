@@ -20,6 +20,7 @@ struct BookmarkListView: View {
 					
 					LookupCell(history: history)
 						.padding(14)
+						.frame(maxWidth: .infinity)
 						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 				

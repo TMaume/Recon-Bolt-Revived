@@ -14,6 +14,8 @@ struct KDASummaryView: View {
 				Text("\(stats.assists)")
 			}
 			.monospacedDigit()
+			.lineLimit(1)
+			.fixedSize(horizontal: true, vertical: false)
 		} else {
 			Text("Spectator")
 				.foregroundStyle(.secondary)

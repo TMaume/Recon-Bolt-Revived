@@ -11,83 +11,138 @@ struct LoadingSection: View {
 	@StateObject private var fetcher = MatchFetcher()
 	
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var sublist: ArraySlice<CompetitiveUpdate> {
 		matchList.matches.prefix(fetchCount)
 	}
 	
 	var body: some View {
-		Section {
-			VStack(alignment: .leading, spacing: 16) {
-				Text("To gather statistics, we first need to load matches to process. Note that large amounts can take a long time, especially when downloading for the first time!", comment: "Stats: match loading")
+		let fetchedCount = sublist.count { fetcher.matches.keys.contains($0.id) }
+		let progressFraction: CGFloat = fetchCount > 0 ? CGFloat(fetchedCount) / CGFloat(fetchCount) : 0
+		
+		ScrollView {
+			VStack(alignment: .leading, spacing: 18) {
+				SettingsHeroCard(
+					icon: "arrow.down.circle.fill",
+					title: "Load Data",
+					subtitle: "To gather statistics, we first need to load matches to process. Note that large amounts can take a long time, especially when downloading for the first time!"
+				)
 				
-				Divider()
-				
-				VStack {
-					Text("Matches to load: **\(fetchCount)**", comment: "Stats: match loading")
-					
-					if let oldestTime = sublist.last?.startTime {
-						Text("Data going back to \(oldestTime, format: .dateTime.year().month().day())", comment: "Stats: match loading")
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Matches to load", systemImage: "tray.and.arrow.down.fill") {
+						Text("\(fetchedCount)/\(fetchCount) loaded", comment: "Stats: match loading")
+							.font(.caption.weight(.bold).monospacedDigit())
 							.foregroundStyle(.secondary)
-							.font(.footnote)
 					}
 					
-					HStack {
-						changeButtons(magnitude: 1)
-						changeButtons(magnitude: 10)
-						changeButtons(magnitude: 100)
+					VStack(spacing: 14) {
+						VStack(spacing: 4) {
+							Text("Matches to load: **\(fetchCount)**", comment: "Stats: match loading")
+								.font(.headline.weight(.bold).monospacedDigit())
+							
+							if let oldestTime = sublist.last?.startTime {
+								Text("Data going back to \(oldestTime, format: .dateTime.year().month().day())", comment: "Stats: match loading")
+									.foregroundStyle(.secondary)
+									.font(.caption)
+							}
+						}
+						.frame(maxWidth: .infinity)
+						
+						GeometryReader { _ in
+							ZStack(alignment: .leading) {
+								Capsule()
+									.fill(Color.tertiaryGroupedBackground)
+								if progressFraction > 0 {
+									HorizontalFillCapsuleShape(fraction: Double(progressFraction), minWidth: 8)
+										.fill(Color.accentColor)
+								}
+							}
+						}
+						.frame(height: 8)
+						
+						HStack(spacing: 8) {
+							changeButtons(magnitude: 1)
+							changeButtons(magnitude: 10)
+							changeButtons(magnitude: 100)
+							
+							Button {
+								fetchCount = matchList.matches.count
+							} label: {
+								Text("All \(matchList.matches.count)", comment: "Stats: match loading")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(fetchCount == matchList.matches.count ? .secondary : Color.accentColor)
+									.frame(maxWidth: .infinity, maxHeight: .infinity)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 8)
+									.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+							}
+							.buttonStyle(.reconCardPress)
+							.disabled(fetchCount == matchList.matches.count)
+						}
+						.onAppear {
+							fetchCount = clamp(fetchCount)
+						}
 						
 						Button {
-							fetchCount = matchList.matches.count
+							fetcher.fetchMatches(withIDs: sublist.lazy.map(\.id), load: load)
 						} label: {
-							Text("All \(matchList.matches.count)", comment: "Stats: match loading")
+							HStack(spacing: 8) {
+								Image(systemName: "arrow.down.circle.fill")
+								Text("Load Latest \(fetchCount) Match(es)", comment: "Stats: match loading")
+									.font(.body.weight(.semibold))
+							}
+							.foregroundStyle(.white)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 12)
+							.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
-						.disabled(fetchCount == matchList.matches.count)
+						.buttonStyle(.reconCardPress)
 					}
-					.buttonStyle(.bordered)
-					.onAppear {
-						fetchCount = clamp(fetchCount)
-					}
-					
-					// TODO: use date instead? or at least allow cutting off from the top? button to filter to specific act?
+					.padding(14)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
-				.backgroundStyle(Color(.tertiarySystemGroupedBackground))
-				.frame(maxWidth: .infinity)
 				
-				Divider()
-				
-				Button {
-					fetcher.fetchMatches(withIDs: sublist.lazy.map(\.id), load: load)
-				} label: {
-					Text("Load Latest \(fetchCount) Match(es)", comment: "Stats: match loading")
-				}
-				.bold()
-				.buttonStyle(.borderedProminent)
-				.frame(maxWidth: .infinity)
-			}
-			.padding(.vertical, 4)
-			
-			if !fetcher.errors.isEmpty {
-				VStack(alignment: .leading, spacing: 4) {
-					NavigationLink {
-						errorList()
-					} label: {
-						Text("\(fetcher.errors.count) Error(s)", comment: "Stats: match loading")
-							.monospacedDigit()
+				if !fetcher.errors.isEmpty {
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader("Errors", systemImage: "exclamationmark.triangle.fill", tint: .valorantRed)
+						
+						NavigationLink {
+							errorList()
+						} label: {
+							HStack(spacing: 12) {
+								Image(systemName: "exclamationmark.triangle.fill")
+									.font(.system(size: 15, weight: .bold))
+									.foregroundStyle(Color.valorantRed)
+									.frame(width: 34, height: 34)
+									.background(Color.valorantRed.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								
+								VStack(alignment: .leading, spacing: 2) {
+									Text("\(fetcher.errors.count) Error(s)", comment: "Stats: match loading")
+										.font(.subheadline.weight(.bold).monospacedDigit())
+										.foregroundStyle(.primary)
+									
+									Text("The remaining \(fetcher.matches.count) match(es) loaded correctly and are displayed below.", comment: "Stats: match loading")
+										.font(.caption.monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+								
+								Spacer()
+								
+								Image(systemName: "chevron.right")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.tertiary)
+							}
+							.padding(14)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
+						}
+						.buttonStyle(.reconCardPress)
 					}
-					
-					Text("The remaining \(fetcher.matches.count) match(es) loaded correctly and are displayed below.", comment: "Stats: match loading")
-						.font(.footnote.monospacedDigit())
-						.foregroundStyle(.secondary)
 				}
 			}
-		} header: {
-			Text("Load Data", comment: "Stats: match loading")
-		} footer: {
-			let fetchedCount = sublist.count { fetcher.matches.keys.contains($0.id) }
-			Text("\(fetchedCount)/\(fetchCount) loaded", comment: "Stats: match loading")
-				.monospacedDigit()
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.onReceive(fetcher.objectWillChange
 			.debounce(for: 0.2, scheduler: DispatchQueue.main)
 		) { _ in
@@ -111,13 +166,33 @@ struct LoadingSection: View {
 			guard let error = fetcher.errors[match.id] else { return nil }
 			return (match, error)
 		}
-		return List(errorMatches, id: \.match.id) { item in
-			NavigationLink {
-				errorDetails(item.error, for: item.match)
-			} label: {
-				Text(item.match.startTime, format: .dateTime.year().month().day().hour().minute())
-					.monospacedDigit()
+		return ScrollView {
+			LazyVStack(spacing: 0) {
+				ForEach(Array(errorMatches.enumerated()), id: \.element.match.id) { index, item in
+					if index > 0 {
+						SettingsRowDivider(leadingInset: 16)
+					}
+					NavigationLink {
+						errorDetails(item.error, for: item.match)
+					} label: {
+						HStack {
+							Text(item.match.startTime, format: .dateTime.year().month().day().hour().minute())
+								.font(.subheadline.weight(.medium).monospacedDigit())
+								.foregroundStyle(.primary)
+							Spacer()
+							Image(systemName: "chevron.right")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.tertiary)
+						}
+						.padding(.horizontal, 14)
+						.padding(.vertical, 12)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Match Loading Errors")
@@ -125,19 +200,36 @@ struct LoadingSection: View {
 	
 	func errorDetails(_ error: Error, for match: CompetitiveUpdate) -> some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 8) {
-				Text("Match", comment: "Stats: error details")
-					.font(.title3.bold())
-				match.mapID.map(MapImage.LabelText.init)
-				Text(match.id.description)
+			VStack(alignment: .leading, spacing: 16) {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Match", systemImage: "gamecontroller.fill")
+					
+					VStack(alignment: .leading, spacing: 6) {
+						if let mapID = match.mapID {
+							MapImage.LabelText(mapID: mapID)
+								.font(.headline.weight(.bold))
+						}
+						Text(match.id.description)
+							.font(.caption.monospaced())
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(14)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
 				
-				Text("Error", comment: "Stats: error details")
-					.font(.title3.bold())
-					.padding(.top)
-				Text(error.localizedDescription)
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Error", systemImage: "exclamationmark.triangle.fill", tint: .valorantRed)
+					
+					Text(error.localizedDescription)
+						.font(.subheadline)
+						.foregroundStyle(.primary)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.padding(14)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
+				}
 			}
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.padding()
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationBarTitleDisplayMode(.inline)
@@ -154,7 +246,7 @@ struct LoadingSection: View {
 	@ViewBuilder
 	func changeButtons(magnitude: Int) -> some View {
 		if magnitude <= matchList.matches.count {
-			VStack {
+			VStack(spacing: 6) {
 				changeButton(increment: +magnitude)
 				changeButton(increment: -magnitude)
 			}
@@ -162,11 +254,19 @@ struct LoadingSection: View {
 	}
 	
 	func changeButton(increment: Int) -> some View {
-		Button(increment > 0 ? "+\(increment)" : "\(increment)") {
+		let isDisabled = clamp(fetchCount + increment) == fetchCount
+		return Button {
 			fetchCount = clamp(fetchCount + increment)
+		} label: {
+			Text(increment > 0 ? "+\(increment)" : "\(increment)")
+				.font(.caption.weight(.bold).monospacedDigit())
+				.foregroundStyle(isDisabled ? .tertiary : .primary)
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 7)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 		}
-		.disabled(clamp(fetchCount + increment) == fetchCount)
-		.monospacedDigit()
+		.buttonStyle(.reconCardPress)
+		.disabled(isDisabled)
 	}
 	
 	func clamp(_ count: Int) -> Int {
@@ -273,9 +373,7 @@ struct LoadingSection_Previews: PreviewProvider {
 		@State var fetchedMatches: [MatchDetails] = []
 		
 		var body: some View {
-			Form {
-				LoadingSection(matchList: matchList, fetchedMatches: $fetchedMatches)
-			}
+			LoadingSection(matchList: matchList, fetchedMatches: $fetchedMatches)
 		}
 	}
 }

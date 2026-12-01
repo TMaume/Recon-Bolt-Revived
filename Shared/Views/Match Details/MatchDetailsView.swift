@@ -270,21 +270,23 @@ struct MatchDetailsView: View {
 			
 			Text(mapName)
 				.font(.subheadline.weight(.bold))
+				.lineLimit(1)
 			
 			if data.details.teams.count == 2,
 			   let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 			   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }) {
-				HStack(spacing: 3) {
-					Text("\(ownTeam.roundsWon)")
-						.foregroundStyle(Color.valorantBlue)
-					Text("–")
-						.foregroundStyle(.secondary)
-					Text("\(enemyTeam.roundsWon)")
-						.foregroundStyle(Color.valorantRed)
-				}
+				(
+					Text("\(ownTeam.roundsWon)").foregroundColor(.valorantBlue)
+					+ Text(" – ").foregroundColor(.secondary)
+					+ Text("\(enemyTeam.roundsWon)").foregroundColor(.valorantRed)
+				)
 				.font(.subheadline.weight(.bold).monospacedDigit())
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
+				.layoutPriority(1)
 			}
 		}
+		.fixedSize(horizontal: true, vertical: false)
 	}
 	
 	// MARK: - Rounds Tab
@@ -303,7 +305,8 @@ struct MatchDetailsView: View {
 						Image(systemName: "map")
 							.font(.title3.weight(.semibold))
 							.foregroundStyle(Color.accentColor)
-							.frame(width: 30)
+							.frame(width: 34, height: 34)
+							.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 						
 						VStack(alignment: .leading, spacing: 3) {
 							Text("Details by Round", comment: "Match Details: button to view details by round")
@@ -322,18 +325,16 @@ struct MatchDetailsView: View {
 							.foregroundStyle(.secondary)
 					}
 					.padding(14)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
-				.buttonStyle(.tactileRow)
+				.buttonStyle(.reconCardPress)
 			} else {
 				Text("Round breakdown is not available for this game mode.")
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity)
 					.padding(24)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			}
 		}
 	}

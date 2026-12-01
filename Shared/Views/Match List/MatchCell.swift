@@ -151,7 +151,7 @@ struct MatchCell: View {
 		) : true
 		let outcomeColor = matchOutcomeColor(details: matchDetails)
 		let mvpTitle = mvpBadgeTitle(for: myself)
-		let portraitSize: CGFloat = isCompact ? 42 : 56
+		let portraitSize: CGFloat = isCompact ? 40 : 52
 		let portraitRadius: CGFloat = isCompact ? 10 : 12
 		
 		return ZStack(alignment: .leading) {
@@ -195,12 +195,13 @@ struct MatchCell: View {
 					.frame(width: portraitSize, height: portraitSize)
 				}
 				
-				VStack(alignment: .leading, spacing: isCompact ? 2 : 4) {
+				VStack(alignment: .leading, spacing: isCompact ? 2 : 3) {
 					HStack(spacing: 6) {
 						Text(assets?.maps[mapID]?.displayName ?? "Map")
 							.font(isCompact ? .subheadline.weight(.bold) : .headline.weight(.bold))
 							.foregroundStyle(.white)
 							.lineLimit(1)
+							.minimumScaleFactor(0.85)
 						
 						if let mvpTitle {
 							Text(mvpTitle)
@@ -213,6 +214,7 @@ struct MatchCell: View {
 									in: Capsule()
 								)
 								.lineLimit(1)
+								.fixedSize(horizontal: true, vertical: false)
 						}
 					}
 					
@@ -231,66 +233,72 @@ struct MatchCell: View {
 					.lineLimit(1)
 					
 					if !isCompact, let myself {
-						HStack(spacing: 6) {
+						HStack(spacing: 5) {
 							KDASummaryView(player: myself)
 								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.white.opacity(0.92))
 							
 							if let stats = myself.stats, stats.roundsPlayed > 0 {
 								let acs = stats.score / stats.roundsPlayed
-								Text("• \(acs) ACS")
+								Text("· \(acs) ACS")
 									.font(.caption2.weight(.semibold).monospacedDigit())
 									.foregroundStyle(.white.opacity(0.72))
+									.lineLimit(1)
+									.fixedSize(horizontal: true, vertical: false)
 							}
 						}
 					}
 				}
+				.layoutPriority(1)
 				
-				Spacer(minLength: 4)
+				Spacer(minLength: 6)
 				
-				HStack(spacing: 10) {
-					if let matchDetails, let myself {
-						VStack(alignment: .trailing, spacing: 2) {
+				HStack(spacing: 8) {
+					VStack(alignment: .trailing, spacing: 2) {
+						if let matchDetails, let myself {
 							heroMatchScore(teams: matchDetails.teams, players: matchDetails.players, ownTeamID: myself.teamID)
-								.font(.system(size: isCompact ? 17 : 22, weight: .heavy, design: .rounded))
+								.font(.system(size: isCompact ? 17 : 20, weight: .heavy, design: .rounded))
 								.monospacedDigit()
-							
-							if isCompact {
-								KDASummaryView(player: myself)
-									.font(.caption2.weight(.medium).monospacedDigit())
-									.foregroundStyle(.white.opacity(0.78))
-							}
+								.lineLimit(1)
+								.fixedSize(horizontal: true, vertical: false)
+						} else if matchDetails == nil && !match.isRanked {
+							Text(inList ? "Swipe" : "Open")
+								.font(.caption2.weight(.medium))
+								.foregroundStyle(.white.opacity(0.65))
+								.lineLimit(1)
 						}
-					} else if matchDetails == nil && !match.isRanked {
-						Text(inList ? "Swipe" : "Open")
-							.font(.caption2.weight(.medium))
-							.foregroundStyle(.white.opacity(0.65))
-					}
-					
-					if match.isRanked {
-						HStack(spacing: 6) {
-							VStack(alignment: .trailing, spacing: 1) {
-								let eloChange = match.ratingEarned
+						
+						if match.isRanked {
+							let eloChange = match.ratingEarned
+							HStack(spacing: 4) {
 								Text(eloChange > 0 ? "+\(eloChange) RR" : eloChange < 0 ? "\(eloChange) RR" : "0 RR")
 									.foregroundStyle(changeColorOnDark)
 								
 								if !isCompact {
-									Text("\(match.tierProgressAfterUpdate) RR")
-										.font(.caption2.monospacedDigit())
+									Text("· \(match.tierProgressAfterUpdate)")
 										.foregroundStyle(.white.opacity(0.65))
 								}
 							}
-							.font(.caption.bold().monospacedDigit())
-							
-							ChangeRing(match: match)
-								.frame(width: isCompact ? 32 : 38, height: isCompact ? 32 : 38)
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.lineLimit(1)
+							.fixedSize(horizontal: true, vertical: false)
+						} else if isCompact, let myself {
+							KDASummaryView(player: myself)
+								.font(.caption2.weight(.medium).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.78))
 						}
+					}
+					
+					if match.isRanked {
+						ChangeRing(match: match)
+							.frame(width: isCompact ? 30 : 36, height: isCompact ? 30 : 36)
 					}
 					
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.5))
+						.foregroundStyle(.white.opacity(0.48))
 				}
+				.fixedSize(horizontal: true, vertical: false)
 			}
 			.padding(.leading, 14)
 			.padding(.trailing, 12)
@@ -330,6 +338,8 @@ struct MatchCell: View {
 					Text(verbatim: "\(sorted[1].pointCount)")
 						.foregroundStyle(Color.valorantRed)
 				}
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
 			} else {
 				ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
 			}

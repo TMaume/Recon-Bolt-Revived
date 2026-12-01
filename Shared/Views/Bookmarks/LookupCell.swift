@@ -13,8 +13,7 @@ struct LookupCell: View {
 	@Environment(\.assets) private var assets
 	@EnvironmentObject private var accountManager: AccountManager
 	
-	@ScaledMetric(relativeTo: .body) private var minTagFieldWidth = 54
-	@ScaledMetric(relativeTo: .body) private var maxTagFieldWidth = 84
+	@ScaledMetric(relativeTo: .body) private var tagFieldWidth: CGFloat = 58
 	
 	private var parsedQuery: (name: String, tag: String)? {
 		let trimmedName = gameName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,8 +39,7 @@ struct LookupCell: View {
 	var body: some View {
 		HStack(spacing: 10) {
 			TextField(String(localized: "Name", comment: "Bookmark/Player List: lookup name placeholder"), text: $gameName)
-				.frame(maxWidth: .infinity)
-				.layoutPriority(1)
+				.frame(minWidth: 0, maxWidth: .infinity)
 				.focused($focusedField, equals: .gameName)
 				.submitLabel(.next)
 				.onSubmit {
@@ -56,7 +54,7 @@ struct LookupCell: View {
 					.foregroundStyle(.secondary)
 				
 				TextField(String(localized: "Tag", comment: "Bookmark/Player List: lookup tag placeholder"), text: $tagLine)
-					.frame(minWidth: minTagFieldWidth, maxWidth: maxTagFieldWidth)
+					.frame(width: tagFieldWidth)
 					.focused($focusedField, equals: .tagLine)
 					.submitLabel(.search)
 					.onSubmit { lookUpPlayer() }
@@ -83,11 +81,12 @@ struct LookupCell: View {
 							in: Circle()
 						)
 				}
-				.buttonStyle(.borderless)
+				.buttonStyle(.reconCardPress)
 				.disabled(!canSearch)
 				.accessibilityLabel(String(localized: "Look Up Player", comment: "Bookmark/Player List: search button accessibility label"))
 			}
 		}
+		.frame(maxWidth: .infinity)
 		.textInputAutocapitalization(.never)
 		.autocorrectionDisabled()
 		.disabled(isLoading)
