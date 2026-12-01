@@ -13,6 +13,7 @@ struct SettingsView: View {
 	@State private var loginTarget: AccountSettingsView.LoginTarget?
 	@StateObject private var loginWebViewModel = RiotLoginWebViewModel()
 	@State private var showingAccentColorPicker = false
+	@State private var isShowingReleaseShareCard = false
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@Namespace private var storefrontID
@@ -50,6 +51,8 @@ struct SettingsView: View {
 					aboutSection
 						.id(storefrontID)
 					
+					releaseCardSection
+					
 					AccountSettingsView.legalBoilerplate
 						.padding(.horizontal, 10)
 						.padding(.bottom, 8)
@@ -67,6 +70,9 @@ struct SettingsView: View {
 		.sheet(item: $loginTarget) { _ in
 			LoginForm(accountManager: accountManager, webViewModel: loginWebViewModel)
 				.withLoadErrorAlerts()
+		}
+		.sheet(isPresented: $isShowingReleaseShareCard) {
+			ReleaseShareCardSheet(iconManager: iconManager)
 		}
 		.onChange(of: loginTarget) { target in
 			// fresh Riot login page only when a new sign-in starts, never on app/scene re-activation
@@ -432,6 +438,55 @@ struct SettingsView: View {
 						Spacer()
 						
 						Image(systemName: "arrow.up.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+	
+	// MARK: - GitHub Release Card
+	
+	private var releaseCardSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("GitHub Release")
+			
+			SettingsCard {
+				Button {
+					isShowingReleaseShareCard = true
+				} label: {
+					HStack(spacing: 12) {
+						Image(systemName: "sparkles.rectangle.stack.fill")
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(Color.accentColor)
+							.frame(width: 30, height: 30)
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Share Release Card")
+								.font(.body.weight(.medium))
+								.foregroundStyle(.primary)
+							
+							Text("Preview & export \(AppReleaseCatalog.latest.versionTag) card")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						
+						Spacer(minLength: 8)
+						
+						Text(AppReleaseCatalog.latest.versionTag)
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						
+						Image(systemName: "chevron.right")
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(.tertiary)
 					}

@@ -1,0 +1,543 @@
+import SwiftUI
+import ValorantAPI
+
+/// Visual accent palette for a modular GitHub release share card.
+enum ReleaseCardAccent: String, CaseIterable, Equatable, Hashable {
+	case crimson
+	case emerald
+	case cyan
+	case amber
+	case violet
+	
+	var primary: Color {
+		switch self {
+		case .crimson:
+			return Color(red: Double(0.94), green: Double(0.25), blue: Double(0.36))
+		case .emerald:
+			return Color(red: Double(0.14), green: Double(0.83), blue: Double(0.52))
+		case .cyan:
+			return Color(red: Double(0.18), green: Double(0.77), blue: Double(0.86))
+		case .amber:
+			return Color(red: Double(0.96), green: Double(0.74), blue: Double(0.22))
+		case .violet:
+			return Color(red: Double(0.61), green: Double(0.42), blue: Double(1.0))
+		}
+	}
+	
+	var secondary: Color {
+		switch self {
+		case .crimson:
+			return Color(red: Double(0.76), green: Double(0.10), blue: Double(0.24))
+		case .emerald:
+			return Color(red: Double(0.08), green: Double(0.58), blue: Double(0.42))
+		case .cyan:
+			return Color(red: Double(0.10), green: Double(0.52), blue: Double(0.76))
+		case .amber:
+			return Color(red: Double(0.82), green: Double(0.46), blue: Double(0.10))
+		case .violet:
+			return Color(red: Double(0.42), green: Double(0.24), blue: Double(0.86))
+		}
+	}
+	
+	var glow: Color {
+		switch self {
+		case .crimson:
+			return Color(red: Double(0.60), green: Double(0.10), blue: Double(0.20))
+		case .emerald:
+			return Color(red: Double(0.08), green: Double(0.46), blue: Double(0.30))
+		case .cyan:
+			return Color(red: Double(0.08), green: Double(0.42), blue: Double(0.54))
+		case .amber:
+			return Color(red: Double(0.56), green: Double(0.34), blue: Double(0.08))
+		case .violet:
+			return Color(red: Double(0.36), green: Double(0.18), blue: Double(0.62))
+		}
+	}
+}
+
+/// Semantic tone for metrics, benchmark deltas, pills, and callouts inside a release card.
+enum ReleaseMetricTone: Equatable, Hashable {
+	case neutral
+	case positive
+	case accent
+	case warning
+	case info
+	
+	func color(for accent: ReleaseCardAccent) -> Color {
+		switch self {
+		case .neutral:
+			return .white
+		case .positive:
+			return Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50))
+		case .accent:
+			return accent.primary
+		case .warning:
+			return Color(red: Double(0.96), green: Double(0.75), blue: Double(0.28))
+		case .info:
+			return Color(red: Double(0.30), green: Double(0.78), blue: Double(0.96))
+		}
+	}
+}
+
+/// Compact inline category badge for release highlight rows.
+enum ReleaseChangeBadge: String, Equatable, Hashable {
+	case new
+	case ui
+	case perf
+	case fix
+	case api
+	case improved
+	
+	var label: String {
+		switch self {
+		case .new: return "NEW"
+		case .ui: return "UI"
+		case .perf: return "PERF"
+		case .fix: return "FIX"
+		case .api: return "API"
+		case .improved: return "UPD"
+		}
+	}
+	
+	var color: Color {
+		switch self {
+		case .new:
+			return Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50))
+		case .ui:
+			return Color(red: Double(0.94), green: Double(0.25), blue: Double(0.36))
+		case .perf:
+			return Color(red: Double(0.30), green: Double(0.78), blue: Double(0.96))
+		case .fix:
+			return Color(red: Double(0.96), green: Double(0.75), blue: Double(0.28))
+		case .api:
+			return Color(red: Double(0.68), green: Double(0.52), blue: Double(1.0))
+		case .improved:
+			return Color(red: Double(0.36), green: Double(0.72), blue: Double(0.98))
+		}
+	}
+}
+
+/// Synchronous or pre-resolvable visual source rendered inside release card image modules.
+enum ReleaseImageSource: Hashable, Equatable {
+	case bundledAsset(String)
+	case valorantMap(MapID)
+	case valorantAgent(Agent.ID)
+	case valorantWeapon(Weapon.ID)
+	case valorantRankIcon
+	
+	var cacheKey: String {
+		switch self {
+		case .bundledAsset(let name):
+			return "bundled:\(name)"
+		case .valorantMap(let id):
+			return "map:\(id.rawValue)"
+		case .valorantAgent(let id):
+			return "agent:\(id)"
+		case .valorantWeapon(let id):
+			return "weapon:\(id)"
+		case .valorantRankIcon:
+			return "rank:radiant"
+		}
+	}
+	
+	func resolveAsset(
+		assets: AssetCollection?,
+		seasons: SeasonCollection.Accessor?
+	) -> (asset: AssetImage, bucket: ImageBucket)? {
+		switch self {
+		case .bundledAsset:
+			return nil
+		case .valorantMap(let id):
+			guard let splash = assets?.maps[id]?.splash else { return nil }
+			return (splash, .banner)
+		case .valorantAgent(let id):
+			guard let icon = assets?.agents[id]?.displayIcon else { return nil }
+			return (icon, .icon)
+		case .valorantWeapon(let id):
+			guard let icon = assets?.weapons[id]?.displayIcon else { return nil }
+			return (icon, .banner)
+		case .valorantRankIcon:
+			let tier = Self.resolveRadiantTier(assets: assets, seasons: seasons)
+			guard let icon = tier?.icon else { return nil }
+			return (icon, .icon)
+		}
+	}
+	
+	private static func resolveRadiantTier(
+		assets: AssetCollection?,
+		seasons: SeasonCollection.Accessor?
+	) -> CompetitiveTier? {
+		let pickBest: ([CompetitiveTier]) -> CompetitiveTier? = { tiers in
+			let withIcon = tiers.filter { $0.icon != nil }
+			if let radiant = withIcon.first(where: { $0.divisionID == .radiant }) {
+				return radiant
+			}
+			return withIcon.max(by: { $0.number < $1.number })
+		}
+		
+		if let currentTiers = seasons?.currentTiers()?.tiers.values {
+			if let found = pickBest(Array(currentTiers)) {
+				return found
+			}
+		}
+		if let allCollections = assets?.seasons.competitiveTiers.values {
+			let flattened = allCollections.flatMap(\.tiers.values)
+			return pickBest(flattened)
+		}
+		return nil
+	}
+}
+
+/// A reusable, toggleable content block rendered inside the shared GitHub release card template.
+struct ReleaseCardModule: Identifiable, Equatable, Hashable {
+	let id: String
+	let title: String?
+	let icon: String
+	let controlLabel: String
+	let kind: Kind
+	
+	struct MetricItem: Identifiable, Equatable, Hashable {
+		let id: String
+		let value: String
+		let label: String
+		var delta: String? = nil
+		var tone: ReleaseMetricTone = .neutral
+	}
+	
+	struct BenchmarkRow: Identifiable, Equatable, Hashable {
+		let id: String
+		let label: String
+		let before: String
+		let after: String
+		let improvement: String
+		let progress: Double
+		var tone: ReleaseMetricTone = .positive
+	}
+	
+	struct HighlightItem: Identifiable, Equatable, Hashable {
+		let id: String
+		let badge: ReleaseChangeBadge
+		let icon: String
+		let title: String
+		var detail: String? = nil
+	}
+	
+	struct PillItem: Identifiable, Equatable, Hashable {
+		let id: String
+		let text: String
+		var icon: String? = nil
+		var tone: ReleaseMetricTone = .neutral
+	}
+	
+	struct Callout: Equatable, Hashable {
+		let eyebrow: String
+		var badge: String? = nil
+		let headline: String
+		let body: String
+		var tone: ReleaseMetricTone = .accent
+	}
+	
+	enum ShowcaseLayout: Equatable, Hashable {
+		case heroBanner
+		case sideBySide
+		case iconStrip
+		case galleryGrid
+	}
+	
+	enum ImageFitMode: Equatable, Hashable {
+		case fill
+		case fit
+	}
+	
+	struct ImageItem: Identifiable, Equatable, Hashable {
+		let id: String
+		let source: ReleaseImageSource
+		var caption: String? = nil
+		var fitMode: ImageFitMode = .fill
+	}
+	
+	struct ImageShowcase: Equatable, Hashable {
+		let layout: ShowcaseLayout
+		let items: [ImageItem]
+	}
+	
+	enum Kind: Equatable, Hashable {
+		case metrics([MetricItem])
+		case beforeAfter([BenchmarkRow])
+		case highlights([HighlightItem])
+		case fixes([String])
+		case imageShowcase(ImageShowcase)
+		case pills([PillItem])
+		case callout(Callout)
+	}
+}
+
+/// Output aspect ratio and canvas dimensions for exporting release cards.
+enum ReleaseCardFormat: String, CaseIterable, Identifiable, Equatable, Hashable {
+	case card
+	case instagramStory
+	
+	var id: String { rawValue }
+	
+	var displayTitle: String {
+		switch self {
+		case .card:
+			return "Card"
+		case .instagramStory:
+			return "IG Story 9:16"
+		}
+	}
+	
+	var icon: String {
+		switch self {
+		case .card:
+			return "rectangle.portrait"
+		case .instagramStory:
+			return "iphone"
+		}
+	}
+	
+	var canvasWidth: CGFloat {
+		switch self {
+		case .card:
+			return 370
+		case .instagramStory:
+			return 360
+		}
+	}
+	
+	var fixedCanvasHeight: CGFloat? {
+		switch self {
+		case .card:
+			return nil
+		case .instagramStory:
+			return 640
+		}
+	}
+	
+	var exportScale: CGFloat {
+		3.0
+	}
+	
+	var shareButtonTitle: String {
+		switch self {
+		case .card:
+			return "Share Release Card"
+		case .instagramStory:
+			return "Share IG Story (9:16)"
+		}
+	}
+	
+	var formatBadgeText: String {
+		switch self {
+		case .card:
+			return "Adaptive Card · 1110 px wide"
+		case .instagramStory:
+			return "Instagram Story · 1080 × 1920 px (9:16)"
+		}
+	}
+	
+	var storyTopSafeInset: CGFloat { 76 }
+	var storyBottomSafeInset: CGFloat { 80 }
+	var storyHorizontalSafeInset: CGFloat { 10 }
+}
+
+/// Complete declarative definition for a shareable GitHub release card.
+struct AppReleaseCard: Identifiable, Equatable, Hashable {
+	let id: String
+	let versionTag: String
+	let releaseTitle: String
+	let tagline: String
+	let dateLabel: String
+	var platformLabel: String = "iOS 16+"
+	var channelLabel: String = "GITHUB RELEASE"
+	let accent: ReleaseCardAccent
+	let valorantTags: [String]
+	var repoSlug: String = "TMaume/Recon-Bolt-Revived"
+	var defaultAppIconAsset: String = "app icons/AppIconStealthCrimson"
+	let modules: [ReleaseCardModule]
+	
+	var releaseURL: URL {
+		URL(string: "https://github.com/\(repoSlug)/releases/tag/\(versionTag)")
+			?? URL(string: "https://github.com/\(repoSlug)/releases")!
+	}
+}
+
+/// Catalog of modular release cards.
+///
+/// Follow the repository's `AGENTS.md` release-card rules when adding a new version
+/// (release-specific items only, ≤98-char 2-line tagline, `Stats` instead of `Telemetry`,
+/// `Notifications` instead of `Alerts`).
+///
+/// To publish a future release (for example `v2.5`), prepend a new `AppReleaseCard` entry
+/// at the top of `releases` mixing any combination of `ReleaseCardModule.Kind` blocks:
+/// ```swift
+/// AppReleaseCard(
+///     id: "v2.5",
+///     versionTag: "v2.5",
+///     releaseTitle: "My Next Update",
+///     tagline: "Short summary of what shipped.",
+///     dateLabel: "JAN 2027",
+///     accent: .cyan,
+///     valorantTags: ["Live Match", "Store", "Stats"],
+///     modules: [
+///         .init(id: "perf", title: "BENCHMARKS", icon: "gauge.with.dots.needle.67percent", controlLabel: "Optimization Stats", kind: .beforeAfter([...])),
+///         .init(id: "visuals", title: "NEW SCREENS", icon: "photo.stack", controlLabel: "Visual Showcase", kind: .imageShowcase(...)),
+///         .init(id: "fixes", title: "BUG FIXES", icon: "checkmark.seal.fill", controlLabel: "Fixes", kind: .fixes([...])),
+///     ]
+/// )
+/// ```
+enum AppReleaseCatalog {
+	static let releases: [AppReleaseCard] = [
+		AppReleaseCard(
+			id: "v2.4",
+			versionTag: "v2.4",
+			releaseTitle: "Tactical Editorial Overhaul",
+			tagline: "Full Tactical Editorial redesign across 5 tabs, hidden MMR, store notifications & Overhaul icons.",
+			dateLabel: "DEC 2026",
+			accent: .crimson,
+			valorantTags: ["RR & MMR", "Live Lobby", "Daily Store", "Loadout"],
+			defaultAppIconAsset: "app icons/AppIconStealthCrimson",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.4-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "square.grid.2x2.fill",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "tabs", value: "5 Tabs", label: "REDESIGNED", tone: .accent),
+						.init(id: "icons", value: "4", label: "OVERHAUL ICONS", tone: .neutral),
+						.init(id: "notifs", value: "Store + NM", label: "NOTIFICATIONS", tone: .info),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.4-icons",
+					title: "OVERHAUL ICON SUITE",
+					icon: "app.badge.fill",
+					controlLabel: "Overhaul Icon Suite",
+					kind: .imageShowcase(
+						.init(
+							layout: .iconStrip,
+							items: [
+								.init(id: "stealth", source: .bundledAsset("app icons/AppIconStealthCrimson"), caption: "Stealth", fitMode: .fit),
+								.init(id: "obsidian", source: .bundledAsset("app icons/AppIconObsidianCrimson"), caption: "Obsidian", fitMode: .fit),
+								.init(id: "stats", source: .bundledAsset("app icons/AppIconCrimsonStats"), caption: "Stats", fitMode: .fit),
+								.init(id: "revived", source: .bundledAsset("app icons/AppIconRevived"), caption: "Revived", fitMode: .fit),
+							]
+						)
+					)
+				),
+				ReleaseCardModule(
+					id: "v2.4-highlights",
+					title: "WHAT'S NEW",
+					icon: "sparkles",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "ui",
+							badge: .ui,
+							icon: "paintbrush.pointed.fill",
+							title: "UI Overhaul",
+							detail: "Tactical Editorial redesign across Career, Live, Store, Hub & Settings"
+						),
+						.init(
+							id: "mmr",
+							badge: .new,
+							icon: "chart.line.uptrend.xyaxis",
+							title: "Ranked & MMR Analysis",
+							detail: "Hidden MMR estimate, RR impact cards & ranked outlook"
+						),
+						.init(
+							id: "store",
+							badge: .new,
+							icon: "bell.badge.fill",
+							title: "Store & Night Market Notifications",
+							detail: "Local refresh notifications, Wishlist & Shop History diagnostics"
+						),
+						.init(
+							id: "duels",
+							badge: .new,
+							icon: "scope",
+							title: "Duel Matrix & Match Stats",
+							detail: "Hit zones, range breakdown, RR impact & lobby rank badges"
+						),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
+			id: "v2.3",
+			versionTag: "v2.3",
+			releaseTitle: "Performance & Custom Lobby",
+			tagline: "Zero-stutter Live tab, async local stores, bucketed asset caching & custom lobby stability fixes.",
+			dateLabel: "NOV 2026",
+			accent: .emerald,
+			valorantTags: ["Custom Games", "Live Lobby", "Asset Cache", "Backups"],
+			defaultAppIconAsset: "app icons/AppIconRevived",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.3-perf",
+					title: "OPTIMIZATION STATS",
+					icon: "bolt.horizontal.fill",
+					controlLabel: "Optimization Stats",
+					kind: .beforeAfter([
+						.init(
+							id: "live-tab",
+							label: "Live Tab Switching",
+							before: "Blocking",
+							after: "Instant",
+							improvement: "SMOOTH",
+							progress: Double(0.95),
+							tone: .positive
+						),
+						.init(
+							id: "json-io",
+							label: "Local JSON Stores",
+							before: "Sync I/O",
+							after: "Async",
+							improvement: "OFF-MAIN",
+							progress: Double(0.90),
+							tone: .positive
+						),
+						.init(
+							id: "image-cache",
+							label: "Asset Image Cache",
+							before: "Full Size",
+							after: "Bucketed",
+							improvement: "LOW RAM",
+							progress: Double(0.84),
+							tone: .info
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.3-fixes",
+					title: "BUG FIXES",
+					icon: "wrench.and.screwdriver.fill",
+					controlLabel: "Bug Fixes",
+					kind: .fixes([
+						"Fixed Custom Game map selector & 404 map asset errors",
+						"Fixed direct queue switching & XMPP MUC join handling",
+						"Improved weapon skin favorite chroma ID & ownership checks",
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.3-included",
+					title: "INCLUDED IN v2.3",
+					icon: "shippingbox.fill",
+					controlLabel: "Included Features",
+					kind: .pills([
+						.init(id: "backup", text: "Encrypted .rbbackup", icon: "lock.doc.fill", tone: .positive),
+						.init(id: "group", text: "Group Performance", icon: "person.3.fill", tone: .info),
+						.init(id: "stutter", text: "Zero-Stutter Live Tab", icon: "bolt.fill", tone: .accent),
+						.init(id: "map-ranks", text: "Map Ranks", icon: "map.fill", tone: .warning),
+					])
+				),
+			]
+		),
+	]
+	
+	static var latest: AppReleaseCard {
+		releases[0]
+	}
+}
