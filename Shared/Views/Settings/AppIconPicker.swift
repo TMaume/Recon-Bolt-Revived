@@ -20,8 +20,22 @@ struct AppIconPicker: View {
 					SettingsCard {
 						cell(for: .default)
 						SettingsRowDivider(leadingInset: 94)
+						cell(for: .revived)
+						SettingsRowDivider(leadingInset: 94)
 						cell(for: .og)
 					}
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Overhaul")
+					SettingsCard {
+						cell(for: .default)
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .obsidianCrimson)
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .crimsonTelemetry)
+					}
+					SettingsFooter("Tactical Editorial v2.4 colorways built on the classic Recon Bolt silhouette.")
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -110,7 +124,7 @@ extension AppIcon {
 		
 		var body: some View {
 			let squircle = RoundedRectangle(cornerRadius: 0.2 * size, style: .continuous)
-			return Image.bundledAsset("app icons/\(icon.key ?? "revived icon")")
+			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconStealthCrimson")")
 				.resizable()
 				.aspectRatio(contentMode: .fit)
 				.mask { squircle }
@@ -143,16 +157,31 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
-	static let all = [`default`, og, pride, proBlue, prideDark]
+	static let all = [`default`, revived, og, obsidianCrimson, crimsonTelemetry, pride, proBlue, prideDark]
 	static let `default` = Self(
 		key: nil, isFree: true,
+		name: Text("Stealth Crimson", comment: "App Icon Name"),
+		description: Text("The default v2.4 Overhaul look of Recon Bolt Revived.", comment: "App Icon Description: stealth crimson")
+	)
+	static let revived = Self(
+		key: "AppIconRevived", isFree: true,
 		name: Text("Revived", comment: "App Icon Name"),
-		description: Text("The default look of Recon Bolt Revived.", comment: "App Icon Description: revived")
+		description: Text("The classic purple look of Recon Bolt Revived.", comment: "App Icon Description: revived")
 	)
 	static let og = Self(
 		key: "AppIconOG", isFree: true,
 		name: Text("OG", comment: "App Icon Name"),
 		description: Text("The classic original look of Recon Bolt.", comment: "App Icon Description: og")
+	)
+	static let obsidianCrimson = Self(
+		key: "AppIconObsidianCrimson", isFree: true,
+		name: Text("Obsidian Crimson", comment: "App Icon Name"),
+		description: Text("Obsidian slate with crimson bolt and brushed platinum rings.", comment: "App Icon Description: obsidian crimson")
+	)
+	static let crimsonTelemetry = Self(
+		key: "AppIconCrimsonTelemetry", isFree: true,
+		name: Text("Crimson Telemetry", comment: "App Icon Name"),
+		description: Text("Dual-tone overhaul colorway with crimson bolt and tactical teal rings.", comment: "App Icon Description: crimson telemetry")
 	)
 	static let pride = Self(
 		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)), // free during pride month

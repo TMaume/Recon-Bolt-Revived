@@ -19,3 +19,12 @@ resources:
   - Shared/BundledIcons/AppIconProBlue60x60@2x.png
   - Shared/BundledIcons/AppIconProBlue60x60@3x.png
   - Shared/BundledIcons/AppIconProBlue76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRevived60x60@2x.png
+  - Shared/BundledIcons/AppIconRevived60x60@3x.png
+  - Shared/BundledIcons/AppIconRevived76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconObsidianCrimson60x60@2x.png
+  - Shared/BundledIcons/AppIconObsidianCrimson60x60@3x.png
+  - Shared/BundledIcons/AppIconObsidianCrimson76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconCrimsonTelemetry60x60@2x.png
+  - Shared/BundledIcons/AppIconCrimsonTelemetry60x60@3x.png
+  - Shared/BundledIcons/AppIconCrimsonTelemetry76x76@2x~ipad.png
