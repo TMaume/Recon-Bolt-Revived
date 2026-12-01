@@ -1225,8 +1225,8 @@ struct GauntletDraftedBuildDetailsView: View {
 	let build: GauntletPlayerBuild
 	
 	var body: some View {
-		VStack(spacing: 6) {
-			ForEach(build.slots) { slot in
+		VStack(spacing: 8) {
+			ForEach(Array(build.slots.enumerated()), id: \.element.id) { index, slot in
 				HStack(spacing: 8) {
 					Text(slot.slot.keyLabel)
 						.font(.system(size: 10, weight: .black).monospaced())
@@ -1245,21 +1245,21 @@ struct GauntletDraftedBuildDetailsView: View {
 							.frame(width: 16)
 					}
 					
-					VStack(alignment: .leading, spacing: 2) {
-						HStack(spacing: 5) {
-							Text(slot.displayTitle)
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(slot.isEmpty ? .secondary : .primary)
-								.lineLimit(1)
-							
-							if slot.primaryVariant != .base, !slot.isEmpty {
-								Text(slot.variantDisplayName(for: slot.primaryVariant))
-									.font(.system(size: 9, weight: .bold))
-									.foregroundStyle(slot.primaryVariant.tintColor)
-									.padding(.horizontal, 5)
-									.padding(.vertical, 1)
-									.background(slot.primaryVariant.tintColor.opacity(Double(0.15)), in: Capsule())
+					VStack(alignment: .leading, spacing: 4) {
+						if slot.primaryVariant != .base, !slot.isEmpty {
+							ViewThatFits(in: .horizontal) {
+								HStack(spacing: 6) {
+									abilityTitle(for: slot)
+									variantPill(for: slot)
+								}
+								
+								VStack(alignment: .leading, spacing: 3) {
+									abilityTitle(for: slot)
+									variantPill(for: slot)
+								}
 							}
+						} else {
+							abilityTitle(for: slot)
 						}
 						
 						if slot.slot != .ultimate, !slot.steps.isEmpty {
@@ -1288,8 +1288,7 @@ struct GauntletDraftedBuildDetailsView: View {
 							}
 						}
 					}
-					
-					Spacer()
+					.frame(maxWidth: .infinity, alignment: .leading)
 					
 					if !slot.isEmpty {
 						VStack(alignment: .trailing, spacing: 1) {
@@ -1301,13 +1300,38 @@ struct GauntletDraftedBuildDetailsView: View {
 								.font(.system(size: 10).monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
+						.fixedSize(horizontal: true, vertical: false)
 					}
 				}
 				.padding(.vertical, 3)
+				
+				if index < build.slots.count - 1 {
+					Divider()
+						.opacity(Double(0.14))
+				}
 			}
 		}
 		.padding(8)
 		.background(Color.tertiaryGroupedBackground.opacity(Double(0.5)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+	}
+	
+	private func abilityTitle(for slot: GauntletDraftedSlot) -> some View {
+		Text(slot.displayTitle)
+			.font(.caption.weight(.semibold))
+			.foregroundStyle(slot.isEmpty ? .secondary : .primary)
+			.lineLimit(1)
+			.fixedSize(horizontal: true, vertical: false)
+	}
+	
+	private func variantPill(for slot: GauntletDraftedSlot) -> some View {
+		Text(slot.variantDisplayName(for: slot.primaryVariant))
+			.font(.system(size: 9.5, weight: .bold))
+			.foregroundStyle(slot.primaryVariant.tintColor)
+			.lineLimit(1)
+			.fixedSize(horizontal: true, vertical: false)
+			.padding(.horizontal, 6)
+			.padding(.vertical, 2)
+			.background(slot.primaryVariant.tintColor.opacity(Double(0.15)), in: Capsule())
 	}
 }
 
