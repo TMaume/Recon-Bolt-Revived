@@ -83,24 +83,22 @@ struct MatchCell: View {
 				}
 				.font(.caption)
 				.padding(12)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 			} else if let mapID = match.mapID {
-				let card = VStack(spacing: 0) {
-					cardHeader
-					cardBanner(mapID: mapID)
-					cardFooter
-				}
-				.overlay(alignment: .leading) {
-					if let stripeColor = matchOutcomeColor(details: matchDetails) {
-						Rectangle()
-							.fill(stripeColor)
-							.frame(width: 3)
+				let cardHeight: CGFloat = isCompact ? 76 : 110
+				let cardShape = RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
+				
+				let card = broadcastCard(mapID: mapID, cardHeight: cardHeight)
+					.clipShape(cardShape)
+					.cardStroke(cardRadius, colorScheme: colorScheme)
+					.background {
+						cardShape
+							.fill(Color.secondaryGroupedBackground)
+							.shadow(
+								color: colorScheme == .light ? .black.opacity(0.08) : .clear,
+								radius: 10, x: 0, y: 4
+							)
 					}
-				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
-				.clipShape(RoundedRectangle(cornerRadius: cardRadius, style: .continuous))
-				.cardStroke(cardRadius, colorScheme: colorScheme)
 				
 				if inList {
 					card
@@ -118,7 +116,7 @@ struct MatchCell: View {
 					} label: {
 						card
 					}
-					.buttonStyle(.tactileRow)
+					.buttonStyle(.reconCardPress)
 				}
 			} else {
 				VStack(spacing: 6) {
@@ -138,53 +136,12 @@ struct MatchCell: View {
 					}
 				}
 				.padding(12)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 			}
 		}
 	}
 	
-	private var cardHeader: some View {
-		HStack(spacing: 10) {
-			Group {
-				if let matchDetails {
-					GameModeImage(id: matchDetails.matchInfo.modeID)
-						.frame(width: 24, height: 24)
-						.foregroundStyle(.secondary)
-				} else {
-					Image(systemName: match.isRanked ? "shield.lefthalf.filled" : "gamecontroller.fill")
-						.font(.title3)
-						.foregroundStyle(.secondary)
-						.frame(width: 24, height: 24)
-				}
-			}
-			
-			VStack(alignment: .leading, spacing: 2) {
-				if let matchDetails {
-					matchDetails.matchInfo.queueLabel
-						.font(.subheadline.weight(.bold))
-						.lineLimit(1)
-				} else {
-					Text(match.isRanked ? "Competitive" : "Match")
-						.font(.subheadline.weight(.bold))
-				}
-				Text(match.startTime.formatted(.dateTime.day().month(.twoDigits).year(.twoDigits).hour().minute()))
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
-			
-			Spacer()
-			
-			if match.isRanked {
-				changeInfo
-			}
-		}
-		.padding(.horizontal, isCompact ? 10 : 12)
-		.padding(.vertical, isCompact ? 6 : 10)
-	}
-	
-	private func cardBanner(mapID: MapID) -> some View {
-		let bannerHeight: CGFloat = isCompact ? 54 : 74
+	private func broadcastCard(mapID: MapID, cardHeight: CGFloat) -> some View {
 		let myself = matchDetails?.players.firstElement(withID: userID)
 		let agentID = myself?.agentID
 		let isOVariant = (myself != nil && matchDetails != nil) ? Team.ID.isGauntletOVariant(
@@ -192,16 +149,26 @@ struct MatchCell: View {
 			teamID: myself!.teamID,
 			in: matchDetails!.players
 		) : true
+		let outcomeColor = matchOutcomeColor(details: matchDetails)
 		let mvpTitle = mvpBadgeTitle(for: myself)
+		let portraitSize: CGFloat = isCompact ? 42 : 56
+		let portraitRadius: CGFloat = isCompact ? 10 : 12
 		
 		return ZStack(alignment: .leading) {
-			MapImage.wideImage(mapID)
-				.scaledToFill()
-				.frame(maxWidth: .infinity, minHeight: bannerHeight, maxHeight: bannerHeight)
+			Color(red: 0.06, green: 0.08, blue: 0.12)
+				.frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight)
+				.overlay {
+					MapImage.wideImage(mapID)
+						.scaledToFill()
+				}
 				.clipped()
 				.overlay {
 					LinearGradient(
-						colors: [Color.black.opacity(0.68), Color.black.opacity(0.32)],
+						stops: [
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.92), location: 0.0),
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.64), location: 0.52),
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.90), location: 1.0),
+						],
 						startPoint: .leading,
 						endPoint: .trailing
 					)
@@ -209,112 +176,170 @@ struct MatchCell: View {
 			
 			HStack(spacing: isCompact ? 10 : 12) {
 				if let myself, let agentID {
-					// fills the whole banner height, flush with the card's leading edge
 					AgentImage.icon(agentID, teamID: myself.teamID, isOVariant: isOVariant)
 						.scaledToFill()
-						.frame(width: bannerHeight, height: bannerHeight)
-						.clipped()
+						.frame(width: portraitSize, height: portraitSize)
+						.clipShape(RoundedRectangle(cornerRadius: portraitRadius, style: .continuous))
+						.overlay {
+							RoundedRectangle(cornerRadius: portraitRadius, style: .continuous)
+								.strokeBorder((outcomeColor ?? .white.opacity(0.25)).opacity(0.9), lineWidth: 1.5)
+						}
+				} else {
+					ZStack {
+						RoundedRectangle(cornerRadius: portraitRadius, style: .continuous)
+							.fill(Color.white.opacity(0.10))
+						Image(systemName: match.isRanked ? "shield.lefthalf.filled" : "gamecontroller.fill")
+							.font(.title3)
+							.foregroundStyle(.white.opacity(0.75))
+					}
+					.frame(width: portraitSize, height: portraitSize)
 				}
 				
 				VStack(alignment: .leading, spacing: isCompact ? 2 : 4) {
-					if let agentID {
-						AgentLabel(agent: agentID)
-							.font(isCompact ? .subheadline.bold() : .headline.bold())
-							.foregroundStyle(.white)
-							.lineLimit(1)
-					} else {
-						MapImage.LabelText(mapID: mapID)
-							.font(isCompact ? .subheadline.bold() : .headline.bold())
-							.foregroundStyle(.white)
-							.lineLimit(1)
-					}
-					
 					HStack(spacing: 6) {
 						Text(assets?.maps[mapID]?.displayName ?? "Map")
-							.font(.caption.weight(.medium))
-							.foregroundStyle(.white.opacity(0.95))
-							.padding(.horizontal, 8)
-							.padding(.vertical, 2)
-							.background(Color.black.opacity(0.45), in: Capsule())
+							.font(isCompact ? .subheadline.weight(.bold) : .headline.weight(.bold))
+							.foregroundStyle(.white)
+							.lineLimit(1)
 						
 						if let mvpTitle {
 							Text(mvpTitle)
-								.font(.caption2.bold())
+								.font(.system(size: 9.5, weight: .heavy))
 								.foregroundStyle(mvpTitle == "Match MVP" ? .black : .white)
-								.padding(.horizontal, 8)
+								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
 								.background(
-									mvpTitle == "Match MVP" ? Color.valorantGold : Color.black.opacity(0.55),
+									mvpTitle == "Match MVP" ? Color.valorantGold : Color.white.opacity(0.22),
 									in: Capsule()
 								)
+								.lineLimit(1)
+						}
+					}
+					
+					HStack(spacing: 4) {
+						if let matchDetails {
+							matchDetails.matchInfo.queueLabel
+								.lineLimit(1)
+						} else {
+							Text(match.isRanked ? "Competitive" : "Match")
+						}
+						Text("·")
+						Text(Self.compactRelativeFormatter.string(from: match.startTime, to: .now) ?? "")
+					}
+					.font(.caption2.weight(.medium))
+					.foregroundStyle(.white.opacity(0.72))
+					.lineLimit(1)
+					
+					if !isCompact, let myself {
+						HStack(spacing: 6) {
+							KDASummaryView(player: myself)
+								.font(.caption.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.92))
+							
+							if let stats = myself.stats, stats.roundsPlayed > 0 {
+								let acs = stats.score / stats.roundsPlayed
+								Text("• \(acs) ACS")
+									.font(.caption2.weight(.semibold).monospacedDigit())
+									.foregroundStyle(.white.opacity(0.72))
+							}
 						}
 					}
 				}
 				
-				Spacer()
+				Spacer(minLength: 4)
 				
-				if let matchDetails, let myself {
-					outcomePill(matchDetails: matchDetails, myself: myself)
-				}
-			}
-			.padding(.leading, agentID != nil ? 0 : 12)
-			.padding(.trailing, 10)
-		}
-		.frame(height: bannerHeight)
-		.clipped()
-	}
-	
-	private var cardFooter: some View {
-		HStack(spacing: 8) {
-			if let matchDetails, let myself = matchDetails.players.firstElement(withID: userID) {
-				HStack(spacing: 6) {
-					Image(systemName: "scope")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-					KDASummaryView(player: myself)
-						.font(.subheadline.monospacedDigit())
-				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				
-				if let stats = myself.stats, stats.roundsPlayed > 0 {
-					let acs = stats.score / stats.roundsPlayed
-					HStack(spacing: 4) {
-						Image(systemName: "chart.bar.fill")
-							.font(.caption2)
-							.foregroundStyle(.secondary)
-						Text("\(acs) ACS")
-							.font(.caption.weight(.semibold).monospacedDigit())
-							.foregroundStyle(.secondary)
+				HStack(spacing: 10) {
+					if let matchDetails, let myself {
+						VStack(alignment: .trailing, spacing: 2) {
+							heroMatchScore(teams: matchDetails.teams, players: matchDetails.players, ownTeamID: myself.teamID)
+								.font(.system(size: isCompact ? 17 : 22, weight: .heavy, design: .rounded))
+								.monospacedDigit()
+							
+							if isCompact {
+								KDASummaryView(player: myself)
+									.font(.caption2.weight(.medium).monospacedDigit())
+									.foregroundStyle(.white.opacity(0.78))
+							}
+						}
+					} else if matchDetails == nil && !match.isRanked {
+						Text(inList ? "Swipe" : "Open")
+							.font(.caption2.weight(.medium))
+							.foregroundStyle(.white.opacity(0.65))
 					}
-				}
-				
-				HStack(spacing: 6) {
-					Image(systemName: "flag.checkered")
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-					ScoreSummaryView(
-						teams: matchDetails.teams,
-						players: matchDetails.players,
-						ownTeamID: myself.teamID
-					)
-					.font(.subheadline.weight(.semibold).monospacedDigit())
+					
+					if match.isRanked {
+						HStack(spacing: 6) {
+							VStack(alignment: .trailing, spacing: 1) {
+								let eloChange = match.ratingEarned
+								Text(eloChange > 0 ? "+\(eloChange) RR" : eloChange < 0 ? "\(eloChange) RR" : "0 RR")
+									.foregroundStyle(changeColorOnDark)
+								
+								if !isCompact {
+									Text("\(match.tierProgressAfterUpdate) RR")
+										.font(.caption2.monospacedDigit())
+										.foregroundStyle(.white.opacity(0.65))
+								}
+							}
+							.font(.caption.bold().monospacedDigit())
+							
+							ChangeRing(match: match)
+								.frame(width: isCompact ? 32 : 38, height: isCompact ? 32 : 38)
+						}
+					}
+					
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.tertiary)
+						.foregroundStyle(.white.opacity(0.5))
 				}
-				.frame(maxWidth: .infinity, alignment: .trailing)
-			} else {
-				Text(inList ? "Open or swipe to fetch details." : "Open or hold to fetch details.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-				Spacer()
-				Image(systemName: "chevron.right")
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.tertiary)
+			}
+			.padding(.leading, 14)
+			.padding(.trailing, 12)
+		}
+		.overlay(alignment: .leading) {
+			if let stripeColor = outcomeColor {
+				Rectangle()
+					.fill(stripeColor)
+					.frame(width: 4)
 			}
 		}
-		.padding(.horizontal, isCompact ? 10 : 12)
-		.padding(.vertical, isCompact ? 6 : 10)
+		.frame(height: cardHeight)
+	}
+	
+	private static let compactRelativeFormatter: DateComponentsFormatter = {
+		let f = DateComponentsFormatter()
+		f.unitsStyle = .abbreviated
+		f.maximumUnitCount = 1
+		f.allowedUnits = [.day, .hour, .minute]
+		return f
+	}()
+	
+	@ViewBuilder
+	private func heroMatchScore(teams: [Team], players: [Player], ownTeamID: Team.ID) -> some View {
+		if teams.count > 2 {
+			ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
+		} else {
+			let sorted = teams.sorted(on: \.pointCount)
+				.reversed()
+				.movingToFront { $0.id == ownTeamID }
+			if sorted.count >= 2 {
+				HStack(spacing: 3) {
+					Text(verbatim: "\(sorted[0].pointCount)")
+						.foregroundStyle(Color.valorantBlue)
+					Text("–")
+						.foregroundStyle(.white.opacity(0.42))
+					Text(verbatim: "\(sorted[1].pointCount)")
+						.foregroundStyle(Color.valorantRed)
+				}
+			} else {
+				ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
+			}
+		}
+	}
+	
+	private var changeColorOnDark: Color {
+		match.ratingEarned > 0 ? Color(red: 0.24, green: 0.85, blue: 0.50)
+			: match.ratingEarned < 0 ? Color(red: 0.96, green: 0.36, blue: 0.42)
+			: .white.opacity(0.72)
 	}
 	
 	private func matchOutcomeColor(details: MatchDetails?) -> Color? {

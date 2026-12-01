@@ -24,7 +24,11 @@ struct MatchListView: View {
 	@State private var lastComputedKey: CareerComputeKey? = nil
 	@State private var lastSyncedAccoladesKey: AccoladesSyncKey? = nil
 	@State private var lastMasteryFetchDate: Date? = nil
+	@State private var deepLinkedPlayerID: User.ID? = nil
+	@State private var didCopyName = false
+	@State private var copyResetTask: Task<Void, Never>?
 	@ObservedObject private var filterStore = MatchListFilterStore.shared
+	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
 	
 	private struct AccoladesSyncKey: Equatable {
 		var userID: User.ID
@@ -33,6 +37,8 @@ struct MatchListView: View {
 	
 	@AppStorage("MatchList.isCompact")
 	private var isCompactListStyle = false
+	@AppStorage("UserLabel.canCopy")
+	private var canCopyName = true
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
@@ -90,186 +96,59 @@ struct MatchListView: View {
 		)
 		
 		ScrollView {
-			LazyVStack(spacing: isCompactListStyle ? 4 : 12) {
+			LazyVStack(spacing: isCompactListStyle ? 6 : 12) {
 				VStack(spacing: 14) {
-					VStack(spacing: 0) {
-						PlayerIdentityCell(user: user, identity: identity)
-						CompetitiveSummaryCell(summary: summary, showThisActFooter: false)
-							.padding(.horizontal, 12)
-							.buttonStyle(.plain)
-					}
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
-					
-					CareerSummaryCollapsibleCard(summary: summary)
-					
-					AgentMasterySummaryBox(summaries: computedMastery, actEndDate: currentAct?.timeSpan.end)
-					
-					AccoladesSummaryBox(
-						userID: userID,
-						knownMatchIDs: shownMatches.map(\.id)
-					)
-					
-					MapRatingSummaryBox(
-						userID: userID,
-						reports: computedMapRatings,
-						allMatches: shownMatches,
-						detailsSnapshot: cachedDetailsSnapshot
-					)
+					careerEditorialHero(currentAct: currentAct)
 					
 					if let activeGoal, let trajectory = computedGoalTrajectory {
 						SeasonGoalProgressModule(goal: activeGoal, trajectory: trajectory, currentAct: currentAct)
 					}
 					
-					HStack(spacing: 12) {
-						NavigationLink {
-							SessionRecapView(
-								userID: userID,
-								matches: shownMatches,
-								detailsByID: Dictionary(cachedDetailsSnapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-							)
-						} label: {
-							VStack(alignment: .leading, spacing: 6) {
-								HStack(spacing: 6) {
-									Image(systemName: "clock.badge.checkmark")
-										.foregroundStyle(Color.accentColor)
-									Text("Session Recap")
-										.font(.subheadline.weight(.semibold))
-								}
-								if let latest = computedLatestSession {
-									Text(latest.startTime.formatted(.dateTime.day().month(.abbreviated)))
-										.font(.caption)
-										.foregroundStyle(.secondary)
-									HStack(spacing: 4) {
-										Text("\(latest.matchCount) matches")
-											.foregroundStyle(.secondary)
-										if latest.netRRDelta != 0 {
-											Text("• \(latest.netRRDelta > 0 ? "+\(latest.netRRDelta)" : "\(latest.netRRDelta)") RR")
-												.foregroundStyle(latest.netRRDelta > 0 ? Color.valorantPositive : Color.valorantRed)
-										}
-									}
-									.font(.caption.monospacedDigit())
-								} else {
-									Text("Open matches to build")
-										.font(.caption)
-										.foregroundStyle(.secondary)
-								}
-							}
-							.frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-							.padding(12)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-							.cardStroke(AppRadius.card, colorScheme: colorScheme)
-						}
-						.buttonStyle(.tactileRow)
-						
-						NavigationLink {
-							if let user, let matchList {
-								StatisticsContainer(user: user, matchList: matchList)
-							}
-						} label: {
-							VStack(alignment: .leading, spacing: 6) {
-								HStack(spacing: 6) {
-									Image(systemName: "chart.line.uptrend.xyaxis")
-										.foregroundStyle(Color.accentColor)
-									Text("View Stats")
-										.font(.subheadline.weight(.semibold))
-								}
-								Text("Win rate, K/D & more")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-								Spacer(minLength: 0)
-							}
-							.frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-							.padding(12)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-							.cardStroke(AppRadius.card, colorScheme: colorScheme)
-						}
-						.buttonStyle(.tactileRow)
-						.disabled(user == nil || matchList == nil)
-					}
-					
-					NavigationLink {
-						GroupPerformanceView(
-							userID: userID,
-							isOwnAccount: userID == accountManager.activeAccount?.id,
-							subjectDisplayName: user?.gameName,
-							initialMatches: shownMatches
-						)
-					} label: {
-						HStack(spacing: 10) {
-							Image(systemName: "person.3.fill")
-								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
-							
-							VStack(alignment: .leading, spacing: 2) {
-								Text("Group Performance")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.primary)
-								Text("Friends, party synergy & stack win rates")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-									.lineLimit(1)
-							}
-							
-							Spacer()
-							
-							Image(systemName: "chevron.right")
-								.font(.caption2.weight(.semibold))
-								.foregroundStyle(.tertiary)
-						}
-						.padding(12)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-						.cardStroke(AppRadius.card, colorScheme: colorScheme)
-					}
-					.buttonStyle(.tactileRow)
+					bentoInsightRail(currentAct: currentAct)
 				}
-				.padding(.bottom, 6)
+				.padding(.bottom, 4)
 				
 				HStack(spacing: 8) {
-					Text("Matches", comment: "Match List: section")
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.secondary)
-					
-					if filterStore.filter.isActive {
-						Button {
-							isEditingFilter = true
-						} label: {
-							Label(
-								String(localized: "Filtered", comment: "Match List: active filter pill"),
-								systemImage: "line.3.horizontal.decrease"
+					ReconSectionHeader("Match History") {
+						HStack(spacing: 8) {
+							if filterStore.filter.isActive {
+								Button {
+									isEditingFilter = true
+								} label: {
+									Label(
+										String(localized: "Filtered", comment: "Match List: active filter pill"),
+										systemImage: "line.3.horizontal.decrease"
+									)
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(Color.accentColor)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 3)
+									.background(Color.accentColor.opacity(0.12), in: Capsule())
+								}
+								.buttonStyle(.plain)
+							}
+							
+							Button {
+								withAnimation(.easeInOut(duration: Double(0.2))) {
+									isCompactListStyle.toggle()
+								}
+							} label: {
+								Image(systemName: isCompactListStyle ? "rectangle.grid.1x2" : "list.bullet")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(.secondary)
+									.frame(width: 28, height: 28)
+									.contentShape(Rectangle())
+							}
+							.buttonStyle(.plain)
+							.accessibilityLabel(
+								isCompactListStyle
+									? String(localized: "Use Detailed Match Cards", comment: "Match List: compact mode toggle")
+									: String(localized: "Use Compact Match Cards", comment: "Match List: compact mode toggle")
 							)
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
-							.padding(.horizontal, 8)
-							.padding(.vertical, 3)
-							.background(Color.accentColor.opacity(0.12), in: Capsule())
 						}
-						.buttonStyle(.plain)
 					}
-					
-					Spacer()
-					
-					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
-							isCompactListStyle.toggle()
-						}
-					} label: {
-						Image(systemName: isCompactListStyle ? "rectangle.grid.1x2" : "list.bullet")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.frame(width: 28, height: 28)
-							.contentShape(Rectangle())
-					}
-					.buttonStyle(.plain)
-					.accessibilityLabel(
-						isCompactListStyle
-							? String(localized: "Use Detailed Match Cards", comment: "Match List: compact mode toggle")
-							: String(localized: "Use Compact Match Cards", comment: "Match List: compact mode toggle")
-					)
 				}
-				.padding(.horizontal, 4)
-				.padding(.top, 4)
+				.padding(.top, 2)
 				
 				if matchList != nil, shownMatches.isEmpty {
 					VStack(spacing: 8) {
@@ -319,7 +198,30 @@ struct MatchListView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.background {
+			if isRootCareerTab {
+				NavigationLink(
+					"",
+					isActive: Binding(
+						get: { deepLinkedPlayerID != nil },
+						set: { if !$0 { deepLinkedPlayerID = nil } }
+					)
+				) {
+					if let deepLinkedPlayerID {
+						MatchListView(userID: deepLinkedPlayerID)
+					}
+				}
+				.hidden()
+			}
+		}
+		.deepLinkHandler { link in
+			guard isRootCareerTab,
+				  case .widget(let widgetLink) = link,
+				  case .career(let targetID) = widgetLink.destination,
+				  targetID != userID else { return }
+			deepLinkedPlayerID = targetID
+		}
 		.toolbar {
 			if isRootCareerTab {
 				ToolbarItem(placement: .navigationBarLeading) {
@@ -499,8 +401,476 @@ struct MatchListView: View {
 		.onChange(of: currentSeasonProgressKey) { _ in
 			recordProgressIfOwnAccount()
 		}
+		.onDisappear {
+			copyResetTask?.cancel()
+		}
 		.anonymizing(additionally: shouldAnonymize(userID) ? .all : .none)
 		.navigationTitle(title)
+	}
+	
+	// MARK: - Editorial Hero & Bento Insight Rail
+	
+	private func careerEditorialHero(currentAct: Act?) -> some View {
+		let info = summary?.competitiveInfo?.inSeason(currentAct?.id)
+		let tierInfo = seasons?.tierInfo(number: info?.competitiveTier, in: currentAct)
+		let peakRank = summary?.peakRank(seasons: seasons)
+		let peakInfo = peakRank.flatMap { seasons?.tierInfo($0) }
+		let heroShape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+		
+		return VStack(spacing: 0) {
+			Color.tertiaryGroupedBackground
+				.frame(height: 152)
+				.frame(maxWidth: .infinity)
+				.overlay {
+					PlayerCardImage.wide(identity?.cardID)
+						.scaledToFill()
+				}
+				.clipped()
+				.overlay {
+					LinearGradient(
+						stops: [
+							.init(color: .clear, location: 0.18),
+							.init(color: Color.black.opacity(0.45), location: 0.56),
+							.init(color: Color.black.opacity(0.88), location: 1.0),
+						],
+						startPoint: .top,
+						endPoint: .bottom
+					)
+				}
+				.overlay(alignment: .topTrailing) {
+					if let identity {
+						Text("LVL \(identity.accountLevel)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.white)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 4)
+							.background(Color.black.opacity(0.55), in: Capsule())
+							.overlay {
+								Capsule()
+									.strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+							}
+							.padding(12)
+					}
+				}
+				.overlay(alignment: .bottomLeading) {
+					VStack(alignment: .leading, spacing: 3) {
+						HStack(spacing: 6) {
+							if let user, !shouldAnonymize(user.id) {
+								HStack(alignment: .firstTextBaseline, spacing: 4) {
+									Text(user.gameName)
+										.font(.title2.weight(.bold))
+										.foregroundStyle(.white)
+										.lineLimit(1)
+									Text("#\(user.tagLine)")
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(.white.opacity(0.74))
+										.lineLimit(1)
+								}
+							} else {
+								Text("Player")
+									.font(.title2.weight(.bold))
+									.foregroundStyle(.white)
+									.placeholder(if: user == nil)
+							}
+							
+							if didCopyName {
+								Label("Copied", systemImage: "checkmark.circle.fill")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(Color.valorantPositive)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 2)
+									.background(Color.black.opacity(0.65), in: Capsule())
+							}
+							
+							Spacer(minLength: 0)
+						}
+						
+						if let identity, let titleText = assets?.playerTitles[identity.titleID]?.titleText, !titleText.isEmpty {
+							Text(titleText)
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.white.opacity(0.82))
+								.lineLimit(1)
+						}
+					}
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+					.onTapGesture {
+						guard canCopyName, let user, !shouldAnonymize(user.id) else { return }
+						UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
+						UIImpactFeedbackGenerator(style: .light).impactOccurred()
+						withAnimation(.easeInOut(duration: Double(0.15))) {
+							didCopyName = true
+						}
+						copyResetTask?.cancel()
+						copyResetTask = Task {
+							try? await Task.sleep(for: .seconds(1.4))
+							guard !Task.isCancelled else { return }
+							withAnimation(.easeInOut(duration: Double(0.2))) {
+								didCopyName = false
+							}
+						}
+					}
+				}
+			
+			NavigationLink {
+				if let summary {
+					CareerSummaryView(summary: summary)
+				}
+			} label: {
+				HStack(spacing: 12) {
+					HStack(spacing: 10) {
+						RankInfoView(summary: summary, size: 60, lineWidth: 4, shouldFallBackOnPrevious: false)
+						
+						VStack(alignment: .leading, spacing: 3) {
+							Text("CURRENT RANK")
+								.font(.system(size: 9.5, weight: .bold))
+								.tracking(1.1)
+								.foregroundStyle(.secondary)
+							
+							Text(tierInfo?.name ?? String(localized: "Unknown Rank", comment: "Match List: should never appear unless assets are missing/outdated"))
+								.font(.headline.weight(.bold))
+								.foregroundStyle(.primary)
+								.lineLimit(1)
+								.minimumScaleFactor(0.8)
+								.placeholder(if: summary == nil)
+							
+							HStack(spacing: 6) {
+								Text("\(info?.adjustedRankedRating ?? 0) RR")
+									.font(.caption.weight(.semibold).monospacedDigit())
+									.foregroundStyle(.secondary)
+									.placeholder(if: summary == nil)
+								
+								if let info, info.leaderboardRank > 0 {
+									LeaderboardRankView(rank: info.leaderboardRank, tierInfo: tierInfo)
+								}
+							}
+						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					
+					if let peakRank, let peakInfo {
+						Divider()
+							.frame(height: 48)
+						
+						HStack(spacing: 8) {
+							PeakRankIcon(
+								peakRank: peakRank,
+								tierInfo: peakInfo,
+								size: 48,
+								borderOpacity: colorScheme == .dark ? 0.45 : 1
+							)
+							
+							VStack(alignment: .leading, spacing: 2) {
+								Text("LIFETIME PEAK")
+									.font(.system(size: 9.5, weight: .bold))
+									.tracking(1.1)
+									.foregroundStyle(.secondary)
+								
+								Text(peakInfo.name)
+									.font(.subheadline.weight(.bold))
+									.foregroundStyle(.primary)
+									.lineLimit(1)
+									.minimumScaleFactor(0.8)
+								
+								SeasonLabel(season: peakRank.season)
+									.font(.caption2)
+							}
+						}
+						.frame(maxWidth: .infinity, alignment: .leading)
+					}
+					
+					Image(systemName: "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 12)
+				.background {
+					ReconAmbientWash(
+						color: tierInfo?.color ?? .accentColor,
+						opacity: colorScheme == .dark ? Double(0.22) : Double(0.11),
+						center: .topLeading,
+						radius: 190
+					)
+				}
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.tactileRow)
+			.disabled(summary == nil)
+		}
+		.clipShape(heroShape)
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+		.background {
+			heroShape
+				.fill(Color.secondaryGroupedBackground)
+				.shadow(
+					color: colorScheme == .light ? .black.opacity(0.08) : .clear,
+					radius: 12, x: 0, y: 6
+				)
+		}
+	}
+	
+	private func bentoInsightRail(currentAct: Act?) -> some View {
+		let bySeason = summary?.competitiveInfo?.bySeason ?? [:]
+		let playedActsCount = bySeason.values.count(where: { $0.gameCount > 0 || $0.competitiveTier > 0 })
+		let thisActInfo = currentAct.flatMap { bySeason[$0.id] }
+		let thisActWins = thisActInfo?.winCountIncludingPlacements ?? 0
+		let thisActGames = thisActInfo?.gameCount ?? 0
+		let thisActLosses = max(0, thisActGames - thisActWins)
+		let accoladesReport = accoladesCache.report(for: userID, act: currentAct, seasons: seasons)
+		let playedMapReports = computedMapRatings.filter(\.hasPlayed)
+		
+		return ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 10) {
+				// 1. Statistics
+				NavigationLink {
+					if let user, let matchList {
+						StatisticsContainer(user: user, matchList: matchList)
+					}
+				} label: {
+					insightTile(
+						icon: "chart.line.uptrend.xyaxis",
+						tint: .accentColor,
+						title: "Statistics"
+					) {
+						Text("Analytics")
+							.font(.title3.weight(.heavy))
+							.foregroundStyle(.primary)
+						Text("RR, K/D & Economy")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				.disabled(user == nil || matchList == nil)
+				
+				// 2. This Act / Career Summary
+				NavigationLink {
+					if let summary {
+						CareerSummaryView(summary: summary)
+					}
+				} label: {
+					insightTile(
+						icon: "medal.fill",
+						tint: .valorantBlue,
+						title: "This Act"
+					) {
+						if thisActGames > 0 {
+							let wr = Double(thisActWins) * Double(100) / Double(thisActGames)
+							Text(String(format: "%.1f%% WR", wr))
+								.font(.title3.weight(.heavy).monospacedDigit())
+								.foregroundStyle(wr >= Double(50) ? Color.valorantBlue : .primary)
+							Text("\(thisActWins)W · \(thisActLosses)L (\(playedActsCount) Acts)")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
+						} else {
+							Text("\(playedActsCount) Acts")
+								.font(.title3.weight(.heavy).monospacedDigit())
+								.foregroundStyle(.primary)
+							Text("Career Summary")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				.disabled(summary == nil)
+				
+				// 3. Session Recap
+				NavigationLink {
+					SessionRecapView(
+						userID: userID,
+						matches: shownMatches,
+						detailsByID: Dictionary(cachedDetailsSnapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+					)
+				} label: {
+					let tint: Color = {
+						guard let latest = computedLatestSession, latest.netRRDelta != 0 else { return .valorantBlue }
+						return latest.netRRDelta > 0 ? .valorantPositive : .valorantRed
+					}()
+					insightTile(
+						icon: "clock.badge.checkmark",
+						tint: tint,
+						title: "Session Recap"
+					) {
+						if let latest = computedLatestSession {
+							if latest.netRRDelta != 0 {
+								Text(latest.netRRDelta > 0 ? "+\(latest.netRRDelta) RR" : "\(latest.netRRDelta) RR")
+									.font(.title3.weight(.heavy).monospacedDigit())
+									.foregroundStyle(latest.netRRDelta > 0 ? Color.valorantPositive : Color.valorantRed)
+							} else {
+								Text("\(latest.matchCount) Matches")
+									.font(.title3.weight(.heavy).monospacedDigit())
+									.foregroundStyle(.primary)
+							}
+							Text("\(latest.matchCount) games · \(latest.startTime.formatted(.dateTime.day().month(.abbreviated)))")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
+						} else {
+							Text("Recap")
+								.font(.title3.weight(.heavy))
+								.foregroundStyle(.primary)
+							Text("Open matches")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				// 4. Agent Mastery
+				NavigationLink {
+					AgentMasteryListView(summaries: computedMastery, actEndDate: currentAct?.timeSpan.end)
+				} label: {
+					insightTile(
+						icon: "person.crop.circle.badge.checkmark",
+						tint: .valorantGold,
+						title: "Top Agents"
+					) {
+						if let top = computedMastery.first {
+							HStack(spacing: -6) {
+								ForEach(Array(computedMastery.prefix(3))) { item in
+									SquareAgentIcon(agentID: item.agentID, cornerRadius: 7)
+										.frame(width: 28, height: 28)
+								}
+							}
+							Text("\(top.displayName) · Lv.\(top.lifetimeLevel)")
+								.font(.caption2.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						} else {
+							Text("Agents")
+								.font(.title3.weight(.heavy))
+								.foregroundStyle(.primary)
+							Text("Mastery & Win Rate")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				// 5. Map Ranks
+				NavigationLink {
+					MapRatingsView(
+						userID: userID,
+						initialMatches: shownMatches,
+						initialDetails: cachedDetailsSnapshot
+					)
+				} label: {
+					insightTile(
+						icon: "map.fill",
+						tint: .teal,
+						title: "Map Ranks"
+					) {
+						if let best = playedMapReports.first {
+							let mapName = assets?.maps[best.mapID]?.displayName ?? best.mapID.rawValue
+							Text(mapName)
+								.font(.title3.weight(.heavy))
+								.foregroundStyle(.primary)
+							Text("\(best.score) pts · \(Int((best.overallWinRate * Double(100)).rounded()))% WR")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
+						} else {
+							Text("Map Pool")
+								.font(.title3.weight(.heavy))
+								.foregroundStyle(.primary)
+							Text("0–500 Map Rating")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				// 6. Accolades
+				NavigationLink {
+					AccoladesView(userID: userID, knownMatchIDs: shownMatches.map(\.id))
+				} label: {
+					insightTile(
+						icon: "rosette",
+						tint: .purple,
+						title: "Accolades"
+					) {
+						Text("\(accoladesReport.earnedTypesCount)/\(accoladesReport.totalTypesCount)")
+							.font(.title3.weight(.heavy).monospacedDigit())
+							.foregroundStyle(.primary)
+						Text(accoladesReport.totalEarned > 0 ? "\(accoladesReport.totalEarned) earned this Act" : "Medals & Feats")
+							.font(.caption2.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				// 7. Group Synergy
+				NavigationLink {
+					GroupPerformanceView(
+						userID: userID,
+						isOwnAccount: userID == accountManager.activeAccount?.id,
+						subjectDisplayName: user?.gameName,
+						initialMatches: shownMatches
+					)
+				} label: {
+					insightTile(
+						icon: "person.3.fill",
+						tint: .valorantBlue,
+						title: "Group Stats"
+					) {
+						Text("Synergy")
+							.font(.title3.weight(.heavy))
+							.foregroundStyle(.primary)
+						Text("Duo & stack win rates")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 2)
+		}
+		.padding(.horizontal, -16)
+	}
+	
+	private func insightTile<Content: View>(
+		icon: String,
+		tint: Color,
+		title: LocalizedStringKey,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack(spacing: 6) {
+				Image(systemName: icon)
+					.font(.system(size: 11, weight: .bold))
+					.foregroundStyle(tint)
+					.frame(width: 24, height: 24)
+					.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+				
+				Text(title)
+					.font(.system(size: 10.5, weight: .bold))
+					.tracking(0.8)
+					.textCase(.uppercase)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+				
+				Spacer(minLength: 2)
+				
+				Image(systemName: "chevron.right")
+					.font(.system(size: 9, weight: .bold))
+					.foregroundStyle(.tertiary)
+			}
+			
+			Spacer(minLength: 0)
+			
+			VStack(alignment: .leading, spacing: 2) {
+				content()
+					.lineLimit(1)
+					.minimumScaleFactor(0.85)
+			}
+		}
+		.padding(12)
+		.frame(width: 162, height: 108, alignment: .topLeading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 	
 	private func recordProgressIfOwnAccount() {
@@ -601,373 +971,6 @@ private struct BookmarkToolbarButton: View {
 				)
 			}
 		}
-	}
-}
-
-private struct CareerSummaryCollapsibleCard: View {
-	let summary: CareerSummary?
-	
-	@Environment(\.assets) private var assets
-	@Environment(\.seasons) private var seasons
-	@Environment(\.colorScheme) private var colorScheme
-	@State private var isExpanded = false
-	
-	var body: some View {
-		let bySeason = summary?.competitiveInfo?.bySeason ?? [:]
-		let currentAct = seasons?.currentAct()
-		let playedActsCount = bySeason.values.count(where: { $0.gameCount > 0 || $0.competitiveTier > 0 })
-		
-		let thisActInfo = currentAct.flatMap { bySeason[$0.id] }
-		let thisActWins = thisActInfo?.winCountIncludingPlacements ?? 0
-		let thisActGames = thisActInfo?.gameCount ?? 0
-		
-		VStack(alignment: .leading, spacing: 14) {
-			HStack {
-				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
-						isExpanded.toggle()
-					}
-				} label: {
-					HStack(spacing: 8) {
-						Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-							.font(.caption.bold())
-							.foregroundStyle(Color.accentColor)
-						Text("Career Summary")
-							.font(.headline)
-							.foregroundStyle(.primary)
-					}
-					.contentShape(Rectangle())
-				}
-				.buttonStyle(.plain)
-				
-				Spacer()
-				
-				TransparentNavigationLink {
-					if let summary {
-						CareerSummaryView(summary: summary)
-					}
-				} label: {
-					HStack(spacing: 6) {
-						if playedActsCount > 0 {
-							Text(playedActsCount == 1 ? "1 Act" : "\(playedActsCount) Acts")
-								.font(.subheadline.monospacedDigit())
-								.foregroundStyle(.secondary)
-						}
-						Image(systemName: "chevron.right")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.secondary)
-					}
-					.padding(.leading, 8)
-				}
-				.buttonStyle(.plain)
-				.disabled(summary == nil)
-			}
-			
-			if !isExpanded {
-				let previewActs: [Act] = (assets?.seasons.actsInOrder ?? [])
-					.reversed()
-					.filter { act in
-						if let current = currentAct {
-							return act.timeSpan.start <= current.timeSpan.start
-						}
-						return act.timeSpan.start <= Date()
-					}
-					.prefix(3)
-					.map { $0 }
-				if !previewActs.isEmpty {
-					HStack(spacing: 12) {
-						ForEach(previewActs) { act in
-							actBadgeColumn(act: act, info: bySeason[act.id])
-								.frame(maxWidth: .infinity)
-						}
-					}
-				}
-				
-				if thisActGames > 0 {
-					let pct = Double(thisActWins) * Double(100) / Double(thisActGames)
-					HStack {
-						Text("This Act")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-						Spacer()
-						Text(String(format: "%.1f%%", Double(pct)))
-							.font(.subheadline.weight(.bold).monospacedDigit())
-							.foregroundStyle(Color.valorantBlue)
-						Text("\(thisActWins) / \(thisActGames)")
-							.font(.subheadline.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-				}
-			} else {
-				let chartActs: [Act] = Array(
-					(assets?.seasons.actsInOrder ?? [])
-						.reversed()
-						.filter { act in
-							if let current = currentAct {
-								return act.timeSpan.start <= current.timeSpan.start
-							}
-							return act.timeSpan.start <= Date()
-						}
-						.prefix(8)
-						.reversed()
-				)
-				let lifetimePeak = summary?.peakRank(seasons: seasons)
-				let maxPlottedTier = chartActs.compactMap { bySeason[$0.id]?.competitiveTier }.filter { $0 >= 3 }.max() ?? 0
-				let peakTier = max(lifetimePeak?.rank ?? 0, maxPlottedTier)
-				let allTotals = bySeason.values.reduce((wins: 0, games: 0)) { acc, item in
-					(acc.wins + item.winCountIncludingPlacements, acc.games + item.gameCount)
-				}
-				
-				Divider()
-					.opacity(0.35)
-				
-				if !chartActs.isEmpty {
-					rankTimelineChart(acts: chartActs, bySeason: bySeason, peakTier: peakTier)
-				}
-				
-				if thisActGames > 0 {
-					winRateProgressBlock(
-						title: "This Act",
-						wins: thisActWins,
-						games: thisActGames,
-						highlightColor: (Double(thisActWins) / Double(thisActGames)) >= Double(0.5)
-							? Color.valorantBlue
-							: .primary
-					)
-				}
-				
-				if allTotals.games > 0 {
-					winRateProgressBlock(
-						title: "All Acts",
-						wins: allTotals.wins,
-						games: allTotals.games,
-						highlightColor: .primary
-					)
-				}
-			}
-		}
-		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
-	
-	private func actBadgeColumn(act: Act, info: CareerSummary.SeasonInfo?) -> some View {
-		VStack(spacing: 8) {
-			Group {
-				if let info, info.competitiveTier > 0 {
-					RankInfoView(
-						summary: nil,
-						dataOverride: info,
-						size: 44,
-						lineWidth: 2.5,
-						shouldShowProgress: false
-					)
-				} else if let info, info.gameCount > 0 {
-					ZStack {
-						Circle()
-							.fill(Color.tertiaryGroupedBackground)
-						Circle()
-							.stroke(Color.secondary.opacity(0.4), lineWidth: 1.5)
-						Image(systemName: "questionmark")
-							.font(.subheadline.bold())
-							.foregroundStyle(.secondary)
-					}
-					.frame(width: 40, height: 40)
-				} else {
-					Circle()
-						.strokeBorder(
-							Color.secondary.opacity(0.35),
-							style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])
-						)
-						.frame(width: 40, height: 40)
-				}
-			}
-			.frame(height: 44)
-			
-			Text(shortActLabel(for: act))
-				.font(.system(size: 10, weight: .medium))
-				.foregroundStyle(.secondary)
-				.lineLimit(1)
-				.minimumScaleFactor(0.75)
-		}
-	}
-	
-	private func rankTimelineChart(
-		acts: [Act],
-		bySeason: [Season.ID: CareerSummary.SeasonInfo],
-		peakTier: Int
-	) -> some View {
-		let plottedTiers = acts.compactMap { bySeason[$0.id]?.competitiveTier }.filter { $0 >= 3 }
-		let minTier = max(3, min(plottedTiers.min() ?? peakTier, peakTier - 3))
-		let span = max(1, peakTier - minTier)
-		
-		return VStack(alignment: .leading, spacing: 6) {
-			if peakTier >= 3 {
-				Text("Lifetime Peak")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-			}
-			
-			GeometryReader { geo in
-				let count = max(1, acts.count)
-				let columnWidth = geo.size.width / CGFloat(count)
-				let peakLineY: CGFloat = 16
-				let rankedTopY: CGFloat = 16
-				let rankedBottomY: CGFloat = 74
-				let unrankedY: CGFloat = 96
-				
-				let positions: [CGPoint] = acts.enumerated().map { index, act in
-					let x = columnWidth * (CGFloat(index) + 0.5)
-					if let info = bySeason[act.id], info.competitiveTier >= 3 {
-						let normalized = CGFloat(info.competitiveTier - minTier) / CGFloat(span)
-						let y = rankedBottomY - normalized * (rankedBottomY - rankedTopY)
-						return CGPoint(x: x, y: y)
-					} else {
-						return CGPoint(x: x, y: unrankedY)
-					}
-				}
-				
-				ZStack(alignment: .topLeading) {
-					if peakTier >= 3 {
-						Path { path in
-							path.move(to: CGPoint(x: 0, y: peakLineY))
-							path.addLine(to: CGPoint(x: geo.size.width, y: peakLineY))
-						}
-						.stroke(
-							Color.valorantRed.opacity(0.5),
-							style: StrokeStyle(lineWidth: 1, dash: [3, 3])
-						)
-					}
-					
-					Path { path in
-						for index in 0..<max(0, acts.count - 1) {
-							let currentTier = bySeason[acts[index].id]?.competitiveTier ?? 0
-							let nextTier = bySeason[acts[index + 1].id]?.competitiveTier ?? 0
-							guard currentTier >= 3, nextTier >= 3 else { continue }
-							path.move(to: positions[index])
-							path.addLine(to: positions[index + 1])
-						}
-					}
-					.stroke(
-						Color.secondary.opacity(0.55),
-						style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-					)
-					
-					ForEach(Array(acts.enumerated()), id: \.element.id) { index, act in
-						let point = positions[index]
-						let info = bySeason[act.id]
-						let tier = info?.competitiveTier ?? 0
-						
-						if tier >= 3 {
-							let tierInfo = assets?.seasons.tierInfo(number: tier, in: act.id)
-							CompetitiveTierImage(tierInfo: tierInfo)
-								.frame(width: 28, height: 28)
-								.background(
-									Circle()
-										.fill(Color.secondaryGroupedBackground)
-										.frame(width: 24, height: 24)
-								)
-								.position(point)
-						} else {
-							Circle()
-								.strokeBorder(
-									Color.secondary.opacity(0.45),
-									style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])
-								)
-								.frame(width: 16, height: 16)
-								.position(point)
-						}
-					}
-				}
-			}
-			.frame(height: 112)
-			
-			HStack(spacing: 0) {
-				ForEach(acts) { act in
-					VStack(spacing: 2) {
-						Text(actNumeralLabel(for: act))
-							.font(.caption2.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.lineLimit(1)
-						
-						let ep = episodeCodeLabel(for: act)
-						if !ep.isEmpty {
-							Text(ep)
-								.font(.caption2)
-								.foregroundStyle(Color.secondary.opacity(0.55))
-								.lineLimit(1)
-						}
-					}
-					.frame(maxWidth: .infinity)
-				}
-			}
-		}
-		.padding(.vertical, 2)
-	}
-	
-	private func winRateProgressBlock(
-		title: LocalizedStringKey,
-		wins: Int,
-		games: Int,
-		highlightColor: Color
-	) -> some View {
-		let ratio = games > 0 ? min(1, max(0, Double(wins) / Double(games))) : Double(0)
-		let pct = ratio * Double(100)
-		let formattedPct = pct.formatted(.number.precision(.fractionLength(1)))
-		return VStack(alignment: .leading, spacing: 6) {
-			HStack {
-				Text(title)
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-				Spacer()
-				Text("\(formattedPct)%")
-					.font(.headline.weight(.bold).monospacedDigit())
-					.foregroundStyle(highlightColor)
-			}
-			
-			Capsule()
-				.fill(Color.valorantRed.opacity(0.9))
-				.overlay(alignment: .leading) {
-					if wins > 0 {
-						HorizontalFillCapsuleShape(fraction: ratio)
-							.fill(Color.valorantBlue)
-					}
-				}
-				.clipShape(Capsule())
-				.frame(height: 8)
-			
-			Text("\(wins) / \(games)")
-				.font(.caption.monospacedDigit())
-				.foregroundStyle(.secondary)
-		}
-	}
-	
-	private func actNumeralLabel(for act: Act) -> String {
-		act.name
-			.replacingOccurrences(of: "Act ", with: "", options: .caseInsensitive)
-			.trimmingCharacters(in: .whitespacesAndNewlines)
-			.uppercased()
-	}
-	
-	private func episodeCodeLabel(for act: Act) -> String {
-		guard let episode = act.episode else { return "" }
-		return episode.name
-			.replacingOccurrences(of: "Season 20", with: "V", options: .caseInsensitive)
-			.replacingOccurrences(of: "Season ", with: "V", options: .caseInsensitive)
-			.replacingOccurrences(of: "Episode ", with: "E", options: .caseInsensitive)
-			.trimmingCharacters(in: .whitespacesAndNewlines)
-			.uppercased()
-	}
-	
-	private func shortActLabel(for act: Act) -> String {
-		if let episode = act.episode {
-			let epShort = episode.name
-				.replacingOccurrences(of: "Episode ", with: "EP ", options: .caseInsensitive)
-				.replacingOccurrences(of: "Season ", with: "V", options: .caseInsensitive)
-				.replacingOccurrences(of: "20", with: "")
-			return "\(epShort.uppercased()) // \(act.name.uppercased())"
-		}
-		return act.name.uppercased()
 	}
 }
 

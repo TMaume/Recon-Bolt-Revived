@@ -3,72 +3,93 @@ import ValorantAPI
 
 struct BookmarkListView: View {
 	let userID: User.ID
-	@State var selection: SelectedBookmark? = .ownUser
 	@AppStorage("BookmarkListView.shouldAutoUpdateRanks")
 	var shouldAutoUpdateRanks = true
 	
 	@EnvironmentObject private var bookmarkList: BookmarkList
 	@StateObject var history = LookupHistory()
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
+	@State private var isEditing = false
 	
 	var body: some View {
-		ScrollViewReader { scrollView in
-			List {
-				content()
-			}
-			.refreshable { await refreshPlayers() }
-			.valorantLoadTask(id: selection == nil ? bookmarkList.bookmarks : []) {
-				guard selection == nil, !bookmarkList.bookmarks.isEmpty else { return }
-				try await $0.fetchUsers(for: bookmarkList.bookmarks.map(\.id))
-			}
-			.valorantLoadTask(id: selection == nil ? history.entries : []) {
-				guard selection == nil, !history.entries.isEmpty else { return }
-				let unbookmarked = history.entries
-					.filter { !bookmarkList.hasBookmark(for: $0.user) }
-					.map { (userID: $0.user, location: $0.location) }
-				guard !unbookmarked.isEmpty else { return }
-				await $0.backfillMissingIdentities(for: unbookmarked)
-			}
-			.toolbar {
-				ToolbarItemGroup(placement: .navigationBarTrailing) {
-					if !bookmarkList.bookmarks.isEmpty {
-						EditButton()
-					}
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 20) {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Lookup Player", systemImage: "magnifyingglass")
 					
-					Menu {
-						Toggle(isOn: $shouldAutoUpdateRanks) {
-							Label(
-								String(localized: "Automatically Update Ranks", comment: "Bookmark/Player List: toggle"),
-								systemImage: "arrow.triangle.2.circlepath"
-							)
-						}
-					} label: {
-						Image(systemName: "ellipsis.circle")
-					}
-					.accessibilityLabel(String(localized: "Bookmark Options", comment: "Bookmark/Player List: toolbar menu accessibility label"))
+					LookupCell(history: history)
+						.padding(14)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Your Account", systemImage: "person.crop.circle")
+					
+					UserCell(userID: userID, usesCardSurface: true)
+				}
+				
+				bookmarksSection
+				
+				let unbookmarkedEntries = history.entries.filter { !bookmarkList.hasBookmark(for: $0.user) }
+				if !unbookmarkedEntries.isEmpty {
+					recentLookupsSection(entries: unbookmarkedEntries)
 				}
 			}
-			.deepLinkHandler { link in
-				guard
-					case .widget(let link) = link,
-					case .career(let id) = link.destination
-				else { return }
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.refreshable { await refreshPlayers() }
+		.valorantLoadTask(id: bookmarkList.bookmarks) {
+			guard !bookmarkList.bookmarks.isEmpty else { return }
+			try await $0.fetchUsers(for: bookmarkList.bookmarks.map(\.id))
+		}
+		.valorantLoadTask(id: history.entries) {
+			guard !history.entries.isEmpty else { return }
+			let unbookmarked = history.entries
+				.filter { !bookmarkList.hasBookmark(for: $0.user) }
+				.map { (userID: $0.user, location: $0.location) }
+			guard !unbookmarked.isEmpty else { return }
+			await $0.backfillMissingIdentities(for: unbookmarked)
+		}
+		.toolbar {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				if !bookmarkList.bookmarks.isEmpty || !history.entries.isEmpty {
+					Button(isEditing ? "Done" : "Edit") {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
+							isEditing.toggle()
+						}
+					}
+				}
 				
-				selection = id == userID ? .ownUser : .init(userID: id)
-				scrollView.scrollTo(selection)
+				Menu {
+					Toggle(isOn: $shouldAutoUpdateRanks) {
+						Label(
+							String(localized: "Automatically Update Ranks", comment: "Bookmark/Player List: toggle"),
+							systemImage: "arrow.triangle.2.circlepath"
+						)
+					}
+				} label: {
+					Image(systemName: "ellipsis.circle")
+				}
+				.accessibilityLabel(String(localized: "Bookmark Options", comment: "Bookmark/Player List: toolbar menu accessibility label"))
 			}
 		}
 		.navigationTitle(Text("Players", comment: "Bookmark/Player List: title"))
+		.navigationBarTitleDisplayMode(.inline)
 	}
 	
-	@ViewBuilder
-	func content() -> some View {
-		Section(header: Text("Your Account", comment: "Bookmark/Player List: section")) {
-			userCell(id: nil)
-		}
-		.headerProminence(.increased)
-		
-		Section {
+	private var bookmarksSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Bookmarks", systemImage: "bookmark.fill") {
+				if !bookmarkList.bookmarks.isEmpty {
+					Text("\(bookmarkList.bookmarks.count)")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
+			
 			if bookmarkList.bookmarks.isEmpty {
 				HStack(spacing: 12) {
 					Image(systemName: "bookmark")
@@ -85,45 +106,104 @@ struct BookmarkListView: View {
 							.foregroundStyle(.secondary)
 					}
 				}
-				.padding(.vertical, 6)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(14)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			} else {
-				ForEach(bookmarkList.bookmarks, id: \.self) { entry in
-					userCell(id: entry.user, shouldAutoUpdate: shouldAutoUpdateRanks && selection == nil)
-						.environment(\.location, entry.location)
+				VStack(spacing: 10) {
+					ForEach(Array(bookmarkList.bookmarks.enumerated()), id: \.element.id) { index, entry in
+						HStack(spacing: 10) {
+							if isEditing {
+								Button {
+									withAnimation {
+										bookmarkList.removeBookmark(for: entry.user)
+									}
+								} label: {
+									Image(systemName: "minus.circle.fill")
+										.font(.title3)
+										.foregroundStyle(Color.valorantRed)
+								}
+								.buttonStyle(.plain)
+							}
+							
+							UserCell(
+								userID: entry.user,
+								shouldAutoUpdate: shouldAutoUpdateRanks,
+								usesCardSurface: true
+							)
+							.environment(\.location, entry.location)
+							.contextMenu {
+								if index > 0 {
+									Button {
+										bookmarkList.bookmarks.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
+									} label: {
+										Label("Move Up", systemImage: "arrow.up")
+									}
+								}
+								if index < bookmarkList.bookmarks.count - 1 {
+									Button {
+										bookmarkList.bookmarks.move(fromOffsets: IndexSet(integer: index), toOffset: index + 2)
+									} label: {
+										Label("Move Down", systemImage: "arrow.down")
+									}
+								}
+								Button(role: .destructive) {
+									bookmarkList.removeBookmark(for: entry.user)
+								} label: {
+									Label("Remove Bookmark", systemImage: "trash")
+								}
+							}
+						}
+					}
 				}
-				.onDelete { bookmarkList.bookmarks.remove(atOffsets: $0) }
-				.onMove { bookmarkList.bookmarks.move(fromOffsets: $0, toOffset: $1) }
-			}
-		} header: {
-			Text("Bookmarks", comment: "Bookmark/Player List: section")
-		} footer: {
-			if !bookmarkList.bookmarks.isEmpty {
+				
 				Text(
 					"Turn off automatic rank updates in the top-right menu if you have many bookmarks or hit rate limits.",
 					comment: "Bookmark/Player List: bookmarks footer hint"
 				)
+				.font(.footnote)
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
 			}
 		}
-		.headerProminence(.increased)
-		
-		Section(header: Text("Search", comment: "Bookmark/Player List: section")) {
-			LookupCell(history: history)
-		}
-		.headerProminence(.increased)
-		
-		let unbookmarkedEntries = history.entries.filter { !bookmarkList.hasBookmark(for: $0.user) }
-		if !unbookmarkedEntries.isEmpty {
-			Section(header: Text("Recent Lookups", comment: "Bookmark/Player List: section")) {
-				ForEach(unbookmarkedEntries) { entry in
-					userCell(id: entry.user, shouldAutoUpdate: shouldAutoUpdateRanks && selection == nil)
+	}
+	
+	private func recentLookupsSection(entries: [LookupHistory.Entry]) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Recent Lookups", systemImage: "clock.arrow.circlepath")
+			
+			VStack(spacing: 10) {
+				ForEach(entries) { entry in
+					HStack(spacing: 10) {
+						if isEditing {
+							Button {
+								withAnimation {
+									history.entries.removeAll { $0.id == entry.id }
+								}
+							} label: {
+								Image(systemName: "minus.circle.fill")
+									.font(.title3)
+									.foregroundStyle(Color.valorantRed)
+							}
+							.buttonStyle(.plain)
+						}
+						
+						UserCell(
+							userID: entry.user,
+							shouldAutoUpdate: shouldAutoUpdateRanks,
+							usesCardSurface: true
+						)
 						.environment(\.location, entry.location)
-				}
-				.onDelete { offsets in
-					let idsToRemove = Set(offsets.map { unbookmarkedEntries[$0].id })
-					history.entries.removeAll { idsToRemove.contains($0.id) }
+						.contextMenu {
+							Button(role: .destructive) {
+								history.entries.removeAll { $0.id == entry.id }
+							} label: {
+								Label("Remove from Recent", systemImage: "trash")
+							}
+						}
+					}
 				}
 			}
-			.headerProminence(.increased)
 		}
 	}
 	
@@ -140,13 +220,6 @@ struct BookmarkListView: View {
 				await client.backfillMissingIdentities(for: unbookmarked)
 			}
 		}
-	}
-	
-	@ViewBuilder
-	func userCell(id: User.ID?, shouldAutoUpdate: Bool = false) -> some View {
-		let tag = SelectedBookmark(userID: id)
-		UserCell(userID: id ?? userID, isSelected: $selection.equals(tag), shouldAutoUpdate: shouldAutoUpdate)
-			.id(tag)
 	}
 }
 
