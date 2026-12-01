@@ -6,37 +6,59 @@ struct StorageManagementView: View {
 	@ObservedObject var accountManager: AccountManager
 	
 	var body: some View {
-		List {
-			LabeledSpace("Total Space Used", bytes: try? manager.totalBytes?.get())
-			
-			MatchListsSection(accountManager: accountManager)
-			
-			Section(header: Text("By Kind", comment: "Storage Management: section")) {
-				FolderOverview(
-					title: "Match Lists",
-					rootFolder: LocalDataProvider.shared.matchListManager.folderURL
+		ScrollView {
+			VStack(alignment: .leading, spacing: 20) {
+				SettingsHeroCard(
+					icon: "internaldrive.fill",
+					title: "Local Storage",
+					subtitle: "Inspect cached match lists, details, and player identities stored on device."
 				)
-				FolderOverview(
-					title: "Match Details",
-					rootFolder: LocalDataProvider.shared.matchDetailsManager.folderURL
-				)
-				FolderOverview(
-					title: "Career Summaries",
-					rootFolder: LocalDataProvider.shared.careerSummaryManager.folderURL,
-					clear: { try await LocalDataProvider.shared.careerSummaryManager.clearOut() }
-				)
-				FolderOverview(
-					title: "Users",
-					rootFolder: LocalDataProvider.shared.userManager.folderURL,
-					clear: { try await LocalDataProvider.shared.userManager.clearOut() }
-				)
-				FolderOverview(
-					title: "Identities",
-					rootFolder: LocalDataProvider.shared.playerIdentityManager.folderURL,
-					clear: { try await LocalDataProvider.shared.playerIdentityManager.clearOut() }
-				)
+				
+				SettingsCard {
+					LabeledSpace("Total Space Used", bytes: try? manager.totalBytes?.get())
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
+				}
+				
+				MatchListsSection(accountManager: accountManager)
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("By Kind")
+					SettingsCard {
+						FolderOverview(
+							title: "Match Lists",
+							rootFolder: LocalDataProvider.shared.matchListManager.folderURL
+						)
+						SettingsRowDivider(leadingInset: 16)
+						FolderOverview(
+							title: "Match Details",
+							rootFolder: LocalDataProvider.shared.matchDetailsManager.folderURL
+						)
+						SettingsRowDivider(leadingInset: 16)
+						FolderOverview(
+							title: "Career Summaries",
+							rootFolder: LocalDataProvider.shared.careerSummaryManager.folderURL,
+							clear: { try await LocalDataProvider.shared.careerSummaryManager.clearOut() }
+						)
+						SettingsRowDivider(leadingInset: 16)
+						FolderOverview(
+							title: "Users",
+							rootFolder: LocalDataProvider.shared.userManager.folderURL,
+							clear: { try await LocalDataProvider.shared.userManager.clearOut() }
+						)
+						SettingsRowDivider(leadingInset: 16)
+						FolderOverview(
+							title: "Identities",
+							rootFolder: LocalDataProvider.shared.playerIdentityManager.folderURL,
+							clear: { try await LocalDataProvider.shared.playerIdentityManager.clearOut() }
+						)
+					}
+				}
 			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Manage Local Storage")
 		.navigationBarTitleDisplayMode(.inline)
 	}
@@ -53,48 +75,80 @@ struct StorageManagementView: View {
 		@Environment(\.loadWithErrorAlerts) private var load
 		
 		var body: some View {
-			Section("Matches") {
-				LabeledSpace("Total", bytes: totalBytes)
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("Matches")
 				
-				ForEach(accountManager.storedAccounts, id: \.self) { (account: User.ID) in
-					LabeledSpace(bytes: byAccount?[account, default: 0]) {
-						Image(systemName: "person.crop.circle")
-						UserLabel(userID: account)
+				SettingsCard {
+					LabeledSpace("Total", bytes: totalBytes)
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
+					
+					ForEach(accountManager.storedAccounts, id: \.self) { (account: User.ID) in
+						SettingsRowDivider(leadingInset: 16)
+						LabeledSpace(bytes: byAccount?[account, default: 0]) {
+							Image(systemName: "person.crop.circle")
+								.foregroundStyle(.tint)
+							UserLabel(userID: account)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
 					}
-				}
-				
-				ForEach(bookmarkList.bookmarks, id: \.self) { bookmark in
-					LabeledSpace(bytes: byAccount?[bookmark.user, default: 0]) {
-						Image(systemName: "bookmark")
-						UserLabel(userID: bookmark.user)
+					
+					ForEach(bookmarkList.bookmarks, id: \.self) { bookmark in
+						SettingsRowDivider(leadingInset: 16)
+						LabeledSpace(bytes: byAccount?[bookmark.user, default: 0]) {
+							Image(systemName: "bookmark")
+								.foregroundStyle(.tint)
+							UserLabel(userID: bookmark.user)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
 					}
-				}
-				
-				LabeledSpace(
-					unaccountedFor.map {
-						Text("\($0.matches.count) from other players", comment: "Storage Management")
-					} ?? Text("Other Players", comment: "Storage Management"),
-					bytes: unaccountedFor?.bytes
-				)
-				
-				if let (matches, bytes) = unaccountedFor {
-					Button(role: .destructive) {
-						isConfirmingDelete = true
-					} label: {
-						Text("Free up these \(bytes, format: .byteCount(style: .file))", comment: "Storage Management: button to free up a certain amount of space")
-					}
-					.confirmationDialog(
-						Text("Confirm Delete", comment: "Storage Management: title for alert to confirm deleting some matches"),
-						isPresented: $isConfirmingDelete
-					) {
+					
+					SettingsRowDivider(leadingInset: 16)
+					
+					LabeledSpace(
+						unaccountedFor.map {
+							Text("\($0.matches.count) from other players", comment: "Storage Management")
+						} ?? Text("Other Players", comment: "Storage Management"),
+						bytes: unaccountedFor?.bytes
+					)
+					.padding(.horizontal, 16)
+					.padding(.vertical, 14)
+					
+					if let (matches, bytes) = unaccountedFor {
+						SettingsRowDivider(leadingInset: 16)
+						
 						Button(role: .destructive) {
-							Task {
-								await load(errorTitle: "Could not free up space!") {
-									try await LocalDataProvider.shared.matchDetailsManager.clearOut(idFilter: matches)
-								}
-							}
+							isConfirmingDelete = true
 						} label: {
-							Text("Delete \(matches.count) Matches", comment: "Storage Management: button to confirm deleting some matches")
+							HStack(spacing: 12) {
+								Image(systemName: "trash")
+									.font(.system(size: 16, weight: .semibold))
+									.foregroundStyle(Color.valorantRed)
+								Text("Free up these \(bytes, format: .byteCount(style: .file))", comment: "Storage Management: button to free up a certain amount of space")
+									.foregroundStyle(Color.valorantRed)
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 14)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.reconCardPress)
+						.confirmationDialog(
+							Text("Confirm Delete", comment: "Storage Management: title for alert to confirm deleting some matches"),
+							isPresented: $isConfirmingDelete
+						) {
+							Button(role: .destructive) {
+								Task {
+									await load(errorTitle: "Could not free up space!") {
+										try await LocalDataProvider.shared.matchDetailsManager.clearOut(idFilter: matches)
+										try await computeTotals()
+									}
+								}
+							} label: {
+								Text("Delete \(matches.count) Matches", comment: "Storage Management: button to confirm deleting some matches")
+							}
 						}
 					}
 				}
@@ -142,17 +196,44 @@ struct StorageManagementView: View {
 		@Environment(\.loadWithErrorAlerts) private var load
 		
 		var body: some View {
-			LabeledSpace(title, bytes: try? total?.get())
-				.detachedTask { total = tryRecursiveSize(ofDirectory: rootFolder) }
-				.swipeActions {
-					if let clear {
-						AsyncButton(role: .destructive) {
-							await load(errorTitle: "Could not delete files!") { try await clear() }
-						} label: {
-							Label(String(localized: "Clear All", comment: "Storage Management: button to delete all entries of a certain kind"), systemImage: "trash")
+			let bytes = try? total?.get()
+			HStack(spacing: 12) {
+				LabeledSpace(title, bytes: bytes)
+				
+				if let clear {
+					AsyncButton(role: .destructive) {
+						await load(errorTitle: "Could not delete files!") {
+							try await clear()
+							total = tryRecursiveSize(ofDirectory: rootFolder)
 						}
+					} label: {
+						Image(systemName: "trash")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(Color.valorantRed)
+							.frame(width: 30, height: 30)
+							.background(Color.valorantRed.opacity(0.12), in: Circle())
+					}
+					.buttonStyle(.reconCardPress)
+					.disabled(bytes == 0)
+					.opacity(bytes == 0 ? 0.35 : 1)
+					.accessibilityLabel(Text("Clear All", comment: "Storage Management: button to delete all entries of a certain kind"))
+				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 14)
+			.detachedTask { total = tryRecursiveSize(ofDirectory: rootFolder) }
+			.contextMenu {
+				if let clear {
+					AsyncButton(role: .destructive) {
+						await load(errorTitle: "Could not delete files!") {
+							try await clear()
+							total = tryRecursiveSize(ofDirectory: rootFolder)
+						}
+					} label: {
+						Label(String(localized: "Clear All", comment: "Storage Management: button to delete all entries of a certain kind"), systemImage: "trash")
 					}
 				}
+			}
 		}
 	}
 }

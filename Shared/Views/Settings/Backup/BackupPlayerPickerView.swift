@@ -26,55 +26,76 @@ struct BackupPlayerPickerView: View {
 	}
 	
 	var body: some View {
-		List {
-			Section {
-				HStack(spacing: 10) {
-					quickButton(title: "All (\(players.count))") {
-						selectedPlayerIDs = allPlayerIDs
-					}
-					if !cachedOwnAndBookmarkedIDs.isEmpty && cachedOwnAndBookmarkedIDs.count < players.count {
-						quickButton(title: "Mine & Bookmarks") {
-							selectedPlayerIDs = cachedOwnAndBookmarkedIDs
-						}
-					}
-					quickButton(title: "None") {
-						selectedPlayerIDs.removeAll()
-					}
-				}
-				.listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
-			}
-			
-			if cachedGroupedRoles.isEmpty {
-				Section {
-					Text("No players match your search.")
-						.foregroundStyle(.secondary)
-				}
-			} else {
-				ForEach(cachedGroupedRoles) { group in
-					Section {
-						ForEach(group.list) { player in
-							playerRow(player)
-						}
-					} header: {
-						HStack {
-							Text(group.role.sectionTitle)
-							Spacer()
-							let allGroupSelected = !group.playerIDs.isEmpty && group.playerIDs.isSubset(of: selectedPlayerIDs)
-							Button(allGroupSelected ? "Deselect" : "Select All") {
-								if allGroupSelected {
-									selectedPlayerIDs.subtract(group.playerIDs)
-								} else {
-									selectedPlayerIDs.formUnion(group.playerIDs)
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 20) {
+				SettingsCard {
+					ScrollView(.horizontal, showsIndicators: false) {
+						HStack(spacing: 10) {
+							quickButton(title: "All (\(players.count))") {
+								selectedPlayerIDs = allPlayerIDs
+							}
+							if !cachedOwnAndBookmarkedIDs.isEmpty && cachedOwnAndBookmarkedIDs.count < players.count {
+								quickButton(title: "Mine & Bookmarks") {
+									selectedPlayerIDs = cachedOwnAndBookmarkedIDs
 								}
 							}
-							.font(.caption.weight(.medium))
-							.textCase(nil)
+							quickButton(title: "None") {
+								selectedPlayerIDs.removeAll()
+							}
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+					}
+				}
+				
+				if cachedGroupedRoles.isEmpty {
+					SettingsCard {
+						HStack(spacing: 10) {
+							Image(systemName: "magnifyingglass")
+								.foregroundStyle(.secondary)
+							Text("No players match your search.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+							Spacer()
+						}
+						.padding(16)
+					}
+				} else {
+					ForEach(cachedGroupedRoles) { group in
+						VStack(alignment: .leading, spacing: 8) {
+							HStack {
+								SettingsSectionHeader(LocalizedStringKey(group.role.sectionTitle))
+								
+								Spacer()
+								
+								let allGroupSelected = !group.playerIDs.isEmpty && group.playerIDs.isSubset(of: selectedPlayerIDs)
+								Button(allGroupSelected ? "Deselect" : "Select All") {
+									if allGroupSelected {
+										selectedPlayerIDs.subtract(group.playerIDs)
+									} else {
+										selectedPlayerIDs.formUnion(group.playerIDs)
+									}
+								}
+								.font(.caption.weight(.semibold))
+								.padding(.trailing, 8)
+							}
+							
+							SettingsCard {
+								ForEach(Array(group.list.enumerated()), id: \.element.id) { index, player in
+									playerRow(player)
+									if index < group.list.count - 1 {
+										SettingsRowDivider(leadingInset: 50)
+									}
+								}
+							}
 						}
 					}
 				}
 			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
-		.listStyle(.insetGrouped)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $searchText, prompt: "Search player name or UUID")
 		.navigationTitle("Select Players")
 		.navigationBarTitleDisplayMode(.inline)
@@ -120,13 +141,13 @@ struct BackupPlayerPickerView: View {
 	private func quickButton(title: String, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
 			Text(title)
-				.font(.caption.weight(.medium))
+				.font(.caption.weight(.semibold))
 				.foregroundStyle(.tint)
-				.padding(.horizontal, 10)
-				.padding(.vertical, 6)
-				.background(Color.accentColor.opacity(0.12), in: Capsule())
+				.padding(.horizontal, 12)
+				.padding(.vertical, 7)
+				.background(Color.accentColor.opacity(0.14), in: Capsule())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func playerRow(_ player: BackupSelectablePlayer) -> some View {
@@ -167,8 +188,10 @@ struct BackupPlayerPickerView: View {
 					.font(.system(size: 20))
 					.foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
 			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 	}
 }

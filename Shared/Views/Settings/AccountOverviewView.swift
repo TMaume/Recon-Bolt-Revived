@@ -46,7 +46,7 @@ struct AccountOverviewView: View {
 		.navigationTitle("Account Overview")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .topBarTrailing) {
+			ToolbarItem(placement: .navigationBarTrailing) {
 				if isRefreshing {
 					ProgressView()
 				}
@@ -75,8 +75,7 @@ struct AccountOverviewView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	@MainActor
@@ -289,8 +288,7 @@ private struct AccountOverviewCard: View {
 				xpRatio: xpRatio
 			)
 			
-			Divider()
-				.opacity(0.35)
+			SettingsRowDivider(leadingInset: 0)
 			
 			progressRows(resolved: resolvedContracts)
 			
@@ -301,8 +299,11 @@ private struct AccountOverviewCard: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(
+			radius: AppRadius.card,
+			colorScheme: colorScheme,
+			accentTint: isActive ? .accentColor : nil
+		)
 		.withLocalData($identity, id: accountID, shouldAutoUpdate: false)
 		.withLocalData($cachedSummary, id: accountID, shouldAutoUpdate: false)
 	}
@@ -336,7 +337,7 @@ private struct AccountOverviewCard: View {
 						.padding(.vertical, 6)
 						.background(Color.accentColor.opacity(0.18), in: Capsule())
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 			}
 		}
 	}

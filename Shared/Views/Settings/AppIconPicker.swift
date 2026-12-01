@@ -3,44 +3,61 @@ import SwiftUI
 struct AppIconPicker: View {
 	@ObservedObject var manager: AppIconManager
 	@Environment(\.ownsProVersion) var ownsProVersion
+	@Environment(\.colorScheme) private var colorScheme
 	@State var selectionError: Error?
 	
 	var body: some View {
-		List {
-			Section {
-				cell(for: .default)
-				cell(for: .og)
-			} header: {
-				Text("Default Icons", comment: "App Icon Picker: section")
-			}
-			
-			Section {
-				cell(for: .proBlue)
+		ScrollView {
+			VStack(alignment: .leading, spacing: 20) {
+				SettingsHeroCard(
+					icon: "app.badge.fill",
+					title: "App Icon",
+					subtitle: "Personalize how Recon Bolt appears on your Home Screen."
+				)
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Default Icons")
+					SettingsCard {
+						cell(for: .default)
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .og)
+					}
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Pro Icons")
+					SettingsCard {
+						cell(for: .proBlue)
+						if isProud {
+							SettingsRowDivider(leadingInset: 94)
+							cell(for: .prideDark)
+						}
+					}
+					SettingsFooter("The pro version lets you change the app icon! More icons might be coming in future updates.")
+				}
+				
 				if isProud {
-					cell(for: .prideDark)
-				}
-			} header: {
-				Text("Pro Icons", comment: "App Icon Picker: section")
-			} footer: {
-				Text("The pro version lets you change the app icon! More icons might be coming in future updates.", comment: "App Icon Picker: section footer")
-			}
-			
-			if isProud {
-				Section {
-					cell(for: .pride)
-				} header: {
-					Text("Special Icons", comment: "App Icon Picker: section")
-				} footer: {
-					Text("Special Icons are available year-round for Pro users, while free users can only select them during a certain time window.", comment: "App Icon Picker: section footer")
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Special Icons")
+						SettingsCard {
+							cell(for: .pride)
+						}
+						SettingsFooter("Special Icons are available year-round for Pro users, while free users can only select them during a certain time window.")
+					}
 				}
 			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Choose App Icon")
+		.navigationBarTitleDisplayMode(.inline)
 		.alert(Text("Could not Change App Icon!"), for: $selectionError)
 	}
 	
 	func cell(for icon: AppIcon) -> some View {
 		let isAllowed = ownsProVersion || icon.isFree || isInSwiftUIPreview
+		let isSelected = manager.currentIcon == icon
 		return AsyncButton {
 			do {
 				try await manager.select(icon)
@@ -48,30 +65,38 @@ struct AppIconPicker: View {
 				selectionError = error
 			}
 		} label: {
-			HStack(spacing: 16) {
-				AppIcon.Thumbnail(icon: icon)
+			HStack(spacing: 14) {
+				AppIcon.Thumbnail(icon: icon, size: 64)
 				
 				VStack(alignment: .leading, spacing: 4) {
-					HStack {
+					HStack(spacing: 6) {
 						if !isAllowed {
 							ProExclusiveBadge()
 						}
 						icon.name
 							.font(.headline)
+							.foregroundStyle(.primary)
 					}
 					
 					icon.description
 						.font(.footnote)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
 				}
-				.tint(.primary)
 				
-				Spacer()
+				Spacer(minLength: 8)
 				
-				Image(systemName: "checkmark")
-					.opacity(manager.currentIcon == icon ? 1 : 0)
+				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+					.font(.title3)
+					.foregroundStyle(isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
 			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+			.contentShape(Rectangle())
 		}
+		.buttonStyle(.reconCardPress)
 		.disabled(!isAllowed)
+		.opacity(isAllowed ? 1 : 0.6)
 	}
 }
 

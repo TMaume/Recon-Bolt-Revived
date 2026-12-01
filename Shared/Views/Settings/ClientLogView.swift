@@ -7,60 +7,98 @@ import Protoquest
 struct ClientLogView: View {
 	var client: ValorantClient
 	@State var log: ClientLog?
+	@Environment(\.colorScheme) private var colorScheme
 	
     var body: some View {
 		UnwrappingView(
 			value: log,
 			placeholder: "Loading request log…"
 		) { log in
-			List {
-				Text("These are the last \(log.exchanges.count) requests sent by the app, along with their responses.")
-					.frame(maxWidth: .infinity, alignment: .leading)
-				
-				Section("Requests") {
+			ScrollView {
+				LazyVStack(alignment: .leading, spacing: 14) {
+					SettingsCard {
+						HStack(spacing: 12) {
+							Image(systemName: "waveform.path.ecg")
+								.font(.title3)
+								.foregroundStyle(.tint)
+							Text("These are the last \(log.exchanges.count) requests sent by the app, along with their responses.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.frame(maxWidth: .infinity, alignment: .leading)
+						}
+						.padding(16)
+					}
+					
+					ReconSectionHeader("Requests", systemImage: "network")
+						.padding(.top, 4)
+					
 					ForEach(log.exchanges.reversed()) { exchange in
 						NavigationLink {
 							ExchangeView(exchange: exchange)
 						} label: {
-							VStack(spacing: 4) {
-								Text(exchange.request.url?.description ?? "")
-									.frame(maxWidth: .infinity, alignment: .leading)
-									.font(.footnote)
-								
-								HStack(alignment: .lastTextBaseline) {
-									Text(exchange.request.httpMethod ?? "GET")
-										.fontWeight(.medium)
-									
-									if let code = exchange.statusCode {
-										Text("\(code)")
-											.fontWeight(.medium)
-											.monospacedDigit()
-											.foregroundColor(statusColor(for: code))
-									} else {
-										Text("ERROR", comment: "Request Log: shown in place of a status code (like 200 or 404) when sending failed.")
-											.fontWeight(.medium)
-											.foregroundColor(Color.valorantRed)
+							HStack(spacing: 12) {
+								VStack(alignment: .leading, spacing: 8) {
+									HStack(spacing: 8) {
+										Text(exchange.request.httpMethod ?? "GET")
+											.font(.caption.weight(.bold))
+											.foregroundStyle(.primary)
+											.padding(.horizontal, 8)
+											.padding(.vertical, 3)
+											.background(Color.tertiaryGroupedBackground, in: Capsule())
+										
+										if let code = exchange.statusCode {
+											Text("\(code)")
+												.font(.caption.weight(.bold).monospacedDigit())
+												.foregroundStyle(statusColor(for: code))
+												.padding(.horizontal, 8)
+												.padding(.vertical, 3)
+												.background(statusColor(for: code).opacity(0.14), in: Capsule())
+										} else {
+											Text("ERROR", comment: "Request Log: shown in place of a status code (like 200 or 404) when sending failed.")
+												.font(.caption.weight(.bold))
+												.foregroundStyle(Color.valorantRed)
+												.padding(.horizontal, 8)
+												.padding(.vertical, 3)
+												.background(Color.valorantRed.opacity(0.14), in: Capsule())
+										}
+										
+										Spacer()
+										
+										Text(exchange.time, format: .dateTime)
+											.font(.caption.monospacedDigit())
+											.foregroundStyle(.secondary)
 									}
 									
-									Spacer()
-									
-									Text(exchange.time, format: .dateTime)
-										.font(.footnote.monospacedDigit())
+									Text(exchange.request.url?.description ?? "")
+										.font(.footnote.monospaced())
+										.foregroundStyle(.secondary)
+										.frame(maxWidth: .infinity, alignment: .leading)
+										.lineLimit(3)
 								}
-								.font(.callout)
-								.foregroundColor(.secondary)
+								
+								Image(systemName: "chevron.right")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.tertiary)
 							}
-							.padding(.vertical, 2)
+							.padding(14)
+							.contentShape(Rectangle())
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 						}
+						.buttonStyle(.reconCardPress)
 					}
 				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
 			}
 		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.task {
 			guard !isInSwiftUIPreview else { return }
 			log = await client.getLog()
 		}
 		.navigationTitle(Text("Request Log", comment: "Request Log: title"))
+		.navigationBarTitleDisplayMode(.inline)
     }
 	
 	private func statusColor(for code: Int) -> Color {
@@ -75,73 +113,141 @@ struct ClientLogView: View {
 	struct ExchangeView: View {
 		var exchange: ClientLog.Exchange
 		@Environment(\.openURL) private var openURL
+		@Environment(\.colorScheme) private var colorScheme
 		
 		var body: some View {
-			Form {
-				Section {
-					Text(exchange.time, format: .dateTime)
-				}
-				
-				Section(header: Text("Request", comment: "Request Log: header")) {
-					LabeledRow(Text("Method", comment: "Request Log"), describing: exchange.request.httpMethod ?? "GET")
-					LabeledRow(Text("URL", comment: "Request Log"), describing: exchange.request.url?.description ?? "")
+			ScrollView {
+				VStack(alignment: .leading, spacing: 20) {
+					SettingsCard {
+						HStack(spacing: 10) {
+							Image(systemName: "clock")
+								.foregroundStyle(.tint)
+							Text(exchange.time, format: .dateTime)
+								.font(.subheadline.monospacedDigit())
+							Spacer()
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
+					}
 					
-					bodyDetailsView(for: exchange.request.httpBody)
-				}
-				
-				Section(header: Text("Response", comment: "Request Log: header")) {
-					switch exchange.result {
-					case .success(let response):
-						LabeledRow("Response Code", describing: response.httpMetadata?.statusCode ?? 0)
-						
-						bodyDetailsView(for: response.body)
-					case .failure(let error):
-						NavigationLink {
-							ScrollView {
-								Text(error.localizedDescription)
-									.font(.body.monospaced())
-									.frame(maxWidth: .infinity, alignment: .leading)
-									.padding()
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Request")
+						SettingsCard {
+							LabeledRow(Text("Method", comment: "Request Log"), describing: exchange.request.httpMethod ?? "GET")
+								.padding(.horizontal, 16)
+								.padding(.vertical, 14)
+							
+							SettingsRowDivider(leadingInset: 16)
+							
+							LabeledRow(Text("URL", comment: "Request Log"), describing: exchange.request.url?.description ?? "")
+								.padding(.horizontal, 16)
+								.padding(.vertical, 14)
+							
+							SettingsRowDivider(leadingInset: 16)
+							
+							bodyDetailsView(for: exchange.request.httpBody)
+						}
+					}
+					
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Response")
+						SettingsCard {
+							switch exchange.result {
+							case .success(let response):
+								LabeledRow("Response Code", describing: response.httpMetadata?.statusCode ?? 0)
+									.padding(.horizontal, 16)
+									.padding(.vertical, 14)
+								
+								SettingsRowDivider(leadingInset: 16)
+								
+								bodyDetailsView(for: response.body)
+							case .failure(let error):
+								NavigationLink {
+									ScrollView {
+										Text(error.localizedDescription)
+											.font(.body.monospaced())
+											.frame(maxWidth: .infinity, alignment: .leading)
+											.padding(16)
+											.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+											.padding(16)
+									}
+									.background(Color.groupedBackground.ignoresSafeArea())
+									.navigationTitle("Error Details")
+									.navigationBarTitleDisplayMode(.inline)
+								} label: {
+									HStack(spacing: 8) {
+										LabeledRow(Text("Error", comment: "Request Log"), describing: error.localizedDescription.prefix(1000))
+											.lineLimit(1)
+										Image(systemName: "chevron.right")
+											.font(.caption.weight(.semibold))
+											.foregroundStyle(.tertiary)
+									}
+									.padding(.horizontal, 16)
+									.padding(.vertical, 14)
+									.contentShape(Rectangle())
+								}
+								.buttonStyle(.reconCardPress)
 							}
-							.navigationTitle("Error Details")
-						} label: {
-							LabeledRow(Text("Error", comment: "Request Log"), describing: error.localizedDescription.prefix(1000))
-								.lineLimit(1)
+						}
+					}
+					
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Actions")
+						SettingsCard {
+							Button {
+								guard let encodedInfo = try? JSONEncoder().encode(ExchangeInfo(exchange)) else { return }
+								UIPasteboard.general.setData(
+									encodedInfo,
+									forPasteboardType: UTType.json.identifier
+								)
+							} label: {
+								HStack {
+									SettingsIconLabel(icon: "doc.on.doc", title: "Copy to Clipboard")
+									Spacer()
+								}
+								.padding(.horizontal, 16)
+								.padding(.vertical, 14)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.reconCardPress)
+							
+							SettingsRowDivider(leadingInset: 54)
+							
+							Button {
+								guard
+									let encodedInfo = try? JSONEncoder().encode(ExchangeInfo(exchange)),
+									let infoString = String(bytes: encodedInfo, encoding: .utf8),
+									let url = mailtoLink(body: String(
+										localized: "Feedback Email Body",
+										defaultValue: """
+										What went wrong? Tell me about the error you just encountered:
+
+										YOUR BUG REPORT HERE
+
+										\(infoString)
+										""", comment: "Request Log: placeholder is replaced by error dump."
+									))
+								else { return }
+								openURL(url)
+							} label: {
+								HStack {
+									SettingsIconLabel(icon: "envelope", title: "Send to Developer")
+									Spacer()
+								}
+								.padding(.horizontal, 16)
+								.padding(.vertical, 14)
+								.contentShape(Rectangle())
+							}
+							.buttonStyle(.reconCardPress)
 						}
 					}
 				}
-				
-				Button {
-					guard let encodedInfo = try? JSONEncoder().encode(ExchangeInfo(exchange)) else { return }
-					UIPasteboard.general.setData(
-						encodedInfo,
-						forPasteboardType: UTType.json.identifier
-					)
-				} label: {
-					Label("Copy to Clipboard", systemImage: "doc.on.doc")
-				}
-				
-				Button {
-					guard
-						let encodedInfo = try? JSONEncoder().encode(ExchangeInfo(exchange)),
-						let infoString = String(bytes: encodedInfo, encoding: .utf8),
-						let url = mailtoLink(body: String(
-							localized: "Feedback Email Body",
-							defaultValue: """
-							What went wrong? Tell me about the error you just encountered:
-
-							YOUR BUG REPORT HERE
-
-							\(infoString)
-							""", comment: "Request Log: placeholder is replaced by error dump."
-						))
-					else { return }
-					openURL(url)
-				} label: {
-					Label("Send to Developer", systemImage: "envelope")
-				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle(Text("Exchange", comment: "Request Log: title for an exchange"))
+			.navigationBarTitleDisplayMode(.inline)
 		}
 		
 		func mailtoLink(body: String) -> URL? {
@@ -161,17 +267,30 @@ struct ClientLogView: View {
 			return NavigationLink {
 				BodyDetailView(data: body)
 			} label: {
-				LabeledRow(Text(String(
-					localized: "Exchange Body", defaultValue: "Body",
-					comment: "Request Log: entry for request body/contents"
-				)), value: Text(Int64(body.count), format: .byteCount(style: .file)).monospacedDigit())
+				HStack(spacing: 8) {
+					LabeledRow(Text(String(
+						localized: "Exchange Body", defaultValue: "Body",
+						comment: "Request Log: entry for request body/contents"
+					)), value: Text(Int64(body.count), format: .byteCount(style: .file)).monospacedDigit())
+					
+					if !body.isEmpty {
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 14)
+				.contentShape(Rectangle())
 			}
+			.buttonStyle(.reconCardPress)
 			.disabled(body.isEmpty)
 		}
 	}
 	
 	private struct BodyDetailView: View {
 		let data: Data
+		@Environment(\.colorScheme) private var colorScheme
 		
 		var body: some View {
 			let string = String(bytes: data, encoding: .utf8)
@@ -187,8 +306,11 @@ struct ClientLogView: View {
 							.foregroundStyle(.secondary)
 					}
 				}
-				.padding()
+				.padding(16)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle(String(
 				localized: "Exchange Body", defaultValue: "Body",
 				comment: "Request Log: title for detailed view of request body/contents"
