@@ -34,45 +34,72 @@ struct LineupsView: View {
 	}
 	
 	var body: some View {
-		List {
-			filterSection
-			
-			if favoritesOnly {
-				guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
-			} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
-				Section {
-					HStack {
-						Spacer()
-						ProgressView("Loading line-ups...")
-						Spacer()
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 16) {
+				filterSection
+				
+				if favoritesOnly {
+					guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
+				} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
+					VStack(spacing: 10) {
+						ProgressView()
+						Text("Loading line-ups...")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
 					}
-					.padding(.vertical, 16)
-				}
-			} else if let errorMessage = lineupsManager.errorMessage {
-				Section {
-					VStack(alignment: .leading, spacing: 10) {
-						Text("Unable to Load Guides")
-							.font(.headline)
-							.foregroundStyle(.orange)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 32)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				} else if let errorMessage = lineupsManager.errorMessage {
+					VStack(alignment: .leading, spacing: 12) {
+						HStack(spacing: 10) {
+							Image(systemName: "exclamationmark.triangle.fill")
+								.foregroundStyle(.orange)
+							Text("Unable to Load Guides")
+								.font(.headline)
+						}
+						
 						Text(errorMessage)
 							.font(.caption)
 							.foregroundStyle(.secondary)
-						HStack(spacing: 12) {
-							Button("Retry") {
+						
+						HStack(spacing: 10) {
+							Button {
 								reloadToken &+= 1
+							} label: {
+								Text("Retry")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(.white)
+									.padding(.horizontal, 14)
+									.padding(.vertical, 8)
+									.background(Color.accentColor, in: Capsule())
 							}
-							Link("Open on Tricks.gg", destination: LineupGuide.siteURL)
+							.buttonStyle(.reconCardPress)
+							
+							Link(destination: LineupGuide.siteURL) {
+								Text("Open on Tricks.gg")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(Color.accentColor)
+									.padding(.horizontal, 14)
+									.padding(.vertical, 8)
+									.background(Color.accentColor.opacity(0.14), in: Capsule())
+							}
+							.buttonStyle(.reconCardPress)
 						}
 					}
-					.padding(.vertical, 4)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .orange)
+				} else {
+					guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 				}
-			} else {
-				guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search line-ups, agents, or abilities"))
 		.navigationTitle("Line-Ups")
+		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItem(placement: .primaryAction) {
 				Button {
@@ -100,87 +127,87 @@ struct LineupsView: View {
 		let maps = (assets?.maps.values.map(\.displayName) ?? []).uniqued().sorted()
 		let agents = (assets?.agents.values.map(\.displayName) ?? []).uniqued().sorted()
 		
-		Section {
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 8) {
-					Menu {
-						Picker("Map", selection: $selectedMapName) {
-							Text("All Maps").tag(String?.none)
-							ForEach(maps, id: \.self) { name in
-								Text(name).tag(Optional(name))
-							}
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				Menu {
+					Picker("Map", selection: $selectedMapName) {
+						Text("All Maps").tag(String?.none)
+						ForEach(maps, id: \.self) { name in
+							Text(name).tag(Optional(name))
 						}
-					} label: {
-						filterPill(
-							title: selectedMapName ?? String(localized: "All Maps"),
-							systemImage: "map",
-							isActive: selectedMapName != nil
-						)
 					}
-					
-					Menu {
-						Picker("Agent", selection: $selectedAgentName) {
-							Text("All Agents").tag(String?.none)
-							ForEach(agents, id: \.self) { name in
-								Text(name).tag(Optional(name))
-							}
-						}
-					} label: {
-						filterPill(
-							title: selectedAgentName ?? String(localized: "All Agents"),
-							systemImage: "person.fill",
-							isActive: selectedAgentName != nil
-						)
-					}
-					
-					Menu {
-						Picker("Side", selection: $side) {
-							ForEach(LineupSide.allCases) { s in
-								Text(s.displayName).tag(s)
-							}
-						}
-					} label: {
-						filterPill(
-							title: side.displayName,
-							systemImage: "arrow.left.arrow.right",
-							isActive: side != .all
-						)
-					}
-					
-					Menu {
-						Picker("Sort", selection: $sort) {
-							ForEach(LineupSort.allCases) { s in
-								Text(s.displayName).tag(s)
-							}
-						}
-					} label: {
-						filterPill(
-							title: sort.displayName,
-							systemImage: "arrow.up.arrow.down",
-							isActive: false
-						)
-					}
-					
-					if selectedMapName != nil || selectedAgentName != nil || side != .all {
-						Button {
-							selectedMapName = nil
-							selectedAgentName = nil
-							side = .all
-						} label: {
-							Label("Reset", systemImage: "xmark.circle.fill")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
-								.padding(.horizontal, 10)
-								.padding(.vertical, 7)
-								.background(Color.secondaryGroupedBackground, in: Capsule())
-						}
-						.buttonStyle(.plain)
-					}
+				} label: {
+					filterPill(
+						title: selectedMapName ?? String(localized: "All Maps"),
+						systemImage: "map",
+						isActive: selectedMapName != nil
+					)
 				}
-				.padding(.vertical, 2)
+				
+				Menu {
+					Picker("Agent", selection: $selectedAgentName) {
+						Text("All Agents").tag(String?.none)
+						ForEach(agents, id: \.self) { name in
+							Text(name).tag(Optional(name))
+						}
+					}
+				} label: {
+					filterPill(
+						title: selectedAgentName ?? String(localized: "All Agents"),
+						systemImage: "person.fill",
+						isActive: selectedAgentName != nil
+					)
+				}
+				
+				Menu {
+					Picker("Side", selection: $side) {
+						ForEach(LineupSide.allCases) { s in
+							Text(s.displayName).tag(s)
+						}
+					}
+				} label: {
+					filterPill(
+						title: side.displayName,
+						systemImage: "arrow.left.arrow.right",
+						isActive: side != .all
+					)
+				}
+				
+				Menu {
+					Picker("Sort", selection: $sort) {
+						ForEach(LineupSort.allCases) { s in
+							Text(s.displayName).tag(s)
+						}
+					}
+				} label: {
+					filterPill(
+						title: sort.displayName,
+						systemImage: "arrow.up.arrow.down",
+						isActive: false
+					)
+				}
+				
+				if selectedMapName != nil || selectedAgentName != nil || side != .all {
+					Button {
+						selectedMapName = nil
+						selectedAgentName = nil
+						side = .all
+					} label: {
+						Label("Reset", systemImage: "xmark.circle.fill")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 7)
+							.background(Color.secondaryGroupedBackground, in: Capsule())
+							.overlay {
+								Capsule()
+									.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+							}
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
-			.listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-			.listRowBackground(Color.clear)
+			.padding(.vertical, 2)
 		}
 	}
 	
@@ -206,84 +233,120 @@ struct LineupsView: View {
 			Capsule()
 				.strokeBorder(
 					isActive ? Color.accentColor.opacity(0.35) : Color.cardBorder(for: colorScheme),
-					lineWidth: 0.5
+					lineWidth: 0.75
 				)
 		}
 	}
 	
 	@ViewBuilder
-	private func guidesListSection(items: [LineupGuide], header: String) -> some View {
-		Section {
-			if items.isEmpty {
-				Text(favoritesOnly ? "No saved favorite line-ups yet." : "No line-ups matched your current filter.")
+	private func guidesListSection(items: [LineupGuide], header: LocalizedStringKey) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader(header, systemImage: "location.north.line") {
+				Text("\(items.count)")
+					.font(.caption.weight(.bold).monospacedDigit())
 					.foregroundStyle(.secondary)
+			}
+			
+			if items.isEmpty {
+				VStack(spacing: 6) {
+					Text(favoritesOnly ? "No saved favorite line-ups yet." : "No line-ups matched your current filter.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.multilineTextAlignment(.center)
+				}
+				.frame(maxWidth: .infinity)
+				.padding(24)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			} else {
-				ForEach(items) { guide in
-					NavigationLink {
-						LineupPlayerView(guide: guide)
-					} label: {
-						HStack(spacing: 12) {
-							if let url = guide.imageURL {
-								AsyncImage(url: url) { phase in
-									switch phase {
-									case .success(let image):
-										image.resizable().scaledToFill()
-									default:
-										Color.tertiaryGroupedBackground
+				LazyVStack(spacing: 10) {
+					ForEach(items) { guide in
+						NavigationLink {
+							LineupPlayerView(guide: guide)
+						} label: {
+							HStack(spacing: 12) {
+								if let url = guide.imageURL {
+									AsyncImage(url: url) { phase in
+										switch phase {
+										case .success(let image):
+											image.resizable().scaledToFill()
+										default:
+											Color.tertiaryGroupedBackground
+										}
+									}
+									.frame(width: 96, height: 60)
+									.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+									.overlay {
+										Image(systemName: "play.circle.fill")
+											.font(.title3)
+											.foregroundStyle(.white)
+											.shadow(color: .black.opacity(0.5), radius: 4, y: 1)
 									}
 								}
-								.frame(width: 84, height: 50)
-								.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-							}
-							
-							VStack(alignment: .leading, spacing: 4) {
-								Text(guide.title)
-									.font(.subheadline.weight(.semibold))
-									.lineLimit(2)
 								
-								HStack(spacing: 6) {
-									if let agent = guide.agent {
-										Text(agent.capitalized)
+								VStack(alignment: .leading, spacing: 5) {
+									Text(guide.title)
+										.font(.subheadline.weight(.bold))
+										.foregroundStyle(.primary)
+										.lineLimit(2)
+										.multilineTextAlignment(.leading)
+									
+									HStack(spacing: 6) {
+										if let agent = guide.agent {
+											Text(agent.capitalized)
+												.font(.caption2.weight(.semibold))
+												.padding(.horizontal, 6)
+												.padding(.vertical, 2)
+												.background(Color.tertiaryGroupedBackground, in: Capsule())
+										}
+										if let side = guide.side {
+											let isAtk = side.localizedCaseInsensitiveContains("attack")
+											Text(side.capitalized)
+												.font(.caption2.weight(.bold))
+												.foregroundStyle(isAtk ? Color.valorantRed : Color.valorantPositive)
+												.padding(.horizontal, 6)
+												.padding(.vertical, 2)
+												.background((isAtk ? Color.valorantRed : Color.valorantPositive).opacity(0.14), in: Capsule())
+										}
+										if let ability = guide.ability {
+											Text(ability.capitalized)
+												.font(.caption2)
+												.foregroundStyle(.secondary)
+												.lineLimit(1)
+										}
 									}
-									if let side = guide.side {
-										Text("• \(side.capitalized)")
+									
+									HStack(spacing: 8) {
+										if let views = guide.views {
+											Text("\(views.formatted()) views")
+										}
+										if let votes = guide.votes {
+											Text("· \(votes.formatted()) votes")
+										}
 									}
-									if let ability = guide.ability {
-										Text("• \(ability.capitalized)")
-									}
+									.font(.caption2.monospacedDigit())
+									.foregroundStyle(.tertiary)
 								}
-								.font(.caption2)
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
 								
-								HStack(spacing: 8) {
-									if let views = guide.views {
-										Text("\(views.formatted()) views")
+								Spacer(minLength: 4)
+								
+								VStack(alignment: .trailing, spacing: 8) {
+									if lineupsManager.isFavorite(guide) {
+										Image(systemName: "heart.fill")
+											.font(.caption)
+											.foregroundStyle(Color.accentColor)
 									}
-									if let votes = guide.votes {
-										Text("• \(votes.formatted()) votes")
-									}
+									Image(systemName: "chevron.right")
+										.font(.caption2.weight(.semibold))
+										.foregroundStyle(.tertiary)
 								}
-								.font(.caption2)
-								.foregroundStyle(.tertiary)
-								.monospacedDigit()
 							}
-							
-							Spacer()
-							
-							if lineupsManager.isFavorite(guide) {
-								Image(systemName: "heart.fill")
-									.font(.caption)
-									.foregroundStyle(Color.accentColor)
-							}
+							.padding(12)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 						}
-						.padding(.vertical, 3)
+						.buttonStyle(.reconCardPress)
 					}
 				}
 			}
-		} header: {
-			Text("\(header) (\(items.count))")
-				.monospacedDigit()
 		}
 	}
 	
@@ -318,11 +381,12 @@ struct LineupPlayerView: View {
 	
 	var body: some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 14) {
+			VStack(alignment: .leading, spacing: 16) {
 				if let videoURL = guide.videoURL {
 					VideoPlayer(player: player)
 						.aspectRatio(16/9, contentMode: .fit)
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 						.onAppear {
 							let avPlayer = AVPlayer(url: videoURL)
 							self.player = avPlayer
@@ -343,14 +407,10 @@ struct LineupPlayerView: View {
 					}
 					.frame(maxWidth: .infinity)
 					.frame(height: 200)
-					.background(
-						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-					)
-					.cardStroke(AppRadius.nested, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 				
-				VStack(alignment: .leading, spacing: 6) {
+				VStack(alignment: .leading, spacing: 10) {
 					Text(guide.title)
 						.font(.title3.bold())
 					
@@ -372,26 +432,35 @@ struct LineupPlayerView: View {
 						HStack(spacing: 8) {
 							if let map = guide.map { badge(map.capitalized) }
 							if let agent = guide.agent { badge(agent.capitalized) }
-							if let side = guide.side { badge(side.capitalized) }
+							if let side = guide.side {
+								let isAtk = side.localizedCaseInsensitiveContains("attack")
+								badge(side.capitalized, tint: isAtk ? .valorantRed : .valorantPositive)
+							}
 							if let ability = guide.ability { badge(ability.capitalized) }
 							if let difficulty = guide.difficulty { badge(difficulty.capitalized) }
 						}
 					}
 				}
-				.padding(.horizontal, 4)
+				.padding(14)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				
 				Link(destination: LineupGuide.siteURL) {
-					Label("Open on Tricks.gg", systemImage: "safari")
-						.frame(maxWidth: .infinity)
-						.padding()
-						.background(
-							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						)
-						.cardStroke(AppRadius.nested, colorScheme: colorScheme)
+					HStack {
+						Label("Open on Tricks.gg", systemImage: "safari")
+							.font(.body.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+						Spacer()
+						Image(systemName: "arrow.up.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
+				.buttonStyle(.reconCardPress)
 			}
-			.padding()
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Line-Up")
@@ -408,16 +477,13 @@ struct LineupPlayerView: View {
 		}
 	}
 	
-	private func badge(_ text: String) -> some View {
+	private func badge(_ text: String, tint: Color? = nil) -> some View {
 		Text(text)
 			.font(.caption.weight(.semibold))
+			.foregroundStyle(tint ?? .primary)
 			.padding(.horizontal, 10)
-			.padding(.vertical, 4)
-			.background(Color.secondaryGroupedBackground, in: Capsule())
-			.overlay {
-				Capsule()
-					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
-			}
+			.padding(.vertical, 5)
+			.background((tint ?? Color.tertiaryGroupedBackground).opacity(tint != nil ? 0.14 : 1.0), in: Capsule())
 	}
 }
 

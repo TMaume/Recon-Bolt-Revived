@@ -14,6 +14,7 @@ struct ContractArchiveView: View {
 	@EnvironmentObject private var accountManager: AccountManager
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var category: Category = .agents
 	@State private var search = ""
@@ -44,48 +45,67 @@ struct ContractArchiveView: View {
 	var body: some View {
 		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
 		
-		List {
-			Section {
-				Picker("Category", selection: $category) {
-					ForEach(Category.allCases) { item in
-						Text(item.rawValue).tag(item)
-					}
-				}
-				.pickerStyle(.segmented)
-				.listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-			}
-			
-			if assets != nil {
-				if category == .agents {
-					agentsDualDropdownSections(query: query)
-				} else {
-					let contracts = sortedContracts
-						.filter { contract in
-							switch category {
-							case .battlePasses: return contract.content.relationType == .season
-							case .agents: return contract.content.relationType == .agent
-							case .events: return contract.content.relationType == .event
-							case .all: return true
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				ReconSegmentedBar(
+					options: Category.allCases,
+					selection: $category,
+					isScrollable: true,
+					label: \.rawValue
+				)
+				
+				if assets != nil {
+					if category == .agents {
+						agentsDualDropdownSections(query: query)
+					} else {
+						let contracts = sortedContracts
+							.filter { contract in
+								switch category {
+								case .battlePasses: return contract.content.relationType == .season
+								case .agents: return contract.content.relationType == .agent
+								case .events: return contract.content.relationType == .event
+								case .all: return true
+								}
+							}
+							.filter {
+								query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query)
+							}
+						
+						VStack(alignment: .leading, spacing: 8) {
+							ReconSectionHeader("Contracts", systemImage: "archivebox.fill") {
+								Text("\(contracts.count)")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							
+							if contracts.isEmpty {
+								VStack(spacing: 6) {
+									Text("No matching contracts")
+										.font(.headline)
+									Text("Try adjusting your search or category filter.")
+										.font(.subheadline)
+										.foregroundStyle(.secondary)
+								}
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 28)
+								.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+							} else {
+								LazyVStack(spacing: 10) {
+									ForEach(contracts) { contract in
+										contractNavigationRow(contract)
+									}
+								}
 							}
 						}
-						.filter {
-							query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query)
-						}
-					
-					Section {
-						ForEach(contracts) { contract in
-							contractNavigationRow(contract)
-						}
-					} header: {
-						Text("Contracts (\(contracts.count))")
-							.monospacedDigit()
 					}
 				}
 			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search agents or contracts"))
 		.navigationTitle("Contracts")
+		.navigationBarTitleDisplayMode(.inline)
 		.task(id: accountManager.activeAccount?.id) {
 			await loadLiveAgentData()
 		}
@@ -107,119 +127,192 @@ struct ContractArchiveView: View {
 			.filter { $0.content.relationType == .agent }
 			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 		
-		Section {
-			DisclosureGroup(isExpanded: $masteriesExpanded) {
-				ForEach(summaries) { item in
-					NavigationLink {
-						AgentMasteryDetailView(summary: item, actEndDate: currentAct?.timeSpan.end)
-					} label: {
-						HStack(spacing: 12) {
-							ZStack(alignment: .bottomTrailing) {
-								AgentImage.icon(item.agentID)
-									.frame(width: 44, height: 44)
-									.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-								let badge = max(item.currentActLevel, item.lastActLevel)
-								if badge > 0 {
-									Text(String(format: "%02d", badge))
-										.font(.caption2.weight(.bold).monospacedDigit())
-										.padding(.horizontal, 4)
-										.padding(.vertical, 1)
-										.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-								}
-							}
-							
-							VStack(alignment: .leading, spacing: 4) {
-								HStack {
-									Text(item.displayName)
-										.font(.body.weight(.semibold))
-									Spacer()
-									LaurelBadge(level: item.lifetimeLevel)
+		VStack(alignment: .leading, spacing: 10) {
+			collapsibleHeader(
+				title: "Agent Masteries",
+				icon: "star.circle.fill",
+				tint: .accentColor,
+				count: summaries.count,
+				isExpanded: $masteriesExpanded
+			)
+			
+			if masteriesExpanded {
+				LazyVStack(spacing: 10) {
+					ForEach(summaries) { item in
+						NavigationLink {
+							AgentMasteryDetailView(summary: item, actEndDate: currentAct?.timeSpan.end)
+						} label: {
+							HStack(spacing: 12) {
+								ZStack(alignment: .bottomTrailing) {
+									AgentImage.icon(item.agentID)
+										.frame(width: 46, height: 46)
+										.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+									let badge = max(item.currentActLevel, item.lastActLevel)
+									if badge > 0 {
+										Text(String(format: "%02d", badge))
+											.font(.caption2.weight(.bold).monospacedDigit())
+											.padding(.horizontal, 4)
+											.padding(.vertical, 1)
+											.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+									}
 								}
 								
-								MasterySegmentedBar(
-									actLevel: item.currentActLevel,
-									inLevelProgress: item.levelProgress,
-									compact: true
-								)
+								VStack(alignment: .leading, spacing: 4) {
+									HStack {
+										Text(item.displayName)
+											.font(.body.weight(.semibold))
+											.foregroundStyle(.primary)
+										Spacer()
+										LaurelBadge(level: item.lifetimeLevel)
+									}
+									
+									MasterySegmentedBar(
+										actLevel: item.currentActLevel,
+										inLevelProgress: item.levelProgress,
+										compact: true
+									)
+									
+									Text("Act Level \(item.currentActLevel) • \(item.xpInCurrentLevel.formatted()) / \(item.nextLevelMPNeeded.formatted()) MP")
+										.font(.caption2.monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
 								
-								Text("Act Level \(item.currentActLevel) • \(item.xpInCurrentLevel.formatted()) / \(item.nextLevelMPNeeded.formatted()) MP")
-									.font(.caption2.monospacedDigit())
-									.foregroundStyle(.secondary)
+								Image(systemName: "chevron.right")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.tertiary)
 							}
+							.padding(12)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 						}
-						.padding(.vertical, 4)
+						.buttonStyle(.reconCardPress)
 					}
-				}
-			} label: {
-				HStack {
-					Image(systemName: "star.circle.fill")
-						.foregroundStyle(Color.accentColor)
-					Text("Agent Masteries")
-						.font(.headline)
-					Spacer()
-					Text("\(summaries.count)")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.secondary)
 				}
 			}
 		}
 		
-		Section {
-			DisclosureGroup(isExpanded: $legacyContractsExpanded) {
-				ForEach(legacyContracts) { contract in
-					contractNavigationRow(contract)
-				}
-			} label: {
-				HStack {
-					Image(systemName: "archivebox.fill")
-						.foregroundStyle(.secondary)
-					Text("Legacy Agent Contracts")
-						.font(.headline)
-					Spacer()
-					Text("\(legacyContracts.count)")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.secondary)
+		VStack(alignment: .leading, spacing: 10) {
+			collapsibleHeader(
+				title: "Legacy Agent Contracts",
+				icon: "archivebox.fill",
+				tint: .secondary,
+				count: legacyContracts.count,
+				isExpanded: $legacyContractsExpanded
+			)
+			
+			if legacyContractsExpanded {
+				LazyVStack(spacing: 10) {
+					ForEach(legacyContracts) { contract in
+						contractNavigationRow(contract)
+					}
 				}
 			}
 		}
 	}
 	
+	private func collapsibleHeader(
+		title: LocalizedStringKey,
+		icon: String,
+		tint: Color,
+		count: Int,
+		isExpanded: Binding<Bool>
+	) -> some View {
+		Button {
+			withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+				isExpanded.wrappedValue.toggle()
+			}
+		} label: {
+			HStack(spacing: 10) {
+				Image(systemName: icon)
+					.font(.system(size: 14, weight: .bold))
+					.foregroundStyle(tint)
+					.frame(width: 28, height: 28)
+					.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				Text(title)
+					.font(.headline.weight(.bold))
+					.foregroundStyle(.primary)
+				
+				Spacer()
+				
+				Text("\(count)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 3)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+				
+				Image(systemName: isExpanded.wrappedValue ? "chevron.up" : "chevron.down")
+					.font(.caption.weight(.bold))
+					.foregroundStyle(.secondary)
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 11)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
 	private func contractNavigationRow(_ contract: ContractInfo) -> some View {
 		let progress = contractDetails?.contracts.first { $0.id == contract.id }
+		let levelCount = contract.content.chapters.reduce(0) { $0 + $1.levels.count }
 		return NavigationLink {
 			ContractPassDetailsView(contractInfo: contract, progress: progress)
 		} label: {
 			HStack(spacing: 12) {
-				if let agentID = contract.content.agentID {
-					AgentImage.icon(agentID)
-						.frame(width: 36, height: 36)
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-				} else if let icon = contract.displayIcon {
-					icon.view(bucket: .icon)
-						.frame(width: 36, height: 36)
-				} else {
-					Image(systemName: "archivebox")
-						.frame(width: 36, height: 36)
-						.foregroundStyle(Color.accentColor)
-				}
-				
-				VStack(alignment: .leading, spacing: 2) {
-					Text(contract.displayName)
-						.font(.body.weight(.medium))
-					let levelCount = contract.content.chapters.reduce(0) { $0 + $1.levels.count }
-					if let progress {
-						Text("Tier \(progress.levelReached) / \(levelCount)")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
+				Group {
+					if let agentID = contract.content.agentID {
+						AgentImage.icon(agentID)
+					} else if let icon = contract.displayIcon {
+						icon.view(bucket: .icon)
 					} else {
-						Text("\(levelCount) tiers")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
+						Image(systemName: "archivebox")
+							.foregroundStyle(Color.accentColor)
 					}
 				}
+				.frame(width: 40, height: 40)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				VStack(alignment: .leading, spacing: 5) {
+					HStack {
+						Text(contract.displayName)
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+						Spacer()
+						if let progress {
+							Text("Tier \(progress.levelReached) / \(levelCount)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(Color.accentColor)
+						} else {
+							Text("\(levelCount) tiers")
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+					
+					if let progress, levelCount > 0 {
+						let fraction = min(max(Double(progress.levelReached) / Double(levelCount), Double(0)), Double(1))
+						ZStack(alignment: .leading) {
+							Capsule()
+								.fill(Color.tertiaryGroupedBackground)
+							if fraction > 0 {
+								HorizontalFillCapsuleShape(fraction: fraction, minWidth: 6)
+									.fill(Color.accentColor)
+							}
+						}
+						.frame(height: 5)
+					}
+				}
+				
+				Image(systemName: "chevron.right")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.tertiary)
 			}
-			.padding(.vertical, 2)
+			.padding(12)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func recomputeArchiveData() {

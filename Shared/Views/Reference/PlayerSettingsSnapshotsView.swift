@@ -4,6 +4,7 @@ import ValorantAPI
 struct PlayerSettingsSnapshotsView: View {
 	@EnvironmentObject private var snapshotStore: PlayerSettingsSnapshotStore
 	@EnvironmentObject private var accountManager: AccountManager
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var currentSettings: PlayerSettings?
 	@State private var isLoadingCloud = false
@@ -11,6 +12,7 @@ struct PlayerSettingsSnapshotsView: View {
 	@State private var showingSavePrompt = false
 	@State private var newSnapshotTitle = ""
 	@State private var statusBanner: String?
+	@State private var isEditing = false
 	
 	private var accountID: User.ID? {
 		accountManager.activeAccount?.id
@@ -19,58 +21,88 @@ struct PlayerSettingsSnapshotsView: View {
 	var body: some View {
 		let snapshots = snapshotStore.snapshots(for: accountID)
 		
-		List {
-			Section {
-				if isLoadingCloud {
-					HStack(spacing: 10) {
-						ProgressView()
-						Text("Checking Riot cloud settings...")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-					}
-				} else if let currentSettings {
-					VStack(alignment: .leading, spacing: 6) {
-						Text("Cloud Settings Ready")
-							.font(.headline)
-						Text("Size: \(ByteCountFormatter.string(fromByteCount: Int64(currentSettings.data.utf8.count), countStyle: .file)) • Type: \(currentSettings.type)")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-					.padding(.vertical, 2)
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Riot Cloud Preferences", systemImage: "icloud.fill")
 					
-					Button {
-						newSnapshotTitle = "Backup \(Date().formatted(date: .abbreviated, time: .shortened))"
-						showingSavePrompt = true
-					} label: {
-						Label("Save Current Cloud Settings Snapshot", systemImage: "square.and.arrow.down")
-					}
-				} else if let cloudError {
-					VStack(alignment: .leading, spacing: 8) {
-						Text("Unavailable")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.orange)
-						Text(cloudError)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-						Button {
-							Task { await fetchCloudSettings() }
-						} label: {
-							Label("Retry", systemImage: "arrow.clockwise")
-								.font(.subheadline.weight(.medium))
+					VStack(alignment: .leading, spacing: 14) {
+						if isLoadingCloud {
+							HStack(spacing: 10) {
+								ProgressView()
+								Text("Checking Riot cloud settings...")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+							}
+							.frame(maxWidth: .infinity, alignment: .leading)
+							.padding(.vertical, 8)
+						} else if let currentSettings {
+							HStack(spacing: 12) {
+								Image(systemName: "checkmark.icloud.fill")
+									.font(.system(size: 18, weight: .bold))
+									.foregroundStyle(Color.accentColor)
+									.frame(width: 40, height: 40)
+									.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								
+								VStack(alignment: .leading, spacing: 2) {
+									Text("Cloud Settings Ready")
+										.font(.headline.weight(.bold))
+									Text("Size: \(ByteCountFormatter.string(fromByteCount: Int64(currentSettings.data.utf8.count), countStyle: .file)) • Type: \(currentSettings.type)")
+										.font(.caption.monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+							}
+							
+							Button {
+								newSnapshotTitle = "Backup \(Date().formatted(date: .abbreviated, time: .shortened))"
+								showingSavePrompt = true
+							} label: {
+								HStack(spacing: 8) {
+									Image(systemName: "square.and.arrow.down")
+									Text("Save Current Cloud Settings Snapshot")
+										.font(.subheadline.weight(.semibold))
+								}
+								.foregroundStyle(.white)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 12)
+								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							}
+							.buttonStyle(.reconCardPress)
+						} else if let cloudError {
+							VStack(alignment: .leading, spacing: 10) {
+								Text("Unavailable")
+									.font(.headline)
+									.foregroundStyle(.orange)
+								Text(cloudError)
+									.font(.caption)
+									.foregroundStyle(.secondary)
+								Button {
+									Task { await fetchCloudSettings() }
+								} label: {
+									Label("Retry", systemImage: "arrow.clockwise")
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(.white)
+										.padding(.horizontal, 14)
+										.padding(.vertical, 8)
+										.background(Color.accentColor, in: Capsule())
+								}
+								.buttonStyle(.reconCardPress)
+							}
 						}
 					}
+					.padding(16)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+					
+					SettingsFooter("Back up your VALORANT PC keybinds, sensitivity, crosshair profiles, and video preferences stored on Riot's servers, or restore a previous snapshot.")
 				}
-			} header: {
-				Text("Riot Cloud Preferences")
-			} footer: {
-				Text("Back up your VALORANT PC keybinds, sensitivity, crosshair profiles, and video preferences stored on Riot's servers, or restore a previous snapshot.")
-			}
-			
-			if let statusBanner {
-				Section {
-					HStack {
-						Label(statusBanner, systemImage: "checkmark.circle.fill")
+				
+				if let statusBanner {
+					HStack(spacing: 10) {
+						Image(systemName: "checkmark.circle.fill")
 							.foregroundStyle(Color.valorantPositive)
+						Text(statusBanner)
+							.font(.subheadline.weight(.medium))
 						Spacer()
 						Button {
 							self.statusBanner = nil
@@ -81,50 +113,109 @@ struct PlayerSettingsSnapshotsView: View {
 						.buttonStyle(.plain)
 						.accessibilityLabel("Dismiss")
 					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .valorantPositive)
 				}
-			}
-			
-			Section {
-				if snapshots.isEmpty {
-					Text("No saved snapshots yet. Pull to fetch from Riot Cloud and save a backup.")
-						.foregroundStyle(.secondary)
-				} else {
-					ForEach(snapshots) { snapshot in
-						NavigationLink {
-							PlayerSettingsSnapshotDetailView(
-								snapshot: snapshot,
-								accountID: accountID,
-								onRestored: { title in
-									currentSettings = PlayerSettings(data: snapshot.rawData)
-									statusBanner = "Restored \"\(title)\" to Riot Cloud."
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Saved Snapshots", systemImage: "clock.arrow.circlepath") {
+						Text("\(snapshots.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					if snapshots.isEmpty {
+						Text("No saved snapshots yet. Pull to fetch from Riot Cloud and save a backup.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .leading)
+							.padding(16)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					} else {
+						LazyVStack(spacing: 10) {
+							ForEach(snapshots) { snapshot in
+								HStack(spacing: 10) {
+									if isEditing {
+										Button(role: .destructive) {
+											withAnimation {
+												snapshotStore.delete(id: snapshot.id)
+											}
+										} label: {
+											Image(systemName: "minus.circle.fill")
+												.font(.title3)
+												.foregroundStyle(Color.valorantRed)
+										}
+										.buttonStyle(.reconCardPress)
+									}
+									
+									NavigationLink {
+										PlayerSettingsSnapshotDetailView(
+											snapshot: snapshot,
+											accountID: accountID,
+											onRestored: { title in
+												currentSettings = PlayerSettings(data: snapshot.rawData)
+												statusBanner = "Restored \"\(title)\" to Riot Cloud."
+											}
+										)
+									} label: {
+										HStack(spacing: 12) {
+											Image(systemName: "doc.text.fill")
+												.font(.system(size: 14, weight: .bold))
+												.foregroundStyle(Color.accentColor)
+												.frame(width: 34, height: 34)
+												.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+											
+											VStack(alignment: .leading, spacing: 3) {
+												Text(snapshot.title)
+													.font(.headline.weight(.bold))
+													.foregroundStyle(.primary)
+													.lineLimit(1)
+												Text("\(snapshot.createdAt.formatted(date: .abbreviated, time: .shortened)) • \(ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))")
+													.font(.caption.monospacedDigit())
+													.foregroundStyle(.secondary)
+											}
+											
+											Spacer()
+											
+											Image(systemName: "chevron.right")
+												.font(.caption.weight(.semibold))
+												.foregroundStyle(.tertiary)
+										}
+										.padding(14)
+										.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+									}
+									.buttonStyle(.reconCardPress)
+									.contextMenu {
+										Button(role: .destructive) {
+											withAnimation {
+												snapshotStore.delete(id: snapshot.id)
+											}
+										} label: {
+											Label("Delete", systemImage: "trash")
+										}
+									}
 								}
-							)
-						} label: {
-							VStack(alignment: .leading, spacing: 4) {
-								Text(snapshot.title)
-									.font(.headline)
-								Text("\(snapshot.createdAt.formatted(date: .abbreviated, time: .shortened)) • \(ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-							.padding(.vertical, 2)
-						}
-						.swipeActions(edge: .trailing) {
-							Button(role: .destructive) {
-								snapshotStore.delete(id: snapshot.id)
-							} label: {
-								Label("Delete", systemImage: "trash")
 							}
 						}
 					}
 				}
-			} header: {
-				Text("Saved Snapshots (\(snapshots.count))")
-					.monospacedDigit()
 			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Player Settings")
+		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			if !snapshots.isEmpty {
+				ToolbarItem(placement: .navigationBarTrailing) {
+					Button(isEditing ? "Done" : "Edit") {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
+							isEditing.toggle()
+						}
+					}
+				}
+			}
+		}
 		.refreshable {
 			await fetchCloudSettings()
 		}
@@ -168,6 +259,7 @@ struct PlayerSettingsSnapshotsView: View {
 private struct PlayerSettingsSnapshotDetailView: View {
 	@EnvironmentObject private var snapshotStore: PlayerSettingsSnapshotStore
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var snapshot: PlayerSettingsSnapshot
 	var accountID: User.ID?
@@ -185,13 +277,16 @@ private struct PlayerSettingsSnapshotDetailView: View {
 	
 	var body: some View {
 		let current = activeSnapshot
+		let sizeString = ByteCountFormatter.string(fromByteCount: Int64(current.rawData.utf8.count), countStyle: .file)
 		
-		List {
-			if let restoredBanner {
-				Section {
-					HStack {
-						Label(restoredBanner, systemImage: "checkmark.circle.fill")
+		ScrollView {
+			VStack(alignment: .leading, spacing: 18) {
+				if let restoredBanner {
+					HStack(spacing: 10) {
+						Image(systemName: "checkmark.circle.fill")
 							.foregroundStyle(Color.valorantPositive)
+						Text(restoredBanner)
+							.font(.subheadline.weight(.medium))
 						Spacer()
 						Button {
 							self.restoredBanner = nil
@@ -202,52 +297,94 @@ private struct PlayerSettingsSnapshotDetailView: View {
 						.buttonStyle(.plain)
 						.accessibilityLabel("Dismiss")
 					}
-				}
-			}
-			
-			Section {
-				LabeledRow("Title", describing: current.title)
-				LabeledRow("Saved", describing: current.createdAt.formatted(date: .abbreviated, time: .shortened))
-				LabeledRow("Payload Size", describing: ByteCountFormatter.string(fromByteCount: Int64(current.rawData.utf8.count), countStyle: .file))
-			}
-			.monospacedDigit()
-			
-			Section {
-				Button {
-					isConfirmingRestore = true
-				} label: {
-					Label("Restore to Riot Cloud", systemImage: "icloud.and.arrow.up")
-						.foregroundStyle(Color.accentColor)
+					.padding(14)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .valorantPositive)
 				}
 				
-				Button {
-					renameText = current.title
-					isShowingRenameAlert = true
-				} label: {
-					Label("Rename Snapshot", systemImage: "pencil")
-				}
-			}
-			
-			Section {
-				Text(String(current.rawData.prefix(600)))
-					.font(.system(.caption2, design: .monospaced))
-					.foregroundStyle(.secondary)
-				
-				Button {
-					UIPasteboard.general.string = current.rawData
-					copiedRawData = true
-				} label: {
-					Label(
-						copiedRawData ? "Copied Raw Data" : "Copy Raw Data",
-						systemImage: copiedRawData ? "checkmark" : "doc.on.doc"
+				HStack(spacing: 10) {
+					ReconMetricTile(
+						icon: "calendar",
+						title: "Saved",
+						value: current.createdAt.formatted(date: .abbreviated, time: .omitted),
+						subtitle: current.createdAt.formatted(date: .omitted, time: .shortened)
+					)
+					
+					ReconMetricTile(
+						icon: "doc.text.fill",
+						title: "Payload Size",
+						value: sizeString,
+						iconColor: .valorantBlue,
+						ambientTint: .valorantBlue
 					)
 				}
-			} header: {
-				Text("Raw Preview")
+				
+				SettingsCard {
+					Button {
+						isConfirmingRestore = true
+					} label: {
+						HStack {
+							SettingsIconLabel(icon: "icloud.and.arrow.up", title: "Restore to Riot Cloud")
+							Spacer()
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 13)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.reconCardPress)
+					
+					SettingsRowDivider()
+					
+					Button {
+						renameText = current.title
+						isShowingRenameAlert = true
+					} label: {
+						HStack {
+							SettingsIconLabel(icon: "pencil", title: "Rename Snapshot")
+							Spacer()
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 13)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Raw Preview", systemImage: "curlybraces")
+					
+					VStack(alignment: .leading, spacing: 12) {
+						Text(String(current.rawData.prefix(600)))
+							.font(.system(.caption2, design: .monospaced))
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .leading)
+							.padding(12)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						
+						Button {
+							UIPasteboard.general.string = current.rawData
+							copiedRawData = true
+						} label: {
+							HStack(spacing: 6) {
+								Image(systemName: copiedRawData ? "checkmark" : "doc.on.doc")
+								Text(copiedRawData ? "Copied Raw Data" : "Copy Raw Data")
+							}
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(copiedRawData ? Color.valorantPositive : Color.accentColor)
+							.padding(.horizontal, 14)
+							.padding(.vertical, 8)
+							.background((copiedRawData ? Color.valorantPositive : Color.accentColor).opacity(0.14), in: Capsule())
+						}
+						.buttonStyle(.reconCardPress)
+					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				}
 			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(current.title)
+		.navigationBarTitleDisplayMode(.inline)
 		.alert("Rename Snapshot", isPresented: $isShowingRenameAlert) {
 			TextField("Title", text: $renameText)
 			Button("Save") {

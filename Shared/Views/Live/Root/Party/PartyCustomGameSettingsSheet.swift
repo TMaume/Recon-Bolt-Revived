@@ -36,6 +36,7 @@ struct PartyCustomGameSettingsSheet: View {
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	init(
 		party: Binding<Party>,
@@ -145,7 +146,7 @@ struct PartyCustomGameSettingsSheet: View {
 				.padding(.horizontal, 16)
 				.padding(.vertical, 14)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Custom Game Settings")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -233,7 +234,8 @@ struct PartyCustomGameSettingsSheet: View {
 			}
 			.padding(14)
 		}
-		.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 	}
 	
 	private var matchSetupCard: some View {
@@ -276,8 +278,7 @@ struct PartyCustomGameSettingsSheet: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 14)
 			
-			Divider()
-				.padding(.leading, 54)
+			SettingsRowDivider(leadingInset: 54)
 			
 			HStack(spacing: 14) {
 				Image(systemName: "flag.2.crossed")
@@ -320,8 +321,7 @@ struct PartyCustomGameSettingsSheet: View {
 			.padding(.vertical, 14)
 			
 			if !cachedPingOptions.isEmpty {
-				Divider()
-					.padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				
 				HStack(spacing: 14) {
 					Image(systemName: "server.rack")
@@ -358,30 +358,27 @@ struct PartyCustomGameSettingsSheet: View {
 				.padding(.vertical, 14)
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var gameRulesCard: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Game Options")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Game Options", systemImage: "slider.horizontal.3")
 			
 			VStack(spacing: 0) {
 				ruleToggle(title: "Allow Cheats", icon: "wand.and.stars", isOn: $rules.allowCheats)
-				Divider().padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				ruleToggle(title: "Tournament Mode", icon: "trophy", isOn: $rules.tournamentModeEnabled)
-				Divider().padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				ruleToggle(title: "Overtime: Win by Two", icon: "arrow.triangle.2.circlepath", isOn: $rules.overtimeWinByTwo)
-				Divider().padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				ruleToggle(title: "Play Out All Rounds", icon: "repeat", isOn: $rules.playOutAllRoundsEnabled)
-				Divider().padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				ruleToggle(title: "Hide Match History", icon: "eye.slash", isOn: $rules.hideMatchHistory)
 			}
 			.disabled(!canEdit)
 			.opacity(canEdit ? 1 : 0.65)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -416,9 +413,9 @@ struct PartyCustomGameSettingsSheet: View {
 				Spacer()
 			}
 			.padding(.vertical, 14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 		.disabled(!canEdit)
 	}
 	

@@ -147,6 +147,7 @@ struct PurchaseHistoryView: View {
 	
 	@EnvironmentObject private var accountManager: AccountManager
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var tab: Tab = .payments
 	@State private var search = ""
@@ -169,52 +170,66 @@ struct PurchaseHistoryView: View {
 	var body: some View {
 		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
 		
-		List {
-			Section {
-				Picker("Section", selection: $tab) {
-					ForEach(Tab.allCases) { item in
-						Text(item.rawValue).tag(item)
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				ReconSegmentedBar(
+					options: Tab.allCases,
+					selection: $tab,
+					label: \.rawValue
+				)
+				
+				if isLoading && history == nil {
+					VStack(spacing: 10) {
+						ProgressView()
+						Text("Loading from Riot Support...")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
 					}
-				}
-				.pickerStyle(.segmented)
-				.listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-			}
-			
-			if isLoading && history == nil {
-				Section {
-					HStack {
-						Spacer()
-						ProgressView("Loading from Riot Support...")
-						Spacer()
-					}
-					.padding(.vertical, 16)
-				}
-			} else if let errorMessage {
-				Section {
-					VStack(alignment: .leading, spacing: 8) {
-						Text("Could Not Load Purchase History")
-							.font(.headline)
-							.foregroundStyle(Color.valorantRed)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 32)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				} else if let errorMessage {
+					VStack(alignment: .leading, spacing: 10) {
+						HStack(spacing: 8) {
+							Image(systemName: "exclamationmark.triangle.fill")
+								.foregroundStyle(Color.valorantRed)
+							Text("Could Not Load Purchase History")
+								.font(.headline)
+						}
+						
 						Text(errorMessage)
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
-						Button("Retry") {
+						
+						Button {
 							Task { await loadHistory() }
+						} label: {
+							Text("Retry")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.white)
+								.padding(.horizontal, 16)
+								.padding(.vertical, 8)
+								.background(Color.accentColor, in: Capsule())
 						}
+						.buttonStyle(.reconCardPress)
 					}
-					.padding(.vertical, 6)
-				}
-			} else if let history {
-				if tab == .payments {
-					paymentsSections(history.account.billing.paymentHistory, query: query)
-				} else {
-					walletSections(history.ares.walletTransactions, query: query)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantRed)
+				} else if let history {
+					if tab == .payments {
+						paymentsSections(history.account.billing.paymentHistory, query: query)
+					} else {
+						walletSections(history.ares.walletTransactions, query: query)
+					}
 				}
 			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Filter history"))
 		.navigationTitle("Purchase History")
+		.navigationBarTitleDisplayMode(.inline)
 		.background {
 			if loader.state == .loading || loader.state == .idle {
 				// the web view must be in the hierarchy to run; keep it invisible while it works silently
@@ -270,45 +285,78 @@ struct PurchaseHistoryView: View {
 		
 		let groupedByCurrency = Dictionary(grouping: filtered, by: \.currency)
 		if !groupedByCurrency.isEmpty {
-			Section("Total Spent") {
-				ForEach(groupedByCurrency.keys.sorted(), id: \.self) { currency in
-					let sum = groupedByCurrency[currency, default: []].reduce(Decimal(0)) { $0 + $1.amount }
-					HStack {
-						Text(currency)
-							.font(.headline)
-						Spacer()
-						Text(sum.formatted(.currency(code: currency)))
-							.font(.headline.monospacedDigit())
-							.foregroundStyle(Color.accentColor)
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("Total Spent", systemImage: "creditcard.fill", tint: .valorantPositive)
+				
+				VStack(spacing: 0) {
+					ForEach(Array(groupedByCurrency.keys.sorted().enumerated()), id: \.element) { index, currency in
+						if index > 0 {
+							SettingsRowDivider(leadingInset: 16)
+						}
+						let sum = groupedByCurrency[currency, default: []].reduce(Decimal(0)) { $0 + $1.amount }
+						HStack {
+							Text(currency)
+								.font(.headline.weight(.bold))
+							Spacer()
+							Text(sum.formatted(.currency(code: currency)))
+								.font(.system(.title3, design: .rounded).weight(.heavy))
+								.monospacedDigit()
+								.foregroundStyle(Color.valorantPositive)
+						}
+						.padding(14)
 					}
 				}
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantPositive)
 			}
 		}
 		
-		Section {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Real-Money Payments", systemImage: "banknote.fill") {
+				Text("\(filtered.count)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			
 			if filtered.isEmpty {
 				Text(query.isEmpty ? "No recorded real-money payments." : "No matching payments found.")
+					.font(.subheadline)
 					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			} else {
-				ForEach(filtered) { entry in
-					HStack {
-						VStack(alignment: .leading, spacing: 3) {
-							Text(entry.paymentMethodID.isEmpty ? entry.storefrontAccountCode : entry.paymentMethodID)
-								.font(.body.weight(.medium))
-							Text(entry.dateCreated.formatted(date: .abbreviated, time: .shortened))
-								.font(.caption.monospacedDigit())
-								.foregroundStyle(.secondary)
+				LazyVStack(spacing: 0) {
+					ForEach(Array(filtered.enumerated()), id: \.element.id) { index, entry in
+						if index > 0 {
+							SettingsRowDivider(leadingInset: 58)
 						}
-						Spacer()
-						Text(entry.amount.formatted(.currency(code: entry.currency)))
-							.font(.subheadline.bold().monospacedDigit())
+						HStack(spacing: 12) {
+							Image(systemName: "creditcard.fill")
+								.font(.system(size: 13, weight: .bold))
+								.foregroundStyle(Color.accentColor)
+								.frame(width: 30, height: 30)
+								.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							
+							VStack(alignment: .leading, spacing: 3) {
+								Text(entry.paymentMethodID.isEmpty ? entry.storefrontAccountCode : entry.paymentMethodID)
+									.font(.body.weight(.medium))
+								Text(entry.dateCreated.formatted(date: .abbreviated, time: .shortened))
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							Spacer()
+							Text(entry.amount.formatted(.currency(code: entry.currency)))
+								.font(.subheadline.bold().monospacedDigit())
+								.padding(.horizontal, 10)
+								.padding(.vertical, 5)
+								.background(Color.tertiaryGroupedBackground, in: Capsule())
+						}
+						.padding(.horizontal, 14)
+						.padding(.vertical, 12)
 					}
-					.padding(.vertical, 2)
 				}
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
-		} header: {
-			Text("Real-Money Payments (\(filtered.count))")
-				.monospacedDigit()
 		}
 	}
 	
@@ -338,37 +386,55 @@ struct PurchaseHistoryView: View {
 				}
 			}
 		
-		Section {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Wallet Transactions", systemImage: "arrow.left.arrow.right") {
+				Text("\(filtered.count)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			
 			if filtered.isEmpty {
 				Text(query.isEmpty ? "No wallet delta entries recorded." : "No matching wallet transactions found.")
+					.font(.subheadline)
 					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			} else {
-				ForEach(filtered) { tx in
-					HStack(alignment: .top) {
-						Text(tx.createdTime.formatted(date: .abbreviated, time: .shortened))
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						Spacer()
-						VStack(alignment: .trailing, spacing: 4) {
-							ForEach(Array(tx.deltas.enumerated()), id: \.offset) { _, delta in
-								HStack(spacing: 6) {
-									if let amt = delta.amount {
-										Text(amt > 0 ? "+\(amt)" : "\(amt)")
-											.font(.subheadline.bold().monospacedDigit())
-											.foregroundStyle(amt > 0 ? Color.valorantPositive : Color.valorantRed)
+				LazyVStack(spacing: 0) {
+					ForEach(Array(filtered.enumerated()), id: \.element.id) { index, tx in
+						if index > 0 {
+							SettingsRowDivider(leadingInset: 14)
+						}
+						HStack(alignment: .center) {
+							Text(tx.createdTime.formatted(date: .abbreviated, time: .shortened))
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
+							Spacer()
+							VStack(alignment: .trailing, spacing: 4) {
+								ForEach(Array(tx.deltas.enumerated()), id: \.offset) { _, delta in
+									let amtColor: Color = (delta.amount ?? 0) > 0 ? .valorantPositive : .valorantRed
+									HStack(spacing: 6) {
+										if let amt = delta.amount {
+											Text(amt > 0 ? "+\(amt)" : "\(amt)")
+												.font(.subheadline.bold().monospacedDigit())
+												.foregroundStyle(amtColor)
+										}
+										(assets?.currencies[delta.type]?.displayIcon).view(bucket: .icon)
+											.frame(width: 16, height: 16)
 									}
-									(assets?.currencies[delta.type]?.displayIcon).view(bucket: .icon)
-										.frame(width: 16, height: 16)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 3)
+									.background(amtColor.opacity(0.12), in: Capsule())
 								}
 							}
 						}
+						.padding(.horizontal, 14)
+						.padding(.vertical, 11)
 					}
-					.padding(.vertical, 2)
 				}
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
-		} header: {
-			Text("Wallet Transactions (\(filtered.count))")
-				.monospacedDigit()
 		}
 	}
 	

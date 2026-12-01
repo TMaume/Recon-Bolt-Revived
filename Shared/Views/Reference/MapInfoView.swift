@@ -15,79 +15,132 @@ struct MapInfoView: View {
 	
 	var body: some View {
 		ScrollView {
-			VStack(spacing: 16) {
-				MapImage.splash(map.id)
-					.frame(maxHeight: verticalSizeClass == .compact ? 300 : nil)
-					.onTapGesture { fullscreenImages = [map.splash, map.listViewIcon] }
-				
-				if let coordinates = map.coordinates {
-					Label(coordinates, systemImage: "location.north.circle")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.monospacedDigit()
-						.padding(.horizontal, 14)
-						.padding(.vertical, 8)
-						.background(Color.secondaryGroupedBackground, in: Capsule())
-						.overlay {
-							Capsule()
-								.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
-						}
-						.padding(.horizontal)
-				}
+			VStack(alignment: .leading, spacing: 18) {
+				heroCard
 				
 				if map.displayIcon != nil {
-					if let callouts = map.callouts, !callouts.isEmpty {
-						Toggle(isOn: $showCallouts) {
-							Label {
-								Text("Show Callouts", comment: "Map Reference: toggle")
-									.font(.subheadline.weight(.medium))
-							} icon: {
-								Image(systemName: "mappin.and.ellipse")
-									.foregroundColor(.accentColor)
+					VStack(alignment: .leading, spacing: 10) {
+						ReconSectionHeader("Tactical Minimap", systemImage: "map.fill") {
+							if let count = map.callouts?.count, count > 0 {
+								Text("\(count) callouts")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(.secondary)
 							}
 						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 10)
-						.background(
-							Color.secondaryGroupedBackground,
-							in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-						)
-						.cardStroke(AppRadius.card, colorScheme: colorScheme)
-						.padding(.horizontal)
-					}
-					
-					VStack(spacing: 8) {
-						MagnifiableView(magnificationScale: magnificationScale) {
-							MapImage.minimap(map.id)
-								.overlay {
-									if showCallouts {
-										calloutsOverlay()
-									}
-								}
-								.background(Material.ultraThin)
-								.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-						} onMagnifyToggle: { isZoomedIn = $0 }
-							.zIndex(1)
-							.frame(maxHeight: verticalSizeClass == .compact ? 300 : nil)
-							.padding(.horizontal)
 						
-						Text("Tap or pinch to zoom", comment: "Map Reference: minimap zoom hint")
-							.font(.caption)
-							.foregroundStyle(.secondary)
+						if let callouts = map.callouts, !callouts.isEmpty {
+							Toggle(isOn: $showCallouts) {
+								Label {
+									Text("Show Callouts", comment: "Map Reference: toggle")
+										.font(.subheadline.weight(.medium))
+								} icon: {
+									Image(systemName: "mappin.and.ellipse")
+										.foregroundColor(.accentColor)
+								}
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 10)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						}
+						
+						VStack(spacing: 8) {
+							MagnifiableView(magnificationScale: magnificationScale) {
+								MapImage.minimap(map.id)
+									.overlay {
+										if showCallouts {
+											calloutsOverlay()
+										}
+									}
+									.padding(10)
+									.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+									.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							} onMagnifyToggle: { isZoomedIn = $0 }
+								.zIndex(1)
+								.frame(maxHeight: verticalSizeClass == .compact ? 300 : nil)
+							
+							Text("Tap or pinch to zoom", comment: "Map Reference: minimap zoom hint")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.frame(maxWidth: .infinity, alignment: .center)
+						}
 					}
 				} else {
-					Text("No minimap available!", comment: "Map Reference")
-						.foregroundColor(.secondary)
-						.padding(.horizontal)
+					VStack(spacing: 8) {
+						Image(systemName: "map.fill")
+							.font(.title2)
+							.foregroundStyle(.secondary)
+						Text("No minimap available!", comment: "Map Reference")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(24)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 			}
-			.padding(.bottom, 20)
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.lightbox(for: $fullscreenImages)
 		.clipped()
 		.navigationTitle(map.displayName)
 		.navigationBarTitleDisplayMode(.inline)
+	}
+	
+	private var heroCard: some View {
+		let shape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+		return MapImage.splash(map.id)
+			.aspectRatio(16 / 9, contentMode: .fill)
+			.frame(maxWidth: .infinity, maxHeight: verticalSizeClass == .compact ? 260 : 220)
+			.clipped()
+			.overlay {
+				LinearGradient(
+					colors: [.clear, .black.opacity(0.25), .black.opacity(0.86)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay(alignment: .topTrailing) {
+				HStack(spacing: 6) {
+					if let tactical = map.tacticalDescription, !tactical.isEmpty {
+						Text(tactical)
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(.white)
+							.padding(.horizontal, 9)
+							.padding(.vertical, 4)
+							.background(.black.opacity(0.45), in: Capsule())
+					}
+					
+					Image(systemName: "arrow.up.left.and.arrow.down.right")
+						.font(.caption.weight(.bold))
+						.foregroundStyle(.white)
+						.padding(7)
+						.background(.black.opacity(0.45), in: Circle())
+				}
+				.padding(12)
+			}
+			.overlay(alignment: .bottomLeading) {
+				VStack(alignment: .leading, spacing: 3) {
+					Text(map.displayName)
+						.font(.title2.weight(.heavy))
+						.foregroundStyle(.white)
+					
+					if let coordinates = map.coordinates, !coordinates.isEmpty {
+						Label(coordinates, systemImage: "location.north.circle")
+							.font(.caption.weight(.medium).monospacedDigit())
+							.foregroundStyle(.white.opacity(0.82))
+					}
+				}
+				.padding(14)
+			}
+			.clipShape(shape)
+			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+			.shadow(
+				color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+				radius: 10, x: 0, y: 4
+			)
+			.contentShape(shape)
+			.onTapGesture { fullscreenImages = [map.splash, map.listViewIcon] }
 	}
 	
 	@ViewBuilder

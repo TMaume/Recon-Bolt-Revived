@@ -15,6 +15,7 @@ struct PartyCodeSheet: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var hasCode: Bool {
 		!party.inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -46,6 +47,7 @@ struct PartyCodeSheet: View {
 						.frame(width: 34, height: 34)
 						.background(Color.tertiaryGroupedBackground, in: Circle())
 				}
+				.buttonStyle(.reconCardPress)
 			}
 			.padding(.top, 14)
 			
@@ -61,7 +63,12 @@ struct PartyCodeSheet: View {
 							didCopyCode = false
 						}
 					} label: {
-						HStack {
+						HStack(spacing: 12) {
+							Image(systemName: "doc.on.doc")
+								.font(.body.weight(.medium))
+								.foregroundStyle(Color.accentColor)
+								.frame(width: 20)
+							
 							Text("Current Party Code")
 								.foregroundStyle(.primary)
 							Spacer()
@@ -78,49 +85,44 @@ struct PartyCodeSheet: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					
-					Divider()
-						.padding(.leading, 16)
+					SettingsRowDivider(leadingInset: 48)
 					
 					Button {
 						disableCode()
 					} label: {
-						rowLabel("Disable Code", color: Color.accentColor)
+						rowLabel("Disable Code", systemImage: "xmark.circle", color: Color.accentColor)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					.disabled(!canModifyCode)
 					.opacity(canModifyCode ? 1 : 0.45)
 				} else {
 					Button {
 						generateCode()
 					} label: {
-						rowLabel("Generate Code", color: Color.accentColor)
+						rowLabel("Generate Code", systemImage: "plus.circle", color: Color.accentColor)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					.disabled(!canModifyCode)
 					.opacity(canModifyCode ? 1 : 0.45)
 				}
 				
-				Divider()
-					.padding(.leading, 16)
+				SettingsRowDivider(leadingInset: 48)
 				
 				Button {
 					joinCodeInput = ""
 					isShowingJoinAlert = true
 				} label: {
-					rowLabel("Join Party by Code", color: Color.accentColor)
+					rowLabel("Join Party by Code", systemImage: "arrow.right.circle", color: Color.accentColor)
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 				.disabled(isUpdating)
 			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-			)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			.overlay {
 				if isUpdating {
-					RoundedRectangle(cornerRadius: 16, style: .continuous)
+					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 						.fill(.ultraThinMaterial)
 						.overlay { ProgressView() }
 				}
@@ -129,7 +131,7 @@ struct PartyCodeSheet: View {
 			Spacer(minLength: 0)
 		}
 		.padding(.horizontal, 16)
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.presentationDetents([.height(hasCode ? 260 : 220), .medium])
 		.presentationDragIndicator(.visible)
 		.onDisappear {
@@ -150,8 +152,13 @@ struct PartyCodeSheet: View {
 		}
 	}
 	
-	private func rowLabel(_ title: LocalizedStringKey, color: Color) -> some View {
-		HStack {
+	private func rowLabel(_ title: LocalizedStringKey, systemImage: String, color: Color) -> some View {
+		HStack(spacing: 12) {
+			Image(systemName: systemImage)
+				.font(.body.weight(.medium))
+				.foregroundStyle(color)
+				.frame(width: 20)
+			
 			Text(title)
 				.foregroundStyle(color)
 			Spacer()

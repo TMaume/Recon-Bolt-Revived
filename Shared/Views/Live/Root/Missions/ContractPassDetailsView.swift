@@ -6,59 +6,91 @@ struct ContractPassDetailsView: View {
 	var progress: Contract?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		List {
-			let chapters = contractInfo.content.chapters
-			let flatBeforeChapter = chapters.indices.map { idx in
-				chapters.prefix(idx).reduce(0) { $0 + $1.levels.count }
-			}
-			
-			if let cost = contractInfo.content.premiumVPCost {
-				Section {
+		let chapters = contractInfo.content.chapters
+		let flatBeforeChapter = chapters.indices.map { idx in
+			chapters.prefix(idx).reduce(0) { $0 + $1.levels.count }
+		}
+		
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				if let cost = contractInfo.content.premiumVPCost {
 					HStack {
-						Text("Upgrade Cost")
+						HStack(spacing: 10) {
+							Image(systemName: "star.circle.fill")
+								.font(.system(size: 16, weight: .bold))
+								.foregroundStyle(Color.accentColor)
+								.frame(width: 32, height: 32)
+								.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							
+							Text("Upgrade Cost")
+								.font(.body.weight(.semibold))
+						}
 						Spacer()
 						CurrencyLabel(amount: cost, currencyID: .valorantPoints)
+							.font(.subheadline.weight(.bold))
 					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 				}
-			}
-			
-			ForEach(Array(chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
-				Section {
+				
+				ForEach(Array(chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
 					let startTier = flatBeforeChapter[chapterIndex]
-					ForEach(Array(chapter.levels.enumerated()), id: \.offset) { levelOffset, level in
-						let tierNumber = startTier + levelOffset + 1
-						let reached = (progress?.levelReached ?? 0) >= tierNumber
-						rewardRow(
-							tierNumber: tierNumber,
-							reward: level.reward,
-							xp: level.xp,
-							vpCost: level.isPurchasableWithVP ? level.vpCost : nil,
-							doughCost: level.isPurchasableWithDough == true ? level.doughCost : nil,
-							isUnlocked: reached
-						)
-					}
+					let freeRewards = chapter.freeRewards ?? []
 					
-					if let freeRewards = chapter.freeRewards, !freeRewards.isEmpty {
-						ForEach(Array(freeRewards.enumerated()), id: \.offset) { _, reward in
-							rewardRow(
-								tierNumber: nil,
-								reward: reward,
-								xp: nil,
-								vpCost: nil,
-								doughCost: nil,
-								isUnlocked: false,
-								badgeText: "FREE"
-							)
+					VStack(alignment: .leading, spacing: 8) {
+						ReconSectionHeader(
+							LocalizedStringKey(chapter.isEpilogue ? "Epilogue" : "Chapter \(chapterIndex + 1)"),
+							systemImage: chapter.isEpilogue ? "sparkles" : "flag.fill"
+						)
+						
+						LazyVStack(spacing: 0) {
+							ForEach(Array(chapter.levels.enumerated()), id: \.offset) { levelOffset, level in
+								if levelOffset > 0 {
+									SettingsRowDivider(leadingInset: 72)
+								}
+								let tierNumber = startTier + levelOffset + 1
+								let reached = (progress?.levelReached ?? 0) >= tierNumber
+								rewardRow(
+									tierNumber: tierNumber,
+									reward: level.reward,
+									xp: level.xp,
+									vpCost: level.isPurchasableWithVP ? level.vpCost : nil,
+									doughCost: level.isPurchasableWithDough == true ? level.doughCost : nil,
+									isUnlocked: reached
+								)
+								.padding(.horizontal, 14)
+								.padding(.vertical, 10)
+							}
+							
+							ForEach(Array(freeRewards.enumerated()), id: \.offset) { idx, reward in
+								if idx > 0 || !chapter.levels.isEmpty {
+									SettingsRowDivider(leadingInset: 72)
+								}
+								rewardRow(
+									tierNumber: nil,
+									reward: reward,
+									xp: nil,
+									vpCost: nil,
+									doughCost: nil,
+									isUnlocked: false,
+									badgeText: "FREE"
+								)
+								.padding(.horizontal, 14)
+								.padding(.vertical, 10)
+							}
 						}
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
-				} header: {
-					Text(chapter.isEpilogue ? "Epilogue" : "Chapter \(chapterIndex + 1)")
 				}
 			}
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(contractInfo.displayName)
+		.navigationBarTitleDisplayMode(.inline)
 	}
 	
 	@ViewBuilder
@@ -74,6 +106,8 @@ struct ContractPassDetailsView: View {
 		HStack(spacing: 12) {
 			rewardIcon(for: reward)
 				.frame(width: 44, height: 44)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 6) {
@@ -145,7 +179,7 @@ struct ContractPassDetailsView: View {
 		case .playerCard:
 			if let id = PlayerCard.ID(reward.id) {
 				(assets?.playerCards[id]?.smallArt).view()
-					.cornerRadius(6)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			} else {
 				fallbackIcon("person.crop.rectangle")
 			}
@@ -166,7 +200,7 @@ struct ContractPassDetailsView: View {
 		case .agent:
 			if let id = Agent.ID(reward.id) {
 				AgentImage.icon(id)
-					.cornerRadius(6)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			} else {
 				fallbackIcon("person.fill")
 			}

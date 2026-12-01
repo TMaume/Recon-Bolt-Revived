@@ -11,6 +11,7 @@ struct PartyInviteFriendsView: View {
 	
 	@EnvironmentObject private var socialManager: SocialManager
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var isSelfOwner: Bool {
 		(party.members.firstElement(withID: userID) ?? party.members.first)?.isOwner == true
@@ -51,34 +52,44 @@ struct PartyInviteFriendsView: View {
 		
 		Group {
 			if playing.isEmpty {
-				VStack(spacing: 12) {
+				VStack {
 					Spacer()
-					Image(systemName: "person.2.slash")
-						.font(.system(size: 46, weight: .light))
-						.foregroundStyle(.secondary)
-					Text("No Friends")
-						.font(.title3.bold())
-					Text("None of your friends are currently playing VALORANT.")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.multilineTextAlignment(.center)
-						.padding(.horizontal, 40)
+					VStack(spacing: 12) {
+						Image(systemName: "person.2.slash")
+							.font(.system(size: 40, weight: .light))
+							.foregroundStyle(.secondary)
+						Text("No Friends")
+							.font(.title3.bold())
+						Text("None of your friends are currently playing VALORANT.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.multilineTextAlignment(.center)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(24)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					.padding(.horizontal, 16)
 					Spacer()
 				}
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
 			} else if friends.isEmpty {
-				VStack(spacing: 10) {
+				VStack {
 					Spacer()
-					Image(systemName: "magnifyingglass")
-						.font(.system(size: 36, weight: .light))
-						.foregroundStyle(.secondary)
-					Text("No Matching Friends")
-						.font(.headline)
-					Text("No online VALORANT friends match \"\(searchText)\".")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.multilineTextAlignment(.center)
-						.padding(.horizontal, 36)
+					VStack(spacing: 10) {
+						Image(systemName: "magnifyingglass")
+							.font(.system(size: 34, weight: .light))
+							.foregroundStyle(.secondary)
+						Text("No Matching Friends")
+							.font(.headline)
+						Text("No online VALORANT friends match \"\(searchText)\".")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.multilineTextAlignment(.center)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(24)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					.padding(.horizontal, 16)
 					Spacer()
 				}
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -88,21 +99,17 @@ struct PartyInviteFriendsView: View {
 						ForEach(Array(friends.enumerated()), id: \.element.id) { index, friend in
 							friendRow(friend, invitedPlayerIDs: invitedPlayerIDs)
 							if index < friends.count - 1 {
-								Divider()
-									.padding(.leading, 68)
+								SettingsRowDivider(leadingInset: 68)
 							}
 						}
 					}
-					.background(
-						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-					)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					.padding(.horizontal, 16)
 					.padding(.vertical, 12)
 				}
 			}
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.safeAreaInset(edge: .bottom) {
 			HStack(spacing: 10) {
 				Image(systemName: "magnifyingglass")
@@ -121,11 +128,7 @@ struct PartyInviteFriendsView: View {
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
-			.background(
-				Capsule()
-					.fill(Color.secondaryGroupedBackground)
-					.overlay(Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 1))
-			)
+			.reconSurface(radius: 999, colorScheme: colorScheme)
 			.padding(.horizontal, 16)
 			.padding(.bottom, 10)
 			.background(
@@ -153,7 +156,7 @@ struct PartyInviteFriendsView: View {
 		HStack(spacing: 12) {
 			PlayerCardImage.small(friend.playerCardID)
 				.frame(width: 40, height: 40)
-				.mask(RoundedRectangle(cornerRadius: 8, style: .continuous))
+				.mask(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 0) {
@@ -194,6 +197,7 @@ struct PartyInviteFriendsView: View {
 				.padding(.horizontal, 14)
 				.padding(.vertical, 7)
 				.background(Color.tertiaryGroupedBackground, in: Capsule())
+				.buttonStyle(.reconCardPress)
 				.disabled(!canInvite)
 				.opacity(canInvite ? 1 : 0.45)
 			}

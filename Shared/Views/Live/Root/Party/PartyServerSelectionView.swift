@@ -51,10 +51,7 @@ struct PartyServerSelectionView: View {
 					}
 					.frame(maxWidth: .infinity)
 					.padding(24)
-					.background(
-						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-					)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				} else {
 					VStack(spacing: 0) {
 						ForEach(Array(pings.enumerated()), id: \.element.id) { index, ping in
@@ -84,20 +81,15 @@ struct PartyServerSelectionView: View {
 								.padding(.vertical, 14)
 								.contentShape(Rectangle())
 							}
-							.buttonStyle(.plain)
+							.buttonStyle(.reconCardPress)
 							.disabled(!canEdit)
 							
 							if index < pings.count - 1 {
-								Divider()
-									.padding(.leading, 50)
+								SettingsRowDivider(leadingInset: 50)
 							}
 						}
 					}
-					.background(
-						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-					)
-					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 				
 				Text("The optimal setting balances low ping with reasonable queue times. You can select preferred servers, but queue times may increase. Preferences are not guaranteed.")
@@ -108,7 +100,7 @@ struct PartyServerSelectionView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 14)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Server Selection")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -138,9 +130,9 @@ struct PartyServerSelectionView: View {
 	}
 	
 	private func pingColor(for ping: Int) -> Color {
-		if ping < 50 { return .green }
-		if ping < 100 { return .yellow }
-		return .red
+		if ping < 50 { return .valorantPositive }
+		if ping < 100 { return .orange }
+		return .valorantRed
 	}
 	
 	private func toggleServer(_ serverID: String) {

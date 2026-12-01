@@ -21,6 +21,7 @@ struct PartySettingsView: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var selfMember: Party.Member? {
 		party.members.firstElement(withID: userID) ?? party.members.first
@@ -74,7 +75,7 @@ struct PartySettingsView: View {
 				.padding(.horizontal, 16)
 				.padding(.vertical, 14)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Party Settings")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -130,24 +131,10 @@ struct PartySettingsView: View {
 	}
 	
 	private var headerCard: some View {
-		VStack(alignment: .leading, spacing: 8) {
-			Image(systemName: "gearshape")
-				.font(.system(size: 32, weight: .regular))
-				.foregroundStyle(Color.accentColor)
-			
-			Text("Party Settings")
-				.font(.title3.bold())
-			
-			Text("Adjust your queue, manage party codes, and configure server preferences.")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-				.fixedSize(horizontal: false, vertical: true)
-		}
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.padding(18)
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+		SettingsHeroCard(
+			icon: "gearshape.fill",
+			title: "Party Settings",
+			subtitle: "Adjust your queue, manage party codes, and configure server preferences."
 		)
 	}
 	
@@ -210,8 +197,7 @@ struct PartySettingsView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 14)
 			
-			Divider()
-				.padding(.leading, 54)
+			SettingsRowDivider(leadingInset: 54)
 			
 			Button {
 				showingPartyCode = true
@@ -240,10 +226,9 @@ struct PartySettingsView: View {
 				.padding(.vertical, 14)
 				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.reconCardPress)
 			
-			Divider()
-				.padding(.leading, 54)
+			SettingsRowDivider(leadingInset: 54)
 			
 			NavigationLink {
 				PartyServerSelectionView(party: $party, userID: userID, isOwner: isOwner)
@@ -273,20 +258,14 @@ struct PartySettingsView: View {
 				.padding(.vertical, 14)
 				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.reconCardPress)
 		}
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-		)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var invitePlayersSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Invite Players")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Invite Players", systemImage: "person.2.fill")
 			
 			VStack(spacing: 0) {
 				NavigationLink {
@@ -312,10 +291,9 @@ struct PartySettingsView: View {
 					.padding(.vertical, 14)
 					.contentShape(Rectangle())
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 				
-				Divider()
-					.padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				
 				Button {
 					inviteName = ""
@@ -338,23 +316,17 @@ struct PartySettingsView: View {
 					.padding(.vertical, 14)
 					.contentShape(Rectangle())
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 				.disabled(!canInvitePlayers)
 				.opacity(canInvitePlayers ? 1 : 0.45)
 			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-			)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	private var practiceAndMatchSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Practice & Match")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Practice & Match", systemImage: "scope")
 			
 			VStack(spacing: 0) {
 				if party.isCustomGame {
@@ -381,10 +353,9 @@ struct PartySettingsView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					
-					Divider()
-						.padding(.leading, 54)
+					SettingsRowDivider(leadingInset: 54)
 					
 					Button {
 						switchCustomMode(enabled: false)
@@ -409,7 +380,7 @@ struct PartySettingsView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
 					.opacity(canEditMatchmakingSettings ? 1 : 0.45)
 				} else {
@@ -440,13 +411,12 @@ struct PartySettingsView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
 					.opacity(canEditMatchmakingSettings ? 1 : 0.45)
 				}
 				
-				Divider()
-					.padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				
 				Button {
 					dismiss()
@@ -480,12 +450,11 @@ struct PartySettingsView: View {
 					.padding(.vertical, 14)
 					.contentShape(Rectangle())
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 				.disabled(party.members.count > 1 || party.state == .inMatchmaking)
 				.opacity((party.members.count > 1 || party.state == .inMatchmaking) ? 0.45 : 1)
 				
-				Divider()
-					.padding(.leading, 54)
+				SettingsRowDivider(leadingInset: 54)
 				
 				Toggle(isOn: $shouldAutoShow) {
 					HStack(spacing: 14) {
@@ -502,10 +471,7 @@ struct PartySettingsView: View {
 				.padding(.horizontal, 16)
 				.padding(.vertical, 10)
 			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-			)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -520,15 +486,14 @@ struct PartySettingsView: View {
 				} else {
 					Text("Leave Party")
 						.font(.body.weight(.semibold))
+						.foregroundStyle(Color.valorantRed)
 				}
 				Spacer()
 			}
 			.padding(.vertical, 14)
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-			)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantRed)
 		}
+		.buttonStyle(.reconCardPress)
 		.disabled(isLeaving)
 		.confirmationDialog(
 			"Leave Party?",

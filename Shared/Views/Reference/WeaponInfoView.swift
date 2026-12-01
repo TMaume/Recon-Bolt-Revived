@@ -9,132 +9,213 @@ struct WeaponInfoView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		List {
-			Section {
-				weapon.displayIcon.view(bucket: .banner)
-					.frame(maxHeight: 68)
-					.frame(maxWidth: .infinity) // center
-					.padding()
-				
-				if let data = weapon.shopData {
-					LabeledRow(
-						Text("Category", comment: "Weapon Reference"),
-						value: Text(data.category)
-					)
-					
-					LabeledRow(
-						Text("Price", comment: "Weapon Reference"),
-						value: Text("\(data.price) credits", comment: "Weapon Reference: price, always at least 150")
-							.monospacedDigit()
-					)
-				}
+		ScrollView {
+			VStack(alignment: .leading, spacing: 18) {
+				heroCard
 				
 				NavigationLink {
 					SkinsList(weapon: weapon)
 				} label: {
-					HStack {
+					HStack(spacing: 12) {
+						Image(systemName: "sparkles")
+							.font(.system(size: 14, weight: .bold))
+							.foregroundStyle(Color.accentColor)
+							.frame(width: 30, height: 30)
+							.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
 						Text("Skins", comment: "Weapon Reference: button")
+							.font(.body.weight(.semibold))
+							.foregroundStyle(.primary)
+						
 						Spacer()
+						
 						Text(max(0, weapon.skins.count - 2) /* standard, random */, format: .number)
-							.foregroundStyle(.secondary)
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 4)
+							.background(Color.accentColor.opacity(0.14), in: Capsule())
+						
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+				.buttonStyle(.reconCardPress)
+				
+				if let stats = weapon.stats {
+					VStack(alignment: .leading, spacing: 10) {
+						ReconSectionHeader("Weapon Statistics", systemImage: "chart.bar.fill")
+						
+						statsRows(for: stats)
 							.monospacedDigit()
 					}
 				}
-				.font(.body.weight(.medium))
 			}
-			
-			if let stats = weapon.stats {
-				Section {
-					statsRows(for: stats)
-						.monospacedDigit()
-				} header: {
-					Text("Weapon Statistics", comment: "Weapon Reference: section")
-				}
-				.headerProminence(.increased)
-			}
+			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(weapon.displayName)
+		.navigationBarTitleDisplayMode(.inline)
+	}
+	
+	private var heroCard: some View {
+		VStack(spacing: 14) {
+			ZStack {
+				ReconAmbientWash(
+					color: .accentColor,
+					opacity: colorScheme == .dark ? Double(0.18) : Double(0.08),
+					center: .center,
+					radius: 140
+				)
+				
+				weapon.displayIcon.view(bucket: .banner)
+					.scaledToFit()
+					.frame(maxHeight: 78)
+					.frame(maxWidth: .infinity)
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+			}
+			
+			if let data = weapon.shopData {
+				HStack(spacing: 10) {
+					HStack(spacing: 6) {
+						Image(systemName: "tag.fill")
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(.secondary)
+						Text(data.category)
+							.font(.caption.weight(.bold))
+							.foregroundStyle(.primary)
+					}
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+					
+					Spacer()
+					
+					Text(
+						data.price == 0
+						? String(localized: "Free", comment: "Weapon Reference: sidearm/melee price")
+						: String(localized: "\(data.price) credits", comment: "Weapon Reference: price, always at least 150")
+					)
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(Color.accentColor)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(Color.accentColor.opacity(0.14), in: Capsule())
+				}
+			}
+		}
+		.padding(16)
+		.frame(maxWidth: .infinity)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	@ViewBuilder
 	func statsRows(for stats: WeaponStats) -> some View {
-		LabeledRow(
-			Text("Fire Rate", comment: "Weapon Reference: stats"),
-			value: Text("\(stats.fireRate, format: .number) bullets/sec", comment: "Weapon Reference: stats")
-		)
-		LabeledRow(
-			Text("Magazine Size", comment: "Weapon Reference: stats"),
-			value: Text("\(stats.magazineSize) bullets", comment: "Weapon Reference: stats") // TODO: stringsdict
-		)
+		let columns = [
+			GridItem(.flexible(), spacing: 10),
+			GridItem(.flexible(), spacing: 10),
+		]
 		
-		damageRangesGrid(for: stats.damageRanges)
-		
-		LabeledRow(
-			Text("Equip Time", comment: "Weapon Reference: stats"),
-			seconds: stats.equipTime
-		)
-		LabeledRow(
-			Text("Reload Time", comment: "Weapon Reference: stats"),
-			seconds: stats.reloadTime
-		)
-		LabeledRow(
-			Text("Run Speed", comment: "Weapon Reference: stats"),
-			value: Text(stats.runSpeedMultiplier, format: .percent)
-		)
-		if stats.shotgunPelletCount > 1 {
-			LabeledRow(
-				Text("Shotgun Pellets", comment: "Weapon Reference: stats"),
-				value: Text("\(stats.shotgunPelletCount) pellets", comment: "Weapon Reference: stats") // TODO: stringsdict
-			)
+		VStack(alignment: .leading, spacing: 12) {
+			LazyVGrid(columns: columns, spacing: 10) {
+				ReconMetricTile(
+					icon: "bolt.fill",
+					title: "Fire Rate",
+					value: "\(stats.fireRate.formatted(.number))/s"
+				)
+				
+				ReconMetricTile(
+					icon: "rectangle.stack.fill",
+					title: "Magazine Size",
+					value: "\(stats.magazineSize)"
+				)
+				
+				ReconMetricTile(
+					icon: "arrow.up.right.circle.fill",
+					title: "Equip Time",
+					value: "\(stats.equipTime.formatted(.number.precision(.fractionLength(2))))s",
+					iconColor: .valorantBlue
+				)
+				
+				ReconMetricTile(
+					icon: "arrow.clockwise",
+					title: "Reload Time",
+					value: "\(stats.reloadTime.formatted(.number.precision(.fractionLength(2))))s",
+					iconColor: .valorantBlue
+				)
+				
+				ReconMetricTile(
+					icon: "figure.run",
+					title: "Run Speed",
+					value: stats.runSpeedMultiplier.formatted(.percent),
+					iconColor: .valorantPositive
+				)
+				
+				ReconMetricTile(
+					icon: "scope",
+					title: "First Bullet Spread",
+					value: "\(stats.firstBulletAccuracy.formatted(.number))°",
+					iconColor: .orange
+				)
+				
+				if stats.shotgunPelletCount > 1 {
+					ReconMetricTile(
+						icon: "circle.grid.3x3.fill",
+						title: "Shotgun Pellets",
+						value: "\(stats.shotgunPelletCount)",
+						iconColor: .purple
+					)
+				}
+			}
+			
+			damageRangesGrid(for: stats.damageRanges)
 		}
-		LabeledRow(
-			Text("First Bullet Spread", comment: "Weapon Reference: stats"),
-			value: Text("\(stats.firstBulletAccuracy, format: .number)°", comment: "Weapon Reference: stats")
-		)
 	}
 	
 	@ViewBuilder
 	func damageRangesGrid(for ranges: [WeaponStats.DamageRange]) -> some View {
 		if !ranges.isEmpty {
 			let isWide = horizontalSizeClass == .regular
-			Grid(alignment: .trailing, horizontalSpacing: isWide ? 20 : 12, verticalSpacing: 6) {
-				GridRow {
-					Text("Range", comment: "Weapon Reference: stats")
-						.gridColumnAlignment(.leading)
-					Text("Head", comment: "Weapon Reference: stats")
-					Text("Body", comment: "Weapon Reference: stats")
-					Text("Legs", comment: "Weapon Reference: stats")
-				}
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.lineLimit(1)
-				.minimumScaleFactor(0.85)
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("Damage Falloff", systemImage: "scope")
 				
-				Divider()
-					.gridCellUnsizedAxes(.horizontal)
-				
-				ForEach(ranges, id: \.start) { range in
+				Grid(alignment: .trailing, horizontalSpacing: isWide ? 20 : 12, verticalSpacing: 8) {
 					GridRow {
-						Text("\(range.start) – \(range.end)m", comment: "Weapon Reference: stats: damage range")
-							.fontWeight(.medium)
-							.foregroundStyle(.secondary)
-						Text(range.damageToHead, format: .number.precision(.fractionLength(2)))
-						Text(range.damageToBody, format: .number.precision(.fractionLength(2)))
-						Text(range.damageToLegs, format: .number.precision(.fractionLength(2)))
+						Text("Range", comment: "Weapon Reference: stats")
+							.gridColumnAlignment(.leading)
+						Text("Head", comment: "Weapon Reference: stats")
+						Text("Body", comment: "Weapon Reference: stats")
+						Text("Legs", comment: "Weapon Reference: stats")
 					}
-					.font(isWide ? .body : .subheadline)
-					.monospacedDigit()
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.minimumScaleFactor(0.85)
+					
+					Divider()
+						.gridCellUnsizedAxes(.horizontal)
+					
+					ForEach(ranges, id: \.start) { range in
+						GridRow {
+							Text("\(range.start) – \(range.end)m", comment: "Weapon Reference: stats: damage range")
+								.fontWeight(.medium)
+								.foregroundStyle(.secondary)
+							Text(range.damageToHead, format: .number.precision(.fractionLength(2)))
+							Text(range.damageToBody, format: .number.precision(.fractionLength(2)))
+							Text(range.damageToLegs, format: .number.precision(.fractionLength(2)))
+						}
+						.font(isWide ? .body : .subheadline)
+						.monospacedDigit()
+					}
 				}
+				.padding(14)
+				.frame(maxWidth: .infinity)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
-			.padding(12)
-			.frame(maxWidth: .infinity)
-			.background(
-				Color.tertiaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-			)
-			.cardStroke(AppRadius.nested, colorScheme: colorScheme)
-			.aligningListRowSeparator()
 		}
 	}
 }
@@ -147,6 +228,7 @@ private struct SkinsList: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -155,7 +237,7 @@ private struct SkinsList: View {
 			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 			.sorted(on: \.displayName)
 		
-		List {
+		ScrollView {
 			if skins.isEmpty {
 				VStack(spacing: 6) {
 					Text("No matching skins", comment: "Weapon Reference: empty skin search title")
@@ -165,50 +247,61 @@ private struct SkinsList: View {
 						.foregroundStyle(.secondary)
 				}
 				.frame(maxWidth: .infinity)
-				.padding(.vertical, 24)
+				.padding(.vertical, 32)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.padding(16)
 			} else {
-				ForEach(skins) { skin in
-					NavigationLink {
-						SkinDetailsView(skin: skin)
-					} label: {
-						let icon = (skin.chromas.first?.fullRender).view(bucket: .banner)
-						let tierIcon = skin.contentTierID.flatMap { assets?.contentTiers[$0] }?.displayIcon
+				LazyVStack(spacing: 12) {
+					ForEach(skins) { skin in
+						let tier = skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+						let tierColor = tier?.color?.opaque()
+						let tierIcon = tier?.displayIcon
+						let icon = (skin.chromas.first?.fullRender ?? skin.displayIcon).view(bucket: .medium)
 						
-						if horizontalSizeClass == .regular { // wide
-							HStack(spacing: 12) {
-								if let tierIcon {
-									tierIcon.view(bucket: .icon)
-										.frame(width: 22, height: 22)
-								}
-								Text(skin.displayName)
-								Spacer()
-								icon.frame(height: 60)
-									.fixedSize()
-							}
-						} else {
-							VStack(alignment: .leading, spacing: 8) {
-								icon.frame(maxHeight: 60)
-									.frame(maxWidth: .infinity)
-								
+						NavigationLink {
+							SkinDetailsView(skin: skin)
+						} label: {
+							VStack(alignment: .leading, spacing: 10) {
 								HStack(spacing: 8) {
 									if let tierIcon {
 										tierIcon.view(bucket: .icon)
 											.frame(width: 20, height: 20)
 									}
 									Text(skin.displayName)
-										.frame(maxWidth: .infinity, alignment: .leading)
+										.font(.headline.weight(.bold))
+										.foregroundColor(tierColor, adjustedFor: colorScheme)
+										.lineLimit(1)
+									
+									Spacer()
+									
+									Image(systemName: "chevron.right")
+										.font(.caption.weight(.semibold))
+										.foregroundStyle(.tertiary)
+								}
+								
+								icon
+									.scaledToFit()
+									.frame(maxHeight: 68)
+									.frame(maxWidth: .infinity)
+							}
+							.padding(14)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
+							.overlay {
+								if let tierColor {
+									RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+										.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.75)
 								}
 							}
-							.padding(.vertical, 6)
-							.aligningListRowSeparator()
 						}
+						.buttonStyle(.reconCardPress)
 					}
-					.font(.title3.weight(.medium))
 				}
+				.padding(16)
 			}
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(Text("Skins", comment: "Weapon Reference: skins list title"))
+		.navigationBarTitleDisplayMode(.inline)
 		.searchable(text: $search, prompt: Text("Search skins", comment: "Weapon Reference: skin search prompt"))
 	}
 }

@@ -9,23 +9,26 @@ struct AgentInfoView: View {
 	@State var activeAbilitySlot = AgentInfo.Ability.Slot.grenade // first ability
 	@Namespace private var segmentNamespace
 	
+	private var primaryAgentColor: Color? {
+		agent.backgroundGradientColors?.first?.wrappedValue
+	}
+	
 	var body: some View {
 		ScrollViewReader { scrollView in
 			ScrollView {
 				VStack(spacing: 16) {
 					portrait
+						.overlay(alignment: .bottomLeading) {
+							portraitEditorialOverlay
+						}
 						.onTapGesture { fullscreenImages = [agent.fullPortrait, agent.displayIcon] }
 					
-					Group {
+					VStack(alignment: .leading, spacing: 18) {
 						descriptionBox
 						abilitiesBox(scrollView: scrollView)
 					}
 					.padding(16)
-					.background(
-						Color.secondaryGroupedBackground,
-						in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-					)
-					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: primaryAgentColor)
 					.padding(.horizontal, 16)
 				}
 				.padding(.bottom, 16)
@@ -35,6 +38,49 @@ struct AgentInfoView: View {
 		}
 		.lightbox(for: $fullscreenImages)
 		.navigationBarTitleDisplayMode(.inline)
+	}
+	
+	private var portraitEditorialOverlay: some View {
+		VStack(alignment: .leading, spacing: 6) {
+			if let role = agent.role {
+				HStack(spacing: 5) {
+					role.displayIcon
+						.view(renderingMode: .template, bucket: .icon)
+						.frame(width: 12, height: 12)
+					Text(role.displayName)
+						.font(.system(size: 10.5, weight: .bold))
+						.tracking(1.0)
+						.textCase(.uppercase)
+				}
+				.foregroundStyle(.white)
+				.padding(.horizontal, 10)
+				.padding(.vertical, 4)
+				.background(.black.opacity(0.45), in: Capsule())
+			}
+			
+			HStack(alignment: .firstTextBaseline) {
+				Text(agent.displayName)
+					.font(.system(size: 32, weight: .black))
+					.foregroundStyle(.white)
+					.shadow(color: .black.opacity(0.45), radius: 6, y: 2)
+				
+				Spacer()
+				
+				Image(systemName: "arrow.up.left.and.arrow.down.right")
+					.font(.caption.weight(.bold))
+					.foregroundStyle(.white.opacity(0.85))
+					.padding(8)
+					.background(.black.opacity(0.4), in: Circle())
+			}
+		}
+		.padding(18)
+		.background(
+			LinearGradient(
+				colors: [.clear, .black.opacity(0.62)],
+				startPoint: .top,
+				endPoint: .bottom
+			)
+		)
 	}
 	
 	@ViewBuilder
@@ -117,73 +163,101 @@ struct AgentInfoView: View {
 	}
 	
 	var descriptionBox: some View {
-		VStack(spacing: 16) {
+		VStack(alignment: .leading, spacing: 12) {
+			ReconSectionHeader("Biography", systemImage: "person.fill", tint: primaryAgentColor ?? .accentColor)
+			
 			if let role = agent.role {
-				HStack {
+				HStack(spacing: 8) {
 					role.displayIcon
 						.view(renderingMode: .template)
-						.frame(height: 16)
+						.frame(width: 16, height: 16)
+						.foregroundStyle(primaryAgentColor ?? .accentColor)
+						.frame(width: 28, height: 28)
+						.background((primaryAgentColor ?? .accentColor).opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text(role.displayName)
-						.fontWeight(.medium)
+						.font(.subheadline.weight(.bold))
+					
+					Spacer()
 				}
-				
-				Divider()
 			}
 			
 			if let description = agent.description {
 				alignedMultilineText(description)
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
 			}
+			
+			Divider()
+				.opacity(0.35)
 		}
 	}
 	
 	@ViewBuilder
 	func abilitiesBox(scrollView: ScrollViewProxy) -> some View {
 		let boxID = "ability box"
-		VStack(spacing: 18) {
+		VStack(alignment: .leading, spacing: 14) {
+			ReconSectionHeader("Abilities", systemImage: "sparkles", tint: primaryAgentColor ?? .accentColor)
+			
 			HStack(spacing: 4) {
 				ForEach(agent.abilitiesInOrder, id: \.slot) { ability in
 					let isActive = activeAbilitySlot == ability.slot
-					icon(for: ability)
-						.frame(height: 24)
-						.padding(8)
-						.frame(maxWidth: .infinity)
-						.background {
-							if isActive {
-								Capsule()
-									.fill(Color.accentColor.opacity(0.16))
-									.matchedGeometryEffect(id: 0, in: segmentNamespace)
-							}
+					Button {
+						withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+							activeAbilitySlot = ability.slot
+							scrollView.scrollTo(boxID, anchor: .bottom)
 						}
-						.foregroundStyle(isActive ? Color.accentColor : Color.primary)
-						.contentShape(Capsule())
-						.onTapGesture {
-							withAnimation {
-								activeAbilitySlot = ability.slot
-								scrollView.scrollTo(boxID, anchor: .bottom)
+					} label: {
+						icon(for: ability)
+							.frame(height: 24)
+							.padding(8)
+							.frame(maxWidth: .infinity)
+							.background {
+								if isActive {
+									Capsule()
+										.fill(Color.elevatedSegmentThumb)
+										.overlay {
+											Capsule()
+												.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+										}
+										.shadow(
+											color: colorScheme == .light ? .black.opacity(0.08) : .clear,
+											radius: 4, x: 0, y: 2
+										)
+										.matchedGeometryEffect(id: 0, in: segmentNamespace)
+								}
 							}
-						}
+							.foregroundStyle(isActive ? (primaryAgentColor ?? Color.accentColor) : Color.secondary)
+							.contentShape(Capsule())
+					}
+					.buttonStyle(.plain)
 				}
 			}
 			.padding(4)
 			.background(Color.tertiaryGroupedBackground, in: Capsule())
+			.overlay {
+				Capsule()
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+			}
 			
 			if let ability = agent.ability(activeAbilitySlot) {
-				VStack(spacing: 8) {
+				VStack(alignment: .leading, spacing: 8) {
 					HStack(spacing: 8) {
 						Text(ability.displayName)
-							.font(.headline)
+							.font(.headline.weight(.bold))
 							.animation(nil, value: activeAbilitySlot)
 						
 						Text(slotDisplayName(ability.slot))
-							.font(.caption2.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(primaryAgentColor ?? Color.accentColor)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background((primaryAgentColor ?? Color.accentColor).opacity(0.14), in: Capsule())
 					}
 					
 					alignedMultilineText(ability.description)
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
 				}
 			}
 		}
