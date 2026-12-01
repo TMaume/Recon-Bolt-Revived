@@ -294,18 +294,19 @@ struct AccountSettingsView: View {
 					NavigationLink {
 						AccountOverviewView(accountManager: accountManager)
 					} label: {
-						HStack(spacing: 6) {
+						HStack(spacing: 5) {
 							Image(systemName: "person.text.rectangle")
 								.font(.caption.weight(.bold))
 								.foregroundStyle(Color.accentColor)
 							Text("Account Overview")
-								.font(.subheadline.weight(.semibold))
+								.font(.footnote.weight(.semibold))
 								.foregroundStyle(.primary)
 								.lineLimit(1)
+								.minimumScaleFactor(0.8)
 						}
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 10)
-						.padding(.horizontal, 10)
+						.padding(.horizontal, 8)
 						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 					}
 					.buttonStyle(.reconCardPress)
@@ -313,18 +314,19 @@ struct AccountSettingsView: View {
 					Button {
 						loginTarget = .extraAccount
 					} label: {
-						HStack(spacing: 6) {
+						HStack(spacing: 5) {
 							Image(systemName: "plus")
 								.font(.caption.weight(.bold))
 								.foregroundStyle(Color.accentColor)
 							Text("Add Account", comment: "Account Settings")
-								.font(.subheadline.weight(.semibold))
+								.font(.footnote.weight(.semibold))
 								.foregroundStyle(.primary)
 								.lineLimit(1)
+								.minimumScaleFactor(0.8)
 						}
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 10)
-						.padding(.horizontal, 10)
+						.padding(.horizontal, 8)
 						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 					}
 					.buttonStyle(.reconCardPress)
