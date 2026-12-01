@@ -250,43 +250,13 @@ struct MatchDetailsView: View {
 	// MARK: - Top Tab Bar & Compact Title
 	
 	private var tabBar: some View {
-		ScrollViewReader { proxy in
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 8) {
-					ForEach(availableTabs) { tab in
-						let isSelected = activeTab == tab
-						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
-								activeTab = tab
-							}
-							withAnimation(.easeInOut(duration: 0.25)) {
-								proxy.scrollTo(tab.id, anchor: .center)
-							}
-						} label: {
-							Text(tab.rawValue)
-								.font(.subheadline.weight(isSelected ? .semibold : .medium))
-								.foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-								.padding(.horizontal, 14)
-								.padding(.vertical, 8)
-								.background(
-									isSelected ? Color.secondaryGroupedBackground : Color.clear,
-									in: Capsule()
-								)
-								.overlay(
-									Capsule()
-										.strokeBorder(
-											isSelected ? Color.cardBorder(for: colorScheme) : Color.clear,
-											lineWidth: 1
-										)
-								)
-						}
-						.buttonStyle(.plain)
-						.id(tab.id)
-					}
-				}
-				.padding(.horizontal, 16)
-			}
-		}
+		ReconSegmentedBar(
+			options: availableTabs,
+			selection: $activeTab,
+			isScrollable: true,
+			label: \.rawValue
+		)
+		.padding(.horizontal, 16)
 	}
 	
 	@ViewBuilder
@@ -481,10 +451,15 @@ struct MatchDetailsView: View {
 				.frame(width: 30, height: 30)
 				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 				.clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: 7, style: .continuous)
+						.strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
+				}
 				
 				VStack(alignment: .leading, spacing: 1) {
 					Text("FOCUSED PLAYER")
-						.font(.system(size: 9, weight: .semibold))
+						.font(.system(size: 9, weight: .bold))
+						.tracking(0.8)
 						.foregroundStyle(.secondary)
 					
 					let focusName = focusedPlayer.resolvedDisplayName(using: resolvedUsers)
@@ -508,7 +483,8 @@ struct MatchDetailsView: View {
 				if activeTab == .scoreboard {
 					VStack(alignment: .trailing, spacing: 1) {
 						Text("SORT")
-							.font(.system(size: 9, weight: .semibold))
+							.font(.system(size: 9, weight: .bold))
+							.tracking(0.8)
 							.foregroundStyle(.secondary)
 						Text(scoreboardSort == .score ? "Score" : scoreboardSort.rawValue)
 							.font(.caption.weight(.semibold))
@@ -530,7 +506,16 @@ struct MatchDetailsView: View {
 			.background(.ultraThinMaterial, in: Capsule())
 			.overlay(
 				Capsule()
-					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
+					.strokeBorder(
+						LinearGradient(
+							colors: colorScheme == .dark
+								? [Color.white.opacity(0.22), Color.white.opacity(0.06)]
+								: [Color.black.opacity(0.12), Color.black.opacity(0.04)],
+							startPoint: .top,
+							endPoint: .bottom
+						),
+						lineWidth: 0.75
+					)
 			)
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, y: 4)
 		}

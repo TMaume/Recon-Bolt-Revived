@@ -323,10 +323,7 @@ struct StatisticsOverviewView: View {
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text(header)
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader(LocalizedStringKey(header))
 			
 			LazyVGrid(
 				columns: [
@@ -338,8 +335,7 @@ struct StatisticsOverviewView: View {
 				content()
 			}
 			.padding(12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -354,13 +350,17 @@ struct StatisticsOverviewView: View {
 			infoTooltip = MetricTooltip(title: title, message: detail)
 		} label: {
 			VStack(alignment: .leading, spacing: 10) {
-				HStack(spacing: 5) {
+				HStack(spacing: 6) {
 					Image(systemName: icon)
-						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.secondary)
+						.font(.system(size: 10, weight: .bold))
+						.foregroundStyle(trend?.color ?? .accentColor)
+						.frame(width: 22, height: 22)
+						.background((trend?.color ?? .accentColor).opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 					
 					Text(title)
-						.font(.caption.weight(.medium))
+						.font(.system(size: 10.5, weight: .bold))
+						.tracking(0.6)
+						.textCase(.uppercase)
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
 					
@@ -368,12 +368,13 @@ struct StatisticsOverviewView: View {
 					
 					Image(systemName: "info.circle")
 						.font(.caption2)
-						.foregroundStyle(.secondary.opacity(0.65))
+						.foregroundStyle(.secondary.opacity(0.6))
 				}
 				
 				HStack(alignment: .firstTextBaseline) {
 					Text(value)
-						.font(.title3.weight(.bold).monospacedDigit())
+						.font(.system(size: 23, weight: .heavy, design: .rounded))
+						.monospacedDigit()
 						.foregroundStyle(.primary)
 						.lineLimit(1)
 						.minimumScaleFactor(0.75)
@@ -382,17 +383,21 @@ struct StatisticsOverviewView: View {
 					
 					if let trend {
 						Image(systemName: trend.symbol)
-							.font(.caption.weight(.bold))
+							.font(.caption2.weight(.bold))
 							.foregroundStyle(trend.color)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 3)
+							.background(trend.color.opacity(0.14), in: Capsule())
 					}
 				}
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			.contentShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func formatPercent(_ value: Double) -> String {

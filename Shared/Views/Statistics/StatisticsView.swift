@@ -103,17 +103,16 @@ struct StatisticsView: View {
 	var body: some View {
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 16) {
+				if let statistics {
+					heroTelemetryStrip(for: statistics)
+				}
+				
 				if filteredUpdatesForChart.contains(where: \.isRanked) {
 					VStack(alignment: .leading, spacing: 8) {
-						Text("Rank Rating Changes")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.padding(.horizontal, 4)
+						ReconSectionHeader("Rank Rating Changes", systemImage: "chart.xyaxis.line")
 						
 						RankRatingChart(matches: filteredUpdatesForChart)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-							.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+							.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 				
@@ -128,7 +127,7 @@ struct StatisticsView: View {
 					} label: {
 						RankedAnalysisPreviewCard(analysis: rankedPreview)
 					}
-					.buttonStyle(.tactileRow)
+					.buttonStyle(.reconCardPress)
 				}
 				
 				if let statistics {
@@ -338,6 +337,47 @@ struct StatisticsView: View {
 	
 	// MARK: - Cards
 	
+	private func heroTelemetryStrip(for statistics: Statistics) -> some View {
+		let ov = statistics.overview
+		let wrColor: Color = ov.wins + ov.losses > 0
+			? (ov.winRate >= Double(50) ? .valorantPositive : .valorantRed)
+			: .accentColor
+		let kdColor: Color = ov.totalKills + ov.totalDeaths > 0
+			? (ov.kdRatio >= Double(1.0) ? .valorantPositive : .valorantRed)
+			: .accentColor
+		
+		return HStack(spacing: 10) {
+			ReconMetricTile(
+				icon: "medal.fill",
+				title: "Win Rate",
+				value: String(format: "%.1f%%", ov.winRate),
+				iconColor: wrColor,
+				valueColor: wrColor,
+				subtitle: "\(ov.wins)W · \(ov.losses)L",
+				ambientTint: wrColor
+			)
+			
+			ReconMetricTile(
+				icon: "flame.fill",
+				title: "K/D",
+				value: String(format: "%.2f", ov.kdRatio),
+				iconColor: kdColor,
+				valueColor: kdColor,
+				subtitle: "\(ov.totalKills)/\(ov.totalDeaths)",
+				ambientTint: kdColor
+			)
+			
+			ReconMetricTile(
+				icon: "bolt.fill",
+				title: "Avg ACS",
+				value: "\(Int(ov.averageACS.rounded()))",
+				iconColor: .valorantBlue,
+				subtitle: String(format: "%.1f%% HS", ov.hsPercent),
+				ambientTint: .valorantBlue
+			)
+		}
+	}
+	
 	private func overviewCard(for statistics: Statistics) -> some View {
 		let ov = statistics.overview
 		return NavigationLink {
@@ -346,7 +386,11 @@ struct StatisticsView: View {
 			VStack(alignment: .leading, spacing: 12) {
 				HStack(spacing: 8) {
 					Image(systemName: "chart.bar.fill")
+						.font(.system(size: 13, weight: .bold))
 						.foregroundStyle(Color.accentColor)
+						.frame(width: 28, height: 28)
+						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
 					Text("Overview")
 						.font(.headline.weight(.bold))
 						.foregroundStyle(.primary)
@@ -390,10 +434,9 @@ struct StatisticsView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func previewTile(icon: String, title: String, value: String, trendUp: Bool?) -> some View {
@@ -403,25 +446,31 @@ struct StatisticsView: View {
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.secondary)
 				Text(title)
-					.font(.caption.weight(.medium))
+					.font(.caption.weight(.semibold))
 					.foregroundStyle(.secondary)
 			}
 			
 			HStack(alignment: .firstTextBaseline) {
 				Text(value)
-					.font(.title3.weight(.bold).monospacedDigit())
+					.font(.system(size: 21, weight: .bold, design: .rounded))
+					.monospacedDigit()
 					.foregroundStyle(.primary)
 				Spacer()
 				if let trendUp {
+					let trendColor: Color = trendUp ? .valorantPositive : .valorantRed
 					Image(systemName: trendUp ? "arrow.up" : "arrow.down")
-						.font(.caption.weight(.bold))
-						.foregroundStyle(trendUp ? Color.valorantPositive : Color.valorantRed)
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(trendColor)
+						.padding(.horizontal, 6)
+						.padding(.vertical, 3)
+						.background(trendColor.opacity(0.14), in: Capsule())
 				}
 			}
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	private func breakdownCard<Destination: View, Preview: View>(
@@ -439,14 +488,19 @@ struct StatisticsView: View {
 			VStack(alignment: .leading, spacing: 12) {
 				HStack(spacing: 8) {
 					Image(systemName: systemImage)
+						.font(.system(size: 13, weight: .bold))
 						.foregroundStyle(Color.accentColor)
+						.frame(width: 28, height: 28)
+						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
 					Text(title)
 						.font(.headline.weight(.bold))
 						.foregroundStyle(.primary)
 					Spacer()
 					if let headlineMetric {
 						Text(headlineMetric)
-							.font(.subheadline.weight(.semibold).monospacedDigit())
+							.font(.system(.subheadline, design: .rounded).weight(.bold))
+							.monospacedDigit()
 							.foregroundStyle(.secondary)
 					}
 					Image(systemName: "chevron.right")
@@ -472,10 +526,9 @@ struct StatisticsView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func emptyDataCard(title: String, subtitle: String) -> some View {
@@ -499,12 +552,11 @@ struct StatisticsView: View {
 					.padding(.vertical, 10)
 					.background(Color.accentColor, in: Capsule())
 			}
-			.buttonStyle(.tactileRow)
+			.buttonStyle(.reconCardPress)
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	@ViewBuilder

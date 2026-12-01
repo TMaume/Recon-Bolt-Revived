@@ -29,67 +29,161 @@ struct MatchHeroBanner: View {
 		let mapName = assets?.maps[matchInfo.mapID]?.displayName ?? "Map"
 		let subtitle = analytics.serverDisplayName.map { "\(mapName) · \($0)" } ?? mapName
 		let lengthText = Self.durationFormatter.string(from: matchInfo.gameLength) ?? ""
+		let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID })
+		let isTwoTeam = data.details.teams.count == 2
+		let anyWon = data.details.teams.contains(where: \.won)
+		let outcomeColor: Color = {
+			if isTwoTeam, let ownTeam {
+				guard anyWon else { return .secondary }
+				return ownTeam.won ? .valorantPositive : .valorantRed
+			} else if let placement = data.placement(of: focusedPlayer.teamID) {
+				return placement == 1 ? .valorantPositive : .secondary
+			}
+			return .accentColor
+		}()
+		let outcomeTitle: String? = {
+			if isTwoTeam, let ownTeam {
+				return !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
+			} else if let placement = data.placement(of: focusedPlayer.teamID) {
+				return PlacementFormatter.ordinal(placement).uppercased()
+			}
+			return nil
+		}()
+		let playerStats = analytics.byPlayer[focusedPlayer.id]
 		
-		VStack(spacing: 0) {
-			HStack(alignment: .center, spacing: 10) {
-				GameModeImage(id: matchInfo.modeID)
-					.frame(width: 28, height: 28)
-					.foregroundStyle(.secondary)
-				
-				VStack(alignment: .leading, spacing: 2) {
-					HStack(spacing: 5) {
-						Image(systemName: "desktopcomputer")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.secondary)
-						matchInfo.queueLabel
-							.font(.subheadline.weight(.bold))
-							.lineLimit(1)
+		Color.clear
+			.frame(height: 188)
+			.frame(maxWidth: .infinity)
+			.background {
+				MapImage.splash(matchInfo.mapID, bucket: .medium)
+					.scaledToFill()
+			}
+			.overlay {
+				LinearGradient(
+					colors: [.black.opacity(0.68), .black.opacity(0.32), .black.opacity(0.86)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay {
+				ReconAmbientWash(
+					color: outcomeColor,
+					opacity: Double(0.24),
+					center: .topTrailing,
+					radius: 190
+				)
+			}
+			.overlay {
+				VStack(spacing: 0) {
+					HStack(alignment: .center, spacing: 10) {
+						GameModeImage(id: matchInfo.modeID)
+							.frame(width: 22, height: 22)
+							.foregroundStyle(.white)
+						
+						VStack(alignment: .leading, spacing: 2) {
+							matchInfo.queueLabel
+								.font(.subheadline.weight(.bold))
+								.foregroundStyle(.white)
+								.lineLimit(1)
+							
+							Text(subtitle)
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.white.opacity(0.76))
+								.lineLimit(1)
+						}
+						
+						Spacer(minLength: 8)
+						
+						VStack(alignment: .trailing, spacing: 4) {
+							if let outcomeTitle {
+								Text(outcomeTitle)
+									.font(.system(size: 10, weight: .black))
+									.tracking(1.0)
+									.foregroundStyle(outcomeColor == .secondary ? Color.white.opacity(0.9) : outcomeColor)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 3)
+									.background(.black.opacity(0.48), in: Capsule())
+									.overlay {
+										Capsule()
+											.strokeBorder(outcomeColor.opacity(0.45), lineWidth: 0.75)
+									}
+							}
+							
+							Text("\(Self.heroDateFormatter.string(from: matchInfo.gameStart)) · \(lengthText)")
+								.font(.caption2.weight(.medium).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.78))
+								.lineLimit(1)
+						}
 					}
-					Text(subtitle)
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-				
-				Spacer()
-				
-				VStack(alignment: .trailing, spacing: 2) {
-					Text(Self.heroDateFormatter.string(from: matchInfo.gameStart))
-						.font(.caption.weight(.medium).monospacedDigit())
-						.foregroundStyle(.secondary)
-					Text(lengthText)
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.secondary)
-				}
-			}
-			.padding(.horizontal, 14)
-			.padding(.vertical, 12)
-			
-			Color.clear
-				.frame(height: 88)
-				.frame(maxWidth: .infinity)
-				.background {
-					MapImage.wideImage(matchInfo.mapID)
-						.scaledToFill()
-				}
-				.clipped()
-				.overlay {
+					
+					Spacer(minLength: 6)
+					
 					heroScoreBadge
-						.padding(.horizontal, 16)
-						.padding(.vertical, 8)
-						.background(.ultraThinMaterial, in: Capsule())
-						.shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+					
+					Spacer(minLength: 6)
+					
+					if let stats = playerStats {
+						HStack(spacing: 10) {
+							Group {
+								if let agentID = focusedPlayer.agentID {
+									AgentImage.icon(
+										agentID,
+										teamID: focusedPlayer.teamID,
+										isOVariant: data.isGauntletOVariant(for: focusedPlayer)
+									)
+								} else {
+									Image(systemName: "person.fill")
+										.foregroundStyle(.white.opacity(0.75))
+								}
+							}
+							.frame(width: 22, height: 22)
+							.background(Color.white.opacity(0.14), in: Circle())
+							.clipShape(Circle())
+							
+							Text("\(stats.kills)/\(stats.deaths)/\(stats.assists)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.white)
+							
+							Text("•")
+								.font(.caption2)
+								.foregroundStyle(.white.opacity(0.45))
+							
+							Text("\(Int(stats.acs.rounded())) ACS")
+								.font(.caption.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.92))
+							
+							Text("•")
+								.font(.caption2)
+								.foregroundStyle(.white.opacity(0.45))
+							
+							Text(String(format: "%.0f%% HS", stats.hsPercent))
+								.font(.caption.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.white.opacity(0.86))
+						}
+						.padding(.horizontal, 12)
+						.padding(.vertical, 6)
+						.background(.black.opacity(0.42), in: Capsule())
+						.overlay {
+							Capsule()
+								.strokeBorder(.white.opacity(0.16), lineWidth: 0.75)
+						}
+					}
 				}
-		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-		.contextMenu {
-			Button {
-				UIPasteboard.general.string = data.details.id.description
-			} label: {
-				Label("Copy Match ID", systemImage: "square.on.square")
+				.padding(14)
 			}
-		}
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+			.shadow(
+				color: colorScheme == .light ? .black.opacity(0.14) : .clear,
+				radius: 12, x: 0, y: 6
+			)
+			.contextMenu {
+				Button {
+					UIPasteboard.general.string = data.details.id.description
+				} label: {
+					Label("Copy Match ID", systemImage: "square.on.square")
+				}
+			}
 	}
 	
 	@ViewBuilder
@@ -97,22 +191,27 @@ struct MatchHeroBanner: View {
 		if let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 		   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }),
 		   data.details.teams.count == 2 {
-			HStack(spacing: 6) {
+			HStack(spacing: 10) {
 				Text("\(ownTeam.roundsWon)")
-					.foregroundStyle(Color.valorantBlue)
+					.foregroundStyle(.white)
 				Text("–")
-					.foregroundStyle(.secondary)
+					.foregroundStyle(.white.opacity(0.55))
 				Text("\(enemyTeam.roundsWon)")
 					.foregroundStyle(Color.valorantRed)
 			}
-			.font(.title3.bold().monospacedDigit())
+			.font(.system(size: 38, weight: .black, design: .rounded))
+			.monospacedDigit()
+			.shadow(color: .black.opacity(0.55), radius: 8, y: 2)
 		} else {
 			ScoreSummaryView(
 				teams: data.details.teams,
 				players: data.details.players,
 				ownTeamID: focusedPlayer.teamID
 			)
-			.font(.title3.bold().monospacedDigit())
+			.font(.system(size: 32, weight: .black, design: .rounded))
+			.monospacedDigit()
+			.foregroundStyle(.white)
+			.shadow(color: .black.opacity(0.55), radius: 8, y: 2)
 		}
 	}
 }
@@ -290,8 +389,7 @@ struct MatchSummaryTabView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Rank & RR Impact
@@ -808,8 +906,7 @@ struct MatchSummaryTabView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func halfStatRow(_ label: String, _ value: Int) -> some View {
