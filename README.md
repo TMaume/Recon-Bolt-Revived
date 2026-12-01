@@ -1,10 +1,10 @@
-<div align="center">
-
-<img src="Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Recon Bolt Revived Icon" width="128" />
+<img src="Resources/Icons/AppIconStealthCrimsonRounded.png" alt="Recon Bolt Revived Icon" width="96" align="left" />
 
 # Recon Bolt Revived
 
 **A modern, open-source SwiftUI iOS companion for Valorant — rebuilt, revived, and redesigned for iOS 16+.**
+
+<br clear="left" />
 
 [![Latest Release](https://img.shields.io/github/v/release/TMaume/Recon-Bolt-Revived?style=for-the-badge&color=F0054F&label=Release)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2016.0%2B-0A0D12?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/TMaume/Recon-Bolt-Revived)
@@ -12,8 +12,6 @@
 [![Build Tool](https://img.shields.io/badge/Build-xtool%20%2F%20SwiftPM-1F2937?style=for-the-badge)](https://github.com/xtool-org/xtool)
 
 [Features](#features) • [Installation](#installation) • [Screenshots](#screenshots) • [Build from Source](#build-from-source) • [Background & Revival](#background--revival) • [Credits](#credits--thanks)
-
-</div>
 
 ---
 
