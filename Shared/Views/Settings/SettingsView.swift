@@ -9,85 +9,54 @@ struct SettingsView: View {
 	@ObservedObject var store: InAppStore
 	
 	@StateObject var iconManager = AppIconManager()
-	/// Lives outside the `Form` so re-renders of the list (e.g. on scene activation) can never recreate the login sheet.
+	/// Lives outside the scrolling hierarchy so re-renders never recreate the login sheet.
 	@State private var loginTarget: AccountSettingsView.LoginTarget?
 	@StateObject private var loginWebViewModel = RiotLoginWebViewModel()
 	@State private var showingAccentColorPicker = false
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@Namespace private var storefrontID
 	
+	private struct AccentSwatch: Identifiable {
+		let id: String
+		let color: Color
+		let uiColor: UIColor?
+		
+		static let presets: [AccentSwatch] = [
+			AccentSwatch(id: "default", color: AppSettings.defaultAccentColor, uiColor: nil),
+			AccentSwatch(id: "blue", color: Color(UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1)), uiColor: UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1)),
+			AccentSwatch(id: "gold", color: Color(UIColor(red: 0.961, green: 0.620, blue: 0.043, alpha: 1)), uiColor: UIColor(red: 0.961, green: 0.620, blue: 0.043, alpha: 1)),
+			AccentSwatch(id: "emerald", color: Color(UIColor(red: 0.063, green: 0.725, blue: 0.506, alpha: 1)), uiColor: UIColor(red: 0.063, green: 0.725, blue: 0.506, alpha: 1)),
+			AccentSwatch(id: "violet", color: Color(UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1)), uiColor: UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1)),
+			AccentSwatch(id: "cyan", color: Color(UIColor(red: 0.024, green: 0.714, blue: 0.831, alpha: 1)), uiColor: UIColor(red: 0.024, green: 0.714, blue: 0.831, alpha: 1)),
+		]
+	}
+	
 	var body: some View {
 		ScrollViewReader { scrollView in
-			Form {
-				AccountSettingsView(
-					accountManager: accountManager,
-					loginTarget: $loginTarget,
-					showSignOutButton: false
-				)
-				
-				Section(header: Text("Settings", comment: "Settings: section")) {
-					mainSettings()
-				}
-				
-				Section {
-					NavigationLink {
-						NotificationSettingsView(
-							accountManager: accountManager,
-							assetManager: assetManager,
-							settings: settings
-						)
-					} label: {
-						Label {
-							HStack {
-								Text("Notifications")
-								Spacer()
-								NotificationStatusLabel(settings: settings)
-							}
-						} icon: {
-							Image(systemName: "bell.badge")
-								.foregroundStyle(.tint)
-						}
-					}
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					AccountSettingsView(
+						accountManager: accountManager,
+						loginTarget: $loginTarget,
+						showSignOutButton: false,
+						showLegalFooter: false
+					)
 					
-					NavigationLink {
-						StorageView(accountManager: accountManager, assetManager: assetManager, settings: settings)
-					} label: {
-						Label {
-							Text("Storage and Data")
-						} icon: {
-							Image(systemName: "arrow.up.arrow.down")
-								.foregroundStyle(.tint)
-						}
-					}
+					appearanceSection
 					
-					NavigationLink {
-						AdvancedSettingsView(accountManager: accountManager, assetManager: assetManager, settings: settings)
-					} label: {
-						Label {
-							Text("Advanced Settings")
-						} icon: {
-							Image(systemName: "slider.horizontal.3")
-								.foregroundStyle(.tint)
-						}
-					}
-				}
-				
-				Section(header: Text("About", comment: "Settings: section")) {
-					NavigationLink {
-						AboutScreen()
-					} label: {
-						Label {
-							Text("About Recon Bolt Revived")
-						} icon: {
-							Image(systemName: "questionmark")
-								.foregroundStyle(.tint)
-						}
-					}
+					systemSection
 					
-					ListLink("DT-L21", icon: "person", destination: "https://guns.lol/dt.l21")
+					aboutSection
+						.id(storefrontID)
+					
+					AccountSettingsView.legalBoilerplate
+						.padding(.horizontal, 10)
+						.padding(.bottom, 8)
 				}
-				.id(storefrontID)
+				.padding(16)
 			}
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.deepLinkHandler { deepLink in
 				guard case .inApp(.storefront) = deepLink else { return }
 				withAnimation {
@@ -108,83 +77,401 @@ struct SettingsView: View {
 		.navigationTitle("Settings")
 	}
 	
-	@ViewBuilder
-	func mainSettings() -> some View {
-		Picker(selection: $settings.theme) {
-			ForEach(AppSettings.Theme.allCases, id: \.self) { theme in
-				theme.name
-					.tag(theme)
-			}
-		} label: {
-			Label {
-				Text("Theme", comment: "Settings: picker")
-			} icon: {
-				Image(systemName: "sun.max")
-					.foregroundStyle(.tint)
-			}
-		}
-		
-		NavigationLink {
-			AppIconPicker(manager: iconManager)
-		} label: {
-			Label {
-				HStack {
-					Text("App Icon", comment: "Settings: button")
-					Spacer()
-					iconManager.currentIcon.name
-						.foregroundStyle(.secondary)
-				}
-			} icon: {
-				Image(systemName: "square.dashed")
-					.foregroundStyle(.tint)
-			}
-		}
-		
-		Button {
-			showingAccentColorPicker = true
-		} label: {
-			Label {
-				HStack {
-					Text("Custom Accent Color")
-					Spacer()
-					Circle()
-						.fill(settings.effectiveAccentColor)
-						.frame(width: 24, height: 24)
-						.overlay {
-							Circle()
-								.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
+	// MARK: - Appearance Studio
+	
+	private var appearanceSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("Appearance")
+			
+			SettingsCard {
+				VStack(alignment: .leading, spacing: 12) {
+					Text("Theme", comment: "Settings: picker")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.primary)
+					
+					HStack(spacing: 10) {
+						ForEach(AppSettings.Theme.allCases, id: \.self) { theme in
+							themePreviewCard(for: theme)
 						}
-				}
-			} icon: {
-				Image(systemName: "paintpalette")
-					.foregroundStyle(.tint)
-			}
-		}
-		.buttonStyle(.plain)
-		.background(
-			AccentColorPickerPresenter(isPresented: $showingAccentColorPicker, settings: settings)
-				.frame(width: 0, height: 0)
-		)
-		
-		Button {
-			settings.resetAccentColor()
-		} label: {
-			Label {
-				HStack {
-					Text("Reset to Default Color")
-						.foregroundStyle(settings.hasCustomAccentColor ? Color.accentColor : Color.secondary)
-					Spacer()
-					if !settings.hasCustomAccentColor {
-						Text("Default")
-							.foregroundStyle(.secondary)
 					}
 				}
-			} icon: {
-				Image(systemName: "arrow.counterclockwise")
-					.foregroundStyle(settings.hasCustomAccentColor ? Color.accentColor : Color.secondary)
+				.padding(14)
+				
+				SettingsRowDivider(leadingInset: 14)
+				
+				VStack(alignment: .leading, spacing: 12) {
+					HStack {
+						Text("Custom Accent Color")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+						
+						Spacer()
+						
+						if settings.hasCustomAccentColor {
+							Button {
+								settings.resetAccentColor()
+							} label: {
+								HStack(spacing: 4) {
+									Image(systemName: "arrow.counterclockwise")
+										.font(.caption2.weight(.bold))
+									Text("Reset")
+										.font(.caption.weight(.bold))
+								}
+								.foregroundStyle(Color.accentColor)
+								.padding(.horizontal, 10)
+								.padding(.vertical, 4)
+								.background(Color.accentColor.opacity(0.14), in: Capsule())
+							}
+							.buttonStyle(.reconCardPress)
+						}
+					}
+					
+					ScrollView(.horizontal, showsIndicators: false) {
+						HStack(spacing: 12) {
+							ForEach(AccentSwatch.presets) { swatch in
+								accentSwatchButton(for: swatch)
+							}
+							
+							customAccentPickerButton
+						}
+						.padding(.vertical, 2)
+					}
+				}
+				.padding(14)
+				.background(
+					AccentColorPickerPresenter(isPresented: $showingAccentColorPicker, settings: settings)
+						.frame(width: 0, height: 0)
+				)
+				
+				SettingsRowDivider(leadingInset: 14)
+				
+				NavigationLink {
+					AppIconPicker(manager: iconManager)
+				} label: {
+					HStack(spacing: 12) {
+						AppIcon.Thumbnail(icon: iconManager.currentIcon, size: 34)
+						
+						Text("App Icon", comment: "Settings: button")
+							.font(.body.weight(.medium))
+							.foregroundStyle(.primary)
+						
+						Spacer(minLength: 8)
+						
+						iconManager.currentIcon.name
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+						
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.reconCardPress)
 			}
 		}
-		.disabled(!settings.hasCustomAccentColor)
+	}
+	
+	private func themePreviewCard(for theme: AppSettings.Theme) -> some View {
+		let isSelected = settings.theme == theme
+		
+		return Button {
+			withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+				settings.theme = theme
+			}
+		} label: {
+			VStack(spacing: 8) {
+				themeMiniChrome(for: theme)
+					.frame(height: 54)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					.overlay {
+						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+							.strokeBorder(
+								isSelected ? Color.accentColor : Color.cardBorder(for: colorScheme),
+								lineWidth: isSelected ? 2 : 0.75
+							)
+					}
+				
+				HStack(spacing: 4) {
+					Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+					
+					theme.shortName
+						.font(.caption.weight(isSelected ? .bold : .medium))
+						.foregroundStyle(isSelected ? .primary : .secondary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+				}
+			}
+			.frame(maxWidth: .infinity)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	@ViewBuilder
+	private func themeMiniChrome(for theme: AppSettings.Theme) -> some View {
+		switch theme {
+		case .light:
+			VStack(alignment: .leading, spacing: 5) {
+				RoundedRectangle(cornerRadius: 4, style: .continuous)
+					.fill(Color.white)
+					.frame(height: 18)
+					.overlay(alignment: .leading) {
+						RoundedRectangle(cornerRadius: 2)
+							.fill(Color.accentColor)
+							.frame(width: 24, height: 6)
+							.padding(.leading, 5)
+					}
+				HStack(spacing: 4) {
+					RoundedRectangle(cornerRadius: 3)
+						.fill(Color.white)
+					RoundedRectangle(cornerRadius: 3)
+						.fill(Color.white.opacity(0.75))
+				}
+			}
+			.padding(6)
+			.background(Color(red: 0.94, green: 0.95, blue: 0.97))
+			
+		case .dark:
+			VStack(alignment: .leading, spacing: 5) {
+				RoundedRectangle(cornerRadius: 4, style: .continuous)
+					.fill(Color(red: 0.08, green: 0.10, blue: 0.14))
+					.frame(height: 18)
+					.overlay(alignment: .leading) {
+						RoundedRectangle(cornerRadius: 2)
+							.fill(Color.accentColor)
+							.frame(width: 24, height: 6)
+							.padding(.leading, 5)
+					}
+				HStack(spacing: 4) {
+					RoundedRectangle(cornerRadius: 3)
+						.fill(Color(red: 0.11, green: 0.13, blue: 0.18))
+					RoundedRectangle(cornerRadius: 3)
+						.fill(Color(red: 0.08, green: 0.10, blue: 0.14))
+				}
+			}
+			.padding(6)
+			.background(Color(red: 0.04, green: 0.05, blue: 0.07))
+			
+		case .system:
+			HStack(spacing: 0) {
+				Color(red: 0.94, green: 0.95, blue: 0.97)
+				Color(red: 0.04, green: 0.05, blue: 0.07)
+			}
+			.overlay {
+				VStack(spacing: 5) {
+					RoundedRectangle(cornerRadius: 4, style: .continuous)
+						.fill(Color.accentColor.opacity(0.88))
+						.frame(height: 14)
+					RoundedRectangle(cornerRadius: 4, style: .continuous)
+						.fill(Color.gray.opacity(0.35))
+						.frame(height: 14)
+				}
+				.padding(8)
+			}
+		}
+	}
+	
+	private func accentSwatchButton(for swatch: AccentSwatch) -> some View {
+		let isSelected = isSwatchSelected(swatch)
+		return Button {
+			if let uiColor = swatch.uiColor {
+				settings.setCustomAccentColor(uiColor)
+				settings.reloadAppForAccentChange()
+			} else {
+				settings.resetAccentColor()
+			}
+		} label: {
+			Circle()
+				.fill(swatch.color)
+				.frame(width: 30, height: 30)
+				.overlay {
+					if isSelected {
+						Image(systemName: "checkmark")
+							.font(.caption.weight(.black))
+							.foregroundStyle(.white)
+					}
+				}
+				.padding(3)
+				.overlay {
+					Circle()
+						.strokeBorder(
+							isSelected ? swatch.color : Color.cardBorder(for: colorScheme),
+							lineWidth: isSelected ? 2 : 0.75
+						)
+				}
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	private var customAccentPickerButton: some View {
+		let isCustomWheelSelected = settings.hasCustomAccentColor && !AccentSwatch.presets.contains(where: isSwatchSelected)
+		return Button {
+			showingAccentColorPicker = true
+		} label: {
+			ZStack {
+				Circle()
+					.fill(
+						AngularGradient(
+							colors: [.red, .orange, .yellow, .green, .cyan, .blue, .purple, .red],
+							center: .center
+						)
+					)
+					.frame(width: 30, height: 30)
+				
+				Circle()
+					.fill(isCustomWheelSelected ? settings.effectiveAccentColor : Color.secondaryGroupedBackground)
+					.frame(width: 18, height: 18)
+				
+				Image(systemName: isCustomWheelSelected ? "checkmark" : "eyedropper")
+					.font(.system(size: 9, weight: .bold))
+					.foregroundStyle(isCustomWheelSelected ? .white : .primary)
+			}
+			.padding(3)
+			.overlay {
+				Circle()
+					.strokeBorder(
+						isCustomWheelSelected ? settings.effectiveAccentColor : Color.cardBorder(for: colorScheme),
+						lineWidth: isCustomWheelSelected ? 2 : 0.75
+					)
+			}
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	private func isSwatchSelected(_ swatch: AccentSwatch) -> Bool {
+		guard let uiColor = swatch.uiColor else {
+			return !settings.hasCustomAccentColor
+		}
+		guard settings.hasCustomAccentColor else { return false }
+		return colorDistance(uiColor, settings.pickerSelectedUIColor) < 0.03
+	}
+	
+	private func colorDistance(_ a: UIColor, _ b: UIColor) -> CGFloat {
+		var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+		var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+		guard a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1),
+		      b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2) else {
+			return 1
+		}
+		return abs(r1 - r2) + abs(g1 - g2) + abs(b1 - b2)
+	}
+	
+	// MARK: - Preferences & System
+	
+	private var systemSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("System")
+			
+			SettingsCard {
+				NavigationLink {
+					NotificationSettingsView(
+						accountManager: accountManager,
+						assetManager: assetManager,
+						settings: settings
+					)
+				} label: {
+					settingsRow(icon: "bell.badge.fill", tint: .accentColor, title: "Notifications") {
+						NotificationStatusLabel(settings: settings)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				NavigationLink {
+					StorageView(accountManager: accountManager, assetManager: assetManager, settings: settings)
+				} label: {
+					settingsRow(icon: "externaldrive.fill", tint: .valorantBlue, title: "Storage and Data")
+				}
+				.buttonStyle(.reconCardPress)
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				NavigationLink {
+					AdvancedSettingsView(accountManager: accountManager, assetManager: assetManager, settings: settings)
+				} label: {
+					settingsRow(icon: "slider.horizontal.3", tint: .indigo, title: "Advanced Settings")
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+	
+	// MARK: - About
+	
+	private var aboutSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("About")
+			
+			SettingsCard {
+				NavigationLink {
+					AboutScreen()
+				} label: {
+					settingsRow(icon: "info.circle.fill", tint: .teal, title: "About Recon Bolt Revived")
+				}
+				.buttonStyle(.reconCardPress)
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				Link(destination: URL(string: "https://guns.lol/dt.l21")!) {
+					HStack(spacing: 12) {
+						Image(systemName: "person.fill")
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(.purple)
+							.frame(width: 30, height: 30)
+							.background(Color.purple.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
+						Text("DT-L21")
+							.font(.body.weight(.medium))
+							.foregroundStyle(.primary)
+						
+						Spacer()
+						
+						Image(systemName: "arrow.up.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+	
+	private func settingsRow<Trailing: View>(
+		icon: String,
+		tint: Color,
+		title: LocalizedStringKey,
+		@ViewBuilder trailing: () -> Trailing = { EmptyView() }
+	) -> some View {
+		HStack(spacing: 12) {
+			Image(systemName: icon)
+				.font(.system(size: 14, weight: .semibold))
+				.foregroundStyle(tint)
+				.frame(width: 30, height: 30)
+				.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			Text(title)
+				.font(.body.weight(.medium))
+				.foregroundStyle(.primary)
+			
+			Spacer(minLength: 8)
+			
+			trailing()
+			
+			Image(systemName: "chevron.right")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.tertiary)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 12)
+		.contentShape(Rectangle())
 	}
 }
 
@@ -222,6 +509,17 @@ private extension AppSettings.Theme {
 			return Text("Light Mode", comment: "App Theme")
 		case .dark:
 			return Text("Dark Mode", comment: "App Theme")
+		}
+	}
+	
+	var shortName: Text {
+		switch self {
+		case .system:
+			return Text("System", comment: "App Theme short label: automatically match the system theme")
+		case .light:
+			return Text("Light", comment: "App Theme short label")
+		case .dark:
+			return Text("Dark", comment: "App Theme short label")
 		}
 	}
 }
