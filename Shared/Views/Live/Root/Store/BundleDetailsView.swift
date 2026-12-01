@@ -7,57 +7,142 @@ struct BundleDetailsView: View {
 	@State var fullscreenImages: AssetImageCollection?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		if let info = assets?.bundles[bundle.assetID] {
-			List {
-				contents(for: info)
+		Group {
+			if let info = assets?.bundles[bundle.assetID] {
+				ScrollView {
+					VStack(alignment: .leading, spacing: 18) {
+						heroBanner(for: info)
+						
+						VStack(alignment: .leading, spacing: 10) {
+							ReconSectionHeader("Included Items", systemImage: "bag.fill") {
+								Text("\(bundle.items.count)")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							
+							LazyVStack(spacing: 10) {
+								ForEach(bundle.items) { item in
+									StoreItemView(item: item.info, fullscreenImages: $fullscreenImages) {
+										HStack(spacing: 6) {
+											if item.discountedPrice != item.basePrice {
+												Text(item.basePrice.formatted())
+													.font(.caption2.monospacedDigit())
+													.strikethrough()
+													.foregroundStyle(.tertiary)
+											}
+											CurrencyLabel(amount: item.discountedPrice, currencyID: item.currencyID)
+												.font(.subheadline.weight(.bold))
+												.foregroundStyle(.primary)
+										}
+									}
+								}
+							}
+						}
+					}
+					.padding(16)
+				}
+				.background(Color.groupedBackground.ignoresSafeArea())
+				.navigationTitle(info.displayName)
+				.navigationBarTitleDisplayMode(.inline)
+				.lightbox(for: $fullscreenImages)
+			} else {
+				VStack(spacing: 8) {
+					Image(systemName: "questionmark.folder")
+						.font(.system(size: 32, weight: .light))
+						.foregroundStyle(.secondary)
+					Text("Unknown bundle!")
+						.font(.headline)
+					Text("Are your assets outdated?")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+				}
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+				.padding()
+				.background(Color.groupedBackground.ignoresSafeArea())
 			}
-			.navigationTitle(info.displayName)
-			.lightbox(for: $fullscreenImages)
-		} else {
-			VStack(spacing: 8) {
-				Text("Unknown bundle!")
-				Text("Are your assets outdated?")
-			}
-			.foregroundColor(.secondary)
-			.padding()
 		}
 	}
 	
-	@ScaledMetric private var priceLabelOffset = 48
-	
-	@ViewBuilder
-	func contents(for info: StoreBundleInfo) -> some View {
-		Section {
-			info.displayIcon.view(aspectRatio: 16.0 / 9.0, preferFullResolution: true)
-				.listRowInsets(.init())
-				.aligningListRowSeparator()
-				.overlay(alignment: .bottomTrailing) {
-					let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
-					CurrencyLabel(amount: totalCost, currencyID: bundle.currencyID)
-						.padding(8)
-						.frame(width: priceLabelOffset * 4) // gotta make sure the corners aren't visible
-						.background(Material.ultraThin)
-						.frame(width: 0)
-						.offset(y: -priceLabelOffset)
-						.rotationEffect(.degrees(-45), anchor: .bottom)
-				}
-				.onTapGesture { fullscreenImages = [info.displayIcon] }
-			
-			if let extraDescription = info.extraDescription {
-				Text(extraDescription)
-			}
-		}
+	private func heroBanner(for info: StoreBundleInfo) -> some View {
+		let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
+		let baseTotal = bundle.items.lazy.map(\.basePrice).reduce(0, +)
+		let saved = max(0, baseTotal - totalCost)
+		let shape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 		
-		ForEach(bundle.items) { item in
-			VStack {
-				StoreItemView(item: item.info, fullscreenImages: $fullscreenImages) {
-					CurrencyLabel(amount: item.basePrice, currencyID: item.currencyID)
-						.foregroundStyle(.secondary)
-				}
+		return Color.secondaryGroupedBackground
+			.aspectRatio(16.0 / 9.0, contentMode: .fit)
+			.frame(maxWidth: .infinity)
+			.overlay {
+				info.displayIcon.view(aspectRatio: 16.0 / 9.0, preferFullResolution: true)
+					.scaledToFill()
 			}
-		}
+			.clipped()
+			.overlay {
+				LinearGradient(
+					colors: [.clear, .black.opacity(0.25), .black.opacity(0.88)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay(alignment: .topTrailing) {
+				HStack(spacing: 6) {
+					if saved > 0 {
+						Text("-\(saved.formatted())")
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundStyle(.white)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 4)
+							.background(Color.valorantPositive.opacity(0.85), in: Capsule())
+					}
+					
+					Image(systemName: "arrow.up.left.and.arrow.down.right")
+						.font(.caption.weight(.bold))
+						.foregroundStyle(.white)
+						.padding(7)
+						.background(.black.opacity(0.45), in: Circle())
+				}
+				.padding(12)
+			}
+			.overlay(alignment: .bottom) {
+				HStack(alignment: .bottom, spacing: 10) {
+					VStack(alignment: .leading, spacing: 3) {
+						Text(info.displayName)
+							.font(.title3.weight(.heavy))
+							.foregroundStyle(.white)
+							.lineLimit(2)
+						
+						if let extraDescription = info.extraDescription {
+							Text(extraDescription)
+								.font(.caption)
+								.foregroundStyle(.white.opacity(0.80))
+								.lineLimit(2)
+						}
+					}
+					
+					Spacer(minLength: 8)
+					
+					CurrencyLabel(amount: totalCost, currencyID: bundle.currencyID)
+						.font(.subheadline.weight(.heavy))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 12)
+						.padding(.vertical, 6)
+						.background(Color.accentColor, in: Capsule())
+				}
+				.padding(14)
+			}
+			.clipShape(shape)
+			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+			.shadow(
+				color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+				radius: 12, x: 0, y: 6
+			)
+			.contentShape(shape)
+			.onTapGesture {
+				fullscreenImages = [info.displayIcon]
+			}
 	}
 }
 

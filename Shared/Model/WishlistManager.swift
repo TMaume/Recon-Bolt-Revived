@@ -1,13 +1,15 @@
 import Foundation
 import ValorantAPI
 
-enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Sendable {
+enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
 	case skin
 	case buddy
 	case spray
 	case card
 	case title
 	case flex
+	
+	var id: Self { self }
 	
 	var displayName: String {
 		switch self {

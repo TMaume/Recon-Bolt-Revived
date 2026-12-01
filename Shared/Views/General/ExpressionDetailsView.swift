@@ -104,22 +104,19 @@ struct ExpressionDetailsView: View {
 	
 	var body: some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 12) {
-				Text(subject.sectionTitle)
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 6)
+			VStack(alignment: .leading, spacing: 14) {
+				ReconSectionHeader(
+					LocalizedStringKey(subject.sectionTitle),
+					systemImage: subject.supportsFavorites ? "paintbrush.pointed.fill" : "cube.fill"
+				)
 				
 				ZStack {
-					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-						.fill(Color.secondaryGroupedBackground)
-					
 					subject.primaryImage?.view(preferFullResolution: true)
 						.frame(maxWidth: 165, maxHeight: 165)
 						.padding(.vertical, 36)
 				}
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 				.frame(maxWidth: .infinity, minHeight: 220)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 				.overlay(alignment: .bottomTrailing) {
 					if let images = subject.lightboxImages, !images.images.isEmpty {
 						Button {
@@ -136,7 +133,7 @@ struct ExpressionDetailsView: View {
 							.frame(width: 44, height: 44)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.reconCardPress)
 						.accessibilityLabel("Expand image")
 						.padding(8)
 					}
@@ -151,16 +148,13 @@ struct ExpressionDetailsView: View {
 							.foregroundStyle(.secondary)
 					}
 					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(12)
-					.background(
-						Color.valorantGold.opacity(0.12),
-						in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-					)
+					.padding(14)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .valorantGold)
 				}
 			}
 			.padding(16)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(subject.displayName)
 		.navigationBarTitleDisplayMode(.inline)
 		.lightbox(for: $fullscreenImages)

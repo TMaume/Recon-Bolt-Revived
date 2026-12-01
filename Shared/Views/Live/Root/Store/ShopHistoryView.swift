@@ -10,7 +10,6 @@ struct ShopHistoryView: View {
 	
 	@State private var search = ""
 	@State private var showAllFrequencies = false
-	@State private var selectedSkin: WeaponSkin?
 	@State private var cachedScopeKey: ScopeKey?
 	@State private var cachedHistory: [ShopHistoryDay] = []
 	@State private var cachedAllFrequencies: [SkinFrequencyStat] = []
@@ -62,7 +61,7 @@ struct ShopHistoryView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search past offers"))
 		.navigationTitle("Shop History")
 		.navigationBarTitleDisplayMode(.inline)
@@ -73,14 +72,6 @@ struct ShopHistoryView: View {
 			assetVersion: assets?.version
 		)) {
 			recomputeFiltered()
-		}
-		.navigationDestination(isPresented: Binding(
-			get: { selectedSkin != nil },
-			set: { if !$0 { selectedSkin = nil } }
-		)) {
-			if let selectedSkin {
-				SkinDetailsView(skin: selectedSkin)
-			}
 		}
 	}
 	
@@ -119,7 +110,7 @@ struct ShopHistoryView: View {
 	private var emptyStateCard: some View {
 		VStack(spacing: 10) {
 			Image(systemName: "clock.arrow.circlepath")
-				.font(.system(size: 36))
+				.font(.system(size: 36, weight: .light))
 				.foregroundStyle(Color.accentColor)
 			Text("No Shop History Yet")
 				.font(.headline)
@@ -130,43 +121,41 @@ struct ShopHistoryView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	private func summaryCard(history: [ShopHistoryDay]) -> some View {
 		let nightMarketCount = history.count { !($0.nightMarketLevelIDs ?? []).isEmpty }
 		let firstDate = history.last?.date
 		
-		return VStack(alignment: .leading, spacing: 4) {
-			Text("\(history.count) shop\(history.count == 1 ? "" : "s") recorded")
-				.font(.title2.bold())
-				.foregroundStyle(.primary)
+		return HStack(spacing: 14) {
+			Image(systemName: "clock.arrow.circlepath")
+				.font(.system(size: 18, weight: .bold))
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 42, height: 42)
+				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			
-			if let firstDate {
-				let sinceText = "Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(history.count) daily"
-				Text(nightMarketCount > 0 ? "\(sinceText) · \(nightMarketCount) night market" : sinceText)
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
+			VStack(alignment: .leading, spacing: 3) {
+				Text("\(history.count) shop\(history.count == 1 ? "" : "s") recorded")
+					.font(.title3.weight(.bold).monospacedDigit())
+					.foregroundStyle(.primary)
+				
+				if let firstDate {
+					let sinceText = "Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(history.count) daily"
+					Text(nightMarketCount > 0 ? "\(sinceText) · \(nightMarketCount) night market" : sinceText)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	private func currentShopCard(day: ShopHistoryDay) -> some View {
-		VStack(alignment: .leading, spacing: 12) {
-			HStack(alignment: .top) {
-				VStack(alignment: .leading, spacing: 2) {
-					Text("Current Shop")
-						.font(.headline)
-					Text("Daily Offers")
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-				
-				Spacer()
-				
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Current Shop", systemImage: "sparkles") {
 				if let remaining = day.dailyRemainingDuration {
 					let expiry = day.date.addingTimeInterval(remaining)
 					let secondsLeft = expiry.timeIntervalSinceNow
@@ -174,17 +163,17 @@ struct ShopHistoryView: View {
 						if secondsLeft < 3600 {
 							let minsLeft = max(1, Int(ceil(secondsLeft / Double(60))))
 							Label("Ends in \(minsLeft) min", systemImage: "clock")
-								.font(.caption.weight(.medium))
+								.font(.caption2.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.secondary)
 						} else {
 							let hoursLeft = max(1, Int(ceil(secondsLeft / Double(3600))))
 							Label("Ends in \(hoursLeft) hr\(hoursLeft == 1 ? "" : "s")", systemImage: "clock")
-								.font(.caption.weight(.medium))
+								.font(.caption2.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
 					} else {
 						Text(day.rotationDisplayDate.formatted(date: .abbreviated, time: .omitted))
-							.font(.caption)
+							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
 				}
@@ -197,9 +186,9 @@ struct ShopHistoryView: View {
 					}
 				}
 			}
+			.padding(12)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
 	private func shopTile(resolved: ResolvedLevel) -> some View {
@@ -208,8 +197,8 @@ struct ShopHistoryView: View {
 		let isWishlisted = wishlistManager.contains(resolved.skin.id)
 		let image = resolved.skin.chromas.first?.fullRender ?? resolved.displayIcon
 		
-		return Button {
-			selectedSkin = resolved.skin
+		return NavigationLink {
+			SkinDetailsView(skin: resolved.skin)
 		} label: {
 			VStack(alignment: .leading, spacing: 8) {
 				HStack {
@@ -235,102 +224,105 @@ struct ShopHistoryView: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
-			.background(
-				tierColor.opacity(0.22),
-				in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-			)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: tierColor)
+			.overlay {
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
+			}
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func frequencyCard(frequencies: [SkinFrequencyStat]) -> some View {
 		let displayed = showAllFrequencies ? frequencies : Array(frequencies.prefix(6))
 		
-		return VStack(spacing: 0) {
-			ForEach(Array(displayed.enumerated()), id: \.element.id) { index, stat in
-				Button {
-					selectedSkin = stat.skin
-				} label: {
-					HStack(spacing: 12) {
-						(stat.skin.chromas.first?.fullRender ?? stat.skin.displayIcon ?? stat.skin.levels.first?.displayIcon)?
-							.view(bucket: .icon)
-							.frame(width: 54, height: 28)
-						
-						VStack(alignment: .leading, spacing: 2) {
-							HStack(spacing: 5) {
-								if wishlistManager.contains(stat.skin.id) {
-									Image(systemName: "heart.fill")
-										.font(.caption2)
-										.foregroundStyle(Color.valorantGold)
+		return VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Most Seen Skins", systemImage: "chart.bar.fill")
+			
+			VStack(spacing: 0) {
+				ForEach(Array(displayed.enumerated()), id: \.element.id) { index, stat in
+					NavigationLink {
+						SkinDetailsView(skin: stat.skin)
+					} label: {
+						HStack(spacing: 12) {
+							(stat.skin.chromas.first?.fullRender ?? stat.skin.displayIcon ?? stat.skin.levels.first?.displayIcon)?
+								.view(bucket: .icon)
+								.frame(width: 54, height: 28)
+							
+							VStack(alignment: .leading, spacing: 2) {
+								HStack(spacing: 5) {
+									if wishlistManager.contains(stat.skin.id) {
+										Image(systemName: "heart.fill")
+											.font(.caption2)
+											.foregroundStyle(Color.valorantGold)
+									}
+									Text(stat.skin.displayName)
+										.font(.subheadline.weight(.medium))
+										.foregroundStyle(.primary)
+										.lineLimit(1)
 								}
-								Text(stat.skin.displayName)
-									.font(.subheadline.weight(.medium))
+								
+								if let avgDays = stat.averageIntervalDays {
+									Text("Usually every \(avgDays) day\(avgDays == 1 ? "" : "s")")
+										.font(.caption)
+										.foregroundStyle(.secondary)
+								} else {
+									Text(stat.weapon.displayName)
+										.font(.caption)
+										.foregroundStyle(.secondary)
+								}
+							}
+							
+							Spacer(minLength: 8)
+							
+							VStack(alignment: .trailing, spacing: 2) {
+								Text("\(stat.count)×")
+									.font(.subheadline.weight(.semibold).monospacedDigit())
 									.foregroundStyle(.primary)
-									.lineLimit(1)
-							}
-							
-							if let avgDays = stat.averageIntervalDays {
-								Text("Usually every \(avgDays) day\(avgDays == 1 ? "" : "s")")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-							} else {
-								Text(stat.weapon.displayName)
-									.font(.caption)
+								
+								Text(relativeDayLabel(for: stat.lastSeenDate))
+									.font(.caption2)
 									.foregroundStyle(.secondary)
 							}
 						}
-						
-						Spacer(minLength: 8)
-						
-						VStack(alignment: .trailing, spacing: 2) {
-							Text("\(stat.count)×")
-								.font(.subheadline.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.primary)
-							
-							Text(relativeDayLabel(for: stat.lastSeenDate))
-								.font(.caption2)
-								.foregroundStyle(.secondary)
-						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						.contentShape(Rectangle())
 					}
-					.padding(.horizontal, 16)
-					.padding(.vertical, 12)
-					.contentShape(Rectangle())
+					.buttonStyle(.reconCardPress)
+					
+					if index < displayed.count - 1 {
+						Divider()
+							.opacity(0.25)
+							.padding(.leading, 82)
+					}
 				}
-				.buttonStyle(.plain)
 				
-				if index < displayed.count - 1 {
+				if frequencies.count > 6 {
 					Divider()
 						.opacity(0.25)
-						.padding(.leading, 82)
-				}
-			}
-			
-			if frequencies.count > 6 {
-				Divider()
-					.opacity(0.25)
-				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
-						showAllFrequencies.toggle()
+					Button {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
+							showAllFrequencies.toggle()
+						}
+					} label: {
+						Text(showAllFrequencies ? "Show Fewer" : "Show All \(frequencies.count) Seen Skins")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 12)
+							.contentShape(Rectangle())
 					}
-				} label: {
-					Text(showAllFrequencies ? "Show Fewer" : "Show All \(frequencies.count) Seen Skins")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.tint)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 12)
+					.buttonStyle(.reconCardPress)
 				}
-				.buttonStyle(.plain)
 			}
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
 	private func pastRotationsSection(days: [ShopHistoryDay]) -> some View {
 		LazyVStack(alignment: .leading, spacing: 10) {
-			Text("Past Rotations")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Past Rotations", systemImage: "calendar")
 			
 			ForEach(days) { day in
 				VStack(alignment: .leading, spacing: 10) {
@@ -340,7 +332,7 @@ struct ShopHistoryView: View {
 						Spacer()
 						if let nm = day.nightMarketLevelIDs, !nm.isEmpty {
 							Text("Night Market")
-								.font(.caption2.weight(.semibold))
+								.font(.caption2.weight(.bold))
 								.foregroundStyle(Color.accentColor)
 								.padding(.horizontal, 8)
 								.padding(.vertical, 3)
@@ -357,7 +349,7 @@ struct ShopHistoryView: View {
 					}
 				}
 				.padding(14)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}

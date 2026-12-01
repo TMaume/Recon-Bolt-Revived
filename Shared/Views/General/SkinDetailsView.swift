@@ -70,7 +70,7 @@ struct SkinDetailsView: View {
 			}
 			.padding(16)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(skin.displayName)
 		.navigationBarTitleDisplayMode(.inline)
 		.fullScreenVideoPlayer(player: $videoPlayer)
@@ -123,10 +123,7 @@ struct SkinDetailsView: View {
 		let tierColor = tier?.color?.opaque()
 		
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Color Variants", comment: "Skin Details: section")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Color Variants", systemImage: "paintpalette.fill", tint: tierColor ?? .accentColor)
 			
 			VStack(spacing: 12) {
 				ZStack {
@@ -190,7 +187,7 @@ struct SkinDetailsView: View {
 							ForEach(Array(chromas.enumerated()), id: \.element.id) { index, chroma in
 								let isSelected = index == selectedChromaIndex
 								Button {
-									withAnimation(.easeInOut(duration: 0.15)) {
+									withAnimation(.easeInOut(duration: Double(0.15))) {
 										selectedChromaIndex = index
 									}
 								} label: {
@@ -210,7 +207,7 @@ struct SkinDetailsView: View {
 										.frame(minWidth: 44, minHeight: 44)
 										.contentShape(Rectangle())
 								}
-								.buttonStyle(.plain)
+								.buttonStyle(.reconCardPress)
 								.accessibilityLabel(cleanedChromaName(chroma.displayName))
 							}
 						}
@@ -219,8 +216,13 @@ struct SkinDetailsView: View {
 				}
 			}
 			.frame(maxWidth: .infinity)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tierColor)
+			.overlay {
+				if let tierColor {
+					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.75)
+				}
+			}
 		}
 	}
 	
@@ -236,16 +238,23 @@ struct SkinDetailsView: View {
 	
 	private var skinLevelsSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Skin Levels", comment: "Skin Details: section")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 6)
+			ReconSectionHeader("Skin Levels", systemImage: "sparkles")
 			
 			VStack(spacing: 0) {
 				ForEach(Array(skin.levels.enumerated()), id: \.element.id) { index, level in
+					let levelOwned = isOwned && (effectiveInventory?.owns(level.id) == true)
 					HStack(spacing: 12) {
+						Text("\(index + 1)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(levelOwned ? Color.white : Color.accentColor)
+							.frame(width: 24, height: 24)
+							.background(
+								levelOwned ? Color.accentColor : Color.accentColor.opacity(0.14),
+								in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+							)
+						
 						Text(String(localized: "Skin Level %lld", defaultValue: "Level \(index + 1)", comment: "Skin Details: level name"))
-							.font(.body.monospacedDigit())
+							.font(.body.weight(.medium).monospacedDigit())
 							.foregroundStyle(.primary)
 						
 						Spacer()
@@ -266,12 +275,11 @@ struct SkinDetailsView: View {
 					if index < skin.levels.count - 1 {
 						Divider()
 							.opacity(0.25)
-							.padding(.leading, 16)
+							.padding(.leading, 52)
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -285,7 +293,7 @@ struct SkinDetailsView: View {
 				.frame(width: 44, height: 44)
 				.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 		.accessibilityLabel("Play video preview")
 	}
 }

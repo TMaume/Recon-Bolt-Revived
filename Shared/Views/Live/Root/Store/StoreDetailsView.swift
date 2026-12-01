@@ -717,16 +717,33 @@ struct AccessoryStoreView<Footer: View>: View {
 	@State var fullscreenImages: AssetImageCollection?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		List {
-			Section {
-				ForEach(accessoryStore.offers ?? [], id: \.offer.id, content: row(for:))
-			} footer: {
+		ScrollView {
+			VStack(alignment: .leading, spacing: 14) {
+				ReconSectionHeader("Accessories", systemImage: "bag.fill") {
+					if let count = accessoryStore.offers?.count, count > 0 {
+						Text("\(count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+				}
+				
+				LazyVStack(spacing: 10) {
+					ForEach(accessoryStore.offers ?? [], id: \.offer.id, content: row(for:))
+				}
+				
 				footer
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 6)
 			}
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(Text("Accessory Store", comment: "Store: Accessory List: title"))
+		.navigationBarTitleDisplayMode(.inline)
 		.lightbox(for: $fullscreenImages)
 	}
 	

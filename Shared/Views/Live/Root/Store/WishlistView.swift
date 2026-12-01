@@ -12,8 +12,6 @@ struct WishlistView: View {
 	@State private var isCheckingShop = false
 	@State private var checkFeedback: String?
 	@State private var fullscreenImages: AssetImageCollection?
-	@State private var selectedSkin: WeaponSkin?
-	@State private var selectedExpression: ExpressionDetailsView.Subject?
 	@State private var cachedResolvedItems: [ResolvedWishlistItem] = []
 	@State private var cachedAppearanceTextByID: [String: String] = [:]
 	
@@ -108,15 +106,23 @@ struct WishlistView: View {
 						Spacer()
 					}
 					.padding(14)
-					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .accentColor)
 				}
 				
 				if cachedResolvedItems.isEmpty {
 					emptyStateCard
 				} else {
-					LazyVGrid(columns: columns, spacing: 12) {
-						ForEach(cachedResolvedItems) { item in
-							wishlistCard(for: item)
+					VStack(alignment: .leading, spacing: 10) {
+						ReconSectionHeader("Tracked Items", systemImage: "heart.fill") {
+							Text("\(cachedResolvedItems.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						
+						LazyVGrid(columns: columns, spacing: 12) {
+							ForEach(cachedResolvedItems) { item in
+								wishlistCard(for: item)
+							}
 						}
 					}
 				}
@@ -124,7 +130,7 @@ struct WishlistView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Wishlist")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: ResolveKey(
@@ -146,22 +152,6 @@ struct WishlistView: View {
 			})
 		}
 		.lightbox(for: $fullscreenImages)
-		.navigationDestination(isPresented: Binding(
-			get: { selectedSkin != nil },
-			set: { if !$0 { selectedSkin = nil } }
-		)) {
-			if let selectedSkin {
-				SkinDetailsView(skin: selectedSkin)
-			}
-		}
-		.navigationDestination(isPresented: Binding(
-			get: { selectedExpression != nil },
-			set: { if !$0 { selectedExpression = nil } }
-		)) {
-			if let selectedExpression {
-				ExpressionDetailsView(subject: selectedExpression)
-			}
-		}
 		.toolbar {
 			ToolbarItem(placement: .primaryAction) {
 				Button {
@@ -230,30 +220,44 @@ struct WishlistView: View {
 				.padding(.vertical, 8)
 				.background(Color.accentColor.opacity(0.18), in: Capsule())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.reconCardPress)
 			.disabled(isCheckingShop || storedCount == 0)
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: lastCheck != nil ? .valorantPositive : .accentColor)
 	}
 	
 	private var emptyStateCard: some View {
-		VStack(spacing: 10) {
+		VStack(spacing: 12) {
 			Image(systemName: "heart.text.square")
-				.font(.system(size: 36))
+				.font(.system(size: 36, weight: .light))
 				.foregroundStyle(Color.accentColor)
 			Text("No Wishlisted Items")
-				.font(.headline)
+				.font(.headline.weight(.bold))
 			Text("Tap + to add weapon skins, buddies, sprays, cards, or titles to your wishlist and track when they appear in your shop.")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
+			
+			Button {
+				showingPicker = true
+			} label: {
+				HStack(spacing: 6) {
+					Image(systemName: "plus")
+					Text("Add to Wishlist")
+				}
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(.white)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 9)
+				.background(Color.accentColor, in: Capsule())
+			}
+			.buttonStyle(.reconCardPress)
+			.padding(.top, 2)
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	@ViewBuilder
@@ -266,23 +270,16 @@ struct WishlistView: View {
 			let tierColor = tier?.color?.opaque() ?? .accentColor
 			let image = skin.chromas.first?.fullRender ?? skin.displayIcon ?? skin.levels.first?.displayIcon
 			
-			Button {
-				selectedSkin = skin
+			NavigationLink {
+				SkinDetailsView(skin: skin)
 			} label: {
 				VStack(alignment: .leading, spacing: 8) {
 					HStack {
 						tier?.displayIcon.view(bucket: .icon)
 							.frame(width: 20, height: 20)
 						Spacer()
-						Button {
-							wishlistManager.remove(kind: .skin, itemID: entry.itemID)
-						} label: {
-							Image(systemName: "heart.fill")
-								.font(.subheadline.weight(.semibold))
-								.foregroundColor(tierColor, adjustedFor: colorScheme)
-						}
-						.buttonStyle(.plain)
 					}
+					.frame(height: 22)
 					
 					Spacer(minLength: 4)
 					
@@ -314,22 +311,20 @@ struct WishlistView: View {
 				}
 				.padding(14)
 				.frame(maxWidth: .infinity, minHeight: 204, alignment: .topLeading)
-				.background(
-					tierColor.opacity(0.22),
-					in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-				)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
 				.overlay {
-					RoundedRectangle(cornerRadius: 18, style: .continuous)
-						.stroke(tierColor.opacity(0.28), lineWidth: 0.75)
+					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
 				}
 			}
-			.buttonStyle(.plain)
-			.contextMenu {
-				Button {
-					selectedSkin = skin
-				} label: {
-					Label("View Details", systemImage: "info.circle")
+			.buttonStyle(.reconCardPress)
+			.overlay(alignment: .topTrailing) {
+				wishlistRemoveHeart(tint: tierColor) {
+					wishlistManager.remove(kind: .skin, itemID: entry.itemID)
 				}
+				.padding(10)
+			}
+			.contextMenu {
 				Button(role: .destructive) {
 					wishlistManager.remove(kind: .skin, itemID: entry.itemID)
 				} label: {
@@ -338,7 +333,7 @@ struct WishlistView: View {
 			}
 			
 		case .buddy(let entry, let buddy):
-			accessoryCard(
+			accessoryActionCard(
 				entry: entry,
 				title: buddy.displayName,
 				subtitle: "Gun Buddy",
@@ -349,18 +344,18 @@ struct WishlistView: View {
 			}
 			
 		case .spray(let entry, let spray):
-			accessoryCard(
+			accessoryLinkCard(
 				entry: entry,
 				title: spray.displayName,
 				subtitle: "Spray",
 				statsText: statsText,
 				image: spray.bestIcon
 			) {
-				selectedExpression = .spray(spray)
+				ExpressionDetailsView(subject: .spray(spray))
 			}
 			
 		case .card(let entry, let card):
-			accessoryCard(
+			accessoryActionCard(
 				entry: entry,
 				title: card.displayName,
 				subtitle: "Player Card",
@@ -371,28 +366,79 @@ struct WishlistView: View {
 			}
 			
 		case .title(let entry, let title):
-			accessoryCard(
-				entry: entry,
+			accessoryCardBody(
 				title: title.titleText ?? title.displayName ?? "Title",
 				subtitle: "Player Title",
 				statsText: statsText,
 				image: nil
-			) {}
+			)
+			.overlay(alignment: .topTrailing) {
+				wishlistRemoveHeart(tint: .accentColor) {
+					wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
+				}
+				.padding(10)
+			}
+			.contextMenu {
+				Button(role: .destructive) {
+					wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
+				} label: {
+					Label("Remove from Wishlist", systemImage: "heart.slash")
+				}
+			}
 			
 		case .flex(let entry, let flex):
-			accessoryCard(
+			accessoryLinkCard(
 				entry: entry,
 				title: flex.displayName,
 				subtitle: "Flex",
 				statsText: statsText,
 				image: flex.displayIcon
 			) {
-				selectedExpression = .totem(flex)
+				ExpressionDetailsView(subject: .totem(flex))
 			}
 		}
 	}
 	
-	private func accessoryCard(
+	private func wishlistRemoveHeart(tint: Color, action: @escaping () -> Void) -> some View {
+		Button(action: action) {
+			Image(systemName: "heart.fill")
+				.font(.subheadline.weight(.semibold))
+				.foregroundColor(tint, adjustedFor: colorScheme)
+				.frame(width: 30, height: 30)
+				.contentShape(Circle())
+		}
+		.buttonStyle(.reconCardPress)
+		.accessibilityLabel("Remove from Wishlist")
+	}
+	
+	private func accessoryLinkCard<Destination: View>(
+		entry: WishlistEntry,
+		title: String,
+		subtitle: String,
+		statsText: String,
+		image: AssetImage?,
+		@ViewBuilder destination: () -> Destination
+	) -> some View {
+		NavigationLink(destination: destination) {
+			accessoryCardBody(title: title, subtitle: subtitle, statsText: statsText, image: image)
+		}
+		.buttonStyle(.reconCardPress)
+		.overlay(alignment: .topTrailing) {
+			wishlistRemoveHeart(tint: .accentColor) {
+				wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
+			}
+			.padding(10)
+		}
+		.contextMenu {
+			Button(role: .destructive) {
+				wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
+			} label: {
+				Label("Remove from Wishlist", systemImage: "heart.slash")
+			}
+		}
+	}
+	
+	private func accessoryActionCard(
 		entry: WishlistEntry,
 		title: String,
 		subtitle: String,
@@ -401,65 +447,15 @@ struct WishlistView: View {
 		onTap: @escaping () -> Void
 	) -> some View {
 		Button(action: onTap) {
-			VStack(alignment: .leading, spacing: 8) {
-				HStack {
-					Spacer()
-					Button {
-						wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
-					} label: {
-						Image(systemName: "heart.fill")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
-					}
-					.buttonStyle(.plain)
-				}
-				
-				Spacer(minLength: 4)
-				
-				Group {
-					if let image {
-						image.view(bucket: .icon)
-							.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-					} else {
-						Image.bundledAsset("Player Title", renderingMode: .template)
-							.resizable()
-							.scaledToFit()
-							.foregroundStyle(.secondary)
-					}
-				}
-				.frame(height: 64)
-				.frame(maxWidth: .infinity)
-				
-				Spacer(minLength: 4)
-				
-				VStack(alignment: .leading, spacing: 2) {
-					Text(title)
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.primary)
-						.lineLimit(2)
-						.multilineTextAlignment(.leading)
-					
-					Text(subtitle)
-						.font(.caption)
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
-					
-					Text(statsText)
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-						.lineLimit(2)
-						.padding(.top, 2)
-				}
-			}
-			.padding(14)
-			.frame(maxWidth: .infinity, minHeight: 204, alignment: .topLeading)
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-			)
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			accessoryCardBody(title: title, subtitle: subtitle, statsText: statsText, image: image)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
+		.overlay(alignment: .topTrailing) {
+			wishlistRemoveHeart(tint: .accentColor) {
+				wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
+			}
+			.padding(10)
+		}
 		.contextMenu {
 			Button(role: .destructive) {
 				wishlistManager.remove(kind: entry.kind, itemID: entry.itemID)
@@ -467,6 +463,58 @@ struct WishlistView: View {
 				Label("Remove from Wishlist", systemImage: "heart.slash")
 			}
 		}
+	}
+	
+	private func accessoryCardBody(
+		title: String,
+		subtitle: String,
+		statsText: String,
+		image: AssetImage?
+	) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Color.clear
+				.frame(height: 22)
+			
+			Spacer(minLength: 4)
+			
+			Group {
+				if let image {
+					image.view(bucket: .icon)
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				} else {
+					Image.bundledAsset("Player Title", renderingMode: .template)
+						.resizable()
+						.scaledToFit()
+						.foregroundStyle(.secondary)
+				}
+			}
+			.frame(height: 64)
+			.frame(maxWidth: .infinity)
+			
+			Spacer(minLength: 4)
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(2)
+					.multilineTextAlignment(.leading)
+				
+				Text(subtitle)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+				
+				Text(statsText)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(2)
+					.padding(.top, 2)
+			}
+		}
+		.padding(14)
+		.frame(maxWidth: .infinity, minHeight: 204, alignment: .topLeading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func formattedAppearanceText(_ stats: WishlistAppearanceStats) -> String {
@@ -560,6 +608,7 @@ struct WishlistView: View {
 struct WishlistItemPicker: View {
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedCategory: WishlistItemKind = .skin
 	@State private var search = ""
@@ -595,52 +644,78 @@ struct WishlistItemPicker: View {
 	}
 	
 	var body: some View {
-		List {
-			Section {
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 8) {
-						ForEach(WishlistItemKind.allCases, id: \.self) { kind in
-							filterChip(title: kind.displayName, isSelected: selectedCategory == kind) {
-								selectedCategory = kind
-							}
-						}
-					}
-					.padding(.vertical, 4)
-				}
-				.listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-			}
-			
-			if let assets {
-				if selectedCategory == .skin {
-					skinFilterSection(assets: assets)
-				}
+		ScrollView {
+			VStack(alignment: .leading, spacing: 14) {
+				LoadoutPickerSearchField(
+					prompt: String(localized: "Search \(selectedCategory.displayName.lowercased())"),
+					text: $search
+				)
 				
-				Section {
-					ForEach(cachedVisibleItems) { item in
-						let wishlisted: Bool = switch item.target {
-						case .skin(let skinID, _):
-							wishlistManager.contains(skinID)
-						case .other(let kind, let itemID):
-							wishlistManager.contains(kind: kind, itemID: itemID)
+				ReconSegmentedBar(
+					options: WishlistItemKind.allCases,
+					selection: $selectedCategory,
+					isScrollable: true,
+					label: \.displayName
+				)
+				
+				if let assets {
+					if selectedCategory == .skin {
+						skinFilterSection(assets: assets)
+					}
+					
+					ReconSectionHeader(LocalizedStringKey(selectedCategory.displayName), systemImage: "heart.fill") {
+						Text("\(cachedVisibleItems.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					if cachedVisibleItems.isEmpty {
+						VStack(spacing: 6) {
+							Text("No matching items")
+								.font(.headline)
+							Text("Try adjusting your search or filter.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
 						}
-						pickerToggleRow(
-							title: item.title,
-							subtitle: item.subtitle,
-							image: item.image,
-							isWishlisted: wishlisted
-						) {
-							switch item.target {
-							case .skin(let skinID, _):
-								wishlistManager.toggle(skinID)
-							case .other(let kind, let itemID):
-								wishlistManager.toggle(kind: kind, itemID: itemID)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 28)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					} else {
+						LazyVStack(spacing: 0) {
+							ForEach(Array(cachedVisibleItems.enumerated()), id: \.element.id) { index, item in
+								if index > 0 {
+									SettingsRowDivider(leadingInset: 76)
+								}
+								
+								let wishlisted: Bool = switch item.target {
+								case .skin(let skinID, _):
+									wishlistManager.contains(skinID)
+								case .other(let kind, let itemID):
+									wishlistManager.contains(kind: kind, itemID: itemID)
+								}
+								
+								pickerToggleRow(
+									title: item.title,
+									subtitle: item.subtitle,
+									image: item.image,
+									isWishlisted: wishlisted
+								) {
+									switch item.target {
+									case .skin(let skinID, _):
+										wishlistManager.toggle(skinID)
+									case .other(let kind, let itemID):
+										wishlistManager.toggle(kind: kind, itemID: itemID)
+									}
+								}
 							}
 						}
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 			}
+			.padding(16)
 		}
-		.searchable(text: $search, prompt: Text("Search \(selectedCategory.displayName.lowercased())"))
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Add to Wishlist")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: FilterKey(
@@ -779,21 +854,18 @@ struct WishlistItemPicker: View {
 	
 	private func skinFilterSection(assets: AssetCollection) -> some View {
 		let weapons = Weapon.ID.orderInCollection.compactMap { assets.weapons[$0] }
-		return Section {
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 8) {
-					filterChip(title: "All", isSelected: selectedWeaponID == nil) {
-						selectedWeaponID = nil
-					}
-					ForEach(weapons) { weapon in
-						filterChip(title: weapon.displayName, isSelected: selectedWeaponID == weapon.id) {
-							selectedWeaponID = weapon.id
-						}
+		return ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				filterChip(title: "All", isSelected: selectedWeaponID == nil) {
+					selectedWeaponID = nil
+				}
+				ForEach(weapons) { weapon in
+					filterChip(title: weapon.displayName, isSelected: selectedWeaponID == weapon.id) {
+						selectedWeaponID = weapon.id
 					}
 				}
-				.padding(.vertical, 4)
 			}
-			.listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+			.padding(.vertical, 2)
 		}
 	}
 	
@@ -806,23 +878,31 @@ struct WishlistItemPicker: View {
 	) -> some View {
 		Button(action: toggle) {
 			HStack(spacing: 12) {
-				if let image {
-					image.view(bucket: .icon)
-						.frame(width: 56, height: 34)
-				} else {
-					Image.bundledAsset("Player Title", renderingMode: .template)
-						.resizable()
-						.scaledToFit()
-						.foregroundStyle(.secondary)
-						.frame(width: 34, height: 34)
+				Group {
+					if let image {
+						image.view(bucket: .icon)
+							.scaledToFit()
+							.padding(4)
+					} else {
+						Image.bundledAsset("Player Title", renderingMode: .template)
+							.resizable()
+							.scaledToFit()
+							.foregroundStyle(.secondary)
+							.padding(8)
+					}
 				}
+				.frame(width: 56, height: 38)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				
 				VStack(alignment: .leading, spacing: 2) {
 					Text(title)
+						.font(.subheadline.weight(.medium))
 						.foregroundStyle(.primary)
+						.lineLimit(1)
 					Text(subtitle)
 						.font(.caption)
 						.foregroundStyle(.secondary)
+						.lineLimit(1)
 				}
 				
 				Spacer()
@@ -830,8 +910,11 @@ struct WishlistItemPicker: View {
 				Image(systemName: isWishlisted ? "heart.fill" : "heart")
 					.foregroundStyle(isWishlisted ? Color.accentColor : .secondary)
 			}
-			.padding(.vertical, 2)
+			.padding(.horizontal, 14)
+			.padding(.vertical, 10)
+			.contentShape(Rectangle())
 		}
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -839,10 +922,16 @@ struct WishlistItemPicker: View {
 			Text(title)
 				.font(.caption.weight(.semibold))
 				.padding(.horizontal, 12)
-				.padding(.vertical, 6)
+				.padding(.vertical, 7)
 				.background(isSelected ? Color.accentColor : Color.secondaryGroupedBackground, in: Capsule())
 				.foregroundStyle(isSelected ? .white : .primary)
+				.overlay {
+					if !isSelected {
+						Capsule()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+					}
+				}
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.reconCardPress)
 	}
 }
