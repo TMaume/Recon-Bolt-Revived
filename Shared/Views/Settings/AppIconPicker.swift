@@ -33,7 +33,7 @@ struct AppIconPicker: View {
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .obsidianCrimson)
 						SettingsRowDivider(leadingInset: 94)
-						cell(for: .crimsonTelemetry)
+						cell(for: .crimsonStats)
 					}
 					SettingsFooter("Tactical Editorial v2.4 colorways built on the classic Recon Bolt silhouette.")
 				}
@@ -157,7 +157,7 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
-	static let all = [`default`, revived, og, obsidianCrimson, crimsonTelemetry, pride, proBlue, prideDark]
+	static let all = [`default`, revived, og, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
 	static let `default` = Self(
 		key: nil, isFree: true,
 		name: Text("Stealth Crimson", comment: "App Icon Name"),
@@ -178,10 +178,10 @@ struct AppIcon: Identifiable, Equatable {
 		name: Text("Obsidian Crimson", comment: "App Icon Name"),
 		description: Text("Obsidian slate with crimson bolt and brushed platinum rings.", comment: "App Icon Description: obsidian crimson")
 	)
-	static let crimsonTelemetry = Self(
-		key: "AppIconCrimsonTelemetry", isFree: true,
-		name: Text("Crimson Telemetry", comment: "App Icon Name"),
-		description: Text("Dual-tone overhaul colorway with crimson bolt and tactical teal rings.", comment: "App Icon Description: crimson telemetry")
+	static let crimsonStats = Self(
+		key: "AppIconCrimsonStats", isFree: true,
+		name: Text("Crimson Stats", comment: "App Icon Name"),
+		description: Text("Dual-tone overhaul colorway with crimson bolt and tactical teal rings.", comment: "App Icon Description: crimson stats")
 	)
 	static let pride = Self(
 		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)), // free during pride month

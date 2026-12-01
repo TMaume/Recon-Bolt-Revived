@@ -87,11 +87,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrimsonTelemetry</key>
+			<key>AppIconCrimsonStats</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconCrimsonTelemetry60x60</string>
+					<string>AppIconCrimsonStats60x60</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -172,12 +172,12 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrimsonTelemetry</key>
+			<key>AppIconCrimsonStats</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconCrimsonTelemetry60x60</string>
-					<string>AppIconCrimsonTelemetry76x76</string>
+					<string>AppIconCrimsonStats60x60</string>
+					<string>AppIconCrimsonStats76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

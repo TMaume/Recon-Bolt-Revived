@@ -104,7 +104,7 @@ struct StatisticsView: View {
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 16) {
 				if let statistics {
-					heroTelemetryStrip(for: statistics)
+					heroStatsStrip(for: statistics)
 				}
 				
 				if filteredUpdatesForChart.contains(where: \.isRanked) {
@@ -335,7 +335,7 @@ struct StatisticsView: View {
 	
 	// MARK: - Cards
 	
-	private func heroTelemetryStrip(for statistics: Statistics) -> some View {
+	private func heroStatsStrip(for statistics: Statistics) -> some View {
 		let ov = statistics.overview
 		let wrColor: Color = ov.wins + ov.losses > 0
 			? (ov.winRate >= Double(50) ? .valorantPositive : .valorantRed)

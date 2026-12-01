@@ -25,6 +25,6 @@ resources:
   - Shared/BundledIcons/AppIconObsidianCrimson60x60@2x.png
   - Shared/BundledIcons/AppIconObsidianCrimson60x60@3x.png
   - Shared/BundledIcons/AppIconObsidianCrimson76x76@2x~ipad.png
-  - Shared/BundledIcons/AppIconCrimsonTelemetry60x60@2x.png
-  - Shared/BundledIcons/AppIconCrimsonTelemetry60x60@3x.png
-  - Shared/BundledIcons/AppIconCrimsonTelemetry76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconCrimsonStats60x60@2x.png
+  - Shared/BundledIcons/AppIconCrimsonStats60x60@3x.png
+  - Shared/BundledIcons/AppIconCrimsonStats76x76@2x~ipad.png

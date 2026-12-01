@@ -18,15 +18,15 @@
 
 ## Features
 
-Recon Bolt Revived brings desktop-grade Valorant telemetry and lobby control to your iPhone in a unified **Tactical Editorial** interface across five core tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`):
+Recon Bolt Revived brings desktop-grade Valorant stats and lobby control to your iPhone in a unified **Tactical Editorial** interface across five core tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`):
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Career & Match Telemetry** | Competitive RR progression, rank impact cards, full match scoreboards with lobby rank & ACS% badges, 2D round maps, kill timelines, redesigned **Duel History** (hit zones, range, shield badges), **Ranked & MMR Analysis**, **Map Ranks**, and **Group Performance** analytics. |
+| **Career & Match Stats** | Competitive RR progression, rank impact cards, full match scoreboards with lobby rank & ACS% badges, 2D round maps, kill timelines, redesigned **Duel History** (hit zones, range, shield badges), **Ranked & MMR Analysis**, **Map Ranks**, and **Group Performance** analytics. |
 | **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, server ping selection, custom game configuration, remote **Agent Pick/Lock** from your phone, and a confirmed **Dodge Match** action. |
 | **Store, Wishlist & Loadout** | Daily Store & **Night Market** showcase with local refresh notifications & diagnostics, **Wishlist** & UTC-deduplicated **Shop History**, Weapon Loadout grid, Gun Customizer, and Loadout/Favorites **Presets**. |
 | **Hub Encyclopedia & Archives** | Artwork-first **Agents** (with styled ability markup), **Maps**, and **Weapons** browser, Lineups, Contract Pass & Archive, Season Goals, Progress Timelines, and Player Settings Snapshots. |
-| **Multi-Account & Backups** | Seamless multi-account switching with a unified **Account Overview**, encrypted `.rbbackup` export/import, and the **Overhaul** app icon suite (**Stealth Crimson** default + **Obsidian Crimson**, **Crimson Telemetry**, **Revived**, and **OG**). |
+| **Multi-Account & Backups** | Seamless multi-account switching with a unified **Account Overview**, encrypted `.rbbackup` export/import, and the **Overhaul** app icon suite (**Stealth Crimson** default + **Obsidian Crimson**, **Crimson Stats**, **Revived**, and **OG**). |
 
 > [!NOTE]
 > **Security & Privacy:** Authentication uses Riot's official web login page directly inside an isolated `WKWebView`, supporting 2FA app switching and automatic cookie-based token refresh. Your Riot credentials are never handled in plaintext or sent anywhere outside Riot's servers.
@@ -80,13 +80,13 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
   &nbsp;&nbsp;
   <img src="Shared/BundledAssets/app%20icons/AppIconObsidianCrimson.png" alt="Obsidian Crimson" width="110" />
   &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconCrimsonTelemetry.png" alt="Crimson Telemetry" width="110" />
+  <img src="Shared/BundledAssets/app%20icons/AppIconCrimsonStats.png" alt="Crimson Stats" width="110" />
   &nbsp;&nbsp;
   <img src="Shared/BundledAssets/app%20icons/AppIconRevived.png" alt="Revived" width="110" />
 </p>
 
 <p align="center">
-  <sub><strong>Stealth Crimson</strong> (Default) · <strong>Obsidian Crimson</strong> · <strong>Crimson Telemetry</strong> · <strong>Revived</strong></sub>
+  <sub><strong>Stealth Crimson</strong> (Default) · <strong>Obsidian Crimson</strong> · <strong>Crimson Stats</strong> · <strong>Revived</strong></sub>
 </p>
 
 <details>
@@ -180,7 +180,7 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 
 - **Restored Connectivity & Riot Auth:** Persistent `WKWebView` OAuth login with 2FA app-switching support, automatic session refresh, and updated Riot & asset endpoints.
 - **Full Tactical Editorial UI Overhaul (`v2.4`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Overhaul** app icon suite (**Stealth Crimson** default), and formatted Riot ability descriptions.
-- **Expanded Analytics & Telemetry:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
+- **Expanded Analytics & Stats:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
 - **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
 - **Multi-Account, Backups & Performance:** Unified Account Overview, encrypted `.rbbackup` export/import, major async caching & storage optimizations, and `xtool` SwiftPM packaging for iOS 16+ sideloading.
 
