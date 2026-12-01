@@ -194,7 +194,8 @@ private struct NotificationStatusLabel: View {
 	
 	var body: some View {
 		Text(statusText)
-			.foregroundStyle(.secondary)
+			.font(.subheadline.weight(.medium))
+			.foregroundStyle(statusColor)
 	}
 	
 	private var statusText: String {
@@ -202,6 +203,13 @@ private struct NotificationStatusLabel: View {
 			return "Blocked"
 		}
 		return settings.anyStoreNotificationEnabled ? "On" : "Off"
+	}
+	
+	private var statusColor: Color {
+		if notificationManager.authorizationStatus == .denied {
+			return .valorantRed
+		}
+		return settings.anyStoreNotificationEnabled ? .valorantPositive : .secondary
 	}
 }
 

@@ -57,6 +57,7 @@ struct AssetsInfoView: View {
 				Text("Version", comment: "Asset Management: this row shows the version of the current assets")
 				Spacer()
 				Text(assets.version.version)
+					.font(.body.monospacedDigit())
 					.foregroundColor(.secondary)
 			}
 		}
@@ -67,6 +68,7 @@ struct AssetsInfoView: View {
 				await imageManager.clear()
 			} label: {
 				Text("Reset", comment: "Asset Management: button")
+					.foregroundStyle(Color.valorantRed)
 			}
 		} header: {
 			Text("Repair", comment: "Asset Management: section")
@@ -77,9 +79,13 @@ struct AssetsInfoView: View {
 	
 	@ViewBuilder
 	func outdatedContent(assets: AssetCollection, newestVersion: AssetVersion) -> some View {
-		VStack(alignment: .leading) {
-			Text("Assets out of date!", comment: "Asset Management")
-				.font(.headline)
+		VStack(alignment: .leading, spacing: 6) {
+			HStack(spacing: 8) {
+				Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+					.foregroundStyle(.orange)
+				Text("Assets out of date!", comment: "Asset Management")
+					.font(.headline)
+			}
 			
 			VStack(alignment: .trailing) {
 				Text("Current version: \(assets.version.version)", comment: "Asset Management")
@@ -104,10 +110,16 @@ struct AssetsInfoView: View {
 	
 	@ViewBuilder
 	func missingAssetsContent() -> some View {
-		VStack(alignment: .leading) {
-			Text("Missing assets!", comment: "Asset Management")
-				.font(.headline)
+		VStack(alignment: .leading, spacing: 6) {
+			HStack(spacing: 8) {
+				Image(systemName: "exclamationmark.triangle.fill")
+					.foregroundStyle(.orange)
+				Text("Missing assets!", comment: "Asset Management")
+					.font(.headline)
+			}
 			Text("Anything with images will not display correctly.", comment: "Asset Management")
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
 		}
 		
 		Section {
@@ -123,11 +135,16 @@ struct AssetsInfoView: View {
 	
 	@ViewBuilder
 	func errorContent(for error: Error) -> some View {
-		Text("Error downloading assets!", comment: "Asset Management")
-			.font(.headline)
+		HStack(spacing: 8) {
+			Image(systemName: "xmark.octagon.fill")
+				.foregroundStyle(Color.valorantRed)
+			Text("Error downloading assets!", comment: "Asset Management")
+				.font(.headline)
+		}
 		
 		Text(String(describing: error))
 			.font(.caption)
+			.foregroundStyle(.secondary)
 		
 		AsyncButton("Retry") { await assetManager.tryLoadAssets() }
 	}

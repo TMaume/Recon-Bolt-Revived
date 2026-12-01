@@ -44,7 +44,7 @@ struct AssetStorageView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
 						SettingsRowDivider()
 						
@@ -85,7 +85,7 @@ struct AssetStorageView: View {
 						sizeRow(icon: "photo.on.rectangle", title: "Cached Images", bytes: cachedImagesBytes, zeroLabel: "0 B")
 						SettingsRowDivider(leadingInset: 16)
 						
-						Button {
+						Button(role: .destructive) {
 							Task {
 								await imageManager.clear()
 								await refreshSizes()
@@ -94,14 +94,14 @@ struct AssetStorageView: View {
 							HStack {
 								Text("Clear Cached Images")
 									.font(.body)
-									.foregroundStyle(.tint)
+									.foregroundStyle(Color.valorantRed)
 								Spacer()
 							}
 							.padding(.horizontal, 16)
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("The backup is the previous version of the game assets. Recon Bolt switches to it if the installed version can't be read.")
@@ -138,7 +138,7 @@ struct AssetStorageView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("Changing the language downloads the game assets again.")
@@ -147,7 +147,7 @@ struct AssetStorageView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Game Assets")
 		.navigationBarTitleDisplayMode(.inline)
 		.task {
@@ -215,7 +215,7 @@ struct AssetStorageView: View {
 					
 					if let assets {
 						Text(statusDetailLine(assets: assets))
-							.font(.subheadline)
+							.font(.subheadline.monospacedDigit())
 							.foregroundStyle(.secondary)
 							.fixedSize(horizontal: false, vertical: true)
 					} else if let error = assetManager.error {
@@ -256,7 +256,7 @@ struct AssetStorageView: View {
 				.padding(.vertical, 14)
 				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.tactileRow)
 			.disabled(isCheckingUpdates)
 		}
 	}
@@ -369,11 +369,11 @@ struct RepairGameAssetsView: View {
 						SettingsSectionHeader("If You Delete Recon Bolt Instead")
 						
 						SettingsCard {
-							consequenceRow(icon: "person.crop.circle", title: "Accounts", status: "Signed Out")
+							consequenceRow(icon: "person.crop.circle", title: "Accounts", status: "Signed Out", statusColor: .orange)
 							SettingsRowDivider()
-							consequenceRow(icon: "gamecontroller", title: "Downloaded Matches", status: "Deleted")
+							consequenceRow(icon: "gamecontroller", title: "Downloaded Matches", status: "Deleted", statusColor: .valorantRed)
 							SettingsRowDivider()
-							consequenceRow(icon: "archivebox", title: "Histories and Settings", status: "Deleted")
+							consequenceRow(icon: "archivebox", title: "Histories and Settings", status: "Deleted", statusColor: .valorantRed)
 						}
 						
 						SettingsFooter("Older matches may not download again. Histories and settings include Shop History, Name History, Friend List Changes, Player Settings Snapshots, bookmarked players and presets.")
@@ -409,7 +409,7 @@ struct RepairGameAssetsView: View {
 			.padding(.horizontal, 20)
 			.padding(.vertical, 16)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("")
 		.navigationBarTitleDisplayMode(.inline)
 		.alert("Repair Complete", isPresented: $repairFinished) {
@@ -423,7 +423,7 @@ struct RepairGameAssetsView: View {
 		}
 	}
 	
-	private func consequenceRow(icon: String, title: LocalizedStringKey, status: LocalizedStringKey) -> some View {
+	private func consequenceRow(icon: String, title: LocalizedStringKey, status: LocalizedStringKey, statusColor: Color = .secondary) -> some View {
 		HStack(spacing: 14) {
 			Image(systemName: icon)
 				.font(.system(size: 18))
@@ -437,8 +437,8 @@ struct RepairGameAssetsView: View {
 			Spacer()
 			
 			Text(status)
-				.font(.body)
-				.foregroundStyle(.secondary)
+				.font(.body.weight(.medium))
+				.foregroundStyle(statusColor)
 		}
 		.padding(.horizontal, 16)
 		.padding(.vertical, 14)

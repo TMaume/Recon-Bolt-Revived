@@ -192,10 +192,10 @@ struct AccountSettingsView: View {
 				HStack(spacing: 12) {
 					PlayerCardImage.small(identity?.cardID)
 						.frame(width: 44, height: 44)
-						.cornerRadius(8)
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 						.overlay {
 							if showActiveMarker {
-								RoundedRectangle(cornerRadius: 8, style: .continuous)
+								RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
 									.stroke(Color.accentColor, lineWidth: 1.5)
 							}
 						}
@@ -216,7 +216,7 @@ struct AccountSettingsView: View {
 						
 						if let level = identity?.accountLevel, level > 0 {
 							Text("Level \(level)")
-								.font(.subheadline)
+								.font(.subheadline.monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
 					}
@@ -252,13 +252,11 @@ struct AccountSettingsView: View {
 struct ProExclusiveBadge: View {
 	var body: some View {
 		Text("Pro", comment: "Badge applied to buttons that are exclusive to Pro, e.g. in the account settings")
-			.font(.callout.smallCaps())
-			.padding(.horizontal, 4)
-			.offset(y: -1) // visually center the small caps
-			.foregroundColor(.white)
-			.blendMode(.destinationOut)
-			.background(RoundedRectangle(cornerRadius: 4, style: .continuous))
-			.compositingGroup()
+			.font(.caption.weight(.bold).smallCaps())
+			.foregroundStyle(.white)
+			.padding(.horizontal, 6)
+			.padding(.vertical, 2)
+			.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 	}
 }
 

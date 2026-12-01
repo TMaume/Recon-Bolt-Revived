@@ -40,7 +40,7 @@ struct MatchRetentionView: View {
 							} label: {
 								HStack {
 									Text(option.label)
-										.font(.body)
+										.font(.body.monospacedDigit())
 										.foregroundStyle(.primary)
 									
 									Spacer()
@@ -55,7 +55,7 @@ struct MatchRetentionView: View {
 								.padding(.vertical, 14)
 								.contentShape(Rectangle())
 							}
-							.buttonStyle(.plain)
+							.buttonStyle(.tactileRow)
 							
 							if index < retentionOptions.count - 1 {
 								SettingsRowDivider(leadingInset: 16)
@@ -84,18 +84,16 @@ struct MatchRetentionView: View {
 					SettingsSectionHeader("Delete Manually")
 					
 					SettingsCard {
-						Button {
+						Button(role: .destructive) {
 							confirmDeleteUnlinked = true
 						} label: {
 							HStack(spacing: 14) {
-								Image(systemName: "person.2.slash")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								Text("Delete Unlinked Matches")
-									.font(.body)
-									.foregroundStyle(.tint)
+								SettingsIconLabel(
+									icon: "person.2.slash",
+									title: "Delete Unlinked Matches",
+									isDestructiveStyle: true,
+									isDisabledAppearance: isDeleting
+								)
 								
 								Spacer()
 							}
@@ -103,23 +101,21 @@ struct MatchRetentionView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						.disabled(isDeleting)
 						
 						SettingsRowDivider()
 						
-						Button {
+						Button(role: .destructive) {
 							confirmDeleteAll = true
 						} label: {
 							HStack(spacing: 14) {
-								Image(systemName: "trash")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								Text("Delete All Matches")
-									.font(.body)
-									.foregroundStyle(.tint)
+								SettingsIconLabel(
+									icon: "trash",
+									title: "Delete All Matches",
+									isDestructiveStyle: true,
+									isDisabledAppearance: isDeleting
+								)
 								
 								Spacer()
 							}
@@ -127,7 +123,7 @@ struct MatchRetentionView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						.disabled(isDeleting)
 					}
 					
@@ -137,7 +133,7 @@ struct MatchRetentionView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Auto-Delete")
 		.navigationBarTitleDisplayMode(.inline)
 		.confirmationDialog(

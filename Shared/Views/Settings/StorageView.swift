@@ -62,7 +62,7 @@ struct StorageView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
 					SettingsRowDivider()
 					
@@ -96,7 +96,7 @@ struct StorageView: View {
 						.padding(.vertical, 12)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
 					SettingsRowDivider()
 					
@@ -116,7 +116,7 @@ struct StorageView: View {
 							Spacer()
 							
 							Text(settings.matchRetentionLabel)
-								.font(.body)
+								.font(.body.monospacedDigit())
 								.foregroundStyle(.secondary)
 							
 							Image(systemName: "chevron.right")
@@ -127,7 +127,7 @@ struct StorageView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -158,7 +158,7 @@ struct StorageView: View {
 								.padding(.vertical, 14)
 								.contentShape(Rectangle())
 							}
-							.buttonStyle(.plain)
+							.buttonStyle(.tactileRow)
 							
 							SettingsRowDivider()
 						}
@@ -182,7 +182,7 @@ struct StorageView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("Export cached matches, profiles, and personal data to a tamper-checked .rbbackup archive before reinstalling or switching builds. Riot login tokens are never exported.")
@@ -222,18 +222,15 @@ struct StorageView: View {
 						
 						SettingsRowDivider()
 						
-						Button {
+						Button(role: .destructive) {
 							confirmResetSettings = true
 						} label: {
 							HStack(spacing: 14) {
-								Image(systemName: "arrow.counterclockwise")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								Text("Reset App Settings")
-									.font(.body)
-									.foregroundStyle(.tint)
+								SettingsIconLabel(
+									icon: "arrow.counterclockwise",
+									title: "Reset App Settings",
+									isDestructiveStyle: true
+								)
 								
 								Spacer()
 							}
@@ -241,7 +238,7 @@ struct StorageView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("Recon Bolt keeps them only on this device and does not back them up to iCloud. Deleting Recon Bolt deletes them too.")
@@ -250,7 +247,7 @@ struct StorageView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Storage and Data")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: reloadGeneration) {
@@ -342,7 +339,7 @@ struct StorageView: View {
 					}
 					HStack(spacing: 14) {
 						legendItem(color: .purple, title: "Cached Images")
-						legendItem(color: .red, title: "Only on This Device")
+						legendItem(color: .valorantRed, title: "Only on This Device")
 					}
 				}
 			}
@@ -356,7 +353,7 @@ struct StorageView: View {
 			(breakdown.matchesBytes, .orange),
 			(breakdown.playerProfilesBytes, .cyan),
 			(breakdown.cachedImagesBytes, .purple),
-			(breakdown.deviceOnlyBytes, .red),
+			(breakdown.deviceOnlyBytes, .valorantRed),
 		]
 		let total = max(1, breakdown.totalBytes)
 		
@@ -366,12 +363,18 @@ struct StorageView: View {
 				Capsule()
 					.fill(Color.secondary.opacity(0.22))
 			} else {
-				HStack(spacing: 1) {
+				let spacing: CGFloat = 2
+				let totalSpacing = spacing * CGFloat(max(0, nonZero.count - 1))
+				let usableWidth = max(0, geo.size.width - totalSpacing)
+				let minSeg: CGFloat = min(4, usableWidth / CGFloat(max(1, nonZero.count)))
+				let remainingWidth = max(0, usableWidth - minSeg * CGFloat(nonZero.count))
+				
+				HStack(spacing: spacing) {
 					ForEach(Array(nonZero.enumerated()), id: \.offset) { _, seg in
 						let fraction = CGFloat(seg.bytes) / CGFloat(total)
 						Rectangle()
 							.fill(seg.color)
-							.frame(width: max(4, geo.size.width * fraction))
+							.frame(width: minSeg + remainingWidth * fraction)
 					}
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
@@ -401,16 +404,14 @@ struct StorageView: View {
 		action: @escaping () -> Void
 	) -> some View {
 		let isDisabled = count == 0
-		return Button(action: action) {
+		return Button(role: .destructive, action: action) {
 			HStack(spacing: 14) {
-				Image(systemName: icon)
-					.font(.system(size: 18))
-					.foregroundStyle(isDisabled ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
-					.frame(width: 24)
-				
-				Text(title)
-					.font(.body)
-					.foregroundStyle(isDisabled ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+				SettingsIconLabel(
+					icon: icon,
+					title: title,
+					isDestructiveStyle: true,
+					isDisabledAppearance: isDisabled
+				)
 				
 				Spacer()
 				
@@ -422,7 +423,7 @@ struct StorageView: View {
 			.padding(.vertical, 14)
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 		.disabled(isDisabled)
 	}
 	

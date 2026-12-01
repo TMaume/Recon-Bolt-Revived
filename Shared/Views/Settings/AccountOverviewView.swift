@@ -6,6 +6,7 @@ struct AccountOverviewView: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@EnvironmentObject private var progressTimelineStore: ProgressTimelineStore
 	
 	@State private var snapshots: [User.ID: AccountSnapshot] = [:]
@@ -74,7 +75,8 @@ struct AccountOverviewView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	@MainActor
@@ -246,6 +248,7 @@ private struct AccountOverviewCard: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	init(
 		accountID: User.ID,
@@ -298,7 +301,8 @@ private struct AccountOverviewCard: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		.withLocalData($identity, id: accountID, shouldAutoUpdate: false)
 		.withLocalData($cachedSummary, id: accountID, shouldAutoUpdate: false)
 	}
@@ -307,7 +311,7 @@ private struct AccountOverviewCard: View {
 		HStack(spacing: 10) {
 			PlayerCardImage.small(identity?.cardID)
 				.frame(width: 38, height: 38)
-				.cornerRadius(8)
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			UserLabel(userID: accountID, shouldAutoUpdate: false, allowTapToCopy: false)
 				.font(.headline)
@@ -419,7 +423,7 @@ private struct AccountOverviewCard: View {
 							}
 						}
 					}
-					.font(.subheadline)
+					.font(.subheadline.monospacedDigit())
 					.foregroundStyle(.secondary)
 				} else {
 					loadingValuePlaceholder
@@ -443,12 +447,12 @@ private struct AccountOverviewCard: View {
 							Image(systemName: "clock")
 							CountdownText(target: next)
 						}
-						.font(.subheadline)
+						.font(.subheadline.monospacedDigit())
 						.foregroundStyle(.secondary)
 					} else {
 						Text("Available")
 							.font(.subheadline.weight(.medium))
-							.foregroundStyle(.green)
+							.foregroundStyle(Color.valorantPositive)
 					}
 				} else {
 					loadingValuePlaceholder

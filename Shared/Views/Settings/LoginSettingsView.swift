@@ -23,7 +23,7 @@ struct LoginSettingsView: View {
 				
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsCard {
-						Button {
+						Button(role: .destructive) {
 							isClearingNow = true
 							Task {
 								await RiotLoginWebViewModel.clearAllWebsiteData()
@@ -32,14 +32,12 @@ struct LoginSettingsView: View {
 							}
 						} label: {
 							HStack(spacing: 14) {
-								Image(systemName: "trash")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								Text("Clear Web Sign-In Data Now")
-									.font(.body)
-									.foregroundStyle(.tint)
+								SettingsIconLabel(
+									icon: "trash",
+									title: "Clear Web Sign-In Data Now",
+									isDestructiveStyle: true,
+									isDisabledAppearance: isClearingNow
+								)
 								
 								Spacer()
 								
@@ -52,7 +50,7 @@ struct LoginSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						.disabled(isClearingNow)
 					}
 					
@@ -62,7 +60,7 @@ struct LoginSettingsView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Web Sign-In Data")
 		.navigationBarTitleDisplayMode(.inline)
 		.alert("Web Sign-In Data Cleared", isPresented: $didClearNow) {

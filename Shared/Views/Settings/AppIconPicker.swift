@@ -81,6 +81,7 @@ extension AppIcon {
 	struct Thumbnail: View {
 		var icon: AppIcon
 		var size: CGFloat = 80
+		@Environment(\.colorScheme) private var colorScheme
 		
 		var body: some View {
 			let squircle = RoundedRectangle(cornerRadius: 0.2 * size, style: .continuous)
@@ -90,8 +91,7 @@ extension AppIcon {
 				.mask { squircle }
 				.overlay {
 					squircle
-						.strokeBorder(.white.opacity(0.1), lineWidth: 1)
-						.blendMode(.plusLighter)
+						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
 				}
 				.shadow(color: .black.opacity(0.1), radius: 2, x: 0, y: 2)
 				.frame(width: size, height: size)

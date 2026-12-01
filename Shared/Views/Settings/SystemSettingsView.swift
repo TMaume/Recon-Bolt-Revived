@@ -43,6 +43,7 @@ struct SystemSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
+						.buttonStyle(.tactileRow)
 					}
 					
 					VStack(alignment: .leading, spacing: 10) {
@@ -97,7 +98,7 @@ struct SystemSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						.disabled(isRestartingSocial)
 					}
 					
@@ -120,7 +121,7 @@ struct SystemSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("If your widgets appear to be malfunctioning, click this button to request an immediate refresh from iOS.")
@@ -135,7 +136,11 @@ struct SystemSettingsView: View {
 					}
 					.padding(12)
 					.frame(maxWidth: .infinity, alignment: .leading)
-					.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+					.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					.overlay {
+						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+							.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+					}
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -167,7 +172,7 @@ struct SystemSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 					
 					SettingsFooter("Preview store notification banners, trigger timed test notifications, run a live store check, or inspect scheduled iOS alerts.")
@@ -198,14 +203,14 @@ struct SystemSettingsView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("System")
 		.navigationBarTitleDisplayMode(.inline)
 		.alert("Social Services Restarted", isPresented: $didRestartSocial) {

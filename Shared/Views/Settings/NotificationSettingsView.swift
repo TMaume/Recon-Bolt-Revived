@@ -7,6 +7,7 @@ struct NotificationSettingsView: View {
 	@ObservedObject var settings: AppSettings
 	
 	@EnvironmentObject private var notificationManager: StoreNotificationManager
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var showingPermissionDeniedAlert = false
 	
 	private static let leadTimeOptions = [6, 12, 24, 48]
@@ -182,7 +183,7 @@ struct NotificationSettingsView: View {
 								.padding(.vertical, 14)
 								.contentShape(Rectangle())
 							}
-							.buttonStyle(.plain)
+							.buttonStyle(.tactileRow)
 						}
 					}
 					
@@ -192,7 +193,7 @@ struct NotificationSettingsView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Notifications")
 		.navigationBarTitleDisplayMode(.inline)
 		.task {
@@ -253,7 +254,11 @@ struct NotificationSettingsView: View {
 			}
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+			}
 		} else if notificationManager.authorizationStatus == .notDetermined && settings.anyStoreNotificationEnabled {
 			HStack(spacing: 12) {
 				Image(systemName: "bell.badge")
@@ -279,7 +284,8 @@ struct NotificationSettingsView: View {
 				.controlSize(.small)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -297,7 +303,11 @@ struct NotificationSettingsView: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+					.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+			}
 		}
 	}
 	

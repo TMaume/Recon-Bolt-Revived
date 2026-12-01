@@ -4,6 +4,7 @@ struct SettingsHeroCard: View {
 	let icon: String
 	let title: LocalizedStringKey
 	let subtitle: LocalizedStringKey
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		VStack(alignment: .leading, spacing: 10) {
@@ -24,13 +25,15 @@ struct SettingsHeroCard: View {
 		.padding(18)
 		.background(
 			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 		)
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 	}
 }
 
 struct SettingsCard<Content: View>: View {
 	@ViewBuilder var content: Content
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		VStack(spacing: 0) {
@@ -38,8 +41,9 @@ struct SettingsCard<Content: View>: View {
 		}
 		.background(
 			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 		)
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 }
 
@@ -123,15 +127,31 @@ struct SettingsIconLabel: View {
 	var isDisabledAppearance: Bool = false
 	
 	var body: some View {
+		let iconStyle: AnyShapeStyle = if isDisabledAppearance {
+			AnyShapeStyle(.tertiary)
+		} else if isDestructiveStyle {
+			AnyShapeStyle(Color.valorantRed)
+		} else {
+			AnyShapeStyle(.tint)
+		}
+		
+		let titleStyle: AnyShapeStyle = if isDisabledAppearance {
+			AnyShapeStyle(.tertiary)
+		} else if isDestructiveStyle {
+			AnyShapeStyle(Color.valorantRed)
+		} else {
+			AnyShapeStyle(.primary)
+		}
+		
 		HStack(spacing: 14) {
 			Image(systemName: icon)
 				.font(.system(size: 18))
-				.foregroundStyle(isDisabledAppearance ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+				.foregroundStyle(iconStyle)
 				.frame(width: 24)
 			
 			Text(title)
 				.font(.body)
-				.foregroundStyle(isDisabledAppearance ? AnyShapeStyle(.tertiary) : (isDestructiveStyle ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary)))
+				.foregroundStyle(titleStyle)
 		}
 	}
 }

@@ -5,6 +5,7 @@ import ValorantAPI
 struct BackupExportView: View {
 	let stores: BackupStores
 	
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var inventory: BackupInventory?
 	@State private var isLoadingInventory = true
 	@State private var selectedModules: Set<BackupModuleKind> = BackupModuleKind.defaultExportSelection
@@ -126,7 +127,8 @@ struct BackupExportView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.interactiveDismissDisabled(isExporting)
 		.navigationTitle("Export Backup")
 		.navigationBarTitleDisplayMode(.inline)
 		.task {
@@ -195,7 +197,7 @@ struct BackupExportView: View {
 					.padding(.vertical, 14)
 					.contentShape(Rectangle())
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 				.disabled(inventory.players.isEmpty)
 			}
 			
@@ -239,6 +241,10 @@ struct BackupExportView: View {
 				.padding(.horizontal, 10)
 				.padding(.vertical, 6)
 				.background(Color.secondaryGroupedBackground, in: Capsule())
+				.overlay {
+					Capsule()
+						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+				}
 		}
 		.buttonStyle(.plain)
 	}
@@ -322,7 +328,7 @@ struct BackupExportView: View {
 				HStack(alignment: .top, spacing: 14) {
 					Image(systemName: "checkmark.shield")
 						.font(.system(size: 18))
-						.foregroundStyle(.green)
+						.foregroundStyle(Color.valorantPositive)
 						.frame(width: 24)
 					
 					VStack(alignment: .leading, spacing: 2) {
@@ -469,13 +475,14 @@ struct BackupExportView: View {
 							.foregroundStyle(.tint)
 							.frame(maxWidth: .infinity)
 							.padding(.vertical, 14)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+							.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 					}
 				}
 			}
 			.padding(16)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Export Complete")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {

@@ -7,6 +7,7 @@ struct NotificationDiagnosticsView: View {
 	@ObservedObject var settings: AppSettings
 	
 	@EnvironmentObject private var notificationManager: StoreNotificationManager
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedKind: TestNotificationKind = .wishlistMultiple
 	@State private var selectedDelay: TestNotificationDelay = .fiveSeconds
@@ -31,7 +32,7 @@ struct NotificationDiagnosticsView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Testing & Diagnostics")
 		.navigationBarTitleDisplayMode(.inline)
 		.task {
@@ -130,7 +131,7 @@ struct NotificationDiagnosticsView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
 					if hasPendingTests {
 						SettingsRowDivider()
@@ -148,12 +149,12 @@ struct NotificationDiagnosticsView: View {
 									.font(.body)
 								Spacer()
 							}
-							.foregroundStyle(.red)
+							.foregroundStyle(Color.valorantRed)
 							.padding(.horizontal, 16)
 							.padding(.vertical, 12)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
 			}
@@ -163,14 +164,18 @@ struct NotificationDiagnosticsView: View {
 			if let testFeedback {
 				HStack(spacing: 8) {
 					Image(systemName: "checkmark.circle.fill")
-						.foregroundStyle(.green)
+						.foregroundStyle(Color.valorantPositive)
 					Text(testFeedback)
 						.font(.footnote)
 						.foregroundStyle(.primary)
 				}
 				.padding(12)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+				.background(Color.valorantPositive.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+						.strokeBorder(Color.valorantPositive.opacity(0.25), lineWidth: 0.5)
+				}
 			}
 			
 			if let testError {
@@ -189,7 +194,11 @@ struct NotificationDiagnosticsView: View {
 				}
 				.padding(12)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+				.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+						.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+				}
 			}
 			
 			SettingsFooter("Use 'Now' to preview an immediate iOS banner in-app, or '5s' / '30s' to lock your screen and verify Lock Screen formatting and tap-to-open routing.")
@@ -239,11 +248,8 @@ struct NotificationDiagnosticsView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-			.overlay {
-				RoundedRectangle(cornerRadius: 18, style: .continuous)
-					.stroke(Color.separator.opacity(0.25), lineWidth: 0.5)
-			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -292,7 +298,7 @@ struct NotificationDiagnosticsView: View {
 						.padding(.vertical, 14)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					.disabled(notificationManager.isCheckingStore)
 				}
 			}
@@ -357,6 +363,7 @@ struct NotificationDiagnosticsView: View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack {
 				SettingsSectionHeader("Scheduled iOS Queue (\(notificationManager.pendingRequests.count))")
+					.monospacedDigit()
 				
 				Spacer()
 				
@@ -432,7 +439,7 @@ struct NotificationDiagnosticsView: View {
 				.foregroundStyle(.secondary)
 				.frame(width: 112, alignment: .leading)
 			Text(value)
-				.font(.caption)
+				.font(.caption.monospacedDigit())
 				.foregroundStyle(.primary)
 				.frame(maxWidth: .infinity, alignment: .leading)
 		}

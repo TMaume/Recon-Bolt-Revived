@@ -8,48 +8,75 @@ struct MultifactorPromptView: View {
 	@State var digits: [Int] = []
 	
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		VStack {
-			VStack {
-				Text("2-Factor Authentication")
-					.font(.title2.weight(.semibold))
+		ScrollView {
+			VStack(spacing: 20) {
+				VStack(spacing: 14) {
+					Text("2-Factor Authentication")
+						.font(.title2.weight(.semibold))
+					
+					HStack(spacing: 8) {
+						ForEach(0..<prompt.info.codeLength, id: \.self) { i in
+							let size = 30.0
+							let isFilled = digits.indices.contains(i)
+							let isActiveSlot = i == digits.count && digits.count < prompt.info.codeLength
+							
+							Text(digits.elementIfValid(at: i).map(String.init) ?? "_")
+								.font(.system(size: size, weight: .medium))
+								.monospacedDigit()
+								.frame(width: size, height: size)
+								.padding(8)
+								.opacity(isFilled ? 1 : 0.45)
+								.background(
+									Color.secondaryGroupedBackground,
+									in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+								)
+								.overlay {
+									RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+										.strokeBorder(
+											isActiveSlot ? Color.accentColor : Color.cardBorder(for: colorScheme),
+											lineWidth: isActiveSlot ? 1.5 : 0.5
+										)
+								}
+						}
+					}
+					.overlay {
+						CodeEntry(digits: $digits, maxLength: prompt.info.codeLength)
+					}
+					.onChange(of: digits) {
+						if $0.count == prompt.info.codeLength {
+							submit()
+						}
+					}
+				}
+				.padding(.top, 20)
 				
-				HStack {
-					ForEach(0..<prompt.info.codeLength, id: \.self) { i in
-						let size = 30.0
-						Text(digits.elementIfValid(at: i).map(String.init) ?? "_")
-							.font(.system(size: size))
-							.frame(width: size, height: size)
-							.padding(8)
-							.opacity(digits.indices.contains(i) ? 1 : 0.5)
-							.background(Color.secondaryGroupedBackground)
-							.cornerRadius(8)
+				VStack(alignment: .leading, spacing: 10) {
+					if didSessionExpire {
+						Text("Your session has expired! Recon Bolt has tried to refresh it for you, but needs 2FA confirmation.")
+							.font(.subheadline)
+							.foregroundStyle(.primary)
+							.frame(maxWidth: .infinity, alignment: .leading)
 					}
+					
+					Text("A 2FA code has been sent to your email address \(prompt.info.email)")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.frame(maxWidth: .infinity, alignment: .leading)
 				}
-				.overlay {
-					CodeEntry(digits: $digits)
-				}
-				.onChange(of: digits) {
-					if $0.count == prompt.info.codeLength {
-						submit()
-					}
-				}
+				.padding(16)
+				.background(
+					Color.secondaryGroupedBackground,
+					in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+				)
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
-			.padding(.vertical)
-			
-			if didSessionExpire {
-				Text("Your session has expired! Recon Bolt has tried to refresh it for you, but needs 2FA confirmation.")
-					.frame(maxWidth: .infinity, alignment: .leading)
-				Color.clear.frame(height: 0)
-			}
-			
-			Text("A 2FA code has been sent to your email address \(prompt.info.email)")
-				.frame(maxWidth: .infinity, alignment: .leading)
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
-		.padding()
-		.frame(maxWidth: .infinity, maxHeight: .infinity)
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Enter 2FA Code")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -70,22 +97,28 @@ struct MultifactorPromptView: View {
 
 struct CodeEntry: UIViewRepresentable {
 	@Binding var digits: [Int]
+	var maxLength: Int
 	
 	func makeUIView(context: Context) -> UIViewType {
-		.init(digits: $digits)
+		.init(digits: $digits, maxLength: maxLength)
 	}
 	
-	func updateUIView(_ uiView: UIViewType, context: Context) {}
+	func updateUIView(_ uiView: UIViewType, context: Context) {
+		uiView.maxLength = maxLength
+	}
 	
 	final class UIViewType: UIView, UIKeyInput, UITextInputTraits {
 		@Binding var digits: [Int]
+		var maxLength: Int
 		
 		var hasText: Bool { !digits.isEmpty }
 		
 		var keyboardType = UIKeyboardType.numberPad // has to be mutable to satisfy protocol requirement
+		var textContentType: UITextContentType! = .oneTimeCode
 		
-		init(digits: Binding<[Int]>) {
+		init(digits: Binding<[Int]>, maxLength: Int) {
 			self._digits = digits
+			self.maxLength = maxLength
 			super.init(frame: .null)
 			
 			isUserInteractionEnabled = true
@@ -105,7 +138,11 @@ struct CodeEntry: UIViewRepresentable {
 		override var canBecomeFocused: Bool { true }
 		
 		func insertText(_ text: String) {
-			digits += text.compactMap { Int(String($0)) }
+			let remaining = max(0, maxLength - digits.count)
+			guard remaining > 0 else { return }
+			let parsed = text.filter(\.isWholeNumber).compactMap { Int(String($0)) }
+			guard !parsed.isEmpty else { return }
+			digits.append(contentsOf: parsed.prefix(remaining))
 		}
 		
 		func deleteBackward() {

@@ -10,10 +10,14 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 	
 	@Published var isLoading = true
 	@Published var loadError: String?
+	@Published var estimatedProgress: Double = 0
+	@Published var canGoBack = false
 	
 	var onAuthRedirect: ((URL, [HTTPCookie]) -> Void)?
 	private var hasLoadedInitialURL = false
 	private var didCompleteAuth = false
+	private var progressObservation: NSKeyValueObservation?
+	private var canGoBackObservation: NSKeyValueObservation?
 	
 	static let mobileSafariUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 	
@@ -24,10 +28,27 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 		config.websiteDataStore = .default()
 		let webView = WKWebView(frame: .zero, configuration: config)
 		webView.customUserAgent = Self.mobileSafariUserAgent
+		#if os(iOS)
+		webView.isOpaque = false
+		webView.backgroundColor = .clear
+		webView.scrollView.backgroundColor = .clear
+		#endif
 		self.webView = webView
 		super.init()
 		webView.navigationDelegate = self
 		webView.uiDelegate = self
+		progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] webView, _ in
+			let progress = webView.estimatedProgress
+			Task { @MainActor [weak self] in
+				self?.estimatedProgress = progress
+			}
+		}
+		canGoBackObservation = webView.observe(\.canGoBack, options: [.new]) { [weak self] webView, _ in
+			let canGoBack = webView.canGoBack
+			Task { @MainActor [weak self] in
+				self?.canGoBack = canGoBack
+			}
+		}
 	}
 	
 	func loadIfNeeded() {
@@ -62,7 +83,14 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 		didCompleteAuth = false
 		loadError = nil
 		isLoading = true
+		estimatedProgress = 0
 		webView.load(URLRequest(url: APISession.riotLoginURL))
+	}
+	
+	func goBack() {
+		if webView.canGoBack {
+			webView.goBack()
+		}
 	}
 	
 	private func handleRedirectIfTokenPresent(_ url: URL?) -> Bool {

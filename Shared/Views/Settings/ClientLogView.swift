@@ -33,16 +33,19 @@ struct ClientLogView: View {
 									
 									if let code = exchange.statusCode {
 										Text("\(code)")
-											.foregroundColor(.primary)
+											.fontWeight(.medium)
+											.monospacedDigit()
+											.foregroundColor(statusColor(for: code))
 									} else {
 										Text("ERROR", comment: "Request Log: shown in place of a status code (like 200 or 404) when sending failed.")
-											.foregroundColor(.red)
+											.fontWeight(.medium)
+											.foregroundColor(Color.valorantRed)
 									}
 									
 									Spacer()
 									
 									Text(exchange.time, format: .dateTime)
-										.font(.footnote)
+										.font(.footnote.monospacedDigit())
 								}
 								.font(.callout)
 								.foregroundColor(.secondary)
@@ -59,6 +62,15 @@ struct ClientLogView: View {
 		}
 		.navigationTitle(Text("Request Log", comment: "Request Log: title"))
     }
+	
+	private func statusColor(for code: Int) -> Color {
+		switch code {
+		case 200..<300: return .valorantPositive
+		case 400..<500: return .orange
+		case 500...: return .valorantRed
+		default: return .primary
+		}
+	}
 	
 	struct ExchangeView: View {
 		var exchange: ClientLog.Exchange
@@ -152,7 +164,7 @@ struct ClientLogView: View {
 				LabeledRow(Text(String(
 					localized: "Exchange Body", defaultValue: "Body",
 					comment: "Request Log: entry for request body/contents"
-				)), value: Text(Int64(body.count), format: .byteCount(style: .file)))
+				)), value: Text(Int64(body.count), format: .byteCount(style: .file)).monospacedDigit())
 			}
 			.disabled(body.isEmpty)
 		}
@@ -168,6 +180,7 @@ struct ClientLogView: View {
 					if let string {
 						Text(string)
 							.font(.footnote.monospaced())
+							.textSelection(.enabled)
 							.frame(maxWidth: .infinity, alignment: .leading)
 					} else {
 						Text("Binary Data", comment: "Request Log: shown for bodies that are not decodable to text")

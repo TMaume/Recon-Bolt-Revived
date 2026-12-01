@@ -9,6 +9,7 @@ struct BackupImportView: View {
 	var onImportCompleted: (() -> Void)? = nil
 	
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private enum Stage {
 		case idle
@@ -38,6 +39,15 @@ struct BackupImportView: View {
 	@State private var selectedModules: Set<BackupModuleKind> = []
 	@State private var selectedPlayerIDs: Set<User.ID> = []
 	@State private var importMode: BackupImportMode = .merge
+	@State private var isConfirmingReplace = false
+	
+	private var isBusy: Bool {
+		if isUnlocking { return true }
+		switch stage {
+		case .verifying, .importing: return true
+		default: return false
+		}
+	}
 	
 	var body: some View {
 		ScrollView {
@@ -68,7 +78,8 @@ struct BackupImportView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.interactiveDismissDisabled(isBusy)
 		.navigationTitle("Import Backup")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -110,6 +121,19 @@ struct BackupImportView: View {
 			unlockTask = nil
 			importTask?.cancel()
 			importTask = nil
+		}
+		.confirmationDialog(
+			"Replace Existing Data?",
+			isPresented: $isConfirmingReplace,
+			titleVisibility: .visible
+		) {
+			Button("Replace & Import", role: .destructive) {
+				if case .ready(let archive, let key) = stage {
+					runImport(archive: archive, encryptionKey: key)
+				}
+			}
+		} message: {
+			Text("Existing local data for the selected categories will be replaced with the contents of this backup.")
 		}
 	}
 	
@@ -157,7 +181,7 @@ struct BackupImportView: View {
 			VStack(alignment: .leading, spacing: 10) {
 				Image(systemName: "xmark.shield.fill")
 					.font(.system(size: 32))
-					.foregroundStyle(.red)
+					.foregroundStyle(Color.valorantRed)
 				
 				Text("Import Blocked")
 					.font(.title3.bold())
@@ -170,7 +194,7 @@ struct BackupImportView: View {
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(18)
-			.background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+			.background(Color.valorantRed.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
 			
 			VStack(spacing: 12) {
 				Button {
@@ -181,7 +205,7 @@ struct BackupImportView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 14)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 				}
 				.buttonStyle(.plain)
 				
@@ -193,7 +217,8 @@ struct BackupImportView: View {
 						.foregroundStyle(.primary)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 14)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+						.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 				}
 				.buttonStyle(.plain)
 			}
@@ -226,7 +251,7 @@ struct BackupImportView: View {
 							Text(errorMessage)
 								.font(.caption)
 						}
-						.foregroundStyle(.red)
+						.foregroundStyle(Color.valorantRed)
 					}
 					
 					Button {
@@ -335,7 +360,7 @@ struct BackupImportView: View {
 							.padding(.vertical, 12)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
 						if index < BackupImportMode.allCases.count - 1 {
 							SettingsRowDivider(leadingInset: 16)
@@ -370,7 +395,7 @@ struct BackupImportView: View {
 								Text(selectedPlayerIDs.count == selectablePlayers.count
 									 ? "All (\(selectablePlayers.count))"
 									 : "\(selectedPlayerIDs.count) of \(selectablePlayers.count)")
-									.font(.body)
+									.font(.body.monospacedDigit())
 									.foregroundStyle(.secondary)
 								
 								Image(systemName: "chevron.right")
@@ -381,7 +406,7 @@ struct BackupImportView: View {
 							.padding(.vertical, 14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
 			}
@@ -432,7 +457,11 @@ struct BackupImportView: View {
 			}
 			
 			Button {
-				runImport(archive: archive, encryptionKey: encryptionKey)
+				if importMode == .replace {
+					isConfirmingReplace = true
+				} else {
+					runImport(archive: archive, encryptionKey: encryptionKey)
+				}
 			} label: {
 				Label(
 					importMode == .replace ? "Replace & Import Backup" : "Merge & Import Backup",
@@ -443,8 +472,8 @@ struct BackupImportView: View {
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 15)
 				.background(
-					canImport ? Color.accentColor : Color.secondary.opacity(0.35),
-					in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+					canImport ? (importMode == .replace ? Color.valorantRed : Color.accentColor) : Color.secondary.opacity(0.35),
+					in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 				)
 			}
 			.buttonStyle(.plain)
@@ -454,7 +483,7 @@ struct BackupImportView: View {
 	
 	private func trustBanner(archive: VerifiedBackupArchive) -> some View {
 		let isThisDevice = archive.trustStatus.isThisDevice
-		let accentColor: Color = isThisDevice ? .green : .blue
+		let accentColor: Color = isThisDevice ? .valorantPositive : .valorantBlue
 		let title = isThisDevice
 			? "Verified — Signed by This Device"
 			: "Integrity Verified — Another Recon Bolt Device"
