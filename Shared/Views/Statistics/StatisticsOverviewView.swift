@@ -6,7 +6,16 @@ struct StatisticsOverviewView: View {
 	var statistics: Statistics
 	
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var infoTooltip: MetricTooltip?
+	
+	private static let durationFormatter: DateComponentsFormatter = {
+		let formatter = DateComponentsFormatter()
+		formatter.allowedUnits = [.day, .hour, .minute]
+		formatter.unitsStyle = .short
+		formatter.maximumUnitCount = 2
+		return formatter
+	}()
 	
 	private struct MetricTooltip: Identifiable {
 		let id = UUID()
@@ -30,7 +39,7 @@ struct StatisticsOverviewView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Overview")
 		.navigationBarTitleDisplayMode(.inline)
 		.alert(item: $infoTooltip) { item in
@@ -46,16 +55,16 @@ struct StatisticsOverviewView: View {
 	
 	private var performanceSection: some View {
 		sectionCard("PERFORMANCE") {
-			let winRateColor: Color? = ov.winRate >= Double(50) ? .green : Color.valorantRed
-			let kdColor: Color? = ov.kdRatio >= Double(1.0) ? .green : Color.valorantRed
-			let kadColor: Color? = ov.kadRatio >= Double(1.25) ? .green : (ov.kadRatio < Double(0.95) ? Color.valorantRed : nil)
-			let avgRRColor: Color? = ov.avgRRChange.map { $0 >= 0 ? .green : Color.valorantRed }
+			let winRateColor: Color = ov.winRate >= Double(50) ? .valorantPositive : .valorantRed
+			let kdColor: Color = ov.kdRatio >= Double(1.0) ? .valorantPositive : .valorantRed
+			let kadColor: Color? = ov.kadRatio >= Double(1.25) ? .valorantPositive : (ov.kadRatio < Double(0.95) ? .valorantRed : nil)
+			let avgRRColor: Color? = ov.avgRRChange.map { $0 >= 0 ? .valorantPositive : .valorantRed }
 			
 			metricTile(
 				icon: "medal",
 				title: "Win Rate",
 				value: formatPercent(ov.winRate),
-				trend: ov.wins + ov.losses > 0 ? (ov.winRate >= Double(50) ? .up(winRateColor!) : .down(winRateColor!)) : nil,
+				trend: ov.wins + ov.losses > 0 ? (ov.winRate >= Double(50) ? .up(winRateColor) : .down(winRateColor)) : nil,
 				detail: "\(ov.wins) wins, \(ov.losses) losses\(ov.draws > 0 ? ", \(ov.draws) draws" : "") across \(ov.matchesCount) matches."
 			)
 			
@@ -63,7 +72,7 @@ struct StatisticsOverviewView: View {
 				icon: "plus.square.fill",
 				title: "K/D Ratio",
 				value: String(format: "%.2f", ov.kdRatio),
-				trend: ov.totalDeaths > 0 || ov.totalKills > 0 ? (ov.kdRatio >= Double(1.0) ? .up(kdColor!) : .down(kdColor!)) : nil,
+				trend: ov.totalDeaths > 0 || ov.totalKills > 0 ? (ov.kdRatio >= Double(1.0) ? .up(kdColor) : .down(kdColor)) : nil,
 				detail: "\(ov.totalKills) total kills and \(ov.totalDeaths) total deaths."
 			)
 			
@@ -93,7 +102,7 @@ struct StatisticsOverviewView: View {
 			
 			metricTile(
 				icon: "chart.line.uptrend.xyaxis",
-				title: "Ø RR Change",
+				title: "Avg RR Change",
 				value: ov.avgRRChange.map { String(format: "%+.1f", $0) } ?? "—",
 				trend: ov.avgRRChange.flatMap { avg in
 					avgRRColor.map { avg >= 0 ? .up($0) : .down($0) }
@@ -109,17 +118,17 @@ struct StatisticsOverviewView: View {
 		sectionCard("RANK RATING") {
 			metricTile(
 				icon: "arrow.up.right",
-				title: "Ø RR Gain",
+				title: "Avg RR Gain",
 				value: ov.avgRRGain.map { String(format: "+%.1f", $0) } ?? "—",
-				trend: ov.avgRRGain != nil ? .up(.green) : nil,
+				trend: ov.avgRRGain != nil ? .up(.valorantPositive) : nil,
 				detail: ov.bestRRGain.map { "Highest single-match gain: +\($0) RR." } ?? "No positive RR changes recorded yet."
 			)
 			
 			metricTile(
 				icon: "arrow.down.right",
-				title: "Ø RR Loss",
+				title: "Avg RR Loss",
 				value: ov.avgRRLoss.map { String(format: "%.1f", $0) } ?? "—",
-				trend: ov.avgRRLoss != nil ? .down(Color.valorantRed) : nil,
+				trend: ov.avgRRLoss != nil ? .down(.valorantRed) : nil,
 				detail: ov.worstRRLoss.map { "Largest single-match loss: \($0) RR." } ?? "No negative RR changes recorded yet."
 			)
 			
@@ -127,7 +136,7 @@ struct StatisticsOverviewView: View {
 				icon: "chart.line.uptrend.xyaxis",
 				title: "Net RR",
 				value: ov.rankedMatchCount > 0 ? (ov.netRR >= 0 ? "+\(ov.netRR)" : "\(ov.netRR)") : "—",
-				trend: ov.rankedMatchCount > 0 ? (ov.netRR >= 0 ? .up(.green) : .down(Color.valorantRed)) : nil,
+				trend: ov.rankedMatchCount > 0 ? (ov.netRR >= 0 ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
 				detail: "Cumulative rank rating gained or lost over \(ov.rankedMatchCount) ranked match(es)."
 			)
 			
@@ -138,7 +147,7 @@ struct StatisticsOverviewView: View {
 				icon: "flame.fill",
 				title: "Current Streak",
 				value: streakText,
-				trend: ov.currentStreakCount > 0 ? (ov.currentStreakIsWin ? .up(.green) : .down(Color.valorantRed)) : nil,
+				trend: ov.currentStreakCount > 0 ? (ov.currentStreakIsWin ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
 				detail: "Longest win streak: \(ov.longestWinStreak) W · Longest loss streak: \(ov.longestLossStreak) L."
 			)
 		}
@@ -175,7 +184,7 @@ struct StatisticsOverviewView: View {
 				title: "First Bloods",
 				value: "\(ov.firstBloods)",
 				trend: ov.firstBloods + ov.firstDeaths > 0
-					? (ov.firstBloods >= ov.firstDeaths ? .up(.green) : .down(Color.valorantRed))
+					? (ov.firstBloods >= ov.firstDeaths ? .up(.valorantPositive) : .down(.valorantRed))
 					: nil,
 				detail: "Opening duels: \(ov.firstBloods) First Bloods vs \(ov.firstDeaths) First Deaths."
 			)
@@ -232,8 +241,8 @@ struct StatisticsOverviewView: View {
 			metricTile(
 				icon: "chart.line.uptrend.xyaxis",
 				title: "ACS vs Lobby",
-				value: ov.acsVsLobbyPercent.map { String(format: "%+.0f %%", $0) } ?? "—",
-				trend: ov.acsVsLobbyPercent.map { $0 >= Double(0) ? .up(.green) : .down(Color.valorantRed) },
+				value: ov.acsVsLobbyPercent.map { String(format: "%+.0f%%", $0) } ?? "—",
+				trend: ov.acsVsLobbyPercent.map { $0 >= Double(0) ? .up(.valorantPositive) : .down(.valorantRed) },
 				detail: ov.averageLobbyACS.map {
 					"Your average ACS (\(Int(ov.averageACS.rounded()))) compared to the lobby average (\(Int($0.rounded())))."
 				} ?? "Not enough lobby comparison data yet."
@@ -243,7 +252,7 @@ struct StatisticsOverviewView: View {
 				icon: "number",
 				title: "Avg Lobby Place",
 				value: ov.averageLobbyPlace.map { String(format: "#%.1f", $0) } ?? "—",
-				trend: ov.averageLobbyPlace.map { $0 <= Double(4.5) ? .up(.green) : .down(Color.valorantRed) },
+				trend: ov.averageLobbyPlace.map { $0 <= Double(4.5) ? .up(.valorantPositive) : .down(.valorantRed) },
 				detail: "Average ACS placement across \(ov.lobbyPlaceMatchCount) analyzed match(es)."
 			)
 			
@@ -251,7 +260,7 @@ struct StatisticsOverviewView: View {
 				icon: "trophy",
 				title: "Top 3 in Lobby",
 				value: ov.lobbyPlaceMatchCount > 0 ? "\(ov.top3LobbyCount)/\(ov.lobbyPlaceMatchCount)" : "—",
-				trend: ov.lobbyPlaceMatchCount > 0 && ov.top3LobbyRate >= Double(50) ? .up(.green) : nil,
+				trend: ov.lobbyPlaceMatchCount > 0 && ov.top3LobbyRate >= Double(50) ? .up(.valorantPositive) : nil,
 				detail: "\(Int(ov.top3LobbyRate.rounded()))% of matches finished in the top 3 of the lobby by ACS."
 			)
 			
@@ -259,7 +268,7 @@ struct StatisticsOverviewView: View {
 				icon: "flag.checkered",
 				title: "Round Win Rate",
 				value: formatPercent(ov.roundWinRate),
-				trend: ov.totalRoundsPlayed > 0 ? (ov.roundWinRate >= Double(50) ? .up(.green) : .down(Color.valorantRed)) : nil,
+				trend: ov.totalRoundsPlayed > 0 ? (ov.roundWinRate >= Double(50) ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
 				detail: "Round-level win percentage across \(ov.totalRoundsPlayed) played rounds."
 			)
 			
@@ -277,6 +286,14 @@ struct StatisticsOverviewView: View {
 				value: ov.averageAccountLevel.map(String.init) ?? "—",
 				trend: nil,
 				detail: "Average account level of participants in your matches."
+			)
+			
+			metricTile(
+				icon: "list.bullet.rectangle",
+				title: "Total Matches",
+				value: "\(ov.matchesCount)",
+				trend: nil,
+				detail: "\(ov.matchesCount) analyzed match(es) matching your active filters (\(ov.rankedMatchCount) ranked)."
 			)
 		}
 	}
@@ -321,7 +338,8 @@ struct StatisticsOverviewView: View {
 				content()
 			}
 			.padding(12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -332,66 +350,63 @@ struct StatisticsOverviewView: View {
 		trend: Trend?,
 		detail: String
 	) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			HStack(spacing: 5) {
-				Image(systemName: icon)
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.secondary)
-				
-				Text(title)
-					.font(.caption.weight(.medium))
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
-				
-				Spacer(minLength: 2)
-				
-				Button {
-					infoTooltip = MetricTooltip(title: title, message: detail)
-				} label: {
+		Button {
+			infoTooltip = MetricTooltip(title: title, message: detail)
+		} label: {
+			VStack(alignment: .leading, spacing: 10) {
+				HStack(spacing: 5) {
+					Image(systemName: icon)
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(.secondary)
+					
+					Text(title)
+						.font(.caption.weight(.medium))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+					
+					Spacer(minLength: 2)
+					
 					Image(systemName: "info.circle")
 						.font(.caption2)
 						.foregroundStyle(.secondary.opacity(0.65))
 				}
-				.buttonStyle(.plain)
-			}
-			
-			HStack(alignment: .firstTextBaseline) {
-				Text(value)
-					.font(.title3.weight(.bold).monospacedDigit())
-					.foregroundStyle(.primary)
-					.lineLimit(1)
-					.minimumScaleFactor(0.75)
 				
-				Spacer(minLength: 4)
-				
-				if let trend {
-					Image(systemName: trend.symbol)
-						.font(.caption.weight(.bold))
-						.foregroundStyle(trend.color)
+				HStack(alignment: .firstTextBaseline) {
+					Text(value)
+						.font(.title3.weight(.bold).monospacedDigit())
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
+					
+					Spacer(minLength: 4)
+					
+					if let trend {
+						Image(systemName: trend.symbol)
+							.font(.caption.weight(.bold))
+							.foregroundStyle(trend.color)
+					}
 				}
 			}
+			.padding(12)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.contentShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		}
-		.padding(12)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func formatPercent(_ value: Double) -> String {
-		String(format: "%.1f %%", value)
+		String(format: "%.1f%%", value)
 	}
 	
 	private func formatDuration(_ interval: TimeInterval) -> String {
 		guard interval > 0 else { return "0m" }
-		let f = DateComponentsFormatter()
-		f.allowedUnits = [.day, .hour, .minute]
-		f.unitsStyle = .short
-		f.maximumUnitCount = 2
-		return f.string(from: interval) ?? "—"
+		return Self.durationFormatter.string(from: interval) ?? "—"
 	}
 	
 	private func formatShortDuration(_ interval: TimeInterval) -> String {
 		guard interval > 0 else { return "—" }
-		let mins = Int((interval / 60).rounded())
+		let mins = Int((interval / Double(60)).rounded())
 		return "\(mins)m"
 	}
 }

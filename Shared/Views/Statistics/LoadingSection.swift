@@ -73,10 +73,11 @@ struct LoadingSection: View {
 						errorList()
 					} label: {
 						Text("\(fetcher.errors.count) Error(s)", comment: "Stats: match loading")
+							.monospacedDigit()
 					}
 					
 					Text("The remaining \(fetcher.matches.count) match(es) loaded correctly and are displayed below.", comment: "Stats: match loading")
-						.font(.footnote)
+						.font(.footnote.monospacedDigit())
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -85,6 +86,7 @@ struct LoadingSection: View {
 		} footer: {
 			let fetchedCount = sublist.count { fetcher.matches.keys.contains($0.id) }
 			Text("\(fetchedCount)/\(fetchCount) loaded", comment: "Stats: match loading")
+				.monospacedDigit()
 		}
 		.onReceive(fetcher.objectWillChange
 			.debounce(for: 0.2, scheduler: DispatchQueue.main)
@@ -105,15 +107,19 @@ struct LoadingSection: View {
 	}
 	
 	func errorList() -> some View {
-		List(matchList.matches) { match in
-			if let error = fetcher.errors[match.id] {
-				NavigationLink {
-					errorDetails(error, for: match)
-				} label: {
-					Text(match.startTime, format: .dateTime.year().month().day().hour().minute())
-				}
+		let errorMatches = matchList.matches.compactMap { match -> (match: CompetitiveUpdate, error: Error)? in
+			guard let error = fetcher.errors[match.id] else { return nil }
+			return (match, error)
+		}
+		return List(errorMatches, id: \.match.id) { item in
+			NavigationLink {
+				errorDetails(item.error, for: item.match)
+			} label: {
+				Text(item.match.startTime, format: .dateTime.year().month().day().hour().minute())
+					.monospacedDigit()
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Match Loading Errors")
 	}
 	
@@ -133,6 +139,7 @@ struct LoadingSection: View {
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding()
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationBarTitleDisplayMode(.inline)
 		.navigationTitle("Error Details")
 		.toolbar {

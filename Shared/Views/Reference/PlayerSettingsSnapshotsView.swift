@@ -4,16 +4,12 @@ import ValorantAPI
 struct PlayerSettingsSnapshotsView: View {
 	@EnvironmentObject private var snapshotStore: PlayerSettingsSnapshotStore
 	@EnvironmentObject private var accountManager: AccountManager
-	@Environment(\.valorantLoad) private var load
 	
 	@State private var currentSettings: PlayerSettings?
 	@State private var isLoadingCloud = false
 	@State private var cloudError: String?
 	@State private var showingSavePrompt = false
 	@State private var newSnapshotTitle = ""
-	@State private var snapshotToRestore: PlayerSettingsSnapshot?
-	@State private var snapshotToRename: PlayerSettingsSnapshot?
-	@State private var renameText = ""
 	@State private var statusBanner: String?
 	
 	private var accountID: User.ID? {
@@ -26,7 +22,7 @@ struct PlayerSettingsSnapshotsView: View {
 		List {
 			Section {
 				if isLoadingCloud {
-					HStack {
+					HStack(spacing: 10) {
 						ProgressView()
 						Text("Checking Riot cloud settings...")
 							.font(.subheadline)
@@ -37,7 +33,7 @@ struct PlayerSettingsSnapshotsView: View {
 						Text("Cloud Settings Ready")
 							.font(.headline)
 						Text("Size: \(ByteCountFormatter.string(fromByteCount: Int64(currentSettings.data.utf8.count), countStyle: .file)) • Type: \(currentSettings.type)")
-							.font(.caption)
+							.font(.caption.monospacedDigit())
 							.foregroundStyle(.secondary)
 					}
 					.padding(.vertical, 2)
@@ -72,8 +68,19 @@ struct PlayerSettingsSnapshotsView: View {
 			
 			if let statusBanner {
 				Section {
-					Label(statusBanner, systemImage: "checkmark.circle.fill")
-						.foregroundStyle(.green)
+					HStack {
+						Label(statusBanner, systemImage: "checkmark.circle.fill")
+							.foregroundStyle(Color.valorantPositive)
+						Spacer()
+						Button {
+							self.statusBanner = nil
+						} label: {
+							Image(systemName: "xmark.circle.fill")
+								.foregroundStyle(.secondary)
+						}
+						.buttonStyle(.plain)
+						.accessibilityLabel("Dismiss")
+					}
 				}
 			}
 			
@@ -86,10 +93,10 @@ struct PlayerSettingsSnapshotsView: View {
 						NavigationLink {
 							PlayerSettingsSnapshotDetailView(
 								snapshot: snapshot,
-								onRestore: { snapshotToRestore = snapshot },
-								onRename: {
-									snapshotToRename = snapshot
-									renameText = snapshot.title
+								accountID: accountID,
+								onRestored: { title in
+									currentSettings = PlayerSettings(data: snapshot.rawData)
+									statusBanner = "Restored \"\(title)\" to Riot Cloud."
 								}
 							)
 						} label: {
@@ -97,7 +104,7 @@ struct PlayerSettingsSnapshotsView: View {
 								Text(snapshot.title)
 									.font(.headline)
 								Text("\(snapshot.createdAt.formatted(date: .abbreviated, time: .shortened)) • \(ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))")
-									.font(.caption)
+									.font(.caption.monospacedDigit())
 									.foregroundStyle(.secondary)
 							}
 							.padding(.vertical, 2)
@@ -113,8 +120,10 @@ struct PlayerSettingsSnapshotsView: View {
 				}
 			} header: {
 				Text("Saved Snapshots (\(snapshots.count))")
+					.monospacedDigit()
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Player Settings")
 		.refreshable {
 			await fetchCloudSettings()
@@ -137,37 +146,6 @@ struct PlayerSettingsSnapshotsView: View {
 			}
 			Button("Cancel", role: .cancel) {}
 		}
-		.alert("Rename Snapshot", isPresented: Binding(
-			get: { snapshotToRename != nil },
-			set: { if !$0 { snapshotToRename = nil } }
-		)) {
-			TextField("Title", text: $renameText)
-			Button("Save") {
-				if let target = snapshotToRename {
-					snapshotStore.rename(id: target.id, to: renameText)
-				}
-			}
-			Button("Cancel", role: .cancel) {}
-		}
-		.confirmationDialog(
-			"Restore Settings to Riot Cloud?",
-			isPresented: Binding(
-				get: { snapshotToRestore != nil },
-				set: { if !$0 { snapshotToRestore = nil } }
-			),
-			titleVisibility: .visible
-		) {
-			Button("Restore Snapshot", role: .destructive) {
-				if let target = snapshotToRestore {
-					restore(target)
-				}
-			}
-			Button("Cancel", role: .cancel) {}
-		} message: {
-			if let target = snapshotToRestore {
-				Text("This will overwrite your active Riot cloud settings with \"\(target.title)\".")
-			}
-		}
 	}
 	
 	private func fetchCloudSettings() async {
@@ -185,52 +163,115 @@ struct PlayerSettingsSnapshotsView: View {
 			cloudError = error.localizedDescription
 		}
 	}
-	
-	private func restore(_ snapshot: PlayerSettingsSnapshot) {
-		Task {
-			await load { client in
-				try await client.savePlayerSettings(snapshot.rawData)
-				currentSettings = PlayerSettings(data: snapshot.rawData)
-				statusBanner = "Restored \"\(snapshot.title)\" to Riot Cloud."
-			}
-		}
-	}
 }
 
 private struct PlayerSettingsSnapshotDetailView: View {
+	@EnvironmentObject private var snapshotStore: PlayerSettingsSnapshotStore
+	@Environment(\.valorantLoad) private var load
+	
 	var snapshot: PlayerSettingsSnapshot
-	var onRestore: () -> Void
-	var onRename: () -> Void
+	var accountID: User.ID?
+	var onRestored: (String) -> Void
+	
+	@State private var isConfirmingRestore = false
+	@State private var isShowingRenameAlert = false
+	@State private var renameText = ""
+	@State private var copiedRawData = false
+	@State private var restoredBanner: String?
+	
+	private var activeSnapshot: PlayerSettingsSnapshot {
+		snapshotStore.snapshots(for: accountID).first { $0.id == snapshot.id } ?? snapshot
+	}
 	
 	var body: some View {
+		let current = activeSnapshot
+		
 		List {
-			Section {
-				LabeledRow("Title", describing: snapshot.title)
-				LabeledRow("Saved", describing: snapshot.createdAt.formatted(date: .abbreviated, time: .shortened))
-				LabeledRow("Payload Size", describing: ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))
+			if let restoredBanner {
+				Section {
+					HStack {
+						Label(restoredBanner, systemImage: "checkmark.circle.fill")
+							.foregroundStyle(Color.valorantPositive)
+						Spacer()
+						Button {
+							self.restoredBanner = nil
+						} label: {
+							Image(systemName: "xmark.circle.fill")
+								.foregroundStyle(.secondary)
+						}
+						.buttonStyle(.plain)
+						.accessibilityLabel("Dismiss")
+					}
+				}
 			}
 			
 			Section {
+				LabeledRow("Title", describing: current.title)
+				LabeledRow("Saved", describing: current.createdAt.formatted(date: .abbreviated, time: .shortened))
+				LabeledRow("Payload Size", describing: ByteCountFormatter.string(fromByteCount: Int64(current.rawData.utf8.count), countStyle: .file))
+			}
+			.monospacedDigit()
+			
+			Section {
 				Button {
-					onRestore()
+					isConfirmingRestore = true
 				} label: {
 					Label("Restore to Riot Cloud", systemImage: "icloud.and.arrow.up")
 						.foregroundStyle(Color.accentColor)
 				}
 				
 				Button {
-					onRename()
+					renameText = current.title
+					isShowingRenameAlert = true
 				} label: {
 					Label("Rename Snapshot", systemImage: "pencil")
 				}
 			}
 			
-			Section("Raw Preview") {
-				Text(String(snapshot.rawData.prefix(600)))
+			Section {
+				Text(String(current.rawData.prefix(600)))
 					.font(.system(.caption2, design: .monospaced))
 					.foregroundStyle(.secondary)
+				
+				Button {
+					UIPasteboard.general.string = current.rawData
+					copiedRawData = true
+				} label: {
+					Label(
+						copiedRawData ? "Copied Raw Data" : "Copy Raw Data",
+						systemImage: copiedRawData ? "checkmark" : "doc.on.doc"
+					)
+				}
+			} header: {
+				Text("Raw Preview")
 			}
 		}
-		.navigationTitle(snapshot.title)
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationTitle(current.title)
+		.alert("Rename Snapshot", isPresented: $isShowingRenameAlert) {
+			TextField("Title", text: $renameText)
+			Button("Save") {
+				snapshotStore.rename(id: current.id, to: renameText)
+			}
+			Button("Cancel", role: .cancel) {}
+		}
+		.confirmationDialog(
+			"Restore Settings to Riot Cloud?",
+			isPresented: $isConfirmingRestore,
+			titleVisibility: .visible
+		) {
+			Button("Restore Snapshot", role: .destructive) {
+				Task {
+					await load { client in
+						try await client.savePlayerSettings(current.rawData)
+						restoredBanner = "Restored \"\(current.title)\" to Riot Cloud."
+						onRestored(current.title)
+					}
+				}
+			}
+			Button("Cancel", role: .cancel) {}
+		} message: {
+			Text("This will overwrite your active Riot cloud settings with \"\(current.title)\".")
+		}
 	}
 }

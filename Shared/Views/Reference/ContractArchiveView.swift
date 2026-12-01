@@ -19,10 +19,31 @@ struct ContractArchiveView: View {
 	@State private var search = ""
 	@State private var agentMastery: AgentMastery?
 	@State private var contractDetails: ContractDetails?
+	@State private var computedMasteries: [AgentMasterySummary] = []
+	@State private var sortedContracts: [ContractInfo] = []
+	@State private var dataRevision = 0
 	@State private var masteriesExpanded = true
 	@State private var legacyContractsExpanded = false
 	
+	private struct ComputeKey: Equatable {
+		let accountID: User.ID?
+		let assetsCount: Int
+		let currentActID: Act.ID?
+		let dataRevision: Int
+	}
+	
+	private var computeKey: ComputeKey {
+		ComputeKey(
+			accountID: accountManager.activeAccount?.id,
+			assetsCount: assets?.contracts.count ?? 0,
+			currentActID: seasons?.currentAct()?.id,
+			dataRevision: dataRevision
+		)
+	}
+	
 	var body: some View {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		
 		List {
 			Section {
 				Picker("Category", selection: $category) {
@@ -34,11 +55,11 @@ struct ContractArchiveView: View {
 				.listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
 			}
 			
-			if let assets {
+			if assets != nil {
 				if category == .agents {
-					agentsDualDropdownSections(assets: assets)
+					agentsDualDropdownSections(query: query)
 				} else {
-					let contracts = assets.contracts.values
+					let contracts = sortedContracts
 						.filter { contract in
 							switch category {
 							case .battlePasses: return contract.content.relationType == .season
@@ -48,22 +69,28 @@ struct ContractArchiveView: View {
 							}
 						}
 						.filter {
-							search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search)
+							query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query)
 						}
-						.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
 					
-					Section("Contracts (\(contracts.count))") {
+					Section {
 						ForEach(contracts) { contract in
 							contractNavigationRow(contract)
 						}
+					} header: {
+						Text("Contracts (\(contracts.count))")
+							.monospacedDigit()
 					}
 				}
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search agents or contracts"))
 		.navigationTitle("Contracts")
 		.task(id: accountManager.activeAccount?.id) {
 			await loadLiveAgentData()
+		}
+		.task(id: computeKey) {
+			recomputeArchiveData()
 		}
 		.refreshable {
 			await loadLiveAgentData()
@@ -71,32 +98,14 @@ struct ContractArchiveView: View {
 	}
 	
 	@ViewBuilder
-	private func agentsDualDropdownSections(assets: AssetCollection) -> some View {
-		let uid = accountManager.activeAccount?.id
-		let cachedMatches: [MatchDetails] = {
-			guard let uid,
-				  let list = LocalDataProvider.shared.matchListManager.loadedObject(for: uid) else { return [] }
-			return list.matches.prefix(40).compactMap {
-				LocalDataProvider.shared.matchDetailsManager.loadedObject(for: $0.id)
-			}
-		}()
+	private func agentsDualDropdownSections(query: String) -> some View {
 		let currentAct = seasons?.currentAct()
-		let prevAct = assets.seasons.actBefore(currentAct)
-		let summaries = AgentMasteryCalculator.buildFromRiot(
-			agentMastery,
-			userID: uid,
-			matches: cachedMatches,
-			assets: assets,
-			contractsDetails: contractDetails,
-			currentAct: currentAct,
-			previousAct: prevAct
-		)
-		.filter { search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search) }
+		let summaries = computedMasteries
+			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 		
-		let legacyContracts = assets.contracts.values
+		let legacyContracts = sortedContracts
 			.filter { $0.content.relationType == .agent }
-			.filter { search.isEmpty || $0.displayName.localizedCaseInsensitiveContains(search) }
-			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 		
 		Section {
 			DisclosureGroup(isExpanded: $masteriesExpanded) {
@@ -108,14 +117,14 @@ struct ContractArchiveView: View {
 							ZStack(alignment: .bottomTrailing) {
 								AgentImage.icon(item.agentID)
 									.frame(width: 44, height: 44)
-									.cornerRadius(8)
+									.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 								let badge = max(item.currentActLevel, item.lastActLevel)
 								if badge > 0 {
 									Text(String(format: "%02d", badge))
-										.font(.system(size: 10, weight: .bold).monospacedDigit())
+										.font(.caption2.weight(.bold).monospacedDigit())
 										.padding(.horizontal, 4)
 										.padding(.vertical, 1)
-										.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
+										.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
 								}
 							}
 							
@@ -184,9 +193,9 @@ struct ContractArchiveView: View {
 				if let agentID = contract.content.agentID {
 					AgentImage.icon(agentID)
 						.frame(width: 36, height: 36)
-						.cornerRadius(8)
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				} else if let icon = contract.displayIcon {
-					icon.view()
+					icon.view(bucket: .icon)
 						.frame(width: 36, height: 36)
 				} else {
 					Image(systemName: "archivebox")
@@ -200,17 +209,46 @@ struct ContractArchiveView: View {
 					let levelCount = contract.content.chapters.reduce(0) { $0 + $1.levels.count }
 					if let progress {
 						Text("Tier \(progress.levelReached) / \(levelCount)")
-							.font(.caption)
+							.font(.caption.monospacedDigit())
 							.foregroundStyle(.secondary)
 					} else {
 						Text("\(levelCount) tiers")
-							.font(.caption)
+							.font(.caption.monospacedDigit())
 							.foregroundStyle(.secondary)
 					}
 				}
 			}
 			.padding(.vertical, 2)
 		}
+	}
+	
+	private func recomputeArchiveData() {
+		guard let assets else {
+			computedMasteries = []
+			sortedContracts = []
+			return
+		}
+		let uid = accountManager.activeAccount?.id
+		let cachedMatches: [MatchDetails] = {
+			guard let uid,
+				  let list = LocalDataProvider.shared.matchListManager.loadedObject(for: uid) else { return [] }
+			return list.matches.prefix(40).compactMap {
+				LocalDataProvider.shared.matchDetailsManager.loadedObject(for: $0.id)
+			}
+		}()
+		let currentAct = seasons?.currentAct()
+		let prevAct = assets.seasons.actBefore(currentAct)
+		computedMasteries = AgentMasteryCalculator.buildFromRiot(
+			agentMastery,
+			userID: uid,
+			matches: cachedMatches,
+			assets: assets,
+			contractsDetails: contractDetails,
+			currentAct: currentAct,
+			previousAct: prevAct
+		)
+		sortedContracts = assets.contracts.values
+			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
 	}
 	
 	private func loadLiveAgentData() async {
@@ -220,5 +258,6 @@ struct ContractArchiveView: View {
 		let (m, d) = await (masteryTask, detailsTask)
 		agentMastery = m
 		contractDetails = d
+		dataRevision &+= 1
 	}
 }

@@ -22,147 +22,250 @@ struct WinRateView: View {
 	@AppStorage("WinRateView.shouldNormalize")
 	var shouldNormalize = false
 	@State private var agentSort: AgentSort = .matches
+	@State var timeGrouping = DateBinSize.day
+	@State private var startingSideFilter: Side?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
+	@ScaledMetric(relativeTo: .callout)
+	private var mapRowHeight = 35
+	
+	@ScaledMetric(relativeTo: .caption2)
+	private var sideRowHeight = 25
 	
 	var stacking: MarkStackingMethod {
 		shouldNormalize ? .normalized : .standard
 	}
 	
     var body: some View {
-		List {
-			Section(header: Text("Over Time", comment: "Win Rate Stats: section")) {
-				chartOverTime()
-			}
-			
-			Section(header: Text("By Map", comment: "Win Rate Stats: section")) {
-				byMap()
-			}
-			
-			Section(header: Text("Rounds by Side", comment: "Win Rate Stats: section")) {
-				roundsBySide()
-			}
-			
-			Section(header: Text("Rounds by Loadout Delta", comment: "Win Rate Stats: section")) {
-				roundsByLoadoutDelta()
-			}
-			
-			if !winRate.byAgent.isEmpty {
-				Section {
-					let sortedAgents = winRate.byAgent.sorted { lhs, rhs in
-						switch agentSort {
-						case .matches:
-							if lhs.value.total != rhs.value.total { return lhs.value.total > rhs.value.total }
-							return lhs.value.wins > rhs.value.wins
-						case .winRate:
-							let lDecided = lhs.value.wins + lhs.value.losses
-							let rDecided = rhs.value.wins + rhs.value.losses
-							let lWR = lDecided > 0 ? Double(lhs.value.wins) / Double(lDecided) : Double(-1)
-							let rWR = rDecided > 0 ? Double(rhs.value.wins) / Double(rDecided) : Double(-1)
-							if abs(lWR - rWR) > 0.0001 { return lWR > rWR }
-							if lhs.value.wins != rhs.value.wins { return lhs.value.wins > rhs.value.wins }
-							return lhs.value.total > rhs.value.total
-						}
-					}
-					ForEach(sortedAgents, id: \.key) { agent, tally in
-						HStack(spacing: 10) {
-							AgentImage.icon(agent, teamID: nil)
-								.frame(width: 28, height: 28)
-								.clipShape(RoundedRectangle(cornerRadius: 6))
-							AgentLabel(agent: agent)
-							Spacer()
-							VStack(alignment: .trailing, spacing: 2) {
-								if tally.total > 0 {
-									Text(tally.winFraction, format: .precisePercent)
-										.font(.subheadline.weight(.bold).monospacedDigit())
-								}
-								Text("\(tally.wins)W – \(tally.losses)L")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-						}
-					}
-				} header: {
-					HStack {
-						Text("By Agent", comment: "Win Rate Stats: section")
-						Spacer()
-						Menu {
-							ForEach(AgentSort.allCases) { option in
-								Button {
-									agentSort = option
-								} label: {
-									if agentSort == option {
-										Label(option.rawValue, systemImage: "checkmark")
-									} else {
-										Text(option.rawValue)
-									}
-								}
-							}
-						} label: {
-							HStack(spacing: 4) {
-								Text(agentSort.rawValue)
-								Image(systemName: "chevron.up.chevron.down")
-							}
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
-							.textCase(nil)
-						}
-					}
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 18) {
+				normalizePill
+				
+				cardSection(title: String(localized: "Over Time", comment: "Win Rate Stats: section")) {
+					chartOverTime()
+				}
+				
+				cardSection(title: String(localized: "By Map", comment: "Win Rate Stats: section")) {
+					byMap()
+				}
+				
+				cardSection(title: String(localized: "Rounds by Side", comment: "Win Rate Stats: section")) {
+					roundsBySide()
+				}
+				
+				cardSection(title: String(localized: "Rounds by Loadout Delta", comment: "Win Rate Stats: section")) {
+					roundsByLoadoutDelta()
+				}
+				
+				if !winRate.byAgent.isEmpty {
+					byAgentSection
+				}
+				
+				if !winRate.byPremade.isEmpty {
+					byPremadeSection
 				}
 			}
-			
-			if !winRate.byPremade.isEmpty {
-				Section(header: Text("By Premade Teammate", comment: "Win Rate Stats: section")) {
-					ForEach(Array(winRate.byPremade.sorted(by: { $0.value.total > $1.value.total }).prefix(10)), id: \.key) { mate, tally in
-						HStack {
-							UserLabel(userID: mate)
-							Spacer()
-							VStack(alignment: .trailing, spacing: 2) {
-								if tally.total > 0 {
-									Text(tally.winFraction, format: .precisePercent)
-										.font(.subheadline.weight(.bold).monospacedDigit())
-								}
-								Text("\(tally.wins)W – \(tally.losses)L")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-						}
-					}
-				}
-			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.toolbar {
-			ToolbarItemGroup(placement: .bottomBar) {
-				Toggle("Normalize Charts", isOn: $shouldNormalize.animation(.easeInOut))
-					.padding(.vertical)
+			ToolbarItem(placement: .navigationBarTrailing) {
+				Button {
+					withAnimation(.easeInOut) {
+						shouldNormalize.toggle()
+					}
+				} label: {
+					Label(
+						shouldNormalize ? "Normalized" : "Raw Counts",
+						systemImage: shouldNormalize ? "percent" : "chart.bar"
+					)
+				}
 			}
 		}
 		.navigationTitle("Win Rate")
+		.navigationBarTitleDisplayMode(.inline)
     }
 	
-	@State var timeGrouping = DateBinSize.day
+	private var normalizePill: some View {
+		HStack {
+			Label {
+				Text("Normalize Charts")
+					.font(.subheadline.weight(.medium))
+			} icon: {
+				Image(systemName: "percent")
+					.foregroundStyle(Color.accentColor)
+			}
+			Spacer()
+			Toggle("Normalize Charts", isOn: $shouldNormalize.animation(.easeInOut))
+				.labelsHidden()
+				.tint(Color.accentColor)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 10)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func cardSection<Content: View>(
+		title: String,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text(title)
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
+			
+			VStack(alignment: .leading, spacing: 12) {
+				content()
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		}
+	}
+	
+	@ViewBuilder
+	private var byAgentSection: some View {
+		let sortedAgents = winRate.byAgent.sorted { lhs, rhs in
+			switch agentSort {
+			case .matches:
+				if lhs.value.total != rhs.value.total { return lhs.value.total > rhs.value.total }
+				return lhs.value.wins > rhs.value.wins
+			case .winRate:
+				let lDecided = lhs.value.wins + lhs.value.losses
+				let rDecided = rhs.value.wins + rhs.value.losses
+				let lWR = lDecided > 0 ? Double(lhs.value.wins) / Double(lDecided) : Double(-1)
+				let rWR = rDecided > 0 ? Double(rhs.value.wins) / Double(rDecided) : Double(-1)
+				if abs(lWR - rWR) > 0.0001 { return lWR > rWR }
+				if lhs.value.wins != rhs.value.wins { return lhs.value.wins > rhs.value.wins }
+				return lhs.value.total > rhs.value.total
+			}
+		}
+		
+		VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Text("By Agent", comment: "Win Rate Stats: section")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.textCase(.uppercase)
+				Spacer()
+				Menu {
+					ForEach(AgentSort.allCases) { option in
+						Button {
+							agentSort = option
+						} label: {
+							if agentSort == option {
+								Label(option.rawValue, systemImage: "checkmark")
+							} else {
+								Text(option.rawValue)
+							}
+						}
+					}
+				} label: {
+					HStack(spacing: 4) {
+						Text(agentSort.rawValue)
+						Image(systemName: "chevron.up.chevron.down")
+					}
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(Color.accentColor)
+				}
+			}
+			.padding(.horizontal, 4)
+			
+			LazyVStack(spacing: 0) {
+				ForEach(sortedAgents.indexed(), id: \.element.key) { index, item in
+					HStack(spacing: 10) {
+						AgentImage.icon(item.key, teamID: nil)
+							.frame(width: 28, height: 28)
+							.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+						AgentLabel(agent: item.key)
+						Spacer()
+						VStack(alignment: .trailing, spacing: 2) {
+							if item.value.total > 0 {
+								Text(item.value.winFraction, format: .precisePercent)
+									.font(.subheadline.weight(.bold).monospacedDigit())
+							}
+							Text("\(item.value.wins)W – \(item.value.losses)L")
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+					.padding(14)
+					
+					if index < sortedAgents.endIndex - 1 {
+						Divider().opacity(0.22).padding(.leading, 52)
+					}
+				}
+			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		}
+	}
+	
+	private var byPremadeSection: some View {
+		let topMates = Array(winRate.byPremade.sorted(by: { $0.value.total > $1.value.total }).prefix(10))
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("By Premade Teammate", comment: "Win Rate Stats: section")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
+			
+			LazyVStack(spacing: 0) {
+				ForEach(topMates.indexed(), id: \.element.key) { index, item in
+					HStack {
+						UserLabel(userID: item.key)
+						Spacer()
+						VStack(alignment: .trailing, spacing: 2) {
+							if item.value.total > 0 {
+								Text(item.value.winFraction, format: .precisePercent)
+									.font(.subheadline.weight(.bold).monospacedDigit())
+							}
+							Text("\(item.value.wins)W – \(item.value.losses)L")
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+					.padding(14)
+					
+					if index < topMates.endIndex - 1 {
+						Divider().opacity(0.22).padding(.leading, 14)
+					}
+				}
+			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		}
+	}
 	
 	@ViewBuilder
 	func chartOverTime() -> some View {
 		ChartOverTime(winRate: winRate, stacking: stacking, timeGrouping: timeGrouping)
 			.chartYAxis { maybePercentageLabels() }
-			.aligningListRowSeparator()
-			.padding(.vertical)
+			.frame(height: 180)
 		
-		Picker(
-			String(localized: "Group by", comment: "Stats: date grouping size picker"),
-			selection: $timeGrouping
-		) {
-			ForEach(DateBinSize.allCases) { size in
-				Text(size.name).tag(size)
+		Divider().opacity(0.25)
+		
+		HStack {
+			Text("Group by", comment: "Stats: date grouping size picker")
+				.font(.subheadline.weight(.medium))
+			Spacer()
+			Picker(
+				String(localized: "Group by", comment: "Stats: date grouping size picker"),
+				selection: $timeGrouping
+			) {
+				ForEach(DateBinSize.allCases) { size in
+					Text(size.name).tag(size)
+				}
 			}
+			.pickerStyle(.menu)
 		}
 	}
-	
-	@State private var startingSideFilter: Side?
-	
-	@ScaledMetric(relativeTo: .callout)
-	private var mapRowHeight = 35
 	
 	@ViewBuilder
 	func byMap() -> some View {
@@ -234,64 +337,116 @@ struct WinRateView: View {
 		}
 	}
 	
-	@ScaledMetric(relativeTo: .caption2)
-	private var sideRowHeight = 25
-	
 	@ViewBuilder
 	func roundsBySide() -> some View {
-		Grid(verticalSpacing: 12) {
-			let total: [Side: Tally] = winRate.roundsBySide.values
-				.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
-			GridRow(alignment: .top) {
-				// tried to use an alignment guide for this, but it doesn't propagate out of .chartOverlay()
-				Text("All Maps")
-					.font(.callout.weight(.medium))
-					.gridColumnAlignment(.leading)
-					.frame(height: 0) // to "anchor" offset to center instead of top edge
-					.offset(y: sideRowHeight)
-				
-				roundsBySide(total)
-					.chartXAxis { maybePercentageLabels() }
+		let total: [Side: Tally] = winRate.roundsBySide.values
+			.reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
+		let maps = winRate.roundsBySide.sorted { name(for: $0.key) }
+		let maxRounds = max(
+			1,
+			winRate.roundsBySide.values
+				.lazy
+				.flatMap(\.values)
+				.map(\.total)
+				.max() ?? 1
+		)
+		let totalMaxRounds = max(1, Side.allCases.compactMap { total[$0]?.total }.max() ?? 1)
+		
+		VStack(alignment: .leading, spacing: 12) {
+			HStack(spacing: 12) {
+				legendDot(color: .valorantBlue, title: String(localized: "Wins", comment: "Win Rate Stats: chart legend"))
+				legendDot(color: .valorantSelf, title: String(localized: "Draws", comment: "Win Rate Stats: chart legend"))
+				legendDot(color: .valorantRed, title: String(localized: "Losses", comment: "Win Rate Stats: chart legend"))
 			}
+			.font(.caption2.weight(.medium))
+			.foregroundStyle(.secondary)
 			
-			Divider()
+			roundsBySideRow(
+				title: String(localized: "All Maps"),
+				bySide: total,
+				scaleDenominator: totalMaxRounds
+			)
 			
-			let maps = winRate.roundsBySide.sorted { name(for: $0.key) }
-			ForEach(maps, id: \.key) { map, bySide in
-				GridRow(alignment: .top) {
-					Text(name(for: map))
-						.font(.callout.weight(.medium))
-						.gridColumnAlignment(.leading)
-						.frame(height: 0) // to "anchor" offset to center instead of top edge
-						.offset(y: sideRowHeight)
+			if !maps.isEmpty {
+				Divider().opacity(0.35)
+				
+				ForEach(maps.indexed(), id: \.element.key) { index, item in
+					roundsBySideRow(
+						title: name(for: item.key),
+						bySide: item.value,
+						scaleDenominator: maxRounds
+					)
 					
-					roundsBySide(bySide)
-						.chartXScale(domain: .automatic(dataType: Int.self) { domain in
-							if !shouldNormalize {
-								let max = winRate.roundsBySide.values
-									.lazy
-									.flatMap(\.values)
-									.map(\.total)
-									.max() ?? 0
-								domain.append(max) // consistent domain across charts
+					if index < maps.endIndex - 1 {
+						Divider().opacity(0.22)
+					}
+				}
+			}
+		}
+	}
+	
+	private func legendDot(color: Color, title: String) -> some View {
+		HStack(spacing: 4) {
+			Circle()
+				.fill(color)
+				.frame(width: 7, height: 7)
+			Text(title)
+		}
+	}
+	
+	private func roundsBySideRow(title: String, bySide: [Side: Tally], scaleDenominator: Int) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			Text(title)
+				.font(.subheadline.weight(.semibold))
+			
+			ForEach(Side.allCases, id: \.self) { side in
+				let tally = bySide[side] ?? .zero
+				let fillFraction: Double = {
+					guard tally.total > 0 else { return 0 }
+					return shouldNormalize
+						? 1
+						: Double(tally.total) / Double(max(1, scaleDenominator))
+				}()
+				let winShare = tally.total > 0 ? Double(tally.wins) / Double(tally.total) : 0
+				let drawShare = tally.total > 0 ? Double(tally.draws) / Double(tally.total) : 0
+				
+				HStack(spacing: 8) {
+					Text(side.name)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.frame(width: 72, alignment: .leading)
+						.lineLimit(1)
+					
+					ZStack(alignment: .leading) {
+						Capsule()
+							.fill(Color.secondary.opacity(0.14))
+						
+						if tally.total > 0 {
+							HorizontalFillCapsuleShape(fraction: fillFraction, minWidth: 6)
+								.fill(Color.valorantRed)
+							
+							if winShare + drawShare > 0 {
+								HorizontalFillCapsuleShape(fraction: fillFraction * (winShare + drawShare), minWidth: 0)
+									.fill(Color.valorantSelf)
 							}
-						})
-						.chartXAxis {
-							AxisMarks { value in
-								AxisGridLine()
-								AxisTick()
-								if map == maps.last!.key {
-									AxisValueLabel {
-										let value = value.as(Int.self)!
-										if shouldNormalize {
-											Text("\(value)%")
-										} else {
-											Text("\(value)")
-										}
-									}
-								}
+							
+							if winShare > 0 {
+								HorizontalFillCapsuleShape(fraction: fillFraction * winShare, minWidth: 0)
+									.fill(Color.valorantBlue)
 							}
 						}
+					}
+					.frame(height: 10)
+					
+					Group {
+						if tally.total > 0 {
+							Text(tally.winFraction, format: .precisePercent)
+						} else {
+							Text("—")
+						}
+					}
+					.font(.caption2.weight(.semibold).monospacedDigit())
+					.frame(width: 48, alignment: .trailing)
 				}
 			}
 		}
@@ -301,44 +456,10 @@ struct WinRateView: View {
 		keys.sorted { $0.map(name(for:)) ?? "" }
 	}
 	
-	private func roundsBySide(_ bySide: [Side: Tally]) -> some View {
-		Chart {
-			ForEach(Side.allCases, id: \.self) { side in
-				let tally = bySide[side] ?? .zero // always show both sides (one could be zero if there's only a single surrendered match)
-				BarMark(x: .value("Count", tally.wins), y: .value("Side", side.name), stacking: stacking)
-					.foregroundStyle(by: .value("Outcome", MatchOutcomeKey.wins))
-				BarMark(x: .value("Count", tally.losses), y: .value("Side", side.name), stacking: stacking)
-					.foregroundStyle(by: .value("Outcome", MatchOutcomeKey.losses))
-			}
-		}
-		.chartOverlay { chart in
-			ForEach(Side.allCases, id: \.self) { side in
-				chart.rowLabel(y: side.name) {
-					Group {
-						if let tally = bySide[side] {
-							Text(tally.winFraction, format: .precisePercent)
-						} else {
-							Text("No data")
-						}
-					}
-					.padding(.horizontal, 0.1 * sideRowHeight)
-				}
-			}
-		}
-		.chartPlotStyle { $0
-			.frame(height: sideRowHeight * 2)
-		}
-		.chartYScale(domain: .automatic(dataType: String.self) { $0.sort() })
-		.chartYAxis { AxisMarks(preset: .aligned) }
-		.chartLegend(.hidden)
-		.chartForegroundStyleScale(Tally.foregroundStyleScale)
-	}
-	
 	@ViewBuilder
 	func roundsByLoadoutDelta() -> some View {
 		RoundsByLoadoutDeltaChart(winRate: winRate, stacking: stacking)
 			.padding(.top)
-			.aligningListRowSeparator()
 		
 		Text("Loadout Delta is computed as the difference between the average loadout value of players on each team. For example, a loadout delta of +1000 means your team's loadouts were an average of 1000 credits more valuable than the enemy team's in that round.")
 			.font(.footnote)
@@ -347,22 +468,25 @@ struct WinRateView: View {
 	
 	private func boldLabels() -> some AxisContent {
 		AxisMarks(preset: .aligned) { value in
-			AxisValueLabel {
-				Text(value.as(String.self)!)
-					.font(.callout.weight(.medium))
-					.foregroundColor(.primary)
+			if let str = value.as(String.self) {
+				AxisValueLabel {
+					Text(str)
+						.font(.callout.weight(.medium))
+						.foregroundColor(.primary)
+				}
 			}
 		}
 	}
 	
 	private func maybePercentageLabels() -> some AxisContent {
 		AxisMarks { value in
-			AxisValueLabel {
-				let value = value.as(Int.self)!
-				if shouldNormalize {
-					Text("\(value)%")
-				} else {
-					Text("\(value)")
+			if let intValue = value.as(Int.self) {
+				AxisValueLabel {
+					if shouldNormalize {
+						Text("\(intValue)%")
+					} else {
+						Text("\(intValue)")
+					}
 				}
 			}
 			AxisGridLine()
@@ -420,12 +544,13 @@ extension WinRateView {
 		)
 	}
 	
-	static func overview(statistics: Statistics) -> ChartOverTime? {
-		.init(
+	static func overview(statistics: Statistics) -> some View {
+		ChartOverTime(
 			winRate: statistics.winRate,
 			stacking: .standard,
 			timeGrouping: .smallestThatFits(statistics.winRate.byDay.keys)
 		)
+		.frame(height: 110)
 	}
 }
 
@@ -442,7 +567,9 @@ private struct RoundsByLoadoutDeltaChart: View {
 				.map { delta, tally in tally.data().map { (delta, $0) } }
 				.flatTransposed()
 			
-			ForEach(data, id: \.delta) { delta, entry in
+			ForEach(data.indexed(), id: \.index) { _, item in
+				let delta = item.delta
+				let entry = item.entry
 				BarMark(
 					x: .value("Loadout Delta", binRange(forDelta: delta)),
 					y: .value("Count", entry.count),
@@ -535,7 +662,7 @@ private extension View {
 					DragGesture()
 						.onChanged { gesture in
 							let plotLocation = gesture.location - geometry[chart.plotAreaFrame].origin
-							onPan(chart.value(atX: plotLocation.dx)!)
+							onPan(chart.value(atX: plotLocation.dx))
 						}
 						.onEnded { _ in onPan(nil) }
 				)

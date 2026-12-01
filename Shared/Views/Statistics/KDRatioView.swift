@@ -1,4 +1,5 @@
 import SwiftUI
+import Algorithms
 import Charts
 import ValorantAPI
 
@@ -12,21 +13,32 @@ struct KDRatioView: View {
 		var id: String { rawValue }
 	}
 	
+	private struct CachedBreakdowns {
+		var byAgent: [(key: Agent.ID, value: Statistics.KDRatio.CombatTally)] = []
+		var byMap: [(key: MapID, value: Statistics.KDRatio.CombatTally)] = []
+		var byWeapon: [(key: Weapon.ID, value: Statistics.KDRatio.WeaponTally)] = []
+		var byPremade: [(key: User.ID, value: Statistics.KDRatio.CombatTally)] = []
+		var topMatches: [Statistics.KDRatio.MatchEntry] = []
+	}
+	
 	@State private var timelineMetric: TimelineMetric = .kd
+	@State private var showAllBestMatches = false
+	@State private var cached = CachedBreakdowns()
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var kdStats: Statistics.KDRatio { statistics.kdRatio }
 	
 	var body: some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 18) {
+			LazyVStack(alignment: .leading, spacing: 18) {
 				timelineSection
 				
 				byAgentSection
 				
 				byMapSection
 				
-				if !kdStats.byWeapon.isEmpty {
+				if !cached.byWeapon.isEmpty {
 					byWeaponSection
 				}
 				
@@ -37,9 +49,28 @@ struct KDRatioView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Kill Death Ratio")
 		.navigationBarTitleDisplayMode(.inline)
+		.onAppear {
+			recomputeBreakdowns()
+		}
+		.task(id: statistics.matches.count) {
+			recomputeBreakdowns()
+		}
+	}
+	
+	private func recomputeBreakdowns() {
+		cached = CachedBreakdowns(
+			byAgent: kdStats.byAgent.sorted { $0.value.matches > $1.value.matches },
+			byMap: kdStats.byMap.sorted { $0.value.matches > $1.value.matches },
+			byWeapon: Array(kdStats.byWeapon.sorted { $0.value.kills > $1.value.kills }.prefix(12)),
+			byPremade: Array(kdStats.byPremade.sorted { $0.value.matches > $1.value.matches }.prefix(8)),
+			topMatches: kdStats.byMatch.sorted { lhs, rhs in
+				if lhs.kd != rhs.kd { return lhs.kd > rhs.kd }
+				return lhs.kills > rhs.kills
+			}
+		)
 	}
 	
 	// MARK: - Sections
@@ -74,14 +105,14 @@ struct KDRatioView: View {
 							.foregroundStyle(.secondary.opacity(0.45))
 							.lineStyle(.init(lineWidth: 1, dash: [4, 3]))
 						
-						ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+						ForEach(entries.indexed(), id: \.element.id) { index, entry in
 							let val = timelineMetric == .kd ? entry.kd : entry.kad
 							LineMark(
 								x: .value("Match", index + 1),
 								y: .value(timelineMetric.rawValue, val)
 							)
 							.foregroundStyle(Color.accentColor)
-							.interpolationMethod(.catmullRom)
+							.interpolationMethod(.monotone)
 							
 							AreaMark(
 								x: .value("Match", index + 1),
@@ -94,7 +125,7 @@ struct KDRatioView: View {
 									endPoint: .bottom
 								)
 							)
-							.interpolationMethod(.catmullRom)
+							.interpolationMethod(.monotone)
 						}
 					}
 					.frame(height: 170)
@@ -113,13 +144,14 @@ struct KDRatioView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	@ViewBuilder
 	private var byAgentSection: some View {
-		let rows = kdStats.byAgent.sorted { $0.value.matches > $1.value.matches }
+		let rows = cached.byAgent
 		if !rows.isEmpty {
 			VStack(alignment: .leading, spacing: 8) {
 				Text("BY AGENT")
@@ -127,19 +159,19 @@ struct KDRatioView: View {
 					.foregroundStyle(.secondary)
 					.padding(.horizontal, 4)
 				
-				VStack(spacing: 0) {
-					ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
+				LazyVStack(spacing: 0) {
+					ForEach(rows.indexed(), id: \.element.key) { index, item in
 						HStack(spacing: 10) {
 							AgentImage.icon(item.key, teamID: nil)
 								.frame(width: 34, height: 34)
-								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8))
-								.clipShape(RoundedRectangle(cornerRadius: 8))
+								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 							
 							VStack(alignment: .leading, spacing: 2) {
 								AgentLabel(agent: item.key)
 									.font(.subheadline.weight(.semibold))
 								Text("\(item.value.matches) match\(item.value.matches == 1 ? "" : "es") · \(Int(item.value.winRate.rounded()))% WR")
-									.font(.caption)
+									.font(.caption.monospacedDigit())
 									.foregroundStyle(.secondary)
 							}
 							
@@ -156,19 +188,20 @@ struct KDRatioView: View {
 						}
 						.padding(14)
 						
-						if index < rows.count - 1 {
+						if index < rows.endIndex - 1 {
 							Divider().opacity(0.22).padding(.leading, 58)
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
 	
 	@ViewBuilder
 	private var byMapSection: some View {
-		let rows = kdStats.byMap.sorted { $0.value.matches > $1.value.matches }
+		let rows = cached.byMap
 		if !rows.isEmpty {
 			VStack(alignment: .leading, spacing: 8) {
 				Text("BY MAP")
@@ -176,14 +209,19 @@ struct KDRatioView: View {
 					.foregroundStyle(.secondary)
 					.padding(.horizontal, 4)
 				
-				VStack(spacing: 0) {
-					ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
-						HStack {
+				LazyVStack(spacing: 0) {
+					ForEach(rows.indexed(), id: \.element.key) { index, item in
+						HStack(spacing: 10) {
+							MapImage.splash(item.key, bucket: .icon)
+								.aspectRatio(contentMode: .fill)
+								.frame(width: 44, height: 30)
+								.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+							
 							VStack(alignment: .leading, spacing: 2) {
 								Text(assets?.maps[item.key]?.displayName ?? item.key.rawValue)
 									.font(.subheadline.weight(.semibold))
 								Text("\(item.value.wins)W – \(item.value.losses)L · \(Int(item.value.winRate.rounded()))%")
-									.font(.caption)
+									.font(.caption.monospacedDigit())
 									.foregroundStyle(.secondary)
 							}
 							
@@ -200,27 +238,28 @@ struct KDRatioView: View {
 						}
 						.padding(14)
 						
-						if index < rows.count - 1 {
-							Divider().opacity(0.22).padding(.leading, 14)
+						if index < rows.endIndex - 1 {
+							Divider().opacity(0.22).padding(.leading, 68)
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
 	
 	@ViewBuilder
 	private var byWeaponSection: some View {
-		let rows = kdStats.byWeapon.sorted { $0.value.kills > $1.value.kills }
+		let rows = cached.byWeapon
 		VStack(alignment: .leading, spacing: 8) {
 			Text("BY WEAPON")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
 			
-			VStack(spacing: 0) {
-				ForEach(Array(rows.prefix(12).enumerated()), id: \.element.key) { index, item in
+			LazyVStack(spacing: 0) {
+				ForEach(rows.indexed(), id: \.element.key) { index, item in
 					HStack(spacing: 12) {
 						WeaponImage.killStreamIcon(item.key)
 							.scaledToFit()
@@ -242,18 +281,19 @@ struct KDRatioView: View {
 					}
 					.padding(14)
 					
-					if index < min(rows.count, 12) - 1 {
+					if index < rows.endIndex - 1 {
 						Divider().opacity(0.22).padding(.leading, 14)
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	@ViewBuilder
 	private var byPremadeSection: some View {
-		let rows = kdStats.byPremade.sorted { $0.value.matches > $1.value.matches }
+		let rows = cached.byPremade
 		VStack(alignment: .leading, spacing: 8) {
 			Text("BY PREMADE TEAMMATE")
 				.font(.caption.weight(.semibold))
@@ -266,10 +306,11 @@ struct KDRatioView: View {
 					.foregroundStyle(.secondary)
 					.padding(16)
 					.frame(maxWidth: .infinity, alignment: .leading)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			} else {
-				VStack(spacing: 0) {
-					ForEach(Array(rows.prefix(8).enumerated()), id: \.element.key) { index, item in
+				LazyVStack(spacing: 0) {
+					ForEach(rows.indexed(), id: \.element.key) { index, item in
 						HStack {
 							UserLabel(userID: item.key)
 								.font(.subheadline.weight(.semibold))
@@ -284,31 +325,32 @@ struct KDRatioView: View {
 						}
 						.padding(14)
 						
-						if index < min(rows.count, 8) - 1 {
+						if index < rows.endIndex - 1 {
 							Divider().opacity(0.22).padding(.leading, 14)
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
 	
 	@ViewBuilder
 	private var bestMatchesSection: some View {
-		let topMatches = kdStats.byMatch.sorted { lhs, rhs in
-			if lhs.kd != rhs.kd { return lhs.kd > rhs.kd }
-			return lhs.kills > rhs.kills
-		}
+		let topMatches = cached.topMatches
 		if !topMatches.isEmpty {
+			let limit = showAllBestMatches ? min(topMatches.count, 30) : 8
+			let visible = topMatches.prefix(limit)
+			
 			VStack(alignment: .leading, spacing: 8) {
 				Text("YOUR BEST MATCHES")
 					.font(.caption.weight(.semibold))
 					.foregroundStyle(.secondary)
 					.padding(.horizontal, 4)
 				
-				VStack(spacing: 0) {
-					ForEach(Array(topMatches.prefix(8).enumerated()), id: \.element.id) { index, entry in
+				LazyVStack(spacing: 0) {
+					ForEach(visible.indexed(), id: \.element.id) { index, entry in
 						NavigationLink {
 							MatchDetailsContainer(matchID: entry.id, userID: statistics.userID)
 						} label: {
@@ -316,8 +358,8 @@ struct KDRatioView: View {
 								if let agentID = entry.agentID {
 									AgentImage.icon(agentID, teamID: nil)
 										.frame(width: 32, height: 32)
-										.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 7))
-										.clipShape(RoundedRectangle(cornerRadius: 7))
+										.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+										.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 								}
 								
 								VStack(alignment: .leading, spacing: 2) {
@@ -325,7 +367,7 @@ struct KDRatioView: View {
 										.font(.subheadline.weight(.semibold))
 										.foregroundStyle(.primary)
 									Text(entry.startTime.formatted(date: .abbreviated, time: .shortened))
-										.font(.caption)
+										.font(.caption.monospacedDigit())
 										.foregroundStyle(.secondary)
 								}
 								
@@ -334,7 +376,7 @@ struct KDRatioView: View {
 								VStack(alignment: .trailing, spacing: 2) {
 									Text(String(format: "%.2f K/D", entry.kd))
 										.font(.subheadline.weight(.bold).monospacedDigit())
-										.foregroundStyle(Color.valorantBlue)
+										.foregroundStyle(entry.kd >= Double(1.0) ? Color.valorantBlue : Color.valorantRed)
 									Text("\(entry.kills)/\(entry.deaths)/\(entry.assists) · \(entry.acs) ACS")
 										.font(.caption2.monospacedDigit())
 										.foregroundStyle(.secondary)
@@ -347,14 +389,36 @@ struct KDRatioView: View {
 							.padding(14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
-						if index < min(topMatches.count, 8) - 1 {
+						if index < visible.endIndex - 1 || topMatches.count > limit {
 							Divider().opacity(0.22).padding(.leading, 56)
 						}
 					}
+					
+					if topMatches.count > 8 {
+						Button {
+							withAnimation(.easeInOut(duration: 0.2)) {
+								showAllBestMatches.toggle()
+							}
+						} label: {
+							HStack {
+								Text(showAllBestMatches ? "Show Top 8" : "Show All \(min(topMatches.count, 30))")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(Color.accentColor)
+								Spacer()
+								Image(systemName: showAllBestMatches ? "chevron.up" : "chevron.down")
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.secondary)
+							}
+							.padding(14)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.tactileRow)
+					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -376,13 +440,13 @@ struct KDRatioView: View {
 						.foregroundStyle(.secondary.opacity(0.4))
 						.lineStyle(.init(lineWidth: 1, dash: [3, 3]))
 					
-					ForEach(Array(plotted.enumerated()), id: \.offset) { index, entry in
+					ForEach(plotted.indexed(), id: \.index) { index, entry in
 						LineMark(
 							x: .value("Match", index),
 							y: .value("K/D", entry.kd)
 						)
 						.foregroundStyle(Color.accentColor)
-						.interpolationMethod(.catmullRom)
+						.interpolationMethod(.monotone)
 						
 						AreaMark(
 							x: .value("Match", index),
@@ -395,7 +459,7 @@ struct KDRatioView: View {
 								endPoint: .bottom
 							)
 						)
-						.interpolationMethod(.catmullRom)
+						.interpolationMethod(.monotone)
 					}
 				}
 				.frame(height: 110)

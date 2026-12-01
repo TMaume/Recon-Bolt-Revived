@@ -4,6 +4,7 @@ import Algorithms
 struct AgentInfoView: View {
 	let agent: AgentInfo
 	
+	@Environment(\.colorScheme) private var colorScheme
 	@State var fullscreenImages: AssetImageCollection?
 	@State var activeAbilitySlot = AgentInfo.Ability.Slot.grenade // first ability
 	@Namespace private var segmentNamespace
@@ -19,11 +20,17 @@ struct AgentInfoView: View {
 						descriptionBox
 						abilitiesBox(scrollView: scrollView)
 					}
-					.padding()
-					.background(Color.secondaryGroupedBackground)
+					.padding(16)
+					.background(
+						Color.secondaryGroupedBackground,
+						in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+					)
+					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+					.padding(.horizontal, 16)
 				}
+				.padding(.bottom, 16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.coordinateSpace(name: "fixed")
 		}
 		.lightbox(for: $fullscreenImages)
@@ -79,10 +86,11 @@ struct AgentInfoView: View {
 	
 	var codeNameLabel: some View {
 		Text("\"\(agent.developerName)\"")
-			.foregroundStyle(.secondary)
-			.font(.title3)
-			.foregroundColor(.white)
-			.blendMode(.plusLighter)
+			.font(.title3.weight(.medium))
+			.foregroundStyle(.white)
+			.padding(.horizontal, 12)
+			.padding(.vertical, 4)
+			.background(Color.black.opacity(0.32), in: Capsule())
 	}
 	
 	var textBackground: some View {
@@ -132,24 +140,23 @@ struct AgentInfoView: View {
 	@ViewBuilder
 	func abilitiesBox(scrollView: ScrollViewProxy) -> some View {
 		let boxID = "ability box"
-		VStack(spacing: 20) {
-			HStack(spacing: 0) {
+		VStack(spacing: 18) {
+			HStack(spacing: 4) {
 				ForEach(agent.abilitiesInOrder, id: \.slot) { ability in
 					let isActive = activeAbilitySlot == ability.slot
 					icon(for: ability)
 						.frame(height: 24)
 						.padding(8)
-						.mask(Capsule())
-						.contentShape(Capsule())
+						.frame(maxWidth: .infinity)
 						.background {
 							if isActive {
 								Capsule()
+									.fill(Color.accentColor.opacity(0.16))
 									.matchedGeometryEffect(id: 0, in: segmentNamespace)
-									.blendMode(.destinationOut)
 							}
 						}
-						.padding(2)
-						.foregroundColor(isActive ? .accentColor : .primary)
+						.foregroundStyle(isActive ? Color.accentColor : Color.primary)
+						.contentShape(Capsule())
 						.onTapGesture {
 							withAnimation {
 								activeAbilitySlot = ability.slot
@@ -158,20 +165,38 @@ struct AgentInfoView: View {
 						}
 				}
 			}
-			.background(Capsule().opacity(0.1))
-			.compositingGroup()
+			.padding(4)
+			.background(Color.tertiaryGroupedBackground, in: Capsule())
 			
 			if let ability = agent.ability(activeAbilitySlot) {
 				VStack(spacing: 8) {
-					Text(ability.displayName)
-						.font(.headline)
-						.animation(nil, value: activeAbilitySlot)
+					HStack(spacing: 8) {
+						Text(ability.displayName)
+							.font(.headline)
+							.animation(nil, value: activeAbilitySlot)
+						
+						Text(slotDisplayName(ability.slot))
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(Color.accentColor.opacity(0.14), in: Capsule())
+					}
 					
 					alignedMultilineText(ability.description)
 				}
 			}
 		}
 		.id(boxID)
+	}
+	
+	private func slotDisplayName(_ slot: AgentInfo.Ability.Slot) -> LocalizedStringKey {
+		switch slot {
+		case .passive: return "Passive"
+		case .grenade, .ability1: return "Basic"
+		case .ability2: return "Signature"
+		case .ultimate: return "Ultimate"
+		}
 	}
 	
 	func alignedMultilineText(_ text: String) -> some View {

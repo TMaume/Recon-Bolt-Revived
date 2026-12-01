@@ -8,6 +8,7 @@ struct ProgressTimelinesView: View {
 	@Environment(\.seasons) private var seasons
 	@Environment(\.assets) private var assets
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var range: ProgressTimeRange = .days90
 	@State private var isRefreshing = false
@@ -105,20 +106,24 @@ struct ProgressTimelinesView: View {
 						.foregroundStyle(isSelected ? .primary : .secondary)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 7)
-						.background {
-							if isSelected {
-								Capsule()
-									.fill(Color.secondary.opacity(0.24))
-									.matchedGeometryEffect(id: "timeline_range_pill", in: rangeNamespace)
-							}
+					.background {
+						if isSelected {
+							Capsule()
+								.fill(Color.elevatedSegmentThumb)
+								.matchedGeometryEffect(id: "timeline_range_pill", in: rangeNamespace)
 						}
-						.contentShape(Capsule())
+					}
+					.contentShape(Capsule())
 				}
 				.buttonStyle(.plain)
 			}
 		}
 		.padding(4)
 		.background(Color.secondaryGroupedBackground, in: Capsule())
+		.overlay {
+			Capsule()
+				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+		}
 	}
 	
 	@ViewBuilder
@@ -151,7 +156,8 @@ struct ProgressTimelinesView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Account Level Card
@@ -246,7 +252,7 @@ struct ProgressTimelinesView: View {
 					}
 					.frame(height: 5)
 					
-					Text("\(Self.spacedNumber(clamped)) / 5 000 XP")
+					Text("\(clamped.formatted()) / \(5_000.formatted()) XP")
 						.font(.caption.monospacedDigit())
 						.foregroundStyle(.secondary)
 				}
@@ -254,7 +260,8 @@ struct ProgressTimelinesView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Leaderboard Rank Card
@@ -344,10 +351,9 @@ struct ProgressTimelinesView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
-	
-	// MARK: - Refresh
 	
 	@MainActor
 	private func refreshTimelines(showErrorAlerts: Bool) async {
@@ -419,17 +425,6 @@ struct ProgressTimelinesView: View {
 	
 	// MARK: - Formatting
 	
-	private static let spacedNumberFormatter: NumberFormatter = {
-		let formatter = NumberFormatter()
-		formatter.numberStyle = .decimal
-		formatter.groupingSeparator = " "
-		return formatter
-	}()
-	
-	fileprivate static func spacedNumber(_ value: Int) -> String {
-		spacedNumberFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-	}
-	
 	fileprivate static func compactBalance(_ value: Int) -> String {
 		if value >= 10_000 {
 			return "\(value / 1_000)k"
@@ -448,6 +443,7 @@ private struct WalletTimelineCard: View {
 	let filtered: [ProgressTimelinePoint]
 	let all: [ProgressTimelinePoint]
 	
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var selectedCurrency: ProgressTimelinesView.WalletCurrency = .vp
 	
 	var body: some View {
@@ -480,49 +476,29 @@ private struct WalletTimelineCard: View {
 			if delta == 0 {
 				return "No \(selectedCurrency.rawValue) change since \(dateStr)"
 			}
-			return "\(prefix)\(ProgressTimelinesView.spacedNumber(abs(delta))) \(selectedCurrency.rawValue) since \(dateStr)"
+			return "\(prefix)\(abs(delta).formatted()) \(selectedCurrency.rawValue) since \(dateStr)"
 		}()
 		
 		let latestBalances = all.last(where: { $0.vp != nil || $0.rp != nil || $0.kc != nil })
 		
 		VStack(alignment: .leading, spacing: 10) {
-			HStack(spacing: 10) {
-				Text("Wallet")
-					.font(.headline)
-				
-				HStack(spacing: 2) {
-					ForEach(ProgressTimelinesView.WalletCurrency.allCases) { currency in
-						let selected = (currency == selectedCurrency)
-						Button {
-							withAnimation(.easeInOut(duration: 0.15)) {
-								selectedCurrency = currency
-							}
-						} label: {
-							Text(currency.rawValue)
-								.font(.caption.weight(selected ? .bold : .medium))
-								.foregroundStyle(selected ? .primary : .secondary)
-								.padding(.horizontal, 8)
-								.padding(.vertical, 4)
-								.background(
-									selected ? Color.secondary.opacity(0.24) : Color.clear,
-									in: Capsule()
-								)
-						}
-						.buttonStyle(.plain)
-					}
+			ViewThatFits(in: .horizontal) {
+				HStack(spacing: 10) {
+					Text("Wallet")
+						.font(.headline)
+					currencySelector
+					Spacer()
+					latestBalanceView(latestAmount)
 				}
-				.padding(2)
-				.background(Color.tertiaryGroupedBackground, in: Capsule())
 				
-				Spacer()
-				
-				if let latestAmount {
-					CurrencyLabel(amount: latestAmount, currencyID: selectedCurrency.currencyID)
-						.font(.headline.weight(.bold).monospacedDigit())
-				} else {
-					Text("—")
-						.font(.headline.bold())
-						.foregroundStyle(.secondary)
+				VStack(alignment: .leading, spacing: 8) {
+					HStack {
+						Text("Wallet")
+							.font(.headline)
+						Spacer()
+						latestBalanceView(latestAmount)
+					}
+					currencySelector
 				}
 			}
 			
@@ -568,7 +544,46 @@ private struct WalletTimelineCard: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	private var currencySelector: some View {
+		HStack(spacing: 2) {
+			ForEach(ProgressTimelinesView.WalletCurrency.allCases) { currency in
+				let selected = (currency == selectedCurrency)
+				Button {
+					withAnimation(.easeInOut(duration: 0.15)) {
+						selectedCurrency = currency
+					}
+				} label: {
+					Text(currency.rawValue)
+						.font(.caption.weight(selected ? .bold : .medium))
+						.foregroundStyle(selected ? .primary : .secondary)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 4)
+						.background(
+							selected ? Color.elevatedSegmentThumb : Color.clear,
+							in: Capsule()
+						)
+				}
+				.buttonStyle(.plain)
+			}
+		}
+		.padding(2)
+		.background(Color.tertiaryGroupedBackground, in: Capsule())
+	}
+	
+	@ViewBuilder
+	private func latestBalanceView(_ amount: Int?) -> some View {
+		if let amount {
+			CurrencyLabel(amount: amount, currencyID: selectedCurrency.currencyID)
+				.font(.headline.weight(.bold).monospacedDigit())
+		} else {
+			Text("—")
+				.font(.headline.bold())
+				.foregroundStyle(.secondary)
+		}
 	}
 }
 
@@ -580,7 +595,22 @@ private struct TimelineLineChartView: View {
 	let yLabel: (Double) -> String
 	
 	var body: some View {
+		let showPoints = data.count <= 25
+		
 		let baseChart = Chart(data) { entry in
+			AreaMark(
+				x: .value("Date", entry.date),
+				yStart: .value("Baseline", yDomain.lowerBound),
+				yEnd: .value("Value", entry.value)
+			)
+			.foregroundStyle(
+				LinearGradient(
+					colors: [color.opacity(0.22), color.opacity(0.01)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			)
+			
 			LineMark(
 				x: .value("Date", entry.date),
 				y: .value("Value", entry.value)
@@ -588,12 +618,14 @@ private struct TimelineLineChartView: View {
 			.foregroundStyle(color)
 			.lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 			
-			PointMark(
-				x: .value("Date", entry.date),
-				y: .value("Value", entry.value)
-			)
-			.foregroundStyle(color)
-			.symbolSize(22)
+			if showPoints {
+				PointMark(
+					x: .value("Date", entry.date),
+					y: .value("Value", entry.value)
+				)
+				.foregroundStyle(color)
+				.symbolSize(22)
+			}
 		}
 		.chartYScale(domain: yDomain)
 		.chartYAxis {
@@ -631,6 +663,7 @@ private struct TimelineLineChartView: View {
 
 private struct TimelineChartEmptyPlaceholder: View {
 	let message: String
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		Text(message)
@@ -638,7 +671,11 @@ private struct TimelineChartEmptyPlaceholder: View {
 			.foregroundStyle(.secondary)
 			.frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
 			.padding(.horizontal, 12)
-			.background(Color.tertiaryGroupedBackground.opacity(0.65), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+			.background(
+				Color.tertiaryGroupedBackground.opacity(0.65),
+				in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+			)
+			.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 	}
 }
 

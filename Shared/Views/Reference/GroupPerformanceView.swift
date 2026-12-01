@@ -1,4 +1,5 @@
 import SwiftUI
+import Algorithms
 import ValorantAPI
 
 // MARK: - Formatting Helpers
@@ -62,6 +63,7 @@ struct GroupPerformanceView: View {
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var viewMode: GroupViewMode = .players
 	@State private var selectedActID: Season.ID? = nil
@@ -216,7 +218,7 @@ struct GroupPerformanceView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Group Performance")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -354,68 +356,101 @@ struct GroupPerformanceView: View {
 	}
 	
 	private var filterControlsRow: some View {
-		HStack(spacing: 10) {
-			Menu {
-				Button {
-					selectedActID = nil
-				} label: {
-					HStack {
-						Text("All Acts")
-						if selectedActID == nil { Image(systemName: "checkmark") }
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				Menu {
+					Button {
+						selectedActID = nil
+					} label: {
+						HStack {
+							Text("All Acts")
+							if selectedActID == nil { Image(systemName: "checkmark") }
+						}
 					}
-				}
-				
-				if let acts = seasons?.collection.actsInOrder.reversed() {
-					ForEach(Array(acts.prefix(12))) { act in
-						Button {
-							selectedActID = act.id
-						} label: {
-							HStack {
-								Text(act.nameWithEpisode)
-								if selectedActID == act.id { Image(systemName: "checkmark") }
+					
+					if let acts = seasons?.collection.actsInOrder.reversed() {
+						ForEach(Array(acts.prefix(12))) { act in
+							Button {
+								selectedActID = act.id
+							} label: {
+								HStack {
+									Text(act.nameWithEpisode)
+									if selectedActID == act.id { Image(systemName: "checkmark") }
+								}
 							}
 						}
 					}
+				} label: {
+					filterPill(
+						title: selectedActTitle,
+						systemImage: "calendar",
+						isActive: selectedActID != nil
+					)
 				}
-			} label: {
-				filterPill(title: selectedActTitle, systemImage: "calendar")
-			}
-			
-			Menu {
-				ForEach(GroupPerformanceQueueScope.allCases) { scope in
-					Button {
-						queueScope = scope
-					} label: {
-						HStack {
-							Text(scope.title)
-							if queueScope == scope { Image(systemName: "checkmark") }
+				
+				Menu {
+					ForEach(GroupPerformanceQueueScope.allCases) { scope in
+						Button {
+							queueScope = scope
+						} label: {
+							HStack {
+								Text(scope.title)
+								if queueScope == scope { Image(systemName: "checkmark") }
+							}
 						}
 					}
+				} label: {
+					filterPill(
+						title: queueScope.title,
+						systemImage: "line.3.horizontal.decrease.circle",
+						isActive: queueScope != .allTeamModes
+					)
 				}
-			} label: {
-				filterPill(title: queueScope.title, systemImage: "line.3.horizontal.decrease.circle")
+				
+				Menu {
+					Picker("Sort By", selection: $sortOrder) {
+						ForEach(GroupPerformanceSort.allCases) { option in
+							Label(option.title, systemImage: option.icon)
+								.tag(option)
+						}
+					}
+				} label: {
+					filterPill(
+						title: sortOrder.title,
+						systemImage: sortOrder.icon,
+						isActive: true
+					)
+				}
 			}
-			
-			Spacer()
 		}
 	}
 	
-	private func filterPill(title: String, systemImage: String) -> some View {
+	private func filterPill(title: String, systemImage: String, isActive: Bool = false) -> some View {
 		HStack(spacing: 6) {
 			Image(systemName: systemImage)
 				.font(.caption.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(isActive ? Color.accentColor : .secondary)
 			Text(title)
 				.font(.caption.weight(.bold))
 				.lineLimit(1)
 			Image(systemName: "chevron.down")
 				.font(.caption2.weight(.bold))
-				.foregroundStyle(.secondary)
+				.foregroundStyle(isActive ? Color.accentColor.opacity(0.8) : .secondary)
 		}
 		.padding(.horizontal, 12)
 		.padding(.vertical, 8)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-		.foregroundStyle(.primary)
+		.background(
+			isActive ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
+			in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+		)
+		.overlay {
+			RoundedRectangle(cornerRadius: 11, style: .continuous)
+				.strokeBorder(
+					isActive ? Color.accentColor.opacity(0.32) : Color.cardBorder(for: colorScheme),
+					lineWidth: 0.5
+				)
+		}
+		.foregroundStyle(isActive ? Color.accentColor : .primary)
 	}
 	
 	private var selectedActTitle: String {
@@ -541,20 +576,20 @@ struct GroupPerformanceView: View {
 							} label: {
 								VStack(alignment: .leading, spacing: 3) {
 									Text(item.label.uppercased())
-										.font(.system(size: 10, weight: .bold))
+										.font(.caption2.weight(.bold))
 										.foregroundStyle(.secondary)
 									Text(GroupFormatters.percentText(item.stats.winRate))
 										.font(.subheadline.weight(.bold).monospacedDigit())
 										.foregroundStyle(GroupFormatters.winRateColor(item.stats.winRate, decided: item.stats.decidedMatches))
 									Text("\(item.stats.matches)G · \(item.stats.recordText)")
-										.font(.system(size: 10).monospacedDigit())
+										.font(.caption2.monospacedDigit())
 										.foregroundStyle(.secondary)
 								}
 								.padding(.horizontal, 11)
 								.padding(.vertical, 8)
-								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 							}
-							.buttonStyle(.plain)
+							.buttonStyle(.tactileRow)
 						}
 					}
 				}
@@ -567,14 +602,14 @@ struct GroupPerformanceView: View {
 					HStack(spacing: 10) {
 						Image(systemName: "sparkles")
 							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.yellow)
+							.foregroundStyle(Color.valorantGold)
 						
 						VStack(alignment: .leading, spacing: 1) {
 							Text("BEST DUO SYNERGY")
-								.font(.system(size: 10, weight: .bold))
+								.font(.caption2.weight(.bold))
 								.foregroundStyle(.secondary)
 							Text("\(best.displayName) · \(GroupFormatters.percentText(best.stats.winRate)) WR (\(best.stats.recordText))")
-								.font(.caption.weight(.semibold))
+								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.primary)
 								.lineLimit(1)
 						}
@@ -586,24 +621,21 @@ struct GroupPerformanceView: View {
 							.foregroundStyle(.secondary)
 					}
 					.padding(11)
-					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.tactileRow)
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: 18, style: .continuous)
-				.stroke(Color.white.opacity(0.06), lineWidth: 1)
-		)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func soloVsGroupTile(title: String, stats: GroupCombatStats, accent: Color) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
 			HStack {
 				Text(title)
-					.font(.system(size: 10, weight: .bold))
+					.font(.caption2.weight(.bold))
 					.tracking(0.6)
 					.foregroundStyle(.secondary)
 				Spacer()
@@ -696,18 +728,18 @@ struct GroupPerformanceView: View {
 				}
 			} else {
 				let limit = (showAllFriends || isSearching) ? friends.count : 15
-				let visible = Array(friends.prefix(limit))
+				let visible = friends.prefix(limit)
 				
 				LazyVStack(spacing: 0) {
-					ForEach(Array(visible.enumerated()), id: \.element.id) { index, player in
+					ForEach(visible.indexed(), id: \.element.id) { index, player in
 						NavigationLink {
 							PlayerSynergyDetailView(userID: userID, player: player, isOwnAccount: isOwnAccount)
 						} label: {
 							PlayerSynergyRow(player: player, showEncounterSplit: false, isResolvingNames: isResolvingNames)
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
-						if index < visible.count - 1 || (!isSearching && friends.count > limit) {
+						if index < visible.endIndex - 1 || (!isSearching && friends.count > limit) {
 							Divider().opacity(0.22).padding(.leading, 68)
 						}
 					}
@@ -730,10 +762,11 @@ struct GroupPerformanceView: View {
 							.padding(14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -764,18 +797,18 @@ struct GroupPerformanceView: View {
 				}
 			} else {
 				let limit = (showAllRandoms || isSearching) ? randoms.count : 15
-				let visible = Array(randoms.prefix(limit))
+				let visible = randoms.prefix(limit)
 				
 				LazyVStack(spacing: 0) {
-					ForEach(Array(visible.enumerated()), id: \.element.id) { index, player in
+					ForEach(visible.indexed(), id: \.element.id) { index, player in
 						NavigationLink {
 							PlayerSynergyDetailView(userID: userID, player: player, isOwnAccount: isOwnAccount)
 						} label: {
 							PlayerSynergyRow(player: player, showEncounterSplit: true, isResolvingNames: isResolvingNames)
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
-						if index < visible.count - 1 || (!isSearching && randoms.count > limit) {
+						if index < visible.endIndex - 1 || (!isSearching && randoms.count > limit) {
 							Divider().opacity(0.22).padding(.leading, 68)
 						}
 					}
@@ -798,10 +831,11 @@ struct GroupPerformanceView: View {
 							.padding(14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -868,18 +902,18 @@ struct GroupPerformanceView: View {
 				)
 			} else {
 				let limit = (showAllSquads || !query.isEmpty) ? filteredSquads.count : 20
-				let visible = Array(filteredSquads.prefix(limit))
+				let visible = filteredSquads.prefix(limit)
 				
 				LazyVStack(spacing: 0) {
-					ForEach(Array(visible.enumerated()), id: \.element.id) { index, squad in
+					ForEach(visible.indexed(), id: \.element.id) { index, squad in
 						NavigationLink {
 							SquadDetailView(userID: userID, squad: squad, isOwnAccount: isOwnAccount)
 						} label: {
 							SquadRow(squad: squad, isResolvingNames: isResolvingNames)
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 						
-						if index < visible.count - 1 || (query.isEmpty && filteredSquads.count > limit) {
+						if index < visible.endIndex - 1 || (query.isEmpty && filteredSquads.count > limit) {
 							Divider().opacity(0.22).padding(.leading, 14)
 						}
 					}
@@ -902,10 +936,11 @@ struct GroupPerformanceView: View {
 							.padding(14)
 							.contentShape(Rectangle())
 						}
-						.buttonStyle(.plain)
+						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -916,11 +951,11 @@ struct GroupPerformanceView: View {
 		} label: {
 			HStack(spacing: 12) {
 				ZStack {
-					RoundedRectangle(cornerRadius: 12, style: .continuous)
+					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
 						.fill(Color.accentColor.opacity(0.16))
 						.frame(width: 44, height: 44)
 					Image(systemName: "person.3.sequence.fill")
-						.font(.system(size: 18, weight: .semibold))
+						.font(.title3.weight(.semibold))
 						.foregroundStyle(Color.accentColor)
 				}
 				
@@ -942,14 +977,14 @@ struct GroupPerformanceView: View {
 					.foregroundStyle(.secondary)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-			.overlay(
-				RoundedRectangle(cornerRadius: 18, style: .continuous)
-					.stroke(Color.accentColor.opacity(0.28), lineWidth: 1)
-			)
-			.contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+					.strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 1)
+			}
+			.contentShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func stackSizeBreakdownCard(_ report: GroupPerformanceReport) -> some View {
@@ -1400,7 +1435,7 @@ private struct PlayerSynergyRow: View, Equatable {
 				if roundedDelta != 0 {
 					let dColor = GroupFormatters.deltaColor(player.winRateDeltaVsOverall)
 					Text(GroupFormatters.deltaPercentText(player.winRateDeltaVsOverall))
-						.font(.system(size: 10, weight: .bold).monospacedDigit())
+						.font(.caption2.weight(.bold).monospacedDigit())
 						.foregroundStyle(dColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
@@ -1408,7 +1443,7 @@ private struct PlayerSynergyRow: View, Equatable {
 						.fixedSize()
 				} else {
 					Text("0%")
-						.font(.system(size: 10, weight: .bold).monospacedDigit())
+						.font(.caption2.weight(.bold).monospacedDigit())
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
 						.hidden()
@@ -1462,7 +1497,7 @@ private struct PlayerSynergyRow: View, Equatable {
 	
 	private func badgePill(_ text: String, color: Color) -> some View {
 		Text(text)
-			.font(.system(size: 9, weight: .heavy))
+			.font(.caption2.weight(.heavy))
 			.foregroundStyle(color)
 			.padding(.horizontal, 6)
 			.padding(.vertical, 2)
@@ -1502,7 +1537,7 @@ private struct SquadRow: View, Equatable {
 					OverlappingSquadAvatars(members: squad.members, size: 26)
 					
 					Text(squad.stackLabel.uppercased())
-						.font(.system(size: 9, weight: .heavy))
+						.font(.caption2.weight(.heavy))
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
@@ -1578,6 +1613,7 @@ private struct PlayerSynergyDetailView: View {
 	let isOwnAccount: Bool
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var showAllMatches = false
 	
 	var body: some View {
@@ -1609,7 +1645,7 @@ private struct PlayerSynergyDetailView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(player.hasResolvedName ? player.gameName : "Player Stats")
 		.navigationBarTitleDisplayMode(.inline)
 	}
@@ -1746,13 +1782,14 @@ private struct PlayerSynergyDetailView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func kpiTile(_ label: String, value: String, color: Color = .primary) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(label)
-				.font(.system(size: 10, weight: .bold))
+				.font(.caption2.weight(.bold))
 				.foregroundStyle(.secondary)
 			Text(value)
 				.font(.headline.weight(.bold).monospacedDigit())
@@ -1762,7 +1799,7 @@ private struct PlayerSynergyDetailView: View {
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(10)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private var partnerPerformanceCard: some View {
@@ -1875,24 +1912,24 @@ private struct PlayerSynergyDetailView: View {
 	
 	private func sharedMatchesCard(_ matches: [GroupSharedMatchEntry]) -> some View {
 		let limit = showAllMatches ? matches.count : 30
-		let visible = Array(matches.prefix(limit))
+		let visible = matches.prefix(limit)
 		return VStack(alignment: .leading, spacing: 10) {
 			Text("SHARED MATCHES (\(matches.count))")
-				.font(.caption.weight(.bold))
+				.font(.caption.weight(.bold).monospacedDigit())
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
 			
 			LazyVStack(spacing: 0) {
-				ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
+				ForEach(visible.indexed(), id: \.element.id) { index, entry in
 					NavigationLink {
 						MatchDetailsContainer(matchID: entry.id, userID: userID)
 					} label: {
 						SharedMatchEntryRow(entry: entry, mapName: assets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue, queueName: entry.queueID.flatMap { assets?.queues[$0]?.name })
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
-					if index < visible.count - 1 || matches.count > limit {
+					if index < visible.endIndex - 1 || matches.count > limit {
 						Divider().opacity(0.22).padding(.leading, 62)
 					}
 				}
@@ -1931,6 +1968,7 @@ private struct SquadDetailView: View {
 	let isOwnAccount: Bool
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var showAllMatches = false
 	
 	var body: some View {
@@ -1951,7 +1989,7 @@ private struct SquadDetailView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("\(squad.stackLabel) Stats")
 		.navigationBarTitleDisplayMode(.inline)
 	}
@@ -1965,7 +2003,7 @@ private struct SquadDetailView: View {
 				VStack(alignment: .leading, spacing: 3) {
 					HStack(spacing: 6) {
 						Text(squad.stackLabel.uppercased())
-							.font(.system(size: 10, weight: .heavy))
+							.font(.caption2.weight(.heavy))
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 7)
 							.padding(.vertical, 2)
@@ -1973,7 +2011,7 @@ private struct SquadDetailView: View {
 						
 						if squad.isCustomSuperset {
 							Text("INCLUDES SELECTED")
-								.font(.system(size: 9, weight: .bold))
+								.font(.caption2.weight(.bold))
 								.foregroundStyle(.secondary)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
@@ -2011,7 +2049,8 @@ private struct SquadDetailView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var kpisCard: some View {
@@ -2036,13 +2075,14 @@ private struct SquadDetailView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func metricBox(_ label: String, value: String, color: Color = .primary) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(label)
-				.font(.system(size: 10, weight: .bold))
+				.font(.caption2.weight(.bold))
 				.foregroundStyle(.secondary)
 			Text(value)
 				.font(.headline.weight(.bold).monospacedDigit())
@@ -2052,7 +2092,7 @@ private struct SquadDetailView: View {
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(10)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private var rosterCard: some View {
@@ -2155,16 +2195,16 @@ private struct SquadDetailView: View {
 	
 	private var matchesCard: some View {
 		let limit = showAllMatches ? squad.recentMatches.count : 30
-		let visible = Array(squad.recentMatches.prefix(limit))
+		let visible = squad.recentMatches.prefix(limit)
 		return VStack(alignment: .leading, spacing: 10) {
 			Text("MATCHES (\(squad.recentMatches.count))")
-				.font(.caption.weight(.bold))
+				.font(.caption.weight(.bold).monospacedDigit())
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
 			
 			LazyVStack(spacing: 0) {
-				ForEach(Array(visible.enumerated()), id: \.element.id) { index, entry in
+				ForEach(visible.indexed(), id: \.element.id) { index, entry in
 					NavigationLink {
 						MatchDetailsContainer(matchID: entry.id, userID: userID)
 					} label: {
@@ -2174,9 +2214,9 @@ private struct SquadDetailView: View {
 							queueName: entry.queueID.flatMap { assets?.queues[$0]?.name }
 						)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
-					if index < visible.count - 1 || squad.recentMatches.count > limit {
+					if index < visible.endIndex - 1 || squad.recentMatches.count > limit {
 						Divider().opacity(0.22).padding(.leading, 62)
 					}
 				}
@@ -2376,7 +2416,7 @@ private struct CustomGroupBuilderSheet: View {
 				
 				bottomPreviewBar
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationDestination(isPresented: $showingDetail) {
 				if let computedSquad {
 					SquadDetailView(userID: userID, squad: computedSquad, isOwnAccount: isOwnAccount)
@@ -2531,7 +2571,7 @@ private struct SharedMatchEntryRow: View {
 					
 					if entry.partySize >= 2 {
 						Text(GroupPerformanceCalculator.stackLabel(for: entry.partySize))
-							.font(.system(size: 9, weight: .bold))
+							.font(.caption2.weight(.bold))
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 5)
 							.padding(.vertical, 1)

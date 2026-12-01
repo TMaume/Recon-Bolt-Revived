@@ -167,6 +167,8 @@ struct PurchaseHistoryView: View {
 	}
 	
 	var body: some View {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		
 		List {
 			Section {
 				Picker("Section", selection: $tab) {
@@ -192,7 +194,7 @@ struct PurchaseHistoryView: View {
 					VStack(alignment: .leading, spacing: 8) {
 						Text("Could Not Load Purchase History")
 							.font(.headline)
-							.foregroundStyle(.red)
+							.foregroundStyle(Color.valorantRed)
 						Text(errorMessage)
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
@@ -204,16 +206,17 @@ struct PurchaseHistoryView: View {
 				}
 			} else if let history {
 				if tab == .payments {
-					paymentsSections(history.account.billing.paymentHistory)
+					paymentsSections(history.account.billing.paymentHistory, query: query)
 				} else {
-					walletSections(history.ares.walletTransactions)
+					walletSections(history.ares.walletTransactions, query: query)
 				}
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Filter history"))
 		.navigationTitle("Purchase History")
 		.background {
-			if loader.state != .needsSignIn {
+			if loader.state == .loading || loader.state == .idle {
 				// the web view must be in the hierarchy to run; keep it invisible while it works silently
 				RiotSupportWebView(loader: loader)
 					.frame(width: 1, height: 1)
@@ -222,7 +225,7 @@ struct PurchaseHistoryView: View {
 			}
 		}
 		.sheet(isPresented: isShowingSignIn) {
-			NavigationView {
+			NavigationStack {
 				VStack(spacing: 0) {
 					Text("Riot Support needs you to sign in once. Tap **Sign In** on the page below; you'll stay signed in afterwards.")
 						.font(.footnote)
@@ -254,14 +257,15 @@ struct PurchaseHistoryView: View {
 	}
 	
 	@ViewBuilder
-	private func paymentsSections(_ entries: [PurchaseHistory.PaymentHistoryEntry]) -> some View {
+	private func paymentsSections(_ entries: [PurchaseHistory.PaymentHistoryEntry], query: String) -> some View {
 		let filtered = entries
 			.sorted { $0.dateCreated > $1.dateCreated }
 			.filter {
-				search.isEmpty
-					|| $0.currency.localizedCaseInsensitiveContains(search)
-					|| $0.paymentMethodID.localizedCaseInsensitiveContains(search)
-					|| "\($0.amount)".localizedCaseInsensitiveContains(search)
+				query.isEmpty
+					|| $0.currency.localizedCaseInsensitiveContains(query)
+					|| $0.paymentMethodID.localizedCaseInsensitiveContains(query)
+					|| $0.storefrontAccountCode.localizedCaseInsensitiveContains(query)
+					|| "\($0.amount)".localizedCaseInsensitiveContains(query)
 			}
 		
 		let groupedByCurrency = Dictionary(grouping: filtered, by: \.currency)
@@ -273,7 +277,7 @@ struct PurchaseHistoryView: View {
 						Text(currency)
 							.font(.headline)
 						Spacer()
-						Text(formattedAmount(sum, currency: currency))
+						Text(sum.formatted(.currency(code: currency)))
 							.font(.headline.monospacedDigit())
 							.foregroundStyle(Color.accentColor)
 					}
@@ -281,9 +285,9 @@ struct PurchaseHistoryView: View {
 			}
 		}
 		
-		Section("Real-Money Payments (\(filtered.count))") {
+		Section {
 			if filtered.isEmpty {
-				Text("No recorded real-money payments.")
+				Text(query.isEmpty ? "No recorded real-money payments." : "No matching payments found.")
 					.foregroundStyle(.secondary)
 			} else {
 				ForEach(filtered) { entry in
@@ -292,32 +296,57 @@ struct PurchaseHistoryView: View {
 							Text(entry.paymentMethodID.isEmpty ? entry.storefrontAccountCode : entry.paymentMethodID)
 								.font(.body.weight(.medium))
 							Text(entry.dateCreated.formatted(date: .abbreviated, time: .shortened))
-								.font(.caption)
+								.font(.caption.monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
 						Spacer()
-						Text(formattedAmount(entry.amount, currency: entry.currency))
+						Text(entry.amount.formatted(.currency(code: entry.currency)))
 							.font(.subheadline.bold().monospacedDigit())
 					}
 					.padding(.vertical, 2)
 				}
 			}
+		} header: {
+			Text("Real-Money Payments (\(filtered.count))")
+				.monospacedDigit()
 		}
 	}
 	
 	@ViewBuilder
-	private func walletSections(_ transactions: [PurchaseHistory.WalletTransaction]) -> some View {
-		let sorted = transactions.sorted { $0.createdTime > $1.createdTime }
+	private func walletSections(_ transactions: [PurchaseHistory.WalletTransaction], query: String) -> some View {
+		let filtered = transactions
+			.sorted { $0.createdTime > $1.createdTime }
+			.filter { tx in
+				guard !query.isEmpty else { return true }
+				let formattedDate = tx.createdTime.formatted(date: .abbreviated, time: .shortened)
+				if formattedDate.localizedCaseInsensitiveContains(query) {
+					return true
+				}
+				return tx.deltas.contains { delta in
+					if let currency = assets?.currencies[delta.type],
+					   currency.displayNamePlural.localizedCaseInsensitiveContains(query)
+						|| currency.displayNameSingular.localizedCaseInsensitiveContains(query) {
+						return true
+					}
+					if delta.type.description.localizedCaseInsensitiveContains(query) {
+						return true
+					}
+					if let amt = delta.amount, "\(amt)".localizedCaseInsensitiveContains(query) {
+						return true
+					}
+					return false
+				}
+			}
 		
-		Section("Wallet Transactions (\(sorted.count))") {
-			if sorted.isEmpty {
-				Text("No wallet delta entries recorded.")
+		Section {
+			if filtered.isEmpty {
+				Text(query.isEmpty ? "No wallet delta entries recorded." : "No matching wallet transactions found.")
 					.foregroundStyle(.secondary)
 			} else {
-				ForEach(sorted) { tx in
+				ForEach(filtered) { tx in
 					HStack(alignment: .top) {
 						Text(tx.createdTime.formatted(date: .abbreviated, time: .shortened))
-							.font(.caption)
+							.font(.caption.monospacedDigit())
 							.foregroundStyle(.secondary)
 						Spacer()
 						VStack(alignment: .trailing, spacing: 4) {
@@ -326,9 +355,9 @@ struct PurchaseHistoryView: View {
 									if let amt = delta.amount {
 										Text(amt > 0 ? "+\(amt)" : "\(amt)")
 											.font(.subheadline.bold().monospacedDigit())
-											.foregroundStyle(amt > 0 ? Color.green : Color.red)
+											.foregroundStyle(amt > 0 ? Color.valorantPositive : Color.valorantRed)
 									}
-									(assets?.currencies[delta.type]?.displayIcon).view()
+									(assets?.currencies[delta.type]?.displayIcon).view(bucket: .icon)
 										.frame(width: 16, height: 16)
 								}
 							}
@@ -337,15 +366,10 @@ struct PurchaseHistoryView: View {
 					.padding(.vertical, 2)
 				}
 			}
+		} header: {
+			Text("Wallet Transactions (\(filtered.count))")
+				.monospacedDigit()
 		}
-	}
-	
-	private func formattedAmount(_ amount: Decimal, currency: String) -> String {
-		let number = NSDecimalNumber(decimal: amount)
-		let formatter = NumberFormatter()
-		formatter.numberStyle = .currency
-		formatter.currencyCode = currency
-		return formatter.string(from: number) ?? "\(amount) \(currency)"
 	}
 	
 	private func loadHistory() async {

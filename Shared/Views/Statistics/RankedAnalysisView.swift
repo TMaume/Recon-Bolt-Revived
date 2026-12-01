@@ -7,6 +7,7 @@ struct RankedAnalysisPreviewCard: View {
 	let analysis: RankedAnalysis
 	
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		VStack(alignment: .leading, spacing: 12) {
@@ -58,7 +59,7 @@ struct RankedAnalysisPreviewCard: View {
 				Spacer()
 				
 				if let lastRR = analysis.lastRRChange {
-					let color: Color = lastRR > 0 ? .green : (lastRR < 0 ? Color.valorantRed : .secondary)
+					let color: Color = lastRR > 0 ? .valorantPositive : (lastRR < 0 ? Color.valorantRed : .secondary)
 					Text(lastRR > 0 ? "+\(lastRR) RR" : "\(lastRR) RR")
 						.font(.subheadline.weight(.bold).monospacedDigit())
 						.foregroundStyle(color)
@@ -67,12 +68,11 @@ struct RankedAnalysisPreviewCard: View {
 			
 			if analysis.currentTier >= 3 && !analysis.isImmortalPlus {
 				let progress = Double(max(0, min(100, analysis.currentRR))) / Double(100)
-				GeometryReader { geo in
-					ZStack(alignment: .leading) {
-						Capsule().fill(Color.tertiaryGroupedBackground)
-						Capsule()
+				ZStack(alignment: .leading) {
+					Capsule().fill(Color.tertiaryGroupedBackground)
+					if analysis.currentRR > 0 {
+						HorizontalFillCapsuleShape(fraction: progress, minWidth: 6)
 							.fill(Color.valorantBlue)
-							.frame(width: max(6, geo.size.width * CGFloat(progress)))
 					}
 				}
 				.frame(height: 5)
@@ -99,12 +99,13 @@ struct RankedAnalysisPreviewCard: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var mmrPreviewTile: some View {
 		let mmr = analysis.hiddenMMR
-		let color: Color = mmr.signal.isPositive == true ? .green : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
+		let color: Color = mmr.signal.isPositive == true ? .valorantPositive : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
 		let rrPair: String = {
 			let win = mmr.avgRRPerWin.map { String(format: "+%.0fW", $0) }
 			let loss = mmr.avgRRPerLoss.map { String(format: "%.0fL", $0) }
@@ -139,7 +140,7 @@ struct RankedAnalysisPreviewCard: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 	
 	private var outlookPreviewTile: some View {
@@ -181,7 +182,7 @@ struct RankedAnalysisPreviewCard: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 }
 
@@ -204,6 +205,7 @@ struct RankedAnalysisView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.colorScheme) private var colorScheme
 	
 	init(
 		user: User,
@@ -288,7 +290,7 @@ struct RankedAnalysisView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Ranked & MMR")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -392,7 +394,8 @@ struct RankedAnalysisView: View {
 			}
 		}
 		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	private func rankCard(_ analysis: RankedAnalysis) -> some View {
@@ -428,7 +431,7 @@ struct RankedAnalysisView: View {
 				
 				VStack(alignment: .trailing, spacing: 4) {
 					if let lastRR = analysis.lastRRChange {
-						let color: Color = lastRR > 0 ? .green : (lastRR < 0 ? Color.valorantRed : .secondary)
+						let color: Color = lastRR > 0 ? .valorantPositive : (lastRR < 0 ? Color.valorantRed : .secondary)
 						Text(lastRR > 0 ? "+\(lastRR) RR" : "\(lastRR) RR")
 							.font(.subheadline.weight(.bold).monospacedDigit())
 							.foregroundStyle(color)
@@ -446,12 +449,11 @@ struct RankedAnalysisView: View {
 			if analysis.currentTier >= 3 && !analysis.isImmortalPlus {
 				let progress = Double(max(0, min(100, analysis.currentRR))) / Double(100)
 				VStack(alignment: .leading, spacing: 4) {
-					GeometryReader { geo in
-						ZStack(alignment: .leading) {
-							Capsule().fill(Color.tertiaryGroupedBackground)
-							Capsule()
+					ZStack(alignment: .leading) {
+						Capsule().fill(Color.tertiaryGroupedBackground)
+						if analysis.currentRR > 0 {
+							HorizontalFillCapsuleShape(fraction: progress, minWidth: 6)
 								.fill(Color.valorantBlue)
-								.frame(width: max(6, geo.size.width * CGFloat(progress)))
 						}
 					}
 					.frame(height: 7)
@@ -468,12 +470,13 @@ struct RankedAnalysisView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func matchAnalysisSummaryCard(_ analysis: RankedAnalysis) -> some View {
 		let mmr = analysis.hiddenMMR
-		let mmrColor: Color = mmr.signal.isPositive == true ? .green : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
+		let mmrColor: Color = mmr.signal.isPositive == true ? .valorantPositive : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
 		
 		return VStack(alignment: .leading, spacing: 8) {
 			Text("MATCH ANALYSIS SUMMARY · \(window.rawValue.uppercased())")
@@ -509,10 +512,10 @@ struct RankedAnalysisView: View {
 							if let bonus = mmr.avgPerformanceBonus {
 								Text(String(format: "Avg Bonus: +%.1f RR", bonus))
 									.font(.caption2.weight(.semibold).monospacedDigit())
-									.foregroundStyle(.yellow)
+									.foregroundStyle(Color.valorantGold)
 									.padding(.horizontal, 8)
 									.padding(.vertical, 3)
-									.background(Color.yellow.opacity(0.14), in: Capsule())
+									.background(Color.valorantGold.opacity(0.14), in: Capsule())
 							}
 							if let tierDelta = mmr.avgLobbyTierDelta, abs(tierDelta) >= Double(0.3) {
 								let sign = tierDelta > 0 ? "+" : ""
@@ -557,7 +560,8 @@ struct RankedAnalysisView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -583,12 +587,12 @@ struct RankedAnalysisView: View {
 				.font(.subheadline.weight(.bold).monospacedDigit())
 			Text(analysis.streakDescription ?? "\(Int(analysis.decidedWinRate.rounded()))% WR")
 				.font(.caption2)
-				.foregroundStyle(analysis.streakOutcome == .win ? Color.green : .secondary)
+				.foregroundStyle(analysis.streakOutcome == .win ? Color.valorantPositive : .secondary)
 				.lineLimit(1)
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 	
 	private func bestMapTile(_ analysis: RankedAnalysis) -> some View {
@@ -621,7 +625,7 @@ struct RankedAnalysisView: View {
 	
 	private func performanceVsLobbyCard(_ perf: RankedAnalysis.LobbyPerformanceSummary) -> some View {
 		let pct = Int(round(perf.acsDiffPercent))
-		let pctColor: Color = pct >= 0 ? .green : Color.valorantRed
+		let pctColor: Color = pct >= 0 ? .valorantPositive : .valorantRed
 		let pctText = pct >= 0 ? "+\(pct)%" : "\(pct)%"
 		
 		return VStack(alignment: .leading, spacing: 8) {
@@ -701,7 +705,8 @@ struct RankedAnalysisView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -714,19 +719,19 @@ struct RankedAnalysisView: View {
 			Text(value)
 				.font(.headline.weight(.bold).monospacedDigit())
 				.foregroundStyle(
-					highlight == true ? Color.green : (highlight == false ? Color.valorantRed : Color.primary)
+					highlight == true ? Color.valorantPositive : (highlight == false ? Color.valorantRed : Color.primary)
 				)
 		}
 		.padding(10)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private func whatToDoNextCard(_ analysis: RankedAnalysis) -> some View {
 		HStack(alignment: .top, spacing: 12) {
 			Image(systemName: "lightbulb.fill")
 				.font(.headline)
-				.foregroundStyle(.yellow)
+				.foregroundStyle(Color.valorantGold)
 				.padding(.top, 2)
 			
 			VStack(alignment: .leading, spacing: 4) {
@@ -739,11 +744,13 @@ struct RankedAnalysisView: View {
 		}
 		.padding(14)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func rrChartCard(_ analysis: RankedAnalysis) -> some View {
 		let chronological = Array(analysis.matches.reversed())
+		let showAnnotations = chronological.count <= 10
 		return VStack(alignment: .leading, spacing: 8) {
 			Text("RR WON & LOST")
 				.font(.caption.weight(.semibold))
@@ -761,12 +768,14 @@ struct RankedAnalysisView: View {
 						x: .value("Match", index + 1),
 						y: .value("RR", rr)
 					)
-					.foregroundStyle(rr >= 0 ? Color.green : Color.valorantRed)
+					.foregroundStyle(rr >= 0 ? Color.valorantPositive : Color.valorantRed)
 					.cornerRadius(4)
 					.annotation(position: rr >= 0 ? .top : .bottom) {
-						Text(rr >= 0 ? "+\(rr)" : "\(rr)")
-							.font(.system(size: 9, weight: .bold).monospacedDigit())
-							.foregroundStyle(rr >= 0 ? Color.green : Color.valorantRed)
+						if showAnnotations {
+							Text(rr >= 0 ? "+\(rr)" : "\(rr)")
+								.font(.caption2.weight(.bold).monospacedDigit())
+								.foregroundStyle(rr >= 0 ? Color.valorantPositive : Color.valorantRed)
+						}
 					}
 				}
 			}
@@ -776,7 +785,8 @@ struct RankedAnalysisView: View {
 				AxisMarks(position: .leading)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -803,7 +813,7 @@ struct RankedAnalysisView: View {
 					} label: {
 						recentMatchRow(entry)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
 					if index < displayedMatches.count - 1 || hasMore {
 						Divider().opacity(0.22).padding(.leading, 56)
@@ -823,10 +833,11 @@ struct RankedAnalysisView: View {
 							.padding(.vertical, 12)
 							.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -834,12 +845,12 @@ struct RankedAnalysisView: View {
 		let mapName = assets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue
 		let outcomeColor: Color = {
 			switch entry.outcome {
-			case .win: return .green
+			case .win: return .valorantPositive
 			case .loss: return Color.valorantRed
 			case .draw: return .secondary
 			}
 		}()
-		let rrColor: Color = entry.ratingEarned > 0 ? .green : (entry.ratingEarned < 0 ? Color.valorantRed : .secondary)
+		let rrColor: Color = entry.ratingEarned > 0 ? .valorantPositive : (entry.ratingEarned < 0 ? Color.valorantRed : .secondary)
 		
 		return HStack(spacing: 12) {
 			Group {
@@ -933,7 +944,7 @@ struct RankedAnalysisView: View {
 						
 						let wrColor: Color = item.decidedGames == 0
 							? .secondary
-							: (item.winRate >= Double(50) ? .green : Color.valorantRed)
+							: (item.winRate >= Double(50) ? .valorantPositive : Color.valorantRed)
 						Text(item.decidedGames > 0 ? "\(Int(item.winRate.rounded()))%" : "—")
 							.font(.subheadline.weight(.bold).monospacedDigit())
 							.foregroundStyle(wrColor)
@@ -945,7 +956,8 @@ struct RankedAnalysisView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 }
@@ -995,7 +1007,7 @@ private struct RankedAnalysisShareSheet: View {
 				}
 				.padding(16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Share Ranked Summary")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {

@@ -5,6 +5,7 @@ import ValorantAPI
 struct LineupsView: View {
 	@EnvironmentObject private var lineupsManager: LineupsManager
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedMapName: String? = nil
 	@State private var selectedAgentName: String? = nil
@@ -69,6 +70,7 @@ struct LineupsView: View {
 				guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search line-ups, agents, or abilities"))
 		.navigationTitle("Line-Ups")
 		.toolbar {
@@ -95,41 +97,123 @@ struct LineupsView: View {
 	
 	@ViewBuilder
 	private var filterSection: some View {
-		Section("Filters") {
-			let maps = (assets?.maps.values.map(\.displayName) ?? []).uniqued().sorted()
-			Picker("Map", selection: $selectedMapName) {
-				Text("All Maps").tag(String?.none)
-				ForEach(maps, id: \.self) { name in
-					Text(name).tag(Optional(name))
+		let maps = (assets?.maps.values.map(\.displayName) ?? []).uniqued().sorted()
+		let agents = (assets?.agents.values.map(\.displayName) ?? []).uniqued().sorted()
+		
+		Section {
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					Menu {
+						Picker("Map", selection: $selectedMapName) {
+							Text("All Maps").tag(String?.none)
+							ForEach(maps, id: \.self) { name in
+								Text(name).tag(Optional(name))
+							}
+						}
+					} label: {
+						filterPill(
+							title: selectedMapName ?? String(localized: "All Maps"),
+							systemImage: "map",
+							isActive: selectedMapName != nil
+						)
+					}
+					
+					Menu {
+						Picker("Agent", selection: $selectedAgentName) {
+							Text("All Agents").tag(String?.none)
+							ForEach(agents, id: \.self) { name in
+								Text(name).tag(Optional(name))
+							}
+						}
+					} label: {
+						filterPill(
+							title: selectedAgentName ?? String(localized: "All Agents"),
+							systemImage: "person.fill",
+							isActive: selectedAgentName != nil
+						)
+					}
+					
+					Menu {
+						Picker("Side", selection: $side) {
+							ForEach(LineupSide.allCases) { s in
+								Text(s.displayName).tag(s)
+							}
+						}
+					} label: {
+						filterPill(
+							title: side.displayName,
+							systemImage: "arrow.left.arrow.right",
+							isActive: side != .all
+						)
+					}
+					
+					Menu {
+						Picker("Sort", selection: $sort) {
+							ForEach(LineupSort.allCases) { s in
+								Text(s.displayName).tag(s)
+							}
+						}
+					} label: {
+						filterPill(
+							title: sort.displayName,
+							systemImage: "arrow.up.arrow.down",
+							isActive: false
+						)
+					}
+					
+					if selectedMapName != nil || selectedAgentName != nil || side != .all {
+						Button {
+							selectedMapName = nil
+							selectedAgentName = nil
+							side = .all
+						} label: {
+							Label("Reset", systemImage: "xmark.circle.fill")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.secondary)
+								.padding(.horizontal, 10)
+								.padding(.vertical, 7)
+								.background(Color.secondaryGroupedBackground, in: Capsule())
+						}
+						.buttonStyle(.plain)
+					}
 				}
+				.padding(.vertical, 2)
 			}
-			
-			let agents = (assets?.agents.values.map(\.displayName) ?? []).uniqued().sorted()
-			Picker("Agent", selection: $selectedAgentName) {
-				Text("All Agents").tag(String?.none)
-				ForEach(agents, id: \.self) { name in
-					Text(name).tag(Optional(name))
-				}
-			}
-			
-			Picker("Side", selection: $side) {
-				ForEach(LineupSide.allCases) { s in
-					Text(s.displayName).tag(s)
-				}
-			}
-			.pickerStyle(.segmented)
-			
-			Picker("Sort", selection: $sort) {
-				ForEach(LineupSort.allCases) { s in
-					Text(s.displayName).tag(s)
-				}
-			}
+			.listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+			.listRowBackground(Color.clear)
+		}
+	}
+	
+	private func filterPill(title: String, systemImage: String, isActive: Bool) -> some View {
+		HStack(spacing: 5) {
+			Image(systemName: systemImage)
+				.font(.caption2)
+			Text(title)
+				.lineLimit(1)
+			Image(systemName: "chevron.down")
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(isActive ? Color.accentColor.opacity(0.8) : .secondary)
+		}
+		.font(.caption.weight(.semibold))
+		.foregroundStyle(isActive ? Color.accentColor : Color.primary)
+		.padding(.horizontal, 11)
+		.padding(.vertical, 7)
+		.background(
+			isActive ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
+			in: Capsule()
+		)
+		.overlay {
+			Capsule()
+				.strokeBorder(
+					isActive ? Color.accentColor.opacity(0.35) : Color.cardBorder(for: colorScheme),
+					lineWidth: 0.5
+				)
 		}
 	}
 	
 	@ViewBuilder
 	private func guidesListSection(items: [LineupGuide], header: String) -> some View {
-		Section("\(header) (\(items.count))") {
+		Section {
 			if items.isEmpty {
 				Text(favoritesOnly ? "No saved favorite line-ups yet." : "No line-ups matched your current filter.")
 					.foregroundStyle(.secondary)
@@ -149,8 +233,7 @@ struct LineupsView: View {
 									}
 								}
 								.frame(width: 84, height: 50)
-								.cornerRadius(8)
-								.clipped()
+								.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 							}
 							
 							VStack(alignment: .leading, spacing: 4) {
@@ -183,6 +266,7 @@ struct LineupsView: View {
 								}
 								.font(.caption2)
 								.foregroundStyle(.tertiary)
+								.monospacedDigit()
 							}
 							
 							Spacer()
@@ -197,17 +281,21 @@ struct LineupsView: View {
 					}
 				}
 			}
+		} header: {
+			Text("\(header) (\(items.count))")
+				.monospacedDigit()
 		}
 	}
 	
 	private func filtered(_ list: [LineupGuide]) -> [LineupGuide] {
-		guard !search.isEmpty else { return list }
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !query.isEmpty else { return list }
 		return list.filter {
-			$0.title.localizedCaseInsensitiveContains(search)
-				|| ($0.agent?.localizedCaseInsensitiveContains(search) == true)
-				|| ($0.map?.localizedCaseInsensitiveContains(search) == true)
-				|| ($0.ability?.localizedCaseInsensitiveContains(search) == true)
-				|| ($0.difficulty?.localizedCaseInsensitiveContains(search) == true)
+			$0.title.localizedCaseInsensitiveContains(query)
+				|| ($0.agent?.localizedCaseInsensitiveContains(query) == true)
+				|| ($0.map?.localizedCaseInsensitiveContains(query) == true)
+				|| ($0.ability?.localizedCaseInsensitiveContains(query) == true)
+				|| ($0.difficulty?.localizedCaseInsensitiveContains(query) == true)
 		}
 	}
 	
@@ -225,6 +313,7 @@ struct LineupPlayerView: View {
 	var guide: LineupGuide
 	
 	@EnvironmentObject private var lineupsManager: LineupsManager
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var player: AVPlayer?
 	
 	var body: some View {
@@ -233,7 +322,7 @@ struct LineupPlayerView: View {
 				if let videoURL = guide.videoURL {
 					VideoPlayer(player: player)
 						.aspectRatio(16/9, contentMode: .fit)
-						.cornerRadius(12)
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 						.onAppear {
 							let avPlayer = AVPlayer(url: videoURL)
 							self.player = avPlayer
@@ -254,7 +343,11 @@ struct LineupPlayerView: View {
 					}
 					.frame(maxWidth: .infinity)
 					.frame(height: 200)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12))
+					.background(
+						Color.secondaryGroupedBackground,
+						in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+					)
+					.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 				}
 				
 				VStack(alignment: .leading, spacing: 6) {
@@ -272,6 +365,7 @@ struct LineupPlayerView: View {
 						}
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
+						.monospacedDigit()
 					}
 					
 					ScrollView(.horizontal, showsIndicators: false) {
@@ -290,11 +384,16 @@ struct LineupPlayerView: View {
 					Label("Open on Tricks.gg", systemImage: "safari")
 						.frame(maxWidth: .infinity)
 						.padding()
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12))
+						.background(
+							Color.secondaryGroupedBackground,
+							in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+						)
+						.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 				}
 			}
 			.padding()
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Line-Up")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -315,6 +414,10 @@ struct LineupPlayerView: View {
 			.padding(.horizontal, 10)
 			.padding(.vertical, 4)
 			.background(Color.secondaryGroupedBackground, in: Capsule())
+			.overlay {
+				Capsule()
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+			}
 	}
 }
 

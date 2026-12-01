@@ -1,10 +1,12 @@
 import SwiftUI
+import Algorithms
 import Charts
 import ValorantAPI
 
 @available(iOS 16.0, *)
 struct EconomyView: View {
 	var statistics: Statistics
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var econ: Statistics.Economy { statistics.economy }
 	
@@ -26,7 +28,7 @@ struct EconomyView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Economy")
 		.navigationBarTitleDisplayMode(.inline)
 	}
@@ -45,13 +47,14 @@ struct EconomyView: View {
 				],
 				spacing: 10
 			) {
-				econTile("Avg Loadout", value: "\(Int(econ.avgLoadoutValue.rounded()))")
-				econTile("Avg Spend / Rd", value: "\(Int(econ.avgSpendPerRound.rounded()))")
+				econTile("Avg Loadout", value: "\(Int(econ.avgLoadoutValue.rounded())) cr")
+				econTile("Avg Spend / Rd", value: "\(Int(econ.avgSpendPerRound.rounded())) cr")
 				econTile("Dmg / 1k Credits", value: String(format: "%.0f", econ.damagePer1000Spent))
 				econTile("Total Spent", value: formattedCredits(econ.totalSpent))
 			}
 			.padding(12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -75,13 +78,12 @@ struct EconomyView: View {
 									.foregroundStyle(stats.winRate >= Double(50) ? Color.valorantBlue : Color.valorantRed)
 							}
 							
-							GeometryReader { geo in
-								ZStack(alignment: .leading) {
-									Capsule()
-										.fill(Color.valorantRed.opacity(0.45))
-									Capsule()
+							ZStack(alignment: .leading) {
+								Capsule()
+									.fill(Color.valorantRed.opacity(0.45))
+								if stats.winRate > 0 {
+									HorizontalFillCapsuleShape(fraction: stats.winRate / Double(100), minWidth: 4)
 										.fill(Color.valorantBlue)
-										.frame(width: max(4, geo.size.width * CGFloat(stats.winRate / Double(100))))
 								}
 							}
 							.frame(height: 6)
@@ -98,7 +100,8 @@ struct EconomyView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -111,7 +114,7 @@ struct EconomyView: View {
 				.padding(.horizontal, 4)
 			
 			VStack(spacing: 0) {
-				ForEach(Array(rows.enumerated()), id: \.element.key) { index, item in
+				ForEach(rows.indexed(), id: \.element.key) { index, item in
 					HStack(spacing: 10) {
 						if let modeID = statistics.modeByQueue[item.key] {
 							GameModeImage(id: modeID)
@@ -125,7 +128,7 @@ struct EconomyView: View {
 						Spacer()
 						
 						VStack(alignment: .trailing, spacing: 2) {
-							Text("\(item.value.avgSpend) / rd")
+							Text("\(item.value.avgSpend) cr / rd")
 								.font(.subheadline.weight(.bold).monospacedDigit())
 							Text("Loadout \(item.value.avgLoadout) · \(item.value.rounds) rds")
 								.font(.caption2.monospacedDigit())
@@ -134,12 +137,13 @@ struct EconomyView: View {
 					}
 					.padding(14)
 					
-					if index < rows.count - 1 {
+					if index < rows.endIndex - 1 {
 						Divider().opacity(0.22).padding(.leading, 14)
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -152,23 +156,43 @@ struct EconomyView: View {
 				.padding(.horizontal, 4)
 			
 			VStack(alignment: .leading, spacing: 8) {
-				Chart(buckets, id: \.label) { bucket in
-					BarMark(
-						x: .value("Delta", bucket.label),
-						y: .value("Win Rate", bucket.winRate)
-					)
-					.foregroundStyle(bucket.winRate >= Double(50) ? Color.valorantBlue : Color.valorantRed)
-					.cornerRadius(4)
+				Chart {
+					RuleMark(y: .value("50%", Double(50)))
+						.lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
+						.foregroundStyle(Color.secondary.opacity(0.5))
+					
+					ForEach(buckets, id: \.label) { bucket in
+						BarMark(
+							x: .value("Delta", bucket.label),
+							y: .value("Win Rate", bucket.winRate)
+						)
+						.foregroundStyle(bucket.winRate >= Double(50) ? Color.valorantBlue : Color.valorantRed)
+						.cornerRadius(4)
+					}
 				}
 				.frame(height: 160)
 				.chartYScale(domain: 0...100)
+				.chartYAxis {
+					AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
+						AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+							.foregroundStyle(Color.secondary.opacity(0.25))
+						if let pct = value.as(Int.self) {
+							AxisValueLabel {
+								Text("\(pct)%")
+									.font(.caption2.monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+						}
+					}
+				}
 				
 				Text("Average loadout value advantage per round against the enemy team.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -208,17 +232,17 @@ struct EconomyView: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 	
 	private func formattedCredits(_ amount: Int) -> String {
 		if amount >= 1_000_000 {
-			return String(format: "%.1fM", Double(amount) / Double(1_000_000))
+			return String(format: "%.1fM cr", Double(amount) / Double(1_000_000))
 		}
 		if amount >= 1_000 {
-			return "\(amount / 1000)k"
+			return String(format: "%.1fk cr", Double(amount) / Double(1_000))
 		}
-		return "\(amount)"
+		return "\(amount) cr"
 	}
 	
 	// MARK: - Overview Preview
@@ -235,15 +259,28 @@ struct EconomyView: View {
 					.foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity, minHeight: 80)
 			} else {
-				Chart(rows, id: \.name) { row in
-					BarMark(
-						x: .value("Buy Type", row.name),
-						y: .value("Win Rate", row.winRate)
-					)
-					.foregroundStyle(Color.accentColor)
-					.cornerRadius(4)
+				Chart {
+					RuleMark(y: .value("50%", Double(50)))
+						.lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+						.foregroundStyle(Color.secondary.opacity(0.45))
+					
+					ForEach(rows, id: \.name) { row in
+						BarMark(
+							x: .value("Buy Type", row.name),
+							y: .value("Win Rate", row.winRate)
+						)
+						.foregroundStyle(Color.accentColor)
+						.cornerRadius(4)
+					}
 				}
 				.chartYScale(domain: 0...100)
+				.chartXAxis {
+					AxisMarks { _ in
+						AxisValueLabel()
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
 				.frame(height: 110)
 			}
 		}

@@ -41,15 +41,17 @@ struct StatisticsView: View {
 		self._summary = .init(id: user.id)
 	}
 	
-	@UserDefault.State("StatisticsView.excludedQueues")
-	var excludedQueues: Set<QueueID> = [
+	private static let defaultExcludedQueues: Set<QueueID> = [
 		.deathmatch,
 		.gauntlet,
 		.spikeRush,
 		.custom,
 		.escalation,
-		.snowballFight
+		.snowballFight,
 	]
+	
+	@UserDefault.State("StatisticsView.excludedQueues")
+	var excludedQueues: Set<QueueID> = StatisticsView.defaultExcludedQueues
 	
 	@UserDefault.State("StatisticsView.excludedAgents")
 	var excludedAgents: Set<Agent.ID> = []
@@ -62,9 +64,14 @@ struct StatisticsView: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private var hasActiveFilters: Bool {
-		!excludedMaps.isEmpty || dateRange != .allTime || selectedSeasonID != nil || !excludedAgents.isEmpty
+		!excludedMaps.isEmpty
+			|| dateRange != .allTime
+			|| selectedSeasonID != nil
+			|| !excludedAgents.isEmpty
+			|| excludedQueues != Self.defaultExcludedQueues
 	}
 	
 	private var filteredMatchIDs: Set<Match.ID> {
@@ -104,8 +111,9 @@ struct StatisticsView: View {
 							.padding(.horizontal, 4)
 						
 						RankRatingChart(matches: filteredUpdatesForChart)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-							.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 					}
 				}
 				
@@ -120,15 +128,18 @@ struct StatisticsView: View {
 					} label: {
 						RankedAnalysisPreviewCard(analysis: rankedPreview)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 				}
 				
 				if let statistics {
 					overviewCard(for: statistics)
 					
+					let playtimeText = Duration.seconds(statistics.overview.totalPlaytime)
+						.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
 					breakdownCard(
 						title: "Playtime Breakdown",
 						systemImage: "clock",
+						headlineMetric: playtimeText,
 						showBaseline: true
 					) {
 						PlaytimeView(statistics: statistics)
@@ -138,7 +149,8 @@ struct StatisticsView: View {
 					
 					breakdownCard(
 						title: "K/D Ratio",
-						systemImage: "plus.square.fill"
+						systemImage: "plus.square.fill",
+						headlineMetric: String(format: "%.2f K/D", statistics.overview.kdRatio)
 					) {
 						KDRatioView(statistics: statistics)
 					} preview: {
@@ -147,16 +159,18 @@ struct StatisticsView: View {
 					
 					breakdownCard(
 						title: "Hit Distribution",
-						systemImage: "scope"
+						systemImage: "scope",
+						headlineMetric: String(format: "%.1f%% HS", statistics.overview.hsPercent)
 					) {
 						HitDistributionView(statistics: statistics)
 					} preview: {
-						HitDistributionView.overview(statistics: statistics)
+						HitDistributionView.overview(statistics: statistics, showAverageAnnotation: false)
 					}
 					
 					breakdownCard(
 						title: "Win Rate",
 						systemImage: "medal",
+						headlineMetric: String(format: "%.1f%% WR", statistics.overview.winRate),
 						showBaseline: true
 					) {
 						WinRateView(statistics: statistics)
@@ -166,7 +180,9 @@ struct StatisticsView: View {
 					
 					breakdownCard(
 						title: "Economy",
-						systemImage: "creditcard.fill"
+						systemImage: "creditcard.fill",
+						headlineMetric: "\(Int(statistics.economy.avgLoadoutValue.rounded())) cr",
+						hideXAxis: false
 					) {
 						EconomyView(statistics: statistics)
 					} preview: {
@@ -189,7 +205,7 @@ struct StatisticsView: View {
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Statistics")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -210,7 +226,7 @@ struct StatisticsView: View {
 			}
 		}
 		.sheet(isPresented: $showingFilters) {
-			NavigationView {
+			NavigationStack {
 				StatisticsFilterSheet(
 					availableSeasons: availableSeasons,
 					excludedQueues: $excludedQueues,
@@ -222,7 +238,7 @@ struct StatisticsView: View {
 			}
 		}
 		.sheet(isPresented: $showingMatchLoader) {
-			NavigationView {
+			NavigationStack {
 				Form {
 					LoadingSection(matchList: matchList, fetchedMatches: $fetchedMatches)
 				}
@@ -350,7 +366,7 @@ struct StatisticsView: View {
 					previewTile(
 						icon: "medal",
 						title: "Win Rate",
-						value: String(format: "%.1f %%", ov.winRate),
+						value: String(format: "%.1f%%", ov.winRate),
 						trendUp: ov.wins + ov.losses > 0 ? (ov.winRate >= Double(50)) : nil
 					)
 					previewTile(
@@ -362,21 +378,22 @@ struct StatisticsView: View {
 					previewTile(
 						icon: "scope",
 						title: "HS %",
-						value: String(format: "%.1f %%", ov.hsPercent),
+						value: String(format: "%.1f%%", ov.hsPercent),
 						trendUp: nil
 					)
 					previewTile(
 						icon: "chart.line.uptrend.xyaxis",
-						title: "Ø RR",
+						title: "Avg RR",
 						value: ov.avgRRChange.map { String(format: "%+.1f", $0) } ?? "—",
 						trendUp: ov.avgRRChange.map { $0 >= 0 }
 					)
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func previewTile(icon: String, title: String, value: String, trendUp: Bool?) -> some View {
@@ -398,19 +415,21 @@ struct StatisticsView: View {
 				if let trendUp {
 					Image(systemName: trendUp ? "arrow.up" : "arrow.down")
 						.font(.caption.weight(.bold))
-						.foregroundStyle(trendUp ? Color.green : Color.valorantRed)
+						.foregroundStyle(trendUp ? Color.valorantPositive : Color.valorantRed)
 				}
 			}
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 	
 	private func breakdownCard<Destination: View, Preview: View>(
 		title: LocalizedStringKey,
 		systemImage: String,
+		headlineMetric: String? = nil,
 		showBaseline: Bool = false,
+		hideXAxis: Bool = true,
 		@ViewBuilder destination: @escaping () -> Destination,
 		@ViewBuilder preview: @escaping () -> Preview
 	) -> some View {
@@ -425,25 +444,38 @@ struct StatisticsView: View {
 						.font(.headline.weight(.bold))
 						.foregroundStyle(.primary)
 					Spacer()
+					if let headlineMetric {
+						Text(headlineMetric)
+							.font(.subheadline.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
 					Image(systemName: "chevron.right")
 						.font(.caption.weight(.semibold))
 						.foregroundStyle(.secondary)
 				}
 				
-				preview()
-					.chartLegend(.hidden)
-					.chartXAxis(.hidden)
-					.chartYAxis(.hidden)
-					.overlay(alignment: .bottom) {
-						if showBaseline {
-							Color.primary.opacity(0.1).frame(height: 1)
-						}
+				Group {
+					if hideXAxis {
+						preview()
+							.chartXAxis(.hidden)
+					} else {
+						preview()
 					}
+				}
+				.frame(height: 110)
+				.chartLegend(.hidden)
+				.chartYAxis(.hidden)
+				.overlay(alignment: .bottom) {
+					if showBaseline {
+						Color.primary.opacity(0.1).frame(height: 1)
+					}
+				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private func emptyDataCard(title: String, subtitle: String) -> some View {
@@ -467,11 +499,12 @@ struct StatisticsView: View {
 					.padding(.vertical, 10)
 					.background(Color.accentColor, in: Capsule())
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.tactileRow)
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	@ViewBuilder
@@ -490,7 +523,7 @@ struct StatisticsView: View {
 			}
 			.foregroundStyle(Color.accentColor)
 		}
-		.font(.caption)
+		.font(.caption.monospacedDigit())
 		.foregroundStyle(.secondary)
 		.padding(.horizontal, 4)
 	}
@@ -563,6 +596,7 @@ struct StatisticsView: View {
 				
 				Section {
 					Button("Reset All Filters", role: .destructive) {
+						excludedQueues = StatisticsView.defaultExcludedQueues
 						excludedMaps = []
 						excludedAgents = []
 						dateRange = .allTime

@@ -13,127 +13,204 @@ struct HitDistributionView: View {
 	var statistics: Statistics
 	
 	@State var smoothing = 0.0
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var distribution: Statistics.HitDistribution {
 		statistics.hitDistribution
 	}
 	
 	var body: some View {
-		Group {
+		ScrollView {
 			if distribution.byMatch.isEmpty {
-				GroupBox {
-					VStack(spacing: 8) {
-						Text("Not enough data!", comment: "Hit Distribution Stats: error")
-							.font(.title2.bold())
-						Text("Select more matches to see data on hit distribution. Deathmatch, Escalation, and other modes don't provide the necessary information.", comment: "Hit Distribution Stats: error")
-					}
+				VStack(spacing: 10) {
+					Image(systemName: "scope")
+						.font(.largeTitle)
+						.foregroundStyle(Color.accentColor)
+					Text("Not enough data!", comment: "Hit Distribution Stats: error")
+						.font(.title3.bold())
+					Text("Select more matches to see data on hit distribution. Deathmatch, Escalation, and other modes don't provide the necessary information.", comment: "Hit Distribution Stats: error")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.multilineTextAlignment(.center)
 				}
 				.frame(maxWidth: .infinity)
-				.foregroundStyle(.secondary)
+				.padding(24)
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
 			} else {
-				List {
-					contents()
+				LazyVStack(alignment: .leading, spacing: 18) {
+					chartOverTimeSection
+					
+					overallSection
+					
+					byWeaponSection
 				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
 			}
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(Text("Hit Distribution", comment: "Hit Distribution Stats: title"))
+		.navigationBarTitleDisplayMode(.inline)
 	}
 	
-	@ViewBuilder
-	func contents() -> some View {
-		Section {
-			chartOverTime()
-		} header: {
+	private var chartOverTimeSection: some View {
+		let count = distribution.byMatch.count
+		return VStack(alignment: .leading, spacing: 8) {
 			Text("Distribution Over Time", comment: "Hit Distribution Stats: section")
-		} footer: {
-			let count = distribution.byMatch.count
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				ChartOverTime(
+					distribution: distribution,
+					smoothingWindowSize: Int(ceil(pow(smoothingLogBase, smoothing)))
+				)
+				.frame(height: 190)
+				
+				Divider().opacity(0.25)
+				
+				HStack(spacing: 12) {
+					Text("Smoothing", comment: "Hit Distribution Stats: smoothing slider")
+						.font(.subheadline.weight(.medium))
+					
+					Slider(
+						value: $smoothing,
+						in: 0...max(1, log(CGFloat(max(2, distribution.byMatch.count) - 1)) / log(smoothingLogBase)),
+						step: 1
+					)
+				}
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			
 			Text("Data from \(count) game(s) (\(statistics.matches.count - count) skipped lacking data)", comment: "Hit Distribution Stats")
-				.font(.footnote)
+				.font(.footnote.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
 		}
-		
-		Section {
-			distributionGrid(for: distribution.overall)
-		} header: {
-			Text("Overall", comment: "Hit Distribution Stats: section")
-		}
-		
-		byWeapon()
 	}
 	
-	@ViewBuilder
-	func chartOverTime() -> some View {
-		ChartOverTime(
-			distribution: distribution,
-			smoothingWindowSize: Int(ceil(pow(smoothingLogBase, smoothing)))
-		)
-		.padding(.vertical)
-		.aligningListRowSeparator()
-		
-		HStack {
-			Text("Smoothing", comment: "Hit Distribution Stats: smoothing slider")
+	private var overallSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("Overall", comment: "Hit Distribution Stats: section")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
 			
-			Slider(
-				value: $smoothing,
-				in: 0...max(1, log(CGFloat(distribution.byMatch.count - 1)) / log(smoothingLogBase)),
-				step: 1
-			)
+			VStack(spacing: 12) {
+				distributionGrid(for: distribution.overall)
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	func distributionGrid(for tally: Tally) -> some View {
-		Grid(horizontalSpacing: 20, verticalSpacing: 4) {
-			distributionRow(Text("Head", comment: "Hit Distribution Stats: region"), count: tally.headshots, from: tally)
-			distributionRow(Text("Body", comment: "Hit Distribution Stats: region"), count: tally.bodyshots, from: tally)
-			distributionRow(Text("Legs", comment: "Hit Distribution Stats: region"), count: tally.legshots, from: tally)
-			distributionRow(Text("Total", comment: "Hit Distribution Stats: region"), count: tally.total, from: tally)
-				.fontWeight(.semibold)
-				.foregroundStyle(.secondary)
+		VStack(spacing: 8) {
+			distributionBar(Text("Head", comment: "Hit Distribution Stats: region"), count: tally.headshots, from: tally, color: .valorantSelf)
+			distributionBar(Text("Body", comment: "Hit Distribution Stats: region"), count: tally.bodyshots, from: tally, color: .valorantBlue)
+			distributionBar(Text("Legs", comment: "Hit Distribution Stats: region"), count: tally.legshots, from: tally, color: .valorantRed)
+			
+			Divider().opacity(0.25)
+			
+			HStack {
+				Text("Total", comment: "Hit Distribution Stats: region")
+					.fontWeight(.semibold)
+				Spacer()
+				Text("\(tally.total) hits", comment: "Hit Distribution Stats: hit count")
+					.monospacedDigit()
+			}
+			.font(.footnote)
+			.foregroundStyle(.secondary)
 		}
 	}
 	
-	func distributionRow(_ name: Text, count: Int, from tally: Tally) -> some View {
-		GridRow {
-			name
-				.gridColumnAlignment(.leading)
+	private func distributionBar(_ name: Text, count: Int, from tally: Tally, color: Color) -> some View {
+		let total = max(1, tally.total)
+		let fraction = Double(count) / Double(total)
+		return VStack(spacing: 4) {
+			HStack(spacing: 8) {
+				HStack(spacing: 6) {
+					Circle()
+						.fill(color)
+						.frame(width: 7, height: 7)
+					name
+						.font(.subheadline.weight(.medium))
+				}
+				
+				Spacer()
+				
+				Text("\(count) hits", comment: "Hit Distribution Stats: hit count")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+				
+				Text(fraction, format: .precisePercent)
+					.font(.subheadline.weight(.semibold))
+					.frame(minWidth: 54, alignment: .trailing)
+			}
+			.monospacedDigit()
 			
-			Spacer()
-			
-			Text("\(count) hits", comment: "Hit Distribution Stats: hit count")
-				.gridColumnAlignment(.trailing)
-				.foregroundStyle(.secondary)
-			
-			Text(Double(count) / Double(tally.total), format: .precisePercent)
-				.gridColumnAlignment(.trailing)
+			ZStack(alignment: .leading) {
+				Capsule()
+					.fill(Color.secondary.opacity(0.18))
+				if count > 0 {
+					HorizontalFillCapsuleShape(fraction: fraction, minWidth: 4)
+						.fill(color)
+				}
+			}
+			.frame(height: 6)
 		}
-		.monospacedDigit()
 	}
 	
-	func byWeapon() -> some View {
-		Section {
-			ForEach(distribution.byWeapon.sorted(on: \.value.total).reversed(), id: \.key, content: weaponRow)
-		} header: {
+	private var byWeaponSection: some View {
+		let sortedWeapons = distribution.byWeapon.sorted(on: \.value.total).reversed()
+		return VStack(alignment: .leading, spacing: 8) {
 			Text("By Weapon", comment: "Hit Distribution Stats: section")
-		} footer: {
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.textCase(.uppercase)
+				.padding(.horizontal, 4)
+			
+			LazyVStack(spacing: 12) {
+				ForEach(sortedWeapons, id: \.key) { weapon, tally in
+					weaponRow(for: weapon, tally: tally)
+						.padding(14)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				}
+			}
+			
 			Text("Unfortunately, Valorant doesn't store information about which weapon was used for each hit. All we get is the weapon you started the round with and what weapon you used for each kill. Recon Bolt guesses the weapon involved in each damage based on this information, but it cannot be perfect (and neither can any other tracker).", comment: "Hit Distribution Stats: footnote")
+				.font(.footnote)
+				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(.horizontal, 4)
 		}
 	}
 	
-	@ScaledMetric(relativeTo: .headline) private var weaponIconHeight = 32
-	@ScaledMetric private var numberWidth = 64
+	@ScaledMetric(relativeTo: .headline) private var weaponIconHeight = 28
 	
 	func weaponRow(for weapon: Weapon.ID, tally: Tally) -> some View {
-		VStack {
+		VStack(spacing: 10) {
 			HStack {
 				Stats.WeaponLabel(weapon: weapon)
-					.font(.title3.weight(.bold))
+					.font(.headline.weight(.bold))
+					.foregroundStyle(.primary)
 				
 				Spacer()
 				
 				WeaponImage.killStreamIcon(weapon)
 					.frame(maxHeight: weaponIconHeight)
+					.foregroundColor(.valorantRed)
 			}
-			.foregroundColor(.valorantRed)
 			
 			distributionGrid(for: tally)
 		}
@@ -142,16 +219,24 @@ struct HitDistributionView: View {
 	struct ChartOverTime: View {
 		var distribution: Statistics.HitDistribution
 		var smoothingWindowSize: Int
+		var showAverageAnnotation: Bool = true
 		
-		var body: some View {
-			let average = Double(distribution.overall.headshots) / Double(distribution.overall.total)
-			let percentage = average.formatted(.precisePercent)
-			
-			let smoothed = distribution.byMatch
+		@State private var cachedSmoothed: [FractionalTally] = []
+		
+		private struct SmoothKey: Equatable {
+			let matchCount: Int
+			let windowSize: Int
+		}
+		
+		private var smoothKey: SmoothKey {
+			SmoothKey(matchCount: distribution.byMatch.count, windowSize: smoothingWindowSize)
+		}
+		
+		private func computeSmoothed() -> [FractionalTally] {
+			distribution.byMatch
 				.reversed()
 				.windows(ofCount: smoothingWindowSize)
-				.enumerated()
-				.map { index, window in
+				.map { window in
 					window.reduce(into: FractionalTally()) { $0 += $1.tally }
 				}
 			<- {
@@ -159,6 +244,14 @@ struct HitDistributionView: View {
 					$0.append(contentsOf: $0)
 				}
 			}
+		}
+		
+		var body: some View {
+			let average = distribution.overall.total > 0
+				? Double(distribution.overall.headshots) / Double(distribution.overall.total)
+				: 0
+			let percentage = average.formatted(.precisePercent)
+			let smoothed = cachedSmoothed.isEmpty ? computeSmoothed() : cachedSmoothed
 			
 			Chart {
 				ForEach(smoothed.indices, id: \.self) { index in
@@ -171,23 +264,40 @@ struct HitDistributionView: View {
 				RuleMark(y: .value("Hits", 100 * (1 - average)))
 					.lineStyle(.init(lineWidth: 1, dash: [4, 2]))
 					.annotation(position: .bottom) {
-						Text("Average: \(percentage)", comment: "Hit Distribution Stats: average HS%")
-							.font(.caption)
-							.foregroundStyle(.negative)
+						if showAverageAnnotation {
+							Text("Average: \(percentage)", comment: "Hit Distribution Stats: average HS%")
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.negative)
+						}
 					}
 					.foregroundStyle(.negative)
 			}
 			.chartPlotStyle {
-				$0.cornerRadius(6)
+				$0.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 			}
 			.chartXAxis(.hidden)
-			.chartYAxis(.hidden)
+			.chartYAxis {
+				AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
+					if let pct = value.as(Int.self) {
+						AxisValueLabel {
+							Text("\(pct)%")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+			}
 			.chartForegroundStyleScale([
 				HitRegionKey.legs: Color.valorantRed,
 				HitRegionKey.body: Color.valorantBlue,
 				HitRegionKey.head: Color.valorantSelf,
 			])
-			.compositingGroup()
+			.onAppear {
+				cachedSmoothed = computeSmoothed()
+			}
+			.task(id: smoothKey) {
+				cachedSmoothed = computeSmoothed()
+			}
 		}
 	}
 }
@@ -202,10 +312,11 @@ extension HitDistributionView {
 		)
 	}
 	
-	static func overview(statistics: Statistics) -> ChartOverTime? {
+	static func overview(statistics: Statistics, showAverageAnnotation: Bool = true) -> ChartOverTime? {
 		.init(
 			distribution: statistics.hitDistribution,
-			smoothingWindowSize: max(1, statistics.hitDistribution.byMatch.count / 5)
+			smoothingWindowSize: max(1, statistics.hitDistribution.byMatch.count / 5),
+			showAverageAnnotation: showAverageAnnotation
 		)
 	}
 }

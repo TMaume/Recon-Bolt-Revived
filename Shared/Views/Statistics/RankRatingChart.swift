@@ -17,24 +17,75 @@ struct RankRatingChart: View {
 	@Environment(\.seasons) private var seasons
 	
     var body: some View {
+		let totalRankedCount = matches.count(where: \.isRanked)
 		let ranked = matches.lazy.filter(\.isRanked)
 		let changes = ranked.prefix(maxCount).reversed() as Array
 		let span = changes.lazy.map(\.tierAfterUpdate).minAndMax().map { $0.max - $0.min } ?? 0
 #if WIDGETS
 		scrollableContent(changes: changes)
 #else
-		GeometryReader { geometry in
-			ScrollView(.horizontal) {
-				scrollableContent(changes: changes)
-					.frame(width: max(12 * CGFloat(changes.count), geometry.size.width))
-					.scaleEffect(x: -1, y: 1, anchor: .center) // unflip from below
+		VStack(spacing: 0) {
+			GeometryReader { geometry in
+				ScrollView(.horizontal) {
+					scrollableContent(changes: changes)
+						.frame(width: max(12 * CGFloat(changes.count), geometry.size.width))
+						.scaleEffect(x: -1, y: 1, anchor: .center) // unflip from below
+				}
+				.scaleEffect(x: -1, y: 1, anchor: .center) // flip to start at trailing edge
+				.scrollBounceBasedOnSize()
 			}
-			.scaleEffect(x: -1, y: 1, anchor: .center) // flip to start at trailing edge
-			.scrollBounceBasedOnSize()
+			.frame(height: (CGFloat(span) * 150).clamped(to: 150...300))
+			
+			if totalRankedCount > 20 {
+				paginationBar(totalRankedCount: totalRankedCount)
+			}
 		}
-		.frame(height: (CGFloat(span) * 150).clamped(to: 150...300))
 #endif
     }
+	
+#if !WIDGETS
+	private func paginationBar(totalRankedCount: Int) -> some View {
+		let options: [(title: String, count: Int)] = [
+			("20", 20),
+			("50", 50),
+			("100", 100),
+			("All", .max),
+		]
+		return HStack(spacing: 6) {
+			Text("Matches")
+				.font(.caption.weight(.medium))
+				.foregroundStyle(.secondary)
+			
+			Spacer()
+			
+			ForEach(options, id: \.count) { option in
+				let isAvailable = option.count == .max || option.count == 20 || totalRankedCount > (option.count == 50 ? 20 : 50)
+				if isAvailable {
+					let isSelected = maxCount == option.count
+					Button {
+						withAnimation(.easeInOut(duration: 0.18)) {
+							maxCount = option.count
+						}
+					} label: {
+						Text(option.title)
+							.font(.caption.weight(isSelected ? .bold : .medium).monospacedDigit())
+							.foregroundStyle(isSelected ? Color.white : Color.secondary)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 4)
+							.background(
+								isSelected ? Color.accentColor : Color.tertiaryGroupedBackground,
+								in: Capsule()
+							)
+					}
+					.buttonStyle(.plain)
+				}
+			}
+		}
+		.padding(.horizontal, 12)
+		.padding(.vertical, 8)
+		.background(Color.secondaryGroupedBackground)
+	}
+#endif
 	
 	@ViewBuilder
 	func scrollableContent(changes: [CompetitiveUpdate]) -> some View {
@@ -58,7 +109,7 @@ struct RankRatingChart: View {
 					.padding(4)
 					.background {
 						Circle()
-							.fill(prettyDarkening.opacity(0.15))
+							.fill(prettyDarkening.opacity(0.22))
 							.aspectRatio(1, contentMode: .fill)
 					}
 					.foregroundColor(.white)
@@ -82,10 +133,14 @@ struct RankRatingChart: View {
 				y: .value("ELO", entry.elo),
 				series: .value("Series", entry.series)
 			)
-			.foregroundStyle(Color.white)
+			.foregroundStyle(Color.white.opacity(0.92))
+			.lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 			.symbol(.circle)
+			.symbolSize(26)
 		}
-		.chartPlotStyle { $0.opacity(0.5).blendMode(.plusLighter) }
+		.chartPlotStyle {
+			$0.shadow(color: .black.opacity(0.38), radius: 2, y: 1)
+		}
 		.chartXAxis(.hidden)
 		.chartYAxis {
 			AxisMarks(values: .stride(by: 100)) {
@@ -169,16 +224,18 @@ struct RankRatingChart: View {
 		init(chart: ChartProxy, plotArea: CGRect, data: ChartData, labelHeight: CGFloat) {
 			self.labelHeight = labelHeight
 			
-			let tierSpacing = chart.position(forY: 0)! - chart.position(forY: 100)!
+			guard let y0 = chart.position(forY: 0),
+				  let y100 = chart.position(forY: 100) else { return }
+			let tierSpacing = y0 - y100
 			
 			let matches = data.matches
 			for (index, (act, tiers)) in data.tierCollections.enumerated() {
 				let startX = matches.firstIndex { act.timeSpan.contains($0.startTime) }
 				guard let startX else { continue } // no match played in this act
 				let endX = matches.suffix(from: startX).firstIndex { !act.timeSpan.contains($0.startTime) } ?? matches.endIndex
-				let leading = index == 0 ? 0 : chart.position(forX: Double(startX) - 0.5)!
+				guard let leading = (index == 0 ? 0 : chart.position(forX: Double(startX) - 0.5)) else { continue }
 				let isLast = index == data.tierCollections.count - 1
-				let trailing = isLast ? plotArea.width : chart.position(forX: Double(endX) - 0.5)!
+				guard let trailing = (isLast ? plotArea.width : chart.position(forX: Double(endX) - 0.5)) else { continue }
 				let width = trailing - leading
 				
 				seasonSpans.append((act, CGRect(
@@ -191,9 +248,9 @@ struct RankRatingChart: View {
 				let tiers = tiers.tiers.values.sorted(on: \.number)
 				for (index, tier) in tiers.enumerated() {
 					let representsImmortalPlus = tier.number == absoluteThreshold
-					let bottom = chart.position(forY: tier.number * 100)!
+					guard let bottom = chart.position(forY: tier.number * 100) else { continue }
 					let nextBottom = representsImmortalPlus ? nil : tiers.elementIfValid(at: index + 1)
-					let top = nextBottom.map { chart.position(forY: $0.number * 100)! } ?? min(0, bottom)
+					let top = nextBottom.flatMap { chart.position(forY: $0.number * 100) } ?? min(0, bottom)
 					let minY = top.clamped(to: 0...plotArea.height)
 					let maxY = bottom.clamped(to: 0...plotArea.height)
 					if minY != maxY { // wouldn't be visible otherwise

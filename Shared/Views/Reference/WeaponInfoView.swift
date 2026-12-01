@@ -1,17 +1,18 @@
 import SwiftUI
 import Algorithms
-import RegexBuilder
+import ValorantAPI
 
 struct WeaponInfoView: View {
 	let weapon: WeaponInfo
 	
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		List {
 			Section {
-				weapon.displayIcon.view()
-					.frame(maxHeight: 60)
+				weapon.displayIcon.view(bucket: .banner)
+					.frame(maxHeight: 68)
 					.frame(maxWidth: .infinity) // center
 					.padding()
 				
@@ -24,6 +25,7 @@ struct WeaponInfoView: View {
 					LabeledRow(
 						Text("Price", comment: "Weapon Reference"),
 						value: Text("\(data.price) credits", comment: "Weapon Reference: price, always at least 150")
+							.monospacedDigit()
 					)
 				}
 				
@@ -33,8 +35,9 @@ struct WeaponInfoView: View {
 					HStack {
 						Text("Skins", comment: "Weapon Reference: button")
 						Spacer()
-						Text(weapon.skins.count - 2 /* standard, random */, format: .number)
+						Text(max(0, weapon.skins.count - 2) /* standard, random */, format: .number)
 							.foregroundStyle(.secondary)
+							.monospacedDigit()
 					}
 				}
 				.font(.body.weight(.medium))
@@ -43,13 +46,14 @@ struct WeaponInfoView: View {
 			if let stats = weapon.stats {
 				Section {
 					statsRows(for: stats)
+						.monospacedDigit()
 				} header: {
 					Text("Weapon Statistics", comment: "Weapon Reference: section")
 				}
 				.headerProminence(.increased)
 			}
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(weapon.displayName)
 	}
 	
@@ -92,16 +96,20 @@ struct WeaponInfoView: View {
 	
 	@ViewBuilder
 	func damageRangesGrid(for ranges: [WeaponStats.DamageRange]) -> some View {
-		if #available(iOS 16.0, *), horizontalSizeClass == .regular {
-			Grid(alignment: .trailing, horizontalSpacing: 20, verticalSpacing: 4) {
+		if !ranges.isEmpty {
+			let isWide = horizontalSizeClass == .regular
+			Grid(alignment: .trailing, horizontalSpacing: isWide ? 20 : 12, verticalSpacing: 6) {
 				GridRow {
 					Text("Range", comment: "Weapon Reference: stats")
+						.gridColumnAlignment(.leading)
 					Text("Head", comment: "Weapon Reference: stats")
 					Text("Body", comment: "Weapon Reference: stats")
 					Text("Legs", comment: "Weapon Reference: stats")
 				}
-				.gridCellAnchor(.center)
-				.fontWeight(.semibold)
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.minimumScaleFactor(0.85)
 				
 				Divider()
 					.gridCellUnsizedAxes(.horizontal)
@@ -110,46 +118,23 @@ struct WeaponInfoView: View {
 					GridRow {
 						Text("\(range.start) – \(range.end)m", comment: "Weapon Reference: stats: damage range")
 							.fontWeight(.medium)
+							.foregroundStyle(.secondary)
 						Text(range.damageToHead, format: .number.precision(.fractionLength(2)))
 						Text(range.damageToBody, format: .number.precision(.fractionLength(2)))
 						Text(range.damageToLegs, format: .number.precision(.fractionLength(2)))
 					}
+					.font(isWide ? .body : .subheadline)
 					.monospacedDigit()
 				}
 			}
-			.padding()
-			.background(Color.tertiaryGroupedBackground)
-			.cornerRadius(8)
+			.padding(12)
 			.frame(maxWidth: .infinity)
+			.background(
+				Color.tertiaryGroupedBackground,
+				in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+			)
+			.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 			.aligningListRowSeparator()
-		} else {
-			ForEach(ranges, id: \.start) { range in
-				HStack {
-					VStack(alignment: .leading) {
-						Text("Damage", comment: "Weapon Reference: stats")
-						Text("\(range.start) – \(range.end)m", comment: "Weapon Reference: stats: damage range")
-					}
-					.foregroundStyle(.secondary)
-					
-					Spacer()
-					
-					VStack(alignment: .trailing) {
-						HStack {
-							Text("Head", comment: "Weapon Reference: stats").foregroundStyle(.secondary)
-							Text(range.damageToHead, format: .number.precision(.fractionLength(2)))
-						}
-						HStack {
-							Text("Body", comment: "Weapon Reference: stats").foregroundStyle(.secondary)
-							Text(range.damageToBody, format: .number.precision(.fractionLength(2)))
-						}
-						HStack {
-							Text("Legs", comment: "Weapon Reference: stats").foregroundStyle(.secondary)
-							Text(range.damageToLegs, format: .number.precision(.fractionLength(2)))
-						}
-					}
-					.monospacedDigit()
-				}
-			}
 		}
 	}
 }
@@ -160,51 +145,71 @@ private struct SkinsList: View {
 	var weapon: WeaponInfo
 	@State var search = ""
 	
+	@Environment(\.assets) private var assets
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 	
 	var body: some View {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
 		let skins = weapon.skins
 			.filter { !Self.specialThemes.contains($0.themeID) }
-			.filter { searchAccepts(skin: $0.displayName) }
+			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 			.sorted(on: \.displayName)
 		
-		List(skins) { skin in
-			NavigationLink {
-				SkinDetailsView(skin: skin)
-			} label: {
-				let icon = (skin.chromas.first?.fullRender).view()
-				if horizontalSizeClass == .regular { // wide
-					HStack {
-						Text(skin.displayName)
-						Spacer()
-						icon.frame(height: 60)
-							.fixedSize()
+		List {
+			if skins.isEmpty {
+				VStack(spacing: 6) {
+					Text("No matching skins", comment: "Weapon Reference: empty skin search title")
+						.font(.headline)
+					Text("Try a different skin name.", comment: "Weapon Reference: empty skin search subtitle")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+				}
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 24)
+			} else {
+				ForEach(skins) { skin in
+					NavigationLink {
+						SkinDetailsView(skin: skin)
+					} label: {
+						let icon = (skin.chromas.first?.fullRender).view(bucket: .banner)
+						let tierIcon = skin.contentTierID.flatMap { assets?.contentTiers[$0] }?.displayIcon
+						
+						if horizontalSizeClass == .regular { // wide
+							HStack(spacing: 12) {
+								if let tierIcon {
+									tierIcon.view(bucket: .icon)
+										.frame(width: 22, height: 22)
+								}
+								Text(skin.displayName)
+								Spacer()
+								icon.frame(height: 60)
+									.fixedSize()
+							}
+						} else {
+							VStack(alignment: .leading, spacing: 8) {
+								icon.frame(maxHeight: 60)
+									.frame(maxWidth: .infinity)
+								
+								HStack(spacing: 8) {
+									if let tierIcon {
+										tierIcon.view(bucket: .icon)
+											.frame(width: 20, height: 20)
+									}
+									Text(skin.displayName)
+										.frame(maxWidth: .infinity, alignment: .leading)
+								}
+							}
+							.padding(.vertical, 6)
+							.aligningListRowSeparator()
+						}
 					}
-				} else {
-					VStack {
-						icon.frame(maxHeight: 60)
-						Text(skin.displayName)
-							.frame(maxWidth: .infinity, alignment: .leading)
-					}
-					.padding(.vertical)
-					.aligningListRowSeparator()
+					.font(.title3.weight(.medium))
 				}
 			}
-			.font(.title3.weight(.medium))
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(Text("Skins", comment: "Weapon Reference: skins list title"))
-		.searchable(text: $search)
-	}
-	
-	func searchAccepts(skin: String) -> Bool {
-		if #available(iOS 16.1, *) { // due to a bug from apple, this crashes in 16.0
-			return skin.firstMatch(of: Regex {
-				Anchor.wordBoundary
-				search
-			}.ignoresCase()) != nil
-		} else {
-			return skin.lowercased().starts(with: search.lowercased()) // basic fallback
-		}
+		.searchable(text: $search, prompt: Text("Search skins", comment: "Weapon Reference: skin search prompt"))
 	}
 }
 

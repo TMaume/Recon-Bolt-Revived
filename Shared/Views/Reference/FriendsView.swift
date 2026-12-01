@@ -23,6 +23,7 @@ struct FriendsView: View {
 	}
 	
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@State private var showingAddFriend = false
 	@State private var friendName = ""
 	@State private var friendTag = ""
@@ -59,6 +60,16 @@ struct FriendsView: View {
 		var outgoing: [XMPPFriend] = []
 		var otherGameGroups: [OtherGameGroup] = []
 		var offline: [XMPPFriend] = []
+		
+		var isEmpty: Bool {
+			partyFriends.isEmpty
+				&& pinned.isEmpty
+				&& valorantPartyGroups.isEmpty
+				&& incoming.isEmpty
+				&& outgoing.isEmpty
+				&& otherGameGroups.isEmpty
+				&& offline.isEmpty
+		}
 	}
 	
 	private var client: ValorantClient? {
@@ -70,7 +81,7 @@ struct FriendsView: View {
 			friendsRevision: socialManager.friendsRevision,
 			pinnedJIDs: socialManager.pinnedFriendJIDs,
 			ownPartyID: socialManager.myPresence?.partyID,
-			search: search,
+			search: debouncedSearch,
 			sortOrder: settings.friendsSortOrder,
 			sortOfflineByLastSeen: settings.sortOfflineByLastSeen
 		)
@@ -99,19 +110,30 @@ struct FriendsView: View {
 				
 				friendRequestsSection(isSearching: isSearching)
 				
-				if socialManager.friends.isEmpty && socialManager.connectionState == .connected {
+				if isSearching && cachedSections.isEmpty {
+					VStack(spacing: 6) {
+						Text("No Matching Friends")
+							.font(.subheadline.weight(.semibold))
+						Text("No friends matched \"\(trimmedSearch)\".")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(20)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				} else if socialManager.friends.isEmpty && socialManager.connectionState == .connected {
 					Text("No friends returned on your Riot roster yet.")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 						.frame(maxWidth: .infinity)
 						.padding(20)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 10)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Friends")
 		.navigationBarTitleDisplayMode(.inline)
 		.background(
@@ -154,6 +176,15 @@ struct FriendsView: View {
 		}
 		.task {
 			await socialManager.connectIfNeeded(using: client)
+		}
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 100_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
 		}
 		.task(id: sectionsKey) {
 			recomputeSections(for: sectionsKey)
@@ -310,6 +341,7 @@ struct FriendsView: View {
 			if !search.isEmpty {
 				Button {
 					search = ""
+					debouncedSearch = ""
 				} label: {
 					Image(systemName: "xmark.circle.fill")
 						.foregroundStyle(.secondary)
@@ -783,7 +815,7 @@ struct FriendsView: View {
 				} label: {
 					Image(systemName: "checkmark.circle.fill")
 						.font(.title2)
-						.foregroundStyle(.green)
+						.foregroundStyle(Color.valorantPositive)
 				}
 				.buttonStyle(.plain)
 				.accessibilityLabel("Accept Friend Request")
@@ -1068,7 +1100,7 @@ struct FriendsView: View {
 	}
 	
 	private var trimmedSearch: String {
-		search.isEmpty ? "" : search.trimmingCharacters(in: .whitespacesAndNewlines)
+		debouncedSearch.isEmpty ? "" : debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 	}
 	
 	private func matchesSearch(_ friend: XMPPFriend, query: String) -> Bool {
@@ -1147,7 +1179,7 @@ private struct FriendNameTitleView: View {
 			if isPinned {
 				Image(systemName: "pin.fill")
 					.font(.caption)
-					.foregroundStyle(.yellow)
+					.foregroundStyle(Color.valorantGold)
 					.padding(.leading, 5)
 			}
 		}
@@ -1226,7 +1258,7 @@ private struct FriendCardRowView: View, Equatable {
 				
 				if unreadCount > 0 {
 					Text("\(unreadCount)")
-						.font(.caption2.bold())
+						.font(.caption2.bold().monospacedDigit())
 						.padding(.horizontal, 7)
 						.padding(.vertical, 3)
 						.background(Color.accentColor, in: Capsule())
@@ -1255,13 +1287,13 @@ private struct FriendCardRowView: View, Equatable {
 				if friend.isPartyOwner && friend.status != .offline {
 					Image(systemName: "crown")
 						.font(.system(size: 46, weight: .ultraLight))
-						.foregroundStyle(.white.opacity(0.08))
+						.foregroundStyle(Color.primary.opacity(0.06))
 						.offset(x: 20, y: 2)
 				}
 			}
 			.contentShape(Rectangle())
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 		.contextMenu {
 			Button(action: onTogglePin) {
 				Label(isPinned ? "Unpin Friend" : "Pin Friend", systemImage: isPinned ? "pin.slash" : "pin")
@@ -1436,11 +1468,11 @@ private struct PresenceBadgeView: View {
 					}
 			case .online:
 				Circle()
-					.fill(.green)
+					.fill(Color.valorantPositive)
 					.frame(width: 13, height: 13)
 			case .away:
 				Circle()
-					.fill(.yellow)
+					.fill(Color.valorantGold)
 					.frame(width: 13, height: 13)
 			case .offline:
 				Circle()
@@ -1610,7 +1642,7 @@ struct ChatView: View {
 					.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: 12, style: .continuous)
-							.stroke(Color.white.opacity(0.1), lineWidth: 1)
+							.stroke(Color.primary.opacity(0.08), lineWidth: 1)
 					)
 					.padding(.horizontal, 14)
 					.padding(.top, 6)
@@ -1676,7 +1708,7 @@ struct ChatView: View {
 						if socialManager.isPinned(liveFriend) {
 							Image(systemName: "pin.fill")
 								.font(.caption2)
-								.foregroundStyle(.yellow)
+								.foregroundStyle(Color.valorantGold)
 								.padding(.leading, 2)
 						}
 						if liveFriend.resolvedUserID != nil {
@@ -1754,10 +1786,10 @@ struct ChatView: View {
 						message.isOutgoing ? Color.accentColor : Color.secondaryGroupedBackground,
 						in: RoundedRectangle(cornerRadius: 14, style: .continuous)
 					)
-					.foregroundStyle(.primary)
+					.foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
 				
 				Text(message.timestamp, style: .time)
-					.font(.caption2)
+					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
 			
@@ -1802,7 +1834,7 @@ private struct ChatComposerView: View {
 					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
 					.frame(width: 30, height: 30)
-					.background(canSend ? Color.accentColor : Color.white.opacity(0.18), in: Circle())
+					.background(canSend ? Color.accentColor : Color.secondary.opacity(0.28), in: Circle())
 			}
 			.disabled(!canSend)
 			.padding(.trailing, 5)
@@ -1810,7 +1842,7 @@ private struct ChatComposerView: View {
 		.background(.ultraThinMaterial, in: Capsule())
 		.overlay(
 			Capsule()
-				.stroke(Color.white.opacity(0.14), lineWidth: 1)
+				.stroke(Color.primary.opacity(0.08), lineWidth: 1)
 		)
 		.padding(.horizontal, 14)
 		.padding(.vertical, 8)
@@ -2041,7 +2073,7 @@ struct FriendListChangesView: View {
 					.foregroundStyle(.secondary)
 				
 				Text(eventRelativeString(event.timestamp))
-					.font(.caption2)
+					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary.opacity(0.85))
 			}
 			
@@ -2068,8 +2100,8 @@ struct FriendListChangesView: View {
 	
 	private func iconColor(for kind: FriendChangeKind) -> Color {
 		switch kind {
-		case .acceptedRequest: return .green
-		case .removedFriend: return .secondary
+		case .acceptedRequest: return .valorantPositive
+		case .removedFriend: return .valorantRed
 		case .requestNoLongerPending: return .secondary
 		case .addedFriend: return Color.accentColor
 		}
@@ -2275,29 +2307,23 @@ private struct FriendNoteEditorSheet: View {
 private struct FriendNotesManagerSheet: View {
 	@EnvironmentObject private var socialManager: SocialManager
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
 	@State private var selectedFriend: XMPPFriend?
+	@State private var withNotes: [XMPPFriend] = []
+	@State private var withoutNotes: [XMPPFriend] = []
 	
-	private var confirmedFriends: [XMPPFriend] {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-		return socialManager.friends
-			.filter { friend in
-				guard !friend.isIncomingRequest, !friend.isOutgoingRequest else { return false }
-				guard !query.isEmpty else { return true }
-				return friend.displayName.localizedCaseInsensitiveContains(query)
-					|| (friend.note?.localizedCaseInsensitiveContains(query) ?? false)
-			}
-			.sorted {
-				$0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-			}
+	private struct NotesKey: Equatable {
+		let revision: Int
+		let search: String
+	}
+	
+	private var notesKey: NotesKey {
+		NotesKey(revision: socialManager.friendsRevision, search: search)
 	}
 	
 	var body: some View {
-		let friends = confirmedFriends
-		let withNotes = friends.filter { $0.note?.isEmpty == false }
-		let withoutNotes = friends.filter { $0.note?.isEmpty != false }
-		
 		NavigationStack {
 			ScrollView {
 				LazyVStack(alignment: .leading, spacing: 16) {
@@ -2321,6 +2347,10 @@ private struct FriendNotesManagerSheet: View {
 					.padding(.horizontal, 12)
 					.padding(.vertical, 10)
 					.background(Color.secondaryGroupedBackground, in: Capsule())
+					.overlay {
+						Capsule()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+					}
 					
 					if !withNotes.isEmpty {
 						notesSection(title: "With Notes — \(withNotes.count)", friends: withNotes)
@@ -2330,18 +2360,19 @@ private struct FriendNotesManagerSheet: View {
 						notesSection(title: "Other Friends — \(withoutNotes.count)", friends: withoutNotes)
 					}
 					
-					if friends.isEmpty {
+					if withNotes.isEmpty && withoutNotes.isEmpty {
 						Text("No matching friends.")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 							.frame(maxWidth: .infinity)
 							.padding(24)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					}
 				}
 				.padding(16)
 			}
-			.background(Color.groupedBackground)
+			.background(Color.groupedBackground.ignoresSafeArea())
 			.navigationTitle("Friend Notes")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -2349,16 +2380,35 @@ private struct FriendNotesManagerSheet: View {
 					Button("Done") { dismiss() }
 				}
 			}
+			.task(id: notesKey) {
+				recomputeNotes()
+			}
 			.sheet(item: $selectedFriend) { friend in
 				FriendNoteEditorSheet(friend: friend)
 			}
 		}
 	}
 	
+	private func recomputeNotes() {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let confirmed = socialManager.friends
+			.filter { friend in
+				guard !friend.isIncomingRequest, !friend.isOutgoingRequest else { return false }
+				guard !query.isEmpty else { return true }
+				return friend.displayName.localizedCaseInsensitiveContains(query)
+					|| (friend.note?.localizedCaseInsensitiveContains(query) ?? false)
+			}
+			.sorted {
+				$0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+			}
+		withNotes = confirmed.filter { $0.note?.isEmpty == false }
+		withoutNotes = confirmed.filter { $0.note?.isEmpty != false }
+	}
+	
 	private func notesSection(title: String, friends: [XMPPFriend]) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
 			Text(title)
-				.font(.subheadline.weight(.medium))
+				.font(.subheadline.weight(.medium).monospacedDigit())
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
 			
@@ -2425,14 +2475,15 @@ private struct FriendNotesManagerSheet: View {
 						.padding(.vertical, 11)
 						.contentShape(Rectangle())
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.tactileRow)
 					
 					if index < friends.count - 1 {
 						Divider().opacity(0.22).padding(.leading, 66)
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 }

@@ -6,6 +6,7 @@ struct SeasonGoalsView: View {
 	@EnvironmentObject private var accountManager: AccountManager
 	@Environment(\.seasons) private var seasons
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@LocalData var summary: CareerSummary?
 	@LocalData var matchList: MatchList?
@@ -22,65 +23,71 @@ struct SeasonGoalsView: View {
 		let currentAct = seasons?.currentAct()
 		let activeGoal = userID.flatMap { goalStore.goal(for: $0, actID: currentAct?.id) }
 		
-		ScrollView {
-			VStack(spacing: 14) {
-				if let userID, let activeGoal {
-					let trajectory = SeasonGoalStore.compute(
-						goal: activeGoal,
-						summary: summary,
-						matchList: matchList,
-						currentAct: currentAct,
-						seasons: seasons
-					)
-					
-					if trajectory.isPreviousAct {
-						previousActBanner(currentAct: currentAct)
+		Group {
+			if userID != nil, let activeGoal {
+				let trajectory = SeasonGoalStore.compute(
+					goal: activeGoal,
+					summary: summary,
+					matchList: matchList,
+					currentAct: currentAct,
+					seasons: seasons
+				)
+				
+				ScrollView {
+					VStack(spacing: 14) {
+						if trajectory.isPreviousAct {
+							previousActBanner(currentAct: currentAct)
+						}
+						
+						if trajectory.gamesNeededForRating > 0 && trajectory.currentTier < 3 {
+							placementsNoticeCard(gamesNeeded: trajectory.gamesNeededForRating)
+						}
+						
+						heroCard(goal: activeGoal, trajectory: trajectory, currentAct: currentAct)
+						statsSummaryCard(goal: activeGoal, trajectory: trajectory)
+						climbCard(trajectory: trajectory, currentAct: currentAct)
+						projectionsCard(trajectory: trajectory, currentAct: currentAct)
+						
+						if !trajectory.recentChanges.isEmpty {
+							recentHistoryCard(trajectory: trajectory)
+						}
+						
+						let lowestImm = SeasonGoalStore.lowestImmortalTier(in: seasons?.currentTiers())
+						if activeGoal.targetTier > lowestImm {
+							Text("Immortal+ milestones use standard 100 / 200 RR steps and a 450 RR baseline for Radiant.")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.frame(maxWidth: .infinity, alignment: .leading)
+								.padding(.horizontal, 4)
+						}
 					}
-					
-					if trajectory.gamesNeededForRating > 0 && trajectory.currentTier < 3 {
-						placementsNoticeCard(gamesNeeded: trajectory.gamesNeededForRating)
-					}
-					
-					heroCard(goal: activeGoal, trajectory: trajectory, currentAct: currentAct)
-					statsSummaryCard(goal: activeGoal, trajectory: trajectory)
-					climbCard(trajectory: trajectory, currentAct: currentAct)
-					projectionsCard(trajectory: trajectory, currentAct: currentAct)
-					
-					if !trajectory.recentChanges.isEmpty {
-						recentHistoryCard(trajectory: trajectory)
-					}
-					
-					let lowestImm = SeasonGoalStore.lowestImmortalTier(in: seasons?.currentTiers())
-					if activeGoal.targetTier > lowestImm {
-						Text("Immortal+ milestones use standard 100 / 200 RR steps and a 450 RR baseline for Radiant.")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity, alignment: .leading)
-							.padding(.horizontal, 4)
-					}
-				} else if let userID {
-					let rank = SeasonGoalStore.currentRank(summary: summary, matchList: matchList, act: currentAct)
-					SeasonGoalPickerContent(
-						accountID: userID,
-						currentAct: currentAct,
-						currentTier: rank.tier,
-						currentRR: rank.rr,
-						initialTargetTier: defaultTargetTier(above: rank.tier),
-						isSheet: false,
-						onSaved: {}
-					)
-				} else {
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+				}
+			} else if let userID {
+				let rank = SeasonGoalStore.currentRank(summary: summary, matchList: matchList, act: currentAct)
+				SeasonGoalPickerContent(
+					accountID: userID,
+					currentAct: currentAct,
+					currentTier: rank.tier,
+					currentRR: rank.rr,
+					initialTargetTier: defaultTargetTier(above: rank.tier),
+					isSheet: false,
+					onSaved: {}
+				)
+			} else {
+				ScrollView {
 					signedOutCard
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
 				}
 			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
 		}
-		.background(Color.groupedBackground)
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Season Goals")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			if let userID, let activeGoal {
+			if userID != nil, let activeGoal {
 				ToolbarItem(placement: .primaryAction) {
 					Menu {
 						Button {
@@ -110,29 +117,22 @@ struct SeasonGoalsView: View {
 						Image(systemName: "ellipsis.circle")
 					}
 				}
-				
-				ToolbarItem(placement: .primaryAction) {
-					EmptyView().id(userID)
-				}
 			}
 		}
 		.sheet(isPresented: $showingPickerSheet) {
 			if let userID {
 				let rank = SeasonGoalStore.currentRank(summary: summary, matchList: matchList, act: currentAct)
-				NavigationView {
-					ScrollView {
-						SeasonGoalPickerContent(
-							accountID: userID,
-							currentAct: currentAct,
-							currentTier: rank.tier,
-							currentRR: rank.rr,
-							initialTargetTier: activeGoal?.targetTier ?? defaultTargetTier(above: rank.tier),
-							isSheet: true,
-							onSaved: { showingPickerSheet = false }
-						)
-						.padding(16)
-					}
-					.background(Color.groupedBackground)
+				NavigationStack {
+					SeasonGoalPickerContent(
+						accountID: userID,
+						currentAct: currentAct,
+						currentTier: rank.tier,
+						currentRR: rank.rr,
+						initialTargetTier: activeGoal?.targetTier ?? defaultTargetTier(above: rank.tier),
+						isSheet: true,
+						onSaved: { showingPickerSheet = false }
+					)
+					.background(Color.groupedBackground.ignoresSafeArea())
 					.navigationTitle("Edit Season Goal")
 					.navigationBarTitleDisplayMode(.inline)
 					.toolbar {
@@ -183,7 +183,8 @@ struct SeasonGoalsView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func previousActBanner(currentAct: Act?) -> some View {
@@ -206,7 +207,8 @@ struct SeasonGoalsView: View {
 			.controlSize(.small)
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	private func placementsNoticeCard(gamesNeeded: Int) -> some View {
@@ -219,7 +221,8 @@ struct SeasonGoalsView: View {
 			Spacer()
 		}
 		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+		.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 	}
 	
 	private func heroCard(goal: SeasonGoal, trajectory: SeasonGoalTrajectory, currentAct: Act?) -> some View {
@@ -270,19 +273,20 @@ struct SeasonGoalsView: View {
 		.background(
 			LinearGradient(
 				colors: [
-					rankColor.opacity(0.55),
-					rankColor.opacity(0.28),
-					Color.secondaryGroupedBackground,
+					rankColor.opacity(0.62),
+					rankColor.opacity(0.32),
+					Color(red: 0.10, green: 0.11, blue: 0.14),
 				],
 				startPoint: .topTrailing,
 				endPoint: .bottomLeading
 			)
 		)
-		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: 20, style: .continuous)
-				.stroke(rankColor.opacity(0.35), lineWidth: 1)
-		)
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+				.strokeBorder(rankColor.opacity(0.38), lineWidth: 1)
+		}
+		.environment(\.colorScheme, .dark)
 	}
 	
 	@ViewBuilder
@@ -292,7 +296,7 @@ struct SeasonGoalsView: View {
 			case .reached:
 				return (
 					"checkmark.seal.fill",
-					.green,
+					.valorantPositive,
 					"Goal Reached",
 					"You hit \(trajectory.targetTierName)!"
 				)
@@ -300,7 +304,7 @@ struct SeasonGoalsView: View {
 				let d = date.formatted(.dateTime.day().month(.abbreviated))
 				return (
 					"calendar.badge.checkmark",
-					.green,
+					.valorantPositive,
 					"On Track",
 					"At this pace you'd reach it around \(d)."
 				)
@@ -322,7 +326,7 @@ struct SeasonGoalsView: View {
 			case .needsMoreData(let played, let needed):
 				return (
 					"chart.line.uptrend.xyaxis",
-					.secondary,
+					.white.opacity(0.75),
 					"Needs More Matches",
 					"Play \(max(1, needed - played)) more ranked \(needed - played == 1 ? "match" : "matches") this act to project a finish date."
 				)
@@ -358,17 +362,18 @@ struct SeasonGoalsView: View {
 		return HStack(spacing: 0) {
 			statColumn(title: "To Go", value: "\(trajectory.rrToGo)", subtitle: "RR", valueColor: .primary)
 			Divider().frame(height: 46).opacity(0.35)
-			statColumn(title: "Progress", value: "\(pct) %", subtitle: "since \(setShort)", valueColor: .primary)
+			statColumn(title: "Progress", value: "\(pct)%", subtitle: "since \(setShort)", valueColor: .primary)
 			Divider().frame(height: 46).opacity(0.35)
 			statColumn(
 				title: "Since Set",
 				value: sinceText,
 				subtitle: "RR",
-				valueColor: trajectory.rrSinceSet > 0 ? .green : trajectory.rrSinceSet < 0 ? .red : .primary
+				valueColor: trajectory.rrSinceSet > 0 ? .valorantPositive : trajectory.rrSinceSet < 0 ? .valorantRed : .primary
 			)
 		}
 		.padding(.vertical, 14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func statColumn(title: String, value: String, subtitle: String, valueColor: Color) -> some View {
@@ -406,15 +411,12 @@ struct SeasonGoalsView: View {
 					
 					HStack(spacing: 4) {
 						ForEach(trajectory.divisions) { step in
-							GeometryReader { geo in
-								ZStack(alignment: .leading) {
-									Capsule()
-										.fill(Color.secondary.opacity(0.22))
-									if step.fillFraction > 0 {
-										Capsule()
-											.fill(rankColor)
-											.frame(width: max(6, geo.size.width * CGFloat(step.fillFraction)))
-									}
+							ZStack(alignment: .leading) {
+								Capsule()
+									.fill(Color.secondary.opacity(0.22))
+								if step.fillFraction > 0 {
+									HorizontalFillCapsuleShape(fraction: step.fillFraction, minWidth: 6)
+										.fill(rankColor)
 								}
 							}
 							.frame(height: 7)
@@ -475,7 +477,7 @@ struct SeasonGoalsView: View {
 							if step.isCompleted {
 								Label("Reached", systemImage: "checkmark.circle.fill")
 									.font(.caption.weight(.semibold))
-									.foregroundStyle(.green)
+									.foregroundStyle(Color.valorantPositive)
 							} else {
 								Text("\(step.rrToReach) RR to go")
 									.font(.caption.monospacedDigit())
@@ -487,7 +489,8 @@ struct SeasonGoalsView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func projectionsCard(trajectory: SeasonGoalTrajectory, currentAct: Act?) -> some View {
@@ -514,7 +517,7 @@ struct SeasonGoalsView: View {
 				metricTile(
 					title: "Avg RR / Match",
 					value: trajectory.matchesPlayed > 0 ? avgText : "—",
-					valueColor: trajectory.avgRRPerMatch > 0 ? .green : trajectory.avgRRPerMatch < 0 ? .red : .primary
+					valueColor: trajectory.avgRRPerMatch > 0 ? .valorantPositive : trajectory.avgRRPerMatch < 0 ? .valorantRed : .primary
 				)
 				metricTile(
 					title: "Win Rate",
@@ -540,7 +543,8 @@ struct SeasonGoalsView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func metricTile(title: String, value: String, subtitle: String? = nil, valueColor: Color = .primary) -> some View {
@@ -555,14 +559,14 @@ struct SeasonGoalsView: View {
 				.minimumScaleFactor(0.8)
 			if let subtitle {
 				Text(subtitle)
-					.font(.caption2)
+					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(12)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private func recentHistoryCard(trajectory: SeasonGoalTrajectory) -> some View {
@@ -575,11 +579,11 @@ struct SeasonGoalsView: View {
 					let isWin = trajectory.currentStreak > 0
 					let label = "\(abs(trajectory.currentStreak))\(isWin ? "W" : "L") Streak"
 					Text(label)
-						.font(.caption.bold())
-						.foregroundStyle(isWin ? Color.green : Color.red)
+						.font(.caption.bold().monospacedDigit())
+						.foregroundStyle(isWin ? Color.valorantPositive : Color.valorantRed)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background((isWin ? Color.green : Color.red).opacity(0.15), in: Capsule())
+						.background((isWin ? Color.valorantPositive : Color.valorantRed).opacity(0.15), in: Capsule())
 				}
 			}
 			
@@ -588,11 +592,11 @@ struct SeasonGoalsView: View {
 					ForEach(Array(trajectory.recentChanges.enumerated()), id: \.offset) { _, delta in
 						Text(delta > 0 ? "+\(delta)" : "\(delta)")
 							.font(.caption.bold().monospacedDigit())
-							.foregroundStyle(delta > 0 ? Color.green : delta < 0 ? Color.red : .secondary)
+							.foregroundStyle(delta > 0 ? Color.valorantPositive : delta < 0 ? Color.valorantRed : .secondary)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 6)
 							.background(
-								(delta > 0 ? Color.green : delta < 0 ? Color.red : Color.secondary).opacity(0.14),
+								(delta > 0 ? Color.valorantPositive : delta < 0 ? Color.valorantRed : Color.secondary).opacity(0.14),
 								in: Capsule()
 							)
 					}
@@ -600,7 +604,8 @@ struct SeasonGoalsView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 }
 
@@ -641,6 +646,8 @@ struct SeasonGoalProgressModule: View {
 	var trajectory: SeasonGoalTrajectory
 	var currentAct: Act?
 	
+	@Environment(\.colorScheme) private var colorScheme
+	
 	var body: some View {
 		NavigationLink {
 			SeasonGoalsView()
@@ -674,9 +681,10 @@ struct SeasonGoalProgressModule: View {
 					.foregroundStyle(.secondary)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 		}
-		.buttonStyle(.plain)
+		.buttonStyle(.tactileRow)
 	}
 	
 	private var subtitleText: String {
@@ -705,6 +713,7 @@ private struct SeasonGoalPickerContent: View {
 	
 	@EnvironmentObject private var goalStore: SeasonGoalStore
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var selectedTier: Int = 18
 	@State private var initializedSelection = false
 	
@@ -716,120 +725,136 @@ private struct SeasonGoalPickerContent: View {
 		let candidateTiers = allTiers.filter { $0.number > currentTier }
 		let displayTiers = candidateTiers.isEmpty ? allTiers : candidateTiers
 		
-		VStack(alignment: .leading, spacing: 16) {
-			if !isSheet {
-				VStack(alignment: .leading, spacing: 8) {
-					if let currentAct {
-						Text(currentAct.shortDisplayLabel)
-							.font(.caption.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+		ScrollView {
+			VStack(alignment: .leading, spacing: 16) {
+				if !isSheet {
+					VStack(alignment: .leading, spacing: 8) {
+						if let currentAct {
+							Text(currentAct.shortDisplayLabel)
+								.font(.caption.weight(.bold))
+								.foregroundStyle(Color.accentColor)
+						}
+						Text("Set a Season Goal")
+							.font(.title2.bold())
+						Text("Pick the rank you want to reach before the act ends. Recon Bolt projects whether you're on track from your ranked history.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
 					}
-					Text("Set a Season Goal")
-						.font(.title2.bold())
-					Text("Pick the rank you want to reach before the act ends. Recon Bolt projects whether you're on track from your ranked history.")
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				}
+				
+				// Current Rank pill
+				HStack(spacing: 12) {
+					CompetitiveTierImage(tier: currentTier, act: currentAct)
+						.frame(width: 36, height: 36)
+					VStack(alignment: .leading, spacing: 2) {
+						Text("CURRENT RANK")
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.secondary)
+						let rankName = tiersCollection?.tier(currentTier)?.name ?? (currentTier == 0 ? "Unranked" : "Tier \(currentTier)")
+						Text(currentTier >= 3 ? "\(rankName) · \(currentRR) RR" : rankName)
+							.font(.subheadline.weight(.bold).monospacedDigit())
+					}
+					Spacer()
+				}
+				.padding(14)
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+				
+				Text("TARGET RANK")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 4)
+				
+				if displayTiers.isEmpty {
+					Text("Season rank tiers are still loading.")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
-				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(16)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-			}
-			
-			// Current Rank pill
-			HStack(spacing: 12) {
-				CompetitiveTierImage(tier: currentTier, act: currentAct)
-					.frame(width: 36, height: 36)
-				VStack(alignment: .leading, spacing: 2) {
-					Text("CURRENT RANK")
-						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.secondary)
-					let rankName = tiersCollection?.tier(currentTier)?.name ?? (currentTier == 0 ? "Unranked" : "Tier \(currentTier)")
-					Text(currentTier >= 3 ? "\(rankName) · \(currentRR) RR" : rankName)
-						.font(.subheadline.weight(.bold))
-				}
-				Spacer()
-			}
-			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-			
-			Text("TARGET RANK")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
-			
-			if displayTiers.isEmpty {
-				Text("Season rank tiers are still loading.")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-					.padding()
-			} else {
-				LazyVStack(spacing: 8) {
-					ForEach(displayTiers.reversed(), id: \.number) { tier in
-						let isSelected = selectedTier == tier.number
-						let curElo = SeasonGoalStore.elo(tier: currentTier, rr: currentRR, tiers: tiersCollection)
-						let tgtElo = SeasonGoalStore.targetThresholdElo(for: tier.number, tiers: tiersCollection)
-						let needed = max(0, tgtElo - curElo)
-						
-						Button {
-							selectedTier = tier.number
-						} label: {
-							HStack(spacing: 12) {
-								CompetitiveTierImage(tierInfo: tier)
-									.frame(width: 34, height: 34)
-								
-								VStack(alignment: .leading, spacing: 2) {
-									Text(tier.name)
-										.font(.body.weight(.semibold))
-										.foregroundStyle(.primary)
-									if currentTier >= 3 && needed > 0 {
-										Text("+\(needed) RR")
-											.font(.caption.monospacedDigit())
-											.foregroundStyle(.secondary)
+						.padding()
+				} else {
+					LazyVStack(spacing: 8) {
+						ForEach(displayTiers.reversed(), id: \.number) { tier in
+							let isSelected = selectedTier == tier.number
+							let curElo = SeasonGoalStore.elo(tier: currentTier, rr: currentRR, tiers: tiersCollection)
+							let tgtElo = SeasonGoalStore.targetThresholdElo(for: tier.number, tiers: tiersCollection)
+							let needed = max(0, tgtElo - curElo)
+							
+							Button {
+								selectedTier = tier.number
+							} label: {
+								HStack(spacing: 12) {
+									CompetitiveTierImage(tierInfo: tier)
+										.frame(width: 34, height: 34)
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text(tier.name)
+											.font(.body.weight(.semibold))
+											.foregroundStyle(.primary)
+										if currentTier >= 3 && needed > 0 {
+											Text("+\(needed) RR")
+												.font(.caption.monospacedDigit())
+												.foregroundStyle(.secondary)
+										}
 									}
+									
+									Spacer()
+									
+									Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+										.font(.title3)
+										.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
 								}
-								
-								Spacer()
-								
-								Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-									.font(.title3)
-									.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
+								.padding(.horizontal, 14)
+								.padding(.vertical, 10)
+								.background(
+									isSelected ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
+									in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+								)
+								.overlay {
+									RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+										.strokeBorder(
+											isSelected ? Color.accentColor : Color.cardBorder(for: colorScheme),
+											lineWidth: isSelected ? 1.5 : 0.5
+										)
+								}
 							}
-							.padding(.horizontal, 14)
-							.padding(.vertical, 10)
-							.background(
-								isSelected ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
-								in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-							)
-							.overlay(
-								RoundedRectangle(cornerRadius: 14, style: .continuous)
-									.stroke(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
-							)
+							.buttonStyle(.tactileRow)
 						}
-						.buttonStyle(.plain)
 					}
 				}
 			}
-			
-			Button {
-				goalStore.setGoal(
-					accountID: accountID,
-					actID: currentAct?.id,
-					targetTier: selectedTier,
-					currentTier: currentTier,
-					currentRR: currentRR,
-					tiers: tiersCollection
-				)
-				onSaved()
-			} label: {
-				Text("Set Season Goal")
-					.font(.headline)
-					.foregroundStyle(.white)
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 14)
-					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.padding(16)
+		}
+		.safeAreaInset(edge: .bottom) {
+			VStack(spacing: 0) {
+				Divider()
+					.opacity(0.45)
+				Button {
+					goalStore.setGoal(
+						accountID: accountID,
+						actID: currentAct?.id,
+						targetTier: selectedTier,
+						currentTier: currentTier,
+						currentRR: currentRR,
+						tiers: tiersCollection
+					)
+					onSaved()
+				} label: {
+					Text("Set Season Goal")
+						.font(.headline)
+						.foregroundStyle(.white)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 14)
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+				}
+				.buttonStyle(.tactileRow)
+				.disabled(displayTiers.isEmpty)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
 			}
-			.buttonStyle(.plain)
-			.disabled(displayTiers.isEmpty)
+			.background(.bar)
 		}
 		.onAppear {
 			guard !initializedSelection else { return }
