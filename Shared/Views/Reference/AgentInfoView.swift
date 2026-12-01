@@ -164,16 +164,16 @@ struct AgentInfoView: View {
 	
 	var descriptionBox: some View {
 		VStack(alignment: .leading, spacing: 12) {
-			ReconSectionHeader("Biography", systemImage: "person.fill", tint: primaryAgentColor ?? .accentColor)
+			ReconSectionHeader("Biography", systemImage: "person.fill", tint: .accentColor)
 			
 			if let role = agent.role {
 				HStack(spacing: 8) {
 					role.displayIcon
 						.view(renderingMode: .template)
 						.frame(width: 16, height: 16)
-						.foregroundStyle(primaryAgentColor ?? .accentColor)
+						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background((primaryAgentColor ?? .accentColor).opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text(role.displayName)
 						.font(.subheadline.weight(.bold))
@@ -197,7 +197,7 @@ struct AgentInfoView: View {
 	func abilitiesBox(scrollView: ScrollViewProxy) -> some View {
 		let boxID = "ability box"
 		VStack(alignment: .leading, spacing: 14) {
-			ReconSectionHeader("Abilities", systemImage: "sparkles", tint: primaryAgentColor ?? .accentColor)
+			ReconSectionHeader("Abilities", systemImage: "sparkles", tint: .accentColor)
 			
 			HStack(spacing: 4) {
 				ForEach(agent.abilitiesInOrder, id: \.slot) { ability in
@@ -227,7 +227,7 @@ struct AgentInfoView: View {
 										.matchedGeometryEffect(id: 0, in: segmentNamespace)
 								}
 							}
-							.foregroundStyle(isActive ? (primaryAgentColor ?? Color.accentColor) : Color.secondary)
+							.foregroundStyle(isActive ? Color.primary : Color.secondary)
 							.contentShape(Capsule())
 					}
 					.buttonStyle(.plain)
@@ -249,10 +249,10 @@ struct AgentInfoView: View {
 						
 						Text(slotDisplayName(ability.slot))
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(primaryAgentColor ?? Color.accentColor)
+							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background((primaryAgentColor ?? Color.accentColor).opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(0.14), in: Capsule())
 					}
 					
 					alignedMultilineText(ability.description)
@@ -274,7 +274,7 @@ struct AgentInfoView: View {
 	}
 	
 	func alignedMultilineText(_ text: String) -> some View {
-		Text(text)
+		Text(AttributedString.valorantRichText(text))
 			.frame(maxWidth: .infinity, alignment: .leading)
 	}
 	

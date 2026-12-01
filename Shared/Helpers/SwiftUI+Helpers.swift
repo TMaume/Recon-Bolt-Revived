@@ -354,3 +354,111 @@ struct HorizontalFillCapsuleShape: Shape {
 		return Capsule().path(in: barRect)
 	}
 }
+
+extension AttributedString {
+	/// Parses Unreal/Valorant ability markup such as `<whitebold>...</>`, `<debuffred>...</>`, and `<teal>...</>`
+	/// into styled segments while stripping unrecognized tag markers.
+	static func valorantRichText(_ raw: String) -> AttributedString {
+		let normalized = raw
+			.replacingOccurrences(of: "\r\n", with: "\n")
+			.replacingOccurrences(of: "\r", with: "\n")
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !normalized.isEmpty else { return AttributedString() }
+		
+		var output = AttributedString()
+		var styleStack: [String] = []
+		var index = normalized.startIndex
+		
+		while index < normalized.endIndex {
+			if let openTag = normalized[index...].firstIndex(of: "<") {
+				if openTag > index {
+					appendRichSegment(normalized[index..<openTag], styles: styleStack, to: &output)
+				}
+				
+				let afterOpen = normalized.index(after: openTag)
+				if let closeTag = normalized[afterOpen...].firstIndex(of: ">") {
+					let candidate = normalized[afterOpen..<closeTag]
+					if let parsed = parseValorantMarkupTag(candidate) {
+						switch parsed {
+						case .open(let name):
+							styleStack.append(name)
+						case .closeGeneric:
+							if !styleStack.isEmpty {
+								styleStack.removeLast()
+							}
+						case .closeNamed(let name):
+							if let matchIndex = styleStack.lastIndex(of: name) {
+								styleStack.remove(at: matchIndex)
+							}
+						}
+						index = normalized.index(after: closeTag)
+						continue
+					}
+				}
+				
+				// Literal '<' not forming a markup tag (e.g. "< 5m")
+				appendRichSegment(normalized[openTag..<afterOpen], styles: styleStack, to: &output)
+				index = afterOpen
+			} else {
+				appendRichSegment(normalized[index...], styles: styleStack, to: &output)
+				break
+			}
+		}
+		
+		return output
+	}
+	
+	private enum ValorantMarkupTag {
+		case open(String)
+		case closeGeneric
+		case closeNamed(String)
+	}
+	
+	private static func isValidMarkupTagIdentifier(_ s: Substring) -> Bool {
+		!s.isEmpty && s.allSatisfy { ch in
+			ch.isASCII && (ch.isLetter || ch.isNumber || ch == "_" || ch == "-" || ch == ".")
+		}
+	}
+	
+	private static func parseValorantMarkupTag(_ content: Substring) -> ValorantMarkupTag? {
+		if content == "/" {
+			return .closeGeneric
+		}
+		if content.first == "/" {
+			let name = content.dropFirst()
+			guard isValidMarkupTagIdentifier(name) else { return nil }
+			return .closeNamed(name.lowercased())
+		}
+		guard isValidMarkupTagIdentifier(content) else { return nil }
+		return .open(content.lowercased())
+	}
+	
+	private static func appendRichSegment(_ slice: Substring, styles: [String], to output: inout AttributedString) {
+		guard !slice.isEmpty else { return }
+		var segment = AttributedString(String(slice))
+		for style in styles {
+			switch style {
+			case "whitebold", "bold", "b", "strong", "white", "highlight", "keyword":
+				segment.foregroundColor = .primary
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
+			case "debuffred", "red", "debuff", "enemy", "damage", "warning":
+				segment.foregroundColor = .valorantRed
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
+			case "teal", "buff", "buffgreen", "buffteal", "green", "ally", "heal", "positive":
+				segment.foregroundColor = .valorantPositive
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
+			case "yellow", "gold", "amber", "orange":
+				segment.foregroundColor = .orange
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
+			case "blue", "cyan", "info":
+				segment.foregroundColor = .blue
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
+			case "italic", "i", "em":
+				segment.inlinePresentationIntent = (segment.inlinePresentationIntent ?? []).union(.emphasized)
+			default:
+				break
+			}
+		}
+		output.append(segment)
+	}
+}
