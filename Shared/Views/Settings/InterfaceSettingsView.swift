@@ -85,6 +85,36 @@ struct InterfaceSettingsView: View {
 					
 					SettingsFooter("Open friend profiles directly when tapping a friend without unread messages, and sort offline friends by when they were last online.")
 				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Name History")
+					
+					SettingsCard {
+						toggleRow(
+							icon: "person.2.fill",
+							title: "Track Friends",
+							isOn: $settings.trackFriendNameHistory
+						)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
+							icon: "person.3.fill",
+							title: "Track Party Members",
+							isOn: $settings.trackPartyNameHistory
+						)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
+							icon: "person.crop.circle.badge.questionmark",
+							title: "Track Other Players",
+							isOn: $settings.trackOtherNameHistory
+						)
+					}
+					
+					SettingsFooter("Control which player categories are recorded in Name History. Keeping Other Players disabled keeps lookups and refreshes fast.")
+				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)

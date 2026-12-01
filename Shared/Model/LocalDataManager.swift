@@ -18,6 +18,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 	private var accessOrder: [Object.ID] = []
 	private let maxInMemoryEntries: Int?
 	private let storage: Storage
+	private let onObjectsStored: (@MainActor @Sendable ([Object], Date) -> Void)?
 	
 	let changePublisher = PassthroughSubject<Void, Never>()
 	
@@ -28,7 +29,8 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 	nonisolated init(
 		localPath: String = "\(Object.self)",
 		ageCausingAutoUpdate: TimeInterval? = nil,
-		maxInMemoryEntries: Int? = nil
+		maxInMemoryEntries: Int? = nil,
+		onObjectsStored: (@MainActor @Sendable ([Object], Date) -> Void)? = nil
 	) {
 		self.folderURL = FolderLocations.localData.appendingPathComponent(localPath) <- {
 			try? FileManager.default.createDirectory(
@@ -40,6 +42,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 		self.ageCausingAutoUpdate = ageCausingAutoUpdate
 		self.maxInMemoryEntries = maxInMemoryEntries
 		self.storage = .init(folderURL: folderURL)
+		self.onObjectsStored = onObjectsStored
 	}
 	
 	private func recordAccess(for id: Object.ID) {
@@ -67,10 +70,15 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 	}
 	
 	func store<S: Sequence>(_ objects: S, asOf updateTime: Date) where S.Element == Object {
+		let batch = Array(objects)
+		guard !batch.isEmpty else { return }
+		
 		var didChange = false
 		var entriesToSave: [Entry] = []
+		var storedForCallback: [Object] = []
+		storedForCallback.reserveCapacity(batch.count)
 		
-		for object in objects {
+		for object in batch {
 			if let existing = cache[object.id] ?? nil {
 				if existing.lastUpdate > updateTime {
 					continue
@@ -78,6 +86,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 				if Self.areEqual(existing.object, object) {
 					cache[object.id] = Entry(lastUpdate: updateTime, object: existing.object)
 					recordAccess(for: object.id)
+					storedForCallback.append(object)
 					continue
 				}
 			}
@@ -86,7 +95,12 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 			recordAccess(for: object.id)
 			subjects[object.id]?.send(object)
 			entriesToSave.append(entry)
+			storedForCallback.append(object)
 			didChange = true
+		}
+		
+		if !storedForCallback.isEmpty {
+			onObjectsStored?(storedForCallback, updateTime)
 		}
 		
 		guard didChange else { return }
@@ -105,6 +119,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 			if Self.areEqual(existing.object, object) {
 				cache[object.id] = Entry(lastUpdate: updateTime, object: existing.object)
 				recordAccess(for: object.id)
+				onObjectsStored?([object], updateTime)
 				return
 			}
 		}
@@ -115,6 +130,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 		evictIfNeeded()
 		subjects[object.id]?.send(object)
 		changePublisher.send()
+		onObjectsStored?([object], updateTime)
 		
 		Task.detached(priority: .utility) { [storage] in
 			await storage.trySave(entry)

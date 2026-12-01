@@ -905,6 +905,9 @@ struct MatchListView: View {
 	}
 	
 	func refresh() async {
+		async let userUpdate: Void = load {
+			try await $0.fetchUsers(for: [userID], forceFetch: true)
+		}
 		async let matchListUpdate: Void = updateMatchList(update: ValorantClient.loadMatches)
 		async let summaryUpdate: Void = load {
 			try await $0.fetchCareerSummary(for: userID, forceFetch: true)
@@ -915,7 +918,7 @@ struct MatchListView: View {
 		async let masteryUpdate: Void = load {
 			await refreshAgentMastery(using: $0)
 		}
-		_ = await (matchListUpdate, summaryUpdate, identityUpdate, masteryUpdate)
+		_ = await (userUpdate, matchListUpdate, summaryUpdate, identityUpdate, masteryUpdate)
 	}
 	
 	private func refreshAgentMastery(using client: ValorantClient) async {

@@ -255,6 +255,12 @@ final class SocialManager: ObservableObject {
 		self.puuidToJID = index
 		self.lowercaseJIDToCanonical = lowercaseToCanonical
 		self.friendsByJID = updated
+		let confirmedIDs = Set(
+			sorted
+				.filter { !$0.isIncomingRequest && !$0.isOutgoingRequest && $0.subscription != "remove" }
+				.compactMap(\.resolvedUserID)
+		)
+		UsernameHistoryStore.shared.updateFriends(confirmedIDs)
 		if onlineCountModel.count != online {
 			onlineCountModel.count = online
 		}
@@ -859,8 +865,13 @@ final class SocialManager: ObservableObject {
 				}
 			}
 			
+			let activeItems = list.filter { $0.subscription != "remove" }
+			if !activeItems.isEmpty {
+				let activeFriends = activeItems.map { updated[$0.jid] ?? $0 }
+				UsernameHistoryStore.shared.record(friends: activeFriends, asOf: Date())
+			}
+			
 			if isFullSnapshot {
-				let activeItems = list.filter { $0.subscription != "remove" }
 				let activeJIDs = Set(activeItems.map(\.jid))
 				let newSubs = Dictionary(
 					activeItems.map { ($0.jid, $0.subscription) },
@@ -1244,6 +1255,9 @@ final class SocialManager: ObservableObject {
 		}
 		
 		commitFriends(restoredFriends)
+		if let syncedAt = cached.lastSyncedAt {
+			UsernameHistoryStore.shared.record(friends: Array(restoredFriends.values), asOf: syncedAt)
+		}
 		snapshotSubscriptions = cached.snapshotSubscriptions
 		changeEvents = cached.changeEvents
 		messagesByJID = cached.messagesByJID
@@ -1507,6 +1521,9 @@ final class SocialManager: ObservableObject {
 				restored[jid]?.status = .offline
 			}
 			commitFriends(restored)
+			if let syncedAt = updated?.lastSyncedAt {
+				UsernameHistoryStore.shared.record(friends: Array(restored.values), asOf: syncedAt)
+			}
 			snapshotSubscriptions = updated?.snapshotSubscriptions ?? [:]
 			changeEvents = updated?.changeEvents ?? []
 			cachedCardByPUUID = updated?.cachedCardByPUUID ?? [:]

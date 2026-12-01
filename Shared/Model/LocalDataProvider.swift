@@ -59,7 +59,12 @@ final class LocalDataProvider {
 	
 	var matchListManager = LocalDataManager<MatchList>(ageCausingAutoUpdate: .minutes(5))
 	var careerSummaryManager = LocalDataManager<CareerSummary>(ageCausingAutoUpdate: .minutes(5))
-	var userManager = LocalDataManager<User>(ageCausingAutoUpdate: .hours(1))
+	var userManager = LocalDataManager<User>(
+		ageCausingAutoUpdate: .hours(1),
+		onObjectsStored: { users, updateTime in
+			UsernameHistoryStore.shared.record(users: users, asOf: updateTime)
+		}
+	)
 	var matchDetailsManager = LocalDataManager<MatchDetails>(maxInMemoryEntries: 60)
 	var playerIdentityManager = LocalDataManager<Player.Identity>(ageCausingAutoUpdate: .minutes(5))
 	
@@ -91,7 +96,7 @@ final class LocalDataProvider {
 	// TODO: still not super happy with these tbh
 	static func dataFetched(_ details: MatchDetails) {
 		shared.store(details.players.map(\.identity), asOf: details.matchInfo.gameStart)
-		UsernameHistoryStore.record(players: details.players)
+		UsernameHistoryStore.record(matchDetails: details)
 		AccoladesCacheStore.recordIfTracked(details)
 		GroupPerformanceCacheStore.recordIfTracked(details)
 	}
@@ -105,12 +110,12 @@ final class LocalDataProvider {
 	}
 	
 	static func dataFetched(_ user: User) {
-		UsernameHistoryStore.record(user)
 		Task { await shared.userManager.store(user, asOf: .now) }
 	}
 	
 	static func dataFetched(_ party: Party) {
 		shared.store(party.members.map(\.identity), asOf: .now)
+		UsernameHistoryStore.registerPartyMembers(party.members.map(\.id))
 	}
 	
 	static func dataFetched(_ loadout: Loadout) {
@@ -280,9 +285,54 @@ extension ValorantClient {
 		}
 	}
 	
-	func fetchUsers(for ids: [User.ID]) async throws {
+	func fetchUsers(for ids: [User.ID], forceFetch: Bool = false) async throws {
 		let manager = LocalDataProvider.shared.userManager
-		try await manager.fetchIfNecessary(ids, fetch: getUsers)
+		if !forceFetch {
+			try await manager.fetchIfNecessary(ids, fetch: getUsersChunked)
+			return
+		}
+		
+		let uniqueIDs = Array(Set(ids))
+		guard !uniqueIDs.isEmpty else { return }
+		let chunkSize = 40
+		var firstError: Error?
+		var succeededChunks = 0
+		for start in stride(from: 0, to: uniqueIDs.count, by: chunkSize) {
+			try Task.checkCancellation()
+			let end = min(start + chunkSize, uniqueIDs.count)
+			let chunk = Array(uniqueIDs[start..<end])
+			do {
+				let users = try await getUsers(for: chunk)
+				await manager.store(users, asOf: .now)
+				succeededChunks += 1
+			} catch {
+				if error is CancellationError || (error as? URLError)?.code == .cancelled {
+					throw error
+				}
+				if firstError == nil {
+					firstError = error
+				}
+			}
+		}
+		if let firstError, succeededChunks == 0 {
+			throw firstError
+		}
+	}
+	
+	private func getUsersChunked(_ ids: [User.ID]) async throws -> [User] {
+		let uniqueIDs = Array(Set(ids))
+		guard !uniqueIDs.isEmpty else { return [] }
+		let chunkSize = 40
+		var result: [User] = []
+		result.reserveCapacity(uniqueIDs.count)
+		for start in stride(from: 0, to: uniqueIDs.count, by: chunkSize) {
+			try Task.checkCancellation()
+			let end = min(start + chunkSize, uniqueIDs.count)
+			let chunk = Array(uniqueIDs[start..<end])
+			let users = try await getUsers(for: chunk)
+			result.append(contentsOf: users)
+		}
+		return result
 	}
 	
 	func fetchIdentity(for userID: User.ID, forceFetch: Bool = false) async throws {
@@ -341,7 +391,6 @@ extension ValorantClient {
 	}
 	
 	func prefetchPlayerPreview(for user: User, latestMatchID: Match.ID?) async -> Player.Identity? {
-		UsernameHistoryStore.record(user)
 		await LocalDataProvider.shared.userManager.store(user, asOf: .now)
 		
 		async let summaryTask: Void = {

@@ -9,24 +9,22 @@ struct UsernameHistoryView: View {
 	}
 	
 	@EnvironmentObject private var historyStore: UsernameHistoryStore
+	@EnvironmentObject private var socialManager: SocialManager
+	@EnvironmentObject private var settings: AppSettings
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.valorantLoad) private var load
 	
 	@State private var search = ""
 	@State private var filterMode: FilterMode = .all
 	@State private var isEditing = false
+	@State private var isRefreshing = false
+	@State private var showScopeSheet = false
+	@State private var prunedFeedback: String? = nil
 	
 	var body: some View {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-		let allTimelines = historyStore.allTimelines()
-		let renamedCount = allTimelines.count { $0.records.count > 1 }
-		let timelines = allTimelines
-			.filter { filterMode == .all || $0.records.count > 1 }
-			.filter { timeline in
-				guard !query.isEmpty else { return true }
-				return timeline.records.contains {
-					$0.displayName.localizedCaseInsensitiveContains(query)
-				} || timeline.id.description.localizedCaseInsensitiveContains(query)
-			}
+		let allTimelines = historyStore.cachedTimelines
+		let renamedCount = historyStore.renamedCount
+		let timelines = filteredTimelines(from: allTimelines)
 		
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 16) {
@@ -45,6 +43,8 @@ struct UsernameHistoryView: View {
 						ambientTint: .indigo
 					)
 				}
+				
+				scopeSummaryStrip
 				
 				ReconSegmentedBar(
 					options: FilterMode.allCases,
@@ -70,10 +70,10 @@ struct UsernameHistoryView: View {
 				} else {
 					LazyVStack(spacing: 10) {
 						ForEach(timelines) { timeline in
-							let sortedRecords = timeline.records.sorted { $0.lastSeen > $1.lastSeen }
-							let latest = timeline.latest ?? sortedRecords.first
-							let previousRecords = sortedRecords.filter { $0.id != latest?.id }
+							let latest = timeline.records.first
+							let previousRecords = Array(timeline.records.dropFirst())
 							let hasRenames = timeline.records.count > 1
+							let category = historyStore.category(for: timeline.id)
 							
 							HStack(spacing: 10) {
 								if isEditing {
@@ -99,6 +99,10 @@ struct UsernameHistoryView: View {
 												.foregroundStyle(.primary)
 												.lineLimit(1)
 											
+											if category != .other {
+												categoryBadge(for: category)
+											}
+											
 											Spacer()
 											
 											if hasRenames {
@@ -106,7 +110,7 @@ struct UsernameHistoryView: View {
 													.font(.caption2.weight(.bold).monospacedDigit())
 													.padding(.horizontal, 8)
 													.padding(.vertical, 3)
-													.background(Color.indigo.opacity(0.16), in: Capsule())
+													.background(Color.indigo.opacity(Double(0.16)), in: Capsule())
 													.foregroundStyle(.indigo)
 											}
 											
@@ -136,7 +140,7 @@ struct UsernameHistoryView: View {
 										ForEach(previousRecords) { record in
 											HStack(spacing: 8) {
 												Circle()
-													.fill(Color.secondary.opacity(0.4))
+													.fill(Color.secondary.opacity(Double(0.4)))
 													.frame(width: 5, height: 5)
 												Text(record.displayName)
 													.font(.subheadline)
@@ -169,12 +173,34 @@ struct UsernameHistoryView: View {
 			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
+		.refreshable { await refreshNamesFromRiot() }
+		.task {
+			await reconcileAndSyncInitialNames()
+		}
 		.searchable(text: $search, prompt: Text("Search Riot IDs"))
 		.navigationTitle("Name History")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			if !allTimelines.isEmpty {
-				ToolbarItem(placement: .navigationBarTrailing) {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				Button {
+					showScopeSheet = true
+				} label: {
+					Label("Tracking Scope", systemImage: "slider.horizontal.3")
+				}
+				
+				Button {
+					Task { await refreshNamesFromRiot() }
+				} label: {
+					if isRefreshing {
+						ProgressView()
+							.controlSize(.small)
+					} else {
+						Label("Refresh", systemImage: "arrow.clockwise")
+					}
+				}
+				.disabled(isRefreshing)
+				
+				if !allTimelines.isEmpty {
 					Button(isEditing ? "Done" : "Edit") {
 						withAnimation(.easeInOut(duration: Double(0.2))) {
 							isEditing.toggle()
@@ -183,5 +209,172 @@ struct UsernameHistoryView: View {
 				}
 			}
 		}
+		.sheet(isPresented: $showScopeSheet) {
+			scopeSettingsSheet
+		}
+	}
+	
+	private var scopeSummaryStrip: some View {
+		Button {
+			prunedFeedback = nil
+			showScopeSheet = true
+		} label: {
+			HStack(spacing: 8) {
+				Image(systemName: "line.3.horizontal.decrease.circle")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(Color.accentColor)
+				
+				Text("Scope:")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+				
+				HStack(spacing: 5) {
+					if settings.trackFriendNameHistory {
+						scopePill("Friends", tint: .valorantBlue)
+					}
+					if settings.trackPartyNameHistory {
+						scopePill("Party", tint: .indigo)
+					}
+					if settings.trackOtherNameHistory {
+						scopePill("Others", tint: .orange)
+					}
+					if !settings.trackFriendNameHistory && !settings.trackPartyNameHistory && !settings.trackOtherNameHistory {
+						scopePill("Only You", tint: .secondary)
+					}
+				}
+				
+				Spacer()
+				
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+			.padding(.horizontal, 12)
+			.padding(.vertical, 9)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+		}
+		.buttonStyle(.plain)
+	}
+	
+	private func scopePill(_ label: String, tint: Color) -> some View {
+		Text(label)
+			.font(.system(size: 10, weight: .bold))
+			.foregroundStyle(tint)
+			.padding(.horizontal, 7)
+			.padding(.vertical, 3)
+			.background(tint.opacity(Double(0.14)), in: Capsule())
+	}
+	
+	private func categoryBadge(for category: NameHistoryCategory) -> some View {
+		let tint: Color = {
+			switch category {
+			case .own: return Color.valorantSelf
+			case .friend: return Color.valorantBlue
+			case .party: return .indigo
+			case .other: return .secondary
+			}
+		}()
+		return Text(category.label)
+			.font(.system(size: 9.5, weight: .bold))
+			.foregroundStyle(tint)
+			.padding(.horizontal, 6)
+			.padding(.vertical, 2)
+			.background(tint.opacity(Double(0.14)), in: Capsule())
+	}
+	
+	private var scopeSettingsSheet: some View {
+		NavigationView {
+			Form {
+				Section {
+					Toggle("Friends", isOn: $settings.trackFriendNameHistory)
+					Toggle("Party Members", isOn: $settings.trackPartyNameHistory)
+					Toggle("Other Players", isOn: $settings.trackOtherNameHistory)
+				} header: {
+					Text("Tracked Players")
+				} footer: {
+					Text("Choose which player categories are recorded and checked during refresh. Disabling Other Players keeps local lookups and Riot refreshes fast.")
+				}
+				
+				Section {
+					Button(role: .destructive) {
+						let removed = historyStore.pruneOutsideCurrentScope()
+						prunedFeedback = removed == 0
+							? String(localized: "No out-of-scope entries found.")
+							: String(localized: "Removed \(removed) out-of-scope player(s).")
+					} label: {
+						Label("Remove Out-of-Scope Players", systemImage: "trash")
+					}
+					
+					if let prunedFeedback {
+						Text(prunedFeedback)
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+				} footer: {
+					Text("Removes stored players who no longer match your selected tracking scope.")
+				}
+			}
+			.navigationTitle("Tracking Scope")
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .confirmationAction) {
+					Button("Done") {
+						showScopeSheet = false
+					}
+				}
+			}
+		}
+	}
+	
+	private func filteredTimelines(from allTimelines: [PlayerNameTimeline]) -> [PlayerNameTimeline] {
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		return allTimelines
+			.filter { filterMode == .all || $0.records.count > 1 }
+			.filter { timeline in
+				guard !query.isEmpty else { return true }
+				return timeline.records.contains {
+					$0.displayName.localizedCaseInsensitiveContains(query)
+				} || timeline.id.description.localizedCaseInsensitiveContains(query)
+			}
+	}
+	
+	private func reconcileLocalCaches(force: Bool = false) async {
+		await historyStore.reconcileFromLocalCaches(
+			socialFriends: socialManager.friends,
+			socialSyncedAt: socialManager.lastSyncedAt,
+			socialIsConnected: socialManager.connectionState == .connected,
+			force: force
+		)
+	}
+	
+	private func reconcileAndSyncInitialNames() async {
+		await reconcileLocalCaches(force: false)
+		guard !Task.isCancelled else { return }
+		let candidateIDs = historyStore.scopedRefreshTargetIDs(
+			socialFriends: socialManager.friends,
+			filteredIDs: nil,
+			limit: 80
+		)
+		guard !candidateIDs.isEmpty else { return }
+		await load { try await $0.fetchUsers(for: candidateIDs) }
+	}
+	
+	private func refreshNamesFromRiot() async {
+		guard !isRefreshing else { return }
+		isRefreshing = true
+		defer { isRefreshing = false }
+		
+		await reconcileLocalCaches(force: true)
+		guard !Task.isCancelled else { return }
+		
+		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let filteredIDs = query.isEmpty ? nil : filteredTimelines(from: historyStore.cachedTimelines).map(\.id)
+		let targetIDs = historyStore.scopedRefreshTargetIDs(
+			socialFriends: socialManager.friends,
+			filteredIDs: filteredIDs,
+			limit: 200
+		)
+		guard !targetIDs.isEmpty else { return }
+		await load { try await $0.fetchUsers(for: targetIDs, forceFetch: true) }
 	}
 }

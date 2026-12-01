@@ -72,6 +72,22 @@ final class AppSettings: ObservableObject {
 	@AppStorage(NotificationKeys.allAccounts)
 	var notifyAllAccounts = true
 	
+	// Name history scoping settings
+	@AppStorage(NameHistoryKeys.trackFriends)
+	var trackFriendNameHistory = true
+	
+	@AppStorage(NameHistoryKeys.trackParty)
+	var trackPartyNameHistory = true
+	
+	@AppStorage(NameHistoryKeys.trackOthers)
+	var trackOtherNameHistory = false
+	
+	enum NameHistoryKeys {
+		static let trackFriends = "NameHistory.trackFriends"
+		static let trackParty = "NameHistory.trackParty"
+		static let trackOthers = "NameHistory.trackOthers"
+	}
+	
 	enum NotificationKeys {
 		static let shopRefresh = "Notifications.shopRefresh"
 		static let wishlistMatch = "Notifications.wishlistMatch"
@@ -265,6 +281,9 @@ final class AppSettings: ObservableObject {
 		if notifyNightMarket != false { notifyNightMarket = false }
 		if notificationLeadTimeHours != 24 { notificationLeadTimeHours = 24 }
 		if notifyAllAccounts != true { notifyAllAccounts = true }
+		if trackFriendNameHistory != true { trackFriendNameHistory = true }
+		if trackPartyNameHistory != true { trackPartyNameHistory = true }
+		if trackOtherNameHistory != false { trackOtherNameHistory = false }
 		reloadAppForAccentChange()
 	}
 	
@@ -290,6 +309,9 @@ final class AppSettings: ObservableObject {
 		var notifyNightMarket: Bool
 		var notificationLeadTimeHours: Int
 		var notifyAllAccounts: Bool
+		var trackFriendNameHistory: Bool
+		var trackPartyNameHistory: Bool
+		var trackOtherNameHistory: Bool
 		
 		init(
 			theme: Theme,
@@ -312,7 +334,10 @@ final class AppSettings: ObservableObject {
 			notifyBundleLeavingSoon: Bool = false,
 			notifyNightMarket: Bool = false,
 			notificationLeadTimeHours: Int = 24,
-			notifyAllAccounts: Bool = true
+			notifyAllAccounts: Bool = true,
+			trackFriendNameHistory: Bool = true,
+			trackPartyNameHistory: Bool = true,
+			trackOtherNameHistory: Bool = false
 		) {
 			self.theme = theme
 			self.customAccentColorComponents = customAccentColorComponents
@@ -335,6 +360,9 @@ final class AppSettings: ObservableObject {
 			self.notifyNightMarket = notifyNightMarket
 			self.notificationLeadTimeHours = notificationLeadTimeHours
 			self.notifyAllAccounts = notifyAllAccounts
+			self.trackFriendNameHistory = trackFriendNameHistory
+			self.trackPartyNameHistory = trackPartyNameHistory
+			self.trackOtherNameHistory = trackOtherNameHistory
 		}
 		
 		init(from decoder: Decoder) throws {
@@ -360,6 +388,9 @@ final class AppSettings: ObservableObject {
 			notifyNightMarket = try container.decodeIfPresent(Bool.self, forKey: .notifyNightMarket) ?? false
 			notificationLeadTimeHours = try container.decodeIfPresent(Int.self, forKey: .notificationLeadTimeHours) ?? 24
 			notifyAllAccounts = try container.decodeIfPresent(Bool.self, forKey: .notifyAllAccounts) ?? true
+			trackFriendNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackFriendNameHistory) ?? true
+			trackPartyNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackPartyNameHistory) ?? true
+			trackOtherNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackOtherNameHistory) ?? false
 		}
 	}
 	
@@ -385,7 +416,10 @@ final class AppSettings: ObservableObject {
 			notifyBundleLeavingSoon: notifyBundleLeavingSoon,
 			notifyNightMarket: notifyNightMarket,
 			notificationLeadTimeHours: notificationLeadTimeHours,
-			notifyAllAccounts: notifyAllAccounts
+			notifyAllAccounts: notifyAllAccounts,
+			trackFriendNameHistory: trackFriendNameHistory,
+			trackPartyNameHistory: trackPartyNameHistory,
+			trackOtherNameHistory: trackOtherNameHistory
 		)
 	}
 	
@@ -415,6 +449,9 @@ final class AppSettings: ObservableObject {
 		if notifyNightMarket != snapshot.notifyNightMarket { notifyNightMarket = snapshot.notifyNightMarket }
 		if notificationLeadTimeHours != snapshot.notificationLeadTimeHours { notificationLeadTimeHours = snapshot.notificationLeadTimeHours }
 		if notifyAllAccounts != snapshot.notifyAllAccounts { notifyAllAccounts = snapshot.notifyAllAccounts }
+		if trackFriendNameHistory != snapshot.trackFriendNameHistory { trackFriendNameHistory = snapshot.trackFriendNameHistory }
+		if trackPartyNameHistory != snapshot.trackPartyNameHistory { trackPartyNameHistory = snapshot.trackPartyNameHistory }
+		if trackOtherNameHistory != snapshot.trackOtherNameHistory { trackOtherNameHistory = snapshot.trackOtherNameHistory }
 		if accentChanged {
 			reloadAppForAccentChange()
 		}

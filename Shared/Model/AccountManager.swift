@@ -18,12 +18,16 @@ final class AccountManager: ObservableObject {
 			linkActiveAccount()
 			storage.activeAccount = activeAccount?.id
 			updateClientVersion()
+			syncOwnAccountsToNameHistory()
 		}
 	}
 	
 	var storedAccounts: [User.ID] {
 		get { storage.storedAccounts }
-		set { storage.storedAccounts = newValue }
+		set {
+			storage.storedAccounts = newValue
+			syncOwnAccountsToNameHistory()
+		}
 	}
 	
 	var clientVersion: String? {
@@ -69,6 +73,7 @@ final class AccountManager: ObservableObject {
 				accountLoadError = error.localizedDescription
 			}
 		}
+		syncOwnAccountsToNameHistory()
 	}
 	
 #if DEBUG
@@ -91,6 +96,14 @@ final class AccountManager: ObservableObject {
 	private func linkActiveAccount() {
 		accountChangeForwarding = activeAccount?.objectWillChange
 			.sink { [objectWillChange] in objectWillChange.send() }
+	}
+	
+	private func syncOwnAccountsToNameHistory() {
+		var ids = Set(storedAccounts)
+		if let activeID = activeAccount?.id {
+			ids.insert(activeID)
+		}
+		UsernameHistoryStore.shared.updateOwnAccountIDs(ids)
 	}
 	
 	func loadAccount(for id: User.ID) throws -> StoredAccount {
