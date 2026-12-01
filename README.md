@@ -46,6 +46,9 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
    - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb Recon_Bolt.ipa`
 3. Trust the developer certificate on iOS under **Settings → General → VPN & Device Management**.
 
+> [!NOTE]
+> On iOS 16+, you also need **Developer Mode** enabled to launch sideloaded apps: go to **Settings → Privacy & Security → Developer Mode**, toggle it on, and restart your iPhone if prompted.
+
 ---
 
 ## Screenshots
