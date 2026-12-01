@@ -8,7 +8,9 @@ struct LiveGameContainer: View {
 	@State var details: Details?
 	
 	@State private var hasEnded = false
+	@StateObject private var lobbyIntel = LiveLobbyIntelligence()
 	
+	@EnvironmentObject private var socialManager: SocialManager
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.scenePhase) private var scenePhase
 	@Environment(\.dismiss) private var dismiss
@@ -19,6 +21,17 @@ struct LiveGameContainer: View {
 			.valorantLoadTask(id: details?.playerIDs) {
 				guard let playerIDs = details?.playerIDs else { return }
 				try await $0.fetchUsers(for: playerIDs)
+			}
+			.valorantLoadTask(id: details?.partyDetectionKey) { client in
+				guard let details else { return }
+				await lobbyIntel.detectParties(
+					matchKey: details.partyDetectionKey,
+					matchID: details.matchID,
+					players: details.lobbyPlayers,
+					localUserID: userID,
+					socialFriends: socialManager.friends,
+					using: client
+				)
 			}
 			.task(id: scenePhase) {
 				guard scenePhase == .active else { return }
@@ -43,11 +56,16 @@ struct LiveGameContainer: View {
 			AgentSelectView(
 				userID: userID,
 				inventory: inventory,
-				pregameInfo: pregameInfo
+				pregameInfo: pregameInfo,
+				lobbyIntel: lobbyIntel
 			)
 			.id(pregameInfo.id)
 		case .liveGame(let liveGameInfo)?:
-			LiveMatchView(gameInfo: liveGameInfo, userID: userID)
+			LiveMatchView(
+				gameInfo: liveGameInfo,
+				userID: userID,
+				lobbyIntel: lobbyIntel
+			)
 		case nil:
 			ProgressView()
 		}
@@ -88,6 +106,15 @@ struct LiveGameContainer: View {
 		case pregame(LivePregameInfo, Inventory)
 		case liveGame(LiveGameInfo)
 		
+		var matchID: Match.ID {
+			switch self {
+			case .pregame(let info, _):
+				return info.id
+			case .liveGame(let info):
+				return info.id
+			}
+		}
+		
 		var playerIDs: [Player.ID] {
 			switch self {
 			case .pregame(let livePregameInfo, _):
@@ -95,6 +122,19 @@ struct LiveGameContainer: View {
 			case .liveGame(let liveGameInfo):
 				return liveGameInfo.players.map(\.id)
 			}
+		}
+		
+		var lobbyPlayers: [(id: Player.ID, teamID: Team.ID?)] {
+			switch self {
+			case .pregame(let livePregameInfo, _):
+				return livePregameInfo.team.players.map { ($0.id, nil) }
+			case .liveGame(let liveGameInfo):
+				return liveGameInfo.players.map { ($0.id, $0.teamID) }
+			}
+		}
+		
+		var partyDetectionKey: String {
+			"\(matchID.description)-\(playerIDs.count)"
 		}
 	}
 }
@@ -107,6 +147,7 @@ struct LiveGameContainer_Previews: PreviewProvider {
 			activeMatch: .init(id: PreviewData.liveGameInfo.id, inPregame: false),
 			details: .liveGame(PreviewData.liveGameInfo)
 		)
+		.environmentObject(SocialManager())
 		.withToolbar()
 	}
 }

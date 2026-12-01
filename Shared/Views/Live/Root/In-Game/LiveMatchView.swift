@@ -5,6 +5,10 @@ import ValorantAPI
 struct LiveMatchView: View {
 	let gameInfo: LiveGameInfo
 	let userID: User.ID
+	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
+	
+	@Environment(\.valorantLoad) private var load
+	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	
 	var body: some View {
 		ScrollView {
@@ -57,8 +61,20 @@ struct LiveMatchView: View {
 			)
 			
 			VStack(spacing: 10) {
+				if lobbyIntel.isDetectingParties {
+					HStack(spacing: 6) {
+						ProgressView()
+							.controlSize(.mini)
+						Text("Detecting queued parties...")
+							.font(.caption2.weight(.medium))
+							.foregroundStyle(.secondary)
+						Spacer()
+					}
+					.padding(.horizontal, 4)
+				}
+				
 				ForEach(Array(allyTeam.enumerated()), id: \.element.id) { index, player in
-					PlayerView(
+					livePlayerRow(
 						player: player,
 						ownPlayer: ownPlayer,
 						teamColor: teamColors[player.teamID] ?? .valorantBlue,
@@ -71,7 +87,7 @@ struct LiveMatchView: View {
 						.padding(.vertical, 5)
 					
 					ForEach(Array(team.enumerated()), id: \.element.id) { index, player in
-						PlayerView(
+						livePlayerRow(
 							player: player,
 							ownPlayer: ownPlayer,
 							teamColor: teamColors[player.teamID] ?? .valorantRed,
@@ -84,11 +100,52 @@ struct LiveMatchView: View {
 		}
 	}
 	
+	private func livePlayerRow(
+		player: LiveGameInfo.PlayerInfo,
+		ownPlayer: LiveGameInfo.PlayerInfo,
+		teamColor: Color,
+		isOVariant: Bool
+	) -> some View {
+		PlayerView(
+			player: player,
+			ownPlayer: ownPlayer,
+			teamColor: teamColor,
+			isOVariant: isOVariant,
+			partyGroup: lobbyIntel.partyGroup(for: player.id),
+			overviewState: lobbyIntel.overviewState(for: player.id),
+			isExpanded: expandedPlayerIDs.contains(player.id),
+			onToggleExpand: {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					if expandedPlayerIDs.contains(player.id) {
+						expandedPlayerIDs.remove(player.id)
+					} else {
+						expandedPlayerIDs.insert(player.id)
+					}
+				}
+			},
+			onLoadOverview: { force in
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					_ = expandedPlayerIDs.insert(player.id)
+				}
+				Task {
+					await load { client in
+						await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
+					}
+				}
+			}
+		)
+	}
+	
 	struct PlayerView: View {
 		let player: LiveGameInfo.PlayerInfo
 		let ownPlayer: LiveGameInfo.PlayerInfo
 		var teamColor: Color? = nil
 		var isOVariant = true
+		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
+		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
+		var isExpanded: Bool = false
+		var onToggleExpand: () -> Void = {}
+		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
 		
 		@LocalData var playerUser: User?
 		@LocalData var summary: CareerSummary?
@@ -100,12 +157,22 @@ struct LiveMatchView: View {
 			player: LiveGameInfo.PlayerInfo,
 			ownPlayer: LiveGameInfo.PlayerInfo,
 			teamColor: Color? = nil,
-			isOVariant: Bool = true
+			isOVariant: Bool = true,
+			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
+			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
+			isExpanded: Bool = false,
+			onToggleExpand: @escaping () -> Void = {},
+			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in }
 		) {
 			self.player = player
 			self.ownPlayer = ownPlayer
 			self.teamColor = teamColor
 			self.isOVariant = isOVariant
+			self.partyGroup = partyGroup
+			self.overviewState = overviewState
+			self.isExpanded = isExpanded
+			self.onToggleExpand = onToggleExpand
+			self.onLoadOverview = onLoadOverview
 			self._playerUser = .init(id: player.id)
 			self._summary = .init(id: player.id)
 		}
@@ -117,52 +184,90 @@ struct LiveMatchView: View {
 			let relativeColor = isSelf ? .valorantSelf : resolvedTeamColor
 			let iconSize = 48.0
 			
-			HStack {
-				if let agentID = player.agentID {
-					AgentImage.icon(
-						agentID,
-						outlineRadius: 1.5,
-						teamID: player.teamID,
-						isOVariant: isOVariant
-					)
-						.frame(width: iconSize, height: iconSize)
-						.mask(Circle())
-						.background(Circle().fill(relativeColor).opacity(0.5).padding(2))
-						.padding(2)
-						.overlay(Circle().strokeBorder(relativeColor, lineWidth: 2))
+			HStack(spacing: 0) {
+				if let partyGroup {
+					Rectangle()
+						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
+						.frame(width: 4)
 				}
 				
-				VStack(alignment: .leading, spacing: 4) {
-					if !shouldAnonymize(player.id), let playerUser {
-						HStack {
-							Text(playerUser.gameName)
-							Text("#\(playerUser.tagLine)")
-								.foregroundStyle(.secondary)
+				VStack(spacing: 10) {
+					HStack {
+						if let agentID = player.agentID {
+							AgentImage.icon(
+								agentID,
+								outlineRadius: 1.5,
+								teamID: player.teamID,
+								isOVariant: isOVariant
+							)
+								.frame(width: iconSize, height: iconSize)
+								.mask(Circle())
+								.background(Circle().fill(relativeColor).opacity(0.5).padding(2))
+								.padding(2)
+								.overlay(Circle().strokeBorder(relativeColor, lineWidth: 2))
 						}
+						
+						VStack(alignment: .leading, spacing: 4) {
+							if !shouldAnonymize(player.id), let playerUser {
+								HStack(spacing: 4) {
+									Text(playerUser.gameName)
+										.lineLimit(1)
+									Text("#\(playerUser.tagLine)")
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								}
+							}
+							
+							if let agentID = player.agentID {
+								let agentName = assets?.agents[agentID]?.displayName
+								Text(agentName ?? "Unknown Agent!")
+									.fontWeight(.semibold)
+									.lineLimit(1)
+							}
+						}
+						
+						Spacer()
+						
+						if let partyGroup {
+							LiveLobbyPartyBadge(group: partyGroup)
+						}
+						
+						if !isSelf {
+							TransparentNavigationLink {
+								MatchListView(userID: player.id)
+							} label: {
+								Image(systemName: "person.crop.circle.fill")
+									.padding(.horizontal, 2)
+							}
+						}
+						
+						LiveLobbyPlayerMenuButton(
+							isDrawerExpanded: isExpanded,
+							overviewState: overviewState,
+							onToggleDrawer: onToggleExpand,
+							onLoadOverview: onLoadOverview
+						)
+						
+						RankInfoView(summary: summary, size: iconSize)
+					}
+					.contentShape(Rectangle())
+					.onTapGesture {
+						onToggleExpand()
 					}
 					
-					if let agentID = player.agentID {
-						let agentName = assets?.agents[agentID]?.displayName
-						Text(agentName ?? "Unknown Agent!")
-							.fontWeight(.semibold)
+					if isExpanded {
+						LiveLobbyPlayerDrawer(
+							playerID: player.id,
+							partyGroup: partyGroup,
+							overviewState: overviewState,
+							onRequestLoad: onLoadOverview
+						)
 					}
 				}
-				
-				Spacer()
-				
-				if !isSelf {
-					TransparentNavigationLink {
-						MatchListView(userID: player.id)
-					} label: {
-						Image(systemName: "person.crop.circle.fill")
-							.padding(.horizontal, 4)
-					}
-				}
-				
-				RankInfoView(summary: summary, size: iconSize)
+				.padding(12)
 			}
-			.padding(12)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			.accentColor(relativeColor)
 			.withLocalData($playerUser, id: player.id)
@@ -218,7 +323,8 @@ struct LiveMatchView_Previews: PreviewProvider {
 	static var previews: some View {
 		LiveMatchView(
 			gameInfo: PreviewData.liveGameInfo,
-			userID: PreviewData.userID
+			userID: PreviewData.userID,
+			lobbyIntel: LiveLobbyIntelligence()
 		)
 		.withToolbar()
 	}

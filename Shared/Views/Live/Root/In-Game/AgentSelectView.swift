@@ -5,7 +5,9 @@ struct AgentSelectView: View {
 	let userID: User.ID
 	let inventory: Inventory
 	@State var pregameInfo: LivePregameInfo
+	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
 	@State var hasEnded = false
+	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
@@ -17,9 +19,46 @@ struct AgentSelectView: View {
 				hero
 				
 				VStack {
-					VStack {
-						ForEach(pregameInfo.team.players) {
-							PlayerView(player: $0, userID: userID)
+					VStack(spacing: 10) {
+						if lobbyIntel.isDetectingParties {
+							HStack(spacing: 6) {
+								ProgressView()
+									.controlSize(.mini)
+								Text("Detecting queued parties...")
+									.font(.caption2.weight(.medium))
+									.foregroundStyle(.secondary)
+								Spacer()
+							}
+							.padding(.horizontal, 4)
+						}
+						
+						ForEach(pregameInfo.team.players) { player in
+							PlayerView(
+								player: player,
+								userID: userID,
+								partyGroup: lobbyIntel.partyGroup(for: player.id),
+								overviewState: lobbyIntel.overviewState(for: player.id),
+								isExpanded: expandedPlayerIDs.contains(player.id),
+								onToggleExpand: {
+									withAnimation(.easeInOut(duration: Double(0.2))) {
+										if expandedPlayerIDs.contains(player.id) {
+											expandedPlayerIDs.remove(player.id)
+										} else {
+											expandedPlayerIDs.insert(player.id)
+										}
+									}
+								},
+								onLoadOverview: { force in
+									withAnimation(.easeInOut(duration: Double(0.2))) {
+										_ = expandedPlayerIDs.insert(player.id)
+									}
+									Task {
+										await load { client in
+											await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
+										}
+									}
+								}
+							)
 						}
 					}
 					.padding()
@@ -166,15 +205,34 @@ struct AgentSelectView: View {
 	struct PlayerView: View {
 		let player: LivePregameInfo.PlayerInfo
 		let userID: User.ID
+		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
+		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
+		var isExpanded: Bool = false
+		var onToggleExpand: () -> Void = {}
+		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
 		
 		@LocalData var playerUser: User?
 		@LocalData var summary: CareerSummary?
 		@Environment(\.assets) private var assets
 		@Environment(\.shouldAnonymize) private var shouldAnonymize
+		@Environment(\.colorScheme) private var colorScheme
 		
-		init(player: LivePregameInfo.PlayerInfo, userID: User.ID) {
+		init(
+			player: LivePregameInfo.PlayerInfo,
+			userID: User.ID,
+			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
+			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
+			isExpanded: Bool = false,
+			onToggleExpand: @escaping () -> Void = {},
+			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in }
+		) {
 			self.player = player
 			self.userID = userID
+			self.partyGroup = partyGroup
+			self.overviewState = overviewState
+			self.isExpanded = isExpanded
+			self.onToggleExpand = onToggleExpand
+			self.onLoadOverview = onLoadOverview
 			self._playerUser = .init(id: player.id)
 			self._summary = .init(id: player.id)
 		}
@@ -184,44 +242,84 @@ struct AgentSelectView: View {
 		var body: some View {
 			let relativeColor = player.id == userID ? Color.valorantSelf : .valorantBlue
 			
-			HStack {
-				icon
+			HStack(spacing: 0) {
+				if let partyGroup {
+					Rectangle()
+						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
+						.frame(width: 4)
+				}
 				
-				VStack(alignment: .leading, spacing: 4) {
-					if !shouldAnonymize(player.id), let playerUser {
-						HStack {
-							Text(playerUser.gameName)
-							Text("#\(playerUser.tagLine)")
-								.fontWeight(.light)
-								.foregroundColor(.secondary)
+				VStack(spacing: 10) {
+					HStack {
+						icon
+						
+						VStack(alignment: .leading, spacing: 4) {
+							if !shouldAnonymize(player.id), let playerUser {
+								HStack(spacing: 4) {
+									Text(playerUser.gameName)
+										.lineLimit(1)
+									Text("#\(playerUser.tagLine)")
+										.fontWeight(.light)
+										.foregroundColor(.secondary)
+										.lineLimit(1)
+								}
+							}
+							
+							if player.isLockedIn, let agentID = player.agentID {
+								let agentName = assets?.agents[agentID]?.displayName
+								UnwrappingView(
+									value: agentName,
+									placeholder: Text("Unknown Agent", comment: "placeholder")
+								)
+								.font(.body.weight(.semibold))
+							} else {
+								Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
+									.foregroundColor(.secondary)
+							}
 						}
+						.frame(maxWidth: .infinity, alignment: .leading)
+						
+						if let partyGroup {
+							LiveLobbyPartyBadge(group: partyGroup)
+						}
+						
+						if player.id != userID {
+							TransparentNavigationLink {
+								MatchListView(userID: player.id)
+							} label: {
+								Image(systemName: "person.crop.circle.fill")
+									.padding(.horizontal, 2)
+							}
+						}
+						
+						LiveLobbyPlayerMenuButton(
+							isDrawerExpanded: isExpanded,
+							overviewState: overviewState,
+							onToggleDrawer: onToggleExpand,
+							onLoadOverview: onLoadOverview
+						)
+						
+						RankInfoView(summary: summary, size: iconSize)
+					}
+					.contentShape(Rectangle())
+					.onTapGesture {
+						onToggleExpand()
 					}
 					
-					if player.isLockedIn, let agentID = player.agentID {
-						let agentName = assets?.agents[agentID]?.displayName
-						UnwrappingView(
-							value: agentName,
-							placeholder: Text("Unknown Agent", comment: "placeholder")
+					if isExpanded {
+						LiveLobbyPlayerDrawer(
+							playerID: player.id,
+							partyGroup: partyGroup,
+							overviewState: overviewState,
+							onRequestLoad: onLoadOverview
 						)
-						.font(.body.weight(.semibold))
-					} else {
-						Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
-							.foregroundColor(.secondary)
 					}
 				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				
-				if player.id != userID {
-					TransparentNavigationLink {
-						MatchListView(userID: player.id)
-					} label: {
-						Image(systemName: "person.crop.circle.fill")
-							.padding(.horizontal, 4)
-					}
-				}
-				
-				RankInfoView(summary: summary, size: iconSize)
+				.padding(10)
 			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			.accentColor(relativeColor)
 			.withLocalData($playerUser, id: player.id)
 			.withLocalData($summary, id: player.id, shouldAutoUpdate: true)
@@ -270,7 +368,8 @@ struct AgentSelectView_Previews: PreviewProvider {
 		AgentSelectView(
 			userID: PreviewData.userID,
 			inventory: PreviewData.inventory,
-			pregameInfo: PreviewData.pregameInfo
+			pregameInfo: PreviewData.pregameInfo,
+			lobbyIntel: LiveLobbyIntelligence()
 		)
 		.navigationTitle("Agent Select")
 		.withToolbar(allowLargeTitles: false)
