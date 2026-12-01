@@ -173,12 +173,13 @@ xtool install --usb xtool/Recon_Bolt.ipa
 
 Unfortunately, active development was forced to stop in **2024** after Riot Games issued legal takedown threats—even though Riot had reviewed and approved the app two years earlier. Left unmaintained, Riot's ongoing changes to authentication, client headers, and game APIs throughout 2024 gradually broke the app until users could no longer connect.
 
-**[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and push it forward:
+**[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and modernize it from top to bottom:
 
-- **WebView OAuth & 2FA:** Persistent `WKWebView` Riot authentication supporting 2FA app switching and automatic token refresh.
-- **Restored Endpoints & Assets:** Fixed Cloudflare `403` blocks, dynamic Riot client version headers (`Invalid Headers`), updated contract decoding, `playerloadout v3` (`ActiveExpressions`), and `valorant-api.com` parsing fixes.
-- **New Content & Capabilities:** Support for newer weapons (`Bandit`, `Warden`, `Outlaw`), a confirmed **Dodge Match** button in Agent Select, **Pro features unlocked by default**, Store & Night Market notifications, Ranked/Map/Group analytics, and a full **v2.4 Tactical Editorial UI Overhaul**.
-- **Linux `xtool` Workflow:** SwiftPM + `xtool` single-bundle packaging targeting iOS 16+ for easy sideloading without Xcode.
+- **Restored Connectivity & Riot Auth:** Persistent `WKWebView` OAuth login with 2FA app-switching support, automatic session refresh, and updated Riot & asset endpoints.
+- **Full Tactical Editorial UI Overhaul (`v2.4`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Overhaul** app icon suite (**Stealth Crimson** default), and formatted Riot ability descriptions.
+- **Expanded Analytics & Telemetry:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
+- **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
+- **Multi-Account, Backups & Performance:** Unified Account Overview, encrypted `.rbbackup` export/import, major async caching & storage optimizations, and `xtool` SwiftPM packaging for iOS 16+ sideloading.
 
 ---
 
