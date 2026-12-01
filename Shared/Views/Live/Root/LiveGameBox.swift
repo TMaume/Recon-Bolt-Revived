@@ -3,6 +3,89 @@ import ValorantAPI
 import HandyOperators
 import AudioToolbox
 
+@MainActor
+final class LivePartySession: ObservableObject {
+	@Published var party: Party?
+	@Published var partyPlayer: PartyPlayer?
+	@Published var activeMatch: ActiveMatch?
+	@Published var shownMatch: ActiveMatch?
+	@Published var isRefreshing = false
+	
+	init(
+		party: Party? = nil,
+		partyPlayer: PartyPlayer? = nil,
+		activeMatch: ActiveMatch? = nil
+	) {
+		self.party = party
+		self.partyPlayer = partyPlayer
+		self.activeMatch = activeMatch
+	}
+	
+	@Sendable
+	func refresh(using client: ValorantClient) async throws {
+		guard !isRefreshing else { return }
+		isRefreshing = true
+		defer { isRefreshing = false }
+		try await loadActiveMatch(using: client)
+		guard activeMatch == nil else { return }
+		try await loadParty(using: client)
+	}
+	
+	func loadActiveMatch(using client: ValorantClient) async throws {
+		let fetched = try await client.getActiveMatch()
+		if activeMatch != fetched {
+			activeMatch = fetched
+		}
+	}
+	
+	func loadParty(using client: ValorantClient) async throws {
+		let fetchedPlayer = try await client.getPartyPlayer()
+		if partyPlayer != fetchedPlayer {
+			partyPlayer = fetchedPlayer
+		}
+		let loadedParty: Party?
+		if let partyID = fetchedPlayer?.currentPartyID {
+			loadedParty = try await client.getPartyInfo(for: partyID)
+		} else {
+			loadedParty = nil
+		}
+		let identitiesChanged = loadedParty?.members.map(\.identity) != party?.members.map(\.identity)
+		if party != loadedParty {
+			party = loadedParty
+		}
+		if let loadedParty {
+			if identitiesChanged {
+				LocalDataProvider.dataFetched(loadedParty)
+			}
+			var ids = Set(loadedParty.members.map(\.id))
+			ids.formUnion(loadedParty.requests.map(\.requestedBy))
+			if let fetchedPlayer {
+				ids.formUnion(fetchedPlayer.requests.map(\.requestedBy))
+			}
+			let missingIDs = ids.filter { LocalDataProvider.shared.userManager.loadedObject(for: $0) == nil }
+			if !missingIDs.isEmpty {
+				try await client.fetchUsers(for: Array(missingIDs))
+			}
+		}
+	}
+	
+	func startPracticeRange(using client: ValorantClient) async throws {
+		let currentParty: Party?
+		if let existing = party {
+			currentParty = existing
+		} else {
+			currentParty = try? await client.getPartyInfo()
+		}
+		if let partyID = currentParty?.id {
+			let preferredPod = currentParty?.matchmakingData.preferredGamePods.first
+			try await client.startPracticeRange(in: partyID, preferredGamePod: preferredPod)
+		} else {
+			try await client.startSoloExperience()
+		}
+		try await refresh(using: client)
+	}
+}
+
 struct LiveGameBox: View {
 	var userID: User.ID
 	var isTabActive: Bool = true

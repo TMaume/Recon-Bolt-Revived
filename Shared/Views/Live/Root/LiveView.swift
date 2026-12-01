@@ -3,10 +3,12 @@ import WidgetKit
 import ValorantAPI
 import HandyOperators
 import UserDefault
+import AudioToolbox
 
 struct LiveView: View {
 	let userID: User.ID
 	var isTabActive: Bool = true
+	
 	@State var contractsProgress: ContractsProgress? {
 		didSet {
 			if let oldValue, let contractsProgress, contractsProgress.contracts != oldValue.contracts {
@@ -15,35 +17,59 @@ struct LiveView: View {
 		}
 	}
 	@State fileprivate var loadoutInfo: LoadoutInfo?
-	@State fileprivate var storeInfo: StoreInfo?
 	@State private var accountXP: AccountXP?
 	@State private var activeRecruitment: ActiveRecruitmentEvent?
 	@State private var agentMastery: AgentMastery?
 	@State private var resolvedContracts: ResolvedContracts?
 	@State private var contractsGeneration = 0
 	@State private var resolvedContractsKey: ContractRefreshKey?
-	@State private var shouldExpandNightMarket = false
 	
-	@UserDefault.State("LiveView.expandedBoxes")
-	var expandedBoxes: Set<Box> = [.party]
+	@State private var lastContractsRefresh: Date?
+	@State private var isRefreshingContracts = false
+	@State private var lastLoadoutRefresh: Date?
+	@State private var isRefreshingLoadout = false
+	
+	@StateObject private var liveSession = LivePartySession()
+	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .contracts
+	@AppStorage("LiveGameBox.shouldAutoShow") private var shouldAutoShowMatch = false
+	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
 	
 	@LocalData var user: User?
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.favoritesManagerRef) private var favoritesManager
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
-	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
-	@Environment(\.wishlistManagerRef) private var wishlistManager
 	
-	@Namespace private var missionsBoxID
-	@Namespace private var storeBoxID
+	private let refreshCooldown: TimeInterval = 60
+	
+	private enum MissionControlSegment: String, CaseIterable, Identifiable {
+		case contracts = "Contracts"
+		case party = "Party"
+		case loadout = "Loadout"
+		
+		var id: String { rawValue }
+		
+		var symbol: String {
+			switch self {
+			case .contracts: return "checklist"
+			case .party: return "person.2.fill"
+			case .loadout: return "scope"
+			}
+		}
+	}
 	
 	private struct ContractRefreshKey: Hashable {
 		let generation: Int
 		let assetsVersion: AssetVersion?
 		let currentActID: Act.ID?
+	}
+	
+	private struct SegmentLoadTrigger: Equatable {
+		let segment: MissionControlSegment
+		let isTabActive: Bool
 	}
 	
 	private var contractRefreshKey: ContractRefreshKey {
@@ -55,26 +81,74 @@ struct LiveView: View {
 	}
 	
 	var body: some View {
-		ScrollViewReader { scrollView in
-			ScrollView {
-				VStack(spacing: 16) {
-					LiveGameBox(userID: userID, isTabActive: isTabActive, isExpanded: $expandedBoxes.contains(.party))
-					
-					missionsBox
-					
-					loadoutBox
-					
-					storeBox
-				}
-				.padding()
+		ScrollView {
+			VStack(spacing: 16) {
+				livePresenceBanner
+				
+				ReconSegmentedBar(
+					options: MissionControlSegment.allCases,
+					selection: $selectedSegment,
+					label: \.rawValue,
+					icon: \.symbol,
+					badgeDotColor: { segment in
+						guard segment == .party else { return nil }
+						if liveSession.activeMatch != nil {
+							return .valorantGold
+						}
+						if liveSession.party != nil {
+							return .valorantPositive
+						}
+						return nil
+					}
+				)
+				
+				segmentContent
 			}
-			.background(Color.groupedBackground)
-			.deepLinkHandler { handle($0, scrollView: scrollView) }
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Live")
+		.toolbar {
+			ToolbarItem(placement: .navigationBarTrailing) {
+				AsyncButton {
+					await refreshActiveSegment(force: true)
+				} label: {
+					Image(systemName: "arrow.clockwise")
+				}
+			}
+		}
+		.refreshable {
+			await refreshActiveSegment(force: true)
+		}
+		.deepLinkHandler { handle($0) }
 		.withLocalData($user, id: userID)
-		.id(userID) // when user changes, current state is bound to become invalid/irrelevant
+		.id(userID)
 		.updatingGameConfig()
+		.onChange(of: liveSession.activeMatch) { [previousMatch = liveSession.activeMatch] newMatch in
+			if shouldAutoShowMatch, previousMatch?.id != newMatch?.id {
+				liveSession.shownMatch = newMatch
+			}
+			if vibrateOnMatchFound, previousMatch == nil, newMatch != nil {
+				AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+				UINotificationFeedbackGenerator().notificationOccurred(.success)
+			}
+		}
+		.task(id: SegmentLoadTrigger(segment: selectedSegment, isTabActive: isTabActive)) {
+			guard isTabActive else { return }
+			switch selectedSegment {
+			case .contracts:
+				await refreshContracts(force: false)
+			case .loadout:
+				await refreshLoadout(force: false)
+			case .party:
+				break
+			}
+		}
+		.onSceneActivation {
+			guard isTabActive else { return }
+			await refreshActiveSegment(force: true)
+		}
 		.task(id: contractRefreshKey) {
 			let key = contractRefreshKey
 			guard let progress = contractsProgress, resolvedContractsKey != key else { return }
@@ -89,15 +163,149 @@ struct LiveView: View {
 		}
 	}
 	
-	var missionsBox: some View {
-		RefreshableBox(
-			title: "Contracts",
-			isExpanded: $expandedBoxes.contains(.missions),
-			isTabActive: isTabActive,
-			refreshCooldown: 60,
-			autoRefreshDelay: .milliseconds(140)
-		) {
-			infoOrPlaceholder(placeholder: "Contracts not loaded!", contractsProgress) { progress in
+	// MARK: - Live Presence Banner
+	
+	@ViewBuilder
+	private var livePresenceBanner: some View {
+		let refresher = AutoRefresher(isPaused: liveSession.shownMatch != nil || !isTabActive) {
+			await load { try await liveSession.refresh(using: $0) }
+		}
+		
+		if let activeMatch = liveSession.activeMatch {
+			let tint: Color = activeMatch.inPregame ? .valorantGold : .valorantPositive
+			VStack(spacing: 12) {
+				HStack(spacing: 10) {
+					Circle()
+						.fill(tint)
+						.frame(width: 9, height: 9)
+					
+					VStack(alignment: .leading, spacing: 2) {
+						Text(activeMatch.inPregame ? "AGENT SELECT ACTIVE" : "LIVE MATCH ACTIVE")
+							.font(.system(size: 11, weight: .bold))
+							.tracking(1.1)
+							.foregroundStyle(tint)
+						Text(activeMatch.inPregame ? "Lock in your agent or inspect teammates." : "View live lobby ranks, skins, and status.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+					
+					Spacer(minLength: 8)
+					
+					refresher
+						.contentShape(Rectangle())
+						.onTapGesture {
+							Task { await load { try await liveSession.refresh(using: $0) } }
+						}
+				}
+				
+				NavigationLink(tag: activeMatch, selection: $liveSession.shownMatch) {
+					LiveGameContainer(userID: userID, activeMatch: activeMatch)
+				} label: {
+					HStack(spacing: 8) {
+						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
+						Text(activeMatch.inPregame ? "Open Agent Select" : "Open Live Match")
+					}
+					.font(.headline)
+					.foregroundStyle(.white)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 12)
+					.background(tint, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				}
+				.buttonStyle(.reconCardPress)
+			}
+			.padding(14)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tint)
+		} else if let currentParty = liveSession.party {
+			HStack(spacing: 12) {
+				Circle()
+					.fill(Color.valorantPositive)
+					.frame(width: 8, height: 8)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					HStack(spacing: 6) {
+						QueueLabel(queue: currentParty.isCustomGame ? .custom : currentParty.matchmakingData.queueID)
+							.font(.subheadline.weight(.bold))
+						Text("• \(currentParty.members.count)/5")
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					Text(partyStatusSubtitle(for: currentParty))
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				}
+				
+				Spacer(minLength: 8)
+				
+				if selectedSegment != .party {
+					Button {
+						withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+							selectedSegment = .party
+						}
+					} label: {
+						Text("Party")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color.accentColor.opacity(0.14), in: Capsule())
+					}
+					.buttonStyle(.plain)
+				}
+				
+				refresher
+					.contentShape(Rectangle())
+					.onTapGesture {
+						Task { await load { try await liveSession.refresh(using: $0) } }
+					}
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantBlue)
+		} else {
+			HStack(spacing: 10) {
+				Circle()
+					.fill(Color.secondary.opacity(0.45))
+					.frame(width: 8, height: 8)
+				
+				Text("VALORANT OFFLINE")
+					.font(.system(size: 11, weight: .bold))
+					.tracking(1.1)
+					.foregroundStyle(.secondary)
+				
+				Spacer()
+				
+				refresher
+					.contentShape(Rectangle())
+					.onTapGesture {
+						Task { await load { try await liveSession.refresh(using: $0) } }
+					}
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+		}
+	}
+	
+	private func partyStatusSubtitle(for party: Party) -> String {
+		switch party.state {
+		case .inMatchmaking, .startingMatchmaking:
+			return "In Queue"
+		case .customGameStarting:
+			return "Starting Custom Game"
+		default:
+			return party.accessibility == .open ? "Open Party" : "Closed Party"
+		}
+	}
+	
+	// MARK: - Segment Content
+	
+	@ViewBuilder
+	private var segmentContent: some View {
+		switch selectedSegment {
+		case .contracts:
+			if let progress = contractsProgress {
 				let resolved = resolvedContracts ?? ResolvedContracts(progress: progress, assets: assets, seasons: seasons)
 				ContractDetailsView(
 					contracts: resolved,
@@ -106,8 +314,147 @@ struct LiveView: View {
 					activeRecruitment: activeRecruitment,
 					agentMastery: agentMastery
 				)
+				.groupBoxStyle(MissionNestedGroupBoxStyle())
+				.padding(.bottom, 6)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+			} else {
+				loadingOrEmptySegmentCard(
+					icon: "checklist",
+					title: "Contracts not loaded",
+					subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery.",
+					isLoading: isRefreshingContracts
+				) {
+					await refreshContracts(force: true)
+				}
 			}
-		} refresh: { client in
+			
+		case .party:
+			if let currentParty = liveSession.party {
+				PartyInfoBox(
+					userID: userID,
+					party: Binding(
+						get: { liveSession.party ?? currentParty },
+						set: { liveSession.party = $0 }
+					),
+					partyPlayer: liveSession.partyPlayer,
+					shouldAutoShow: $shouldAutoShowMatch,
+					onPartyChanged: {
+						await load { try await liveSession.loadParty(using: $0) }
+					},
+					onStartPracticeRange: {
+						await load { try await liveSession.startPracticeRange(using: $0) }
+					}
+				)
+				.padding(14)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+			} else if let activeMatch = liveSession.activeMatch {
+				VStack(spacing: 12) {
+					Text(activeMatch.inPregame ? "Currently in Agent Select" : "Currently In-Game")
+						.font(.headline)
+					Text("Use the live banner above to open match details.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.multilineTextAlignment(.center)
+				}
+				.frame(maxWidth: .infinity)
+				.padding(28)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			} else {
+				loadingOrEmptySegmentCard(
+					icon: "person.2",
+					title: "Game is not running",
+					subtitle: "Launch VALORANT to view party members, switch queues, invite friends, and configure servers.",
+					isLoading: liveSession.isRefreshing
+				) {
+					await load { try await liveSession.refresh(using: $0) }
+				}
+			}
+			
+		case .loadout:
+			if let info = loadoutInfo {
+				LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
+					.padding(.horizontal, -14)
+			} else {
+				loadingOrEmptySegmentCard(
+					icon: "scope",
+					title: "Loadout not loaded",
+					subtitle: "View and swap equipped weapon skins, player card, title, and sprays.",
+					isLoading: isRefreshingLoadout
+				) {
+					await refreshLoadout(force: true)
+				}
+			}
+		}
+	}
+	
+	private func loadingOrEmptySegmentCard(
+		icon: String,
+		title: LocalizedStringKey,
+		subtitle: LocalizedStringKey,
+		isLoading: Bool,
+		action: @escaping @Sendable () async -> Void
+	) -> some View {
+		VStack(spacing: 12) {
+			if isLoading {
+				ProgressView()
+			} else {
+				Image(systemName: icon)
+					.font(.system(size: 26, weight: .semibold))
+					.foregroundStyle(.tint)
+					.frame(width: 52, height: 52)
+					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				
+				Text(title)
+					.font(.headline)
+				
+				Text(subtitle)
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+					.multilineTextAlignment(.center)
+				
+				AsyncButton(action: action) {
+					Label("Refresh", systemImage: "arrow.clockwise")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 18)
+						.padding(.vertical, 9)
+						.background(Color.accentColor, in: Capsule())
+				}
+				.buttonStyle(.plain)
+			}
+		}
+		.frame(maxWidth: .infinity)
+		.padding(.vertical, 32)
+		.padding(.horizontal, 20)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	// MARK: - Refresh Logic
+	
+	@Sendable
+	private func refreshActiveSegment(force: Bool) async {
+		async let presenceTask: Void = load { try await liveSession.refresh(using: $0) }
+		switch selectedSegment {
+		case .contracts:
+			async let segmentTask: Void = refreshContracts(force: force)
+			_ = await (presenceTask, segmentTask)
+		case .loadout:
+			async let segmentTask: Void = refreshLoadout(force: force)
+			_ = await (presenceTask, segmentTask)
+		case .party:
+			await presenceTask
+		}
+	}
+	
+	private func refreshContracts(force: Bool) async {
+		guard !isRefreshingContracts else { return }
+		if !force, contractsProgress != nil,
+		   let lastContractsRefresh, Date.now.timeIntervalSince(lastContractsRefresh) < refreshCooldown {
+			return
+		}
+		isRefreshingContracts = true
+		defer { isRefreshingContracts = false }
+		await load { client in
 			async let progressTask = client.getContractsProgress()
 			async let xpTask = try? client.getAccountXP()
 			async let recruitmentTask = try? client.getActiveRecruitmentEvent()
@@ -134,112 +481,39 @@ struct LiveView: View {
 			}
 			activeRecruitment = recruitment
 			agentMastery = mastery
+			lastContractsRefresh = .now
 		}
-		.id(missionsBoxID)
 	}
 	
-	var loadoutBox: some View {
-		RefreshableBox(
-			title: "Loadout",
-			isExpanded: $expandedBoxes.contains(.loadout),
-			isTabActive: isTabActive,
-			refreshCooldown: 60,
-			autoRefreshDelay: .milliseconds(210)
-		) {
-			infoOrPlaceholder(placeholder: "Loadout not loaded!", loadoutInfo) { info in
-				LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
-			}
-		} refresh: { client in
+	private func refreshLoadout(force: Bool) async {
+		guard !isRefreshingLoadout else { return }
+		if !force, loadoutInfo != nil,
+		   let lastLoadoutRefresh, Date.now.timeIntervalSince(lastLoadoutRefresh) < refreshCooldown {
+			return
+		}
+		isRefreshingLoadout = true
+		defer { isRefreshingLoadout = false }
+		await load { client in
 			do {
 				let loaded = try await LoadoutInfo(using: client)
 				loadoutInfo = loaded
 				favoritesManager?.cacheInventory(loaded.inventory, for: client.userID)
 				await favoritesManager?.refresh(using: client)
+				lastLoadoutRefresh = .now
 			} catch Loadout.FetchError.uninitialized {
 				throw WrongAccountError(user: user)
 			}
 		}
 	}
 	
-	var storeBox: some View {
-		RefreshableBox(
-			title: "Store",
-			isExpanded: $expandedBoxes.contains(.store),
-			isTabActive: isTabActive,
-			refreshCooldown: 60,
-			autoRefreshDelay: .milliseconds(280)
-		) {
-			infoOrPlaceholder(placeholder: "Store not loaded!", storeInfo) { info in
-				StoreDetailsView(
-					updateTime: info.updateTime,
-					storefront: info.storefront,
-					wallet: info.wallet,
-					userID: userID,
-					autoExpandNightMarket: $shouldExpandNightMarket
-				)
-			}
-		} refresh: {
-			let fetched = try await StoreInfo(using: $0)
-			storeInfo = fetched
-			progressTimelineStore?.record(wallet: fetched.wallet, for: userID)
-			shopHistoryStore?.record(storefront: fetched.storefront, for: userID)
-			let assetsSnapshot = assets
-			let wishlistEntries = wishlistManager?.entries ?? []
-			let accountID = userID
-			Task(priority: .utility) {
-				await StoreNotificationManager.shared.processObservedStorefront(
-					fetched.storefront,
-					for: accountID,
-					fetchDate: fetched.updateTime,
-					assets: assetsSnapshot,
-					wishlistEntries: wishlistEntries,
-					isBackground: false
-				)
-			}
-		}
-		.id(storeBoxID)
-	}
-	
-	func handle(_ link: DeepLink, scrollView: ScrollViewProxy) {
+	func handle(_ link: DeepLink) {
 		switch link {
 		case .widget(let link):
-			switch link.destination {
-			case .missions:
-				expandedBoxes.insert(.missions)
-				scrollView.scrollTo(missionsBoxID)
-			case .store:
-				expandedBoxes.insert(.store)
-				scrollView.scrollTo(storeBoxID)
-			default:
-				break
+			if case .missions = link.destination {
+				selectedSegment = .contracts
 			}
-		case .inApp(.store(let expandNightMarket)):
-			expandedBoxes.insert(.store)
-			if expandNightMarket {
-				shouldExpandNightMarket = true
-			}
-			scrollView.scrollTo(storeBoxID)
 		default:
 			break
-		}
-	}
-	
-	@ViewBuilder
-	func infoOrPlaceholder<Data, Content: View>(
-		placeholder: LocalizedStringKey,
-		_ data: Data?,
-		@ViewBuilder content: (Data) -> Content
-	) -> some View {
-		if let data {
-			content(data)
-		} else {
-			Divider()
-			
-			GroupBox {
-				Text(placeholder)
-					.foregroundColor(.secondary)
-			}
-			.padding(16)
 		}
 	}
 	
@@ -250,6 +524,20 @@ struct LiveView: View {
 		case missions
 		case loadout
 		case store
+	}
+}
+
+private struct MissionNestedGroupBoxStyle: GroupBoxStyle {
+	func makeBody(configuration: Configuration) -> some View {
+		VStack(spacing: 16) {
+			configuration.content
+		}
+		.frame(maxWidth: .infinity)
+		.padding()
+		.background(
+			Color.tertiaryGroupedBackground,
+			in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+		)
 	}
 }
 

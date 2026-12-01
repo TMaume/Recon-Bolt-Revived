@@ -59,11 +59,11 @@ struct WeaponLoadoutView: View {
 			LazyVStack(alignment: .leading, spacing: 18) {
 				ForEach(categoryGroups) { group in
 					VStack(alignment: .leading, spacing: 8) {
-						Text(group.title)
-							.font(.footnote.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.textCase(.uppercase)
-							.padding(.horizontal, 4)
+						ReconSectionHeader(group.title) {
+							Text("\(group.weapons.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
 						
 						LazyVGrid(columns: columns, spacing: 10) {
 							ForEach(group.weapons, id: \.self) { gunID in
@@ -117,7 +117,7 @@ struct WeaponLoadoutView: View {
 						}
 						
 						icon.view(bucket: .banner)
-							.frame(height: 58)
+							.frame(height: 64)
 							.frame(maxWidth: .infinity)
 							.overlay(alignment: .bottomTrailing) {
 								if let buddyIcon {
@@ -138,25 +138,9 @@ struct WeaponLoadoutView: View {
 					}
 					.padding(12)
 					.frame(maxWidth: .infinity, alignment: .leading)
-					.background {
-						ZStack {
-							Color.secondaryGroupedBackground
-							if let tierColor {
-								tierColor.opacity(colorScheme == .dark ? 0.08 : 0.05)
-							}
-						}
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					}
-					.overlay {
-						RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-							.strokeBorder(
-								tierColor?.opacity(colorScheme == .dark ? 0.28 : 0.22)
-									?? Color.cardBorder(for: colorScheme),
-								lineWidth: tierColor != nil ? 0.75 : 0.5
-							)
-					}
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
 				}
-				.buttonStyle(.tactileRow)
+				.buttonStyle(.reconCardPress)
 			}
 		}
 	}

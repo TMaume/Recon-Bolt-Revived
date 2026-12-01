@@ -5,6 +5,7 @@ import UserDefault
 
 struct MatchListView: View {
 	let userID: User.ID
+	var isRootCareerTab: Bool = false
 	
 	@LocalData var user: User?
 	@LocalData var matchList: MatchList?
@@ -320,6 +321,19 @@ struct MatchListView: View {
 		}
 		.background(Color.groupedBackground)
 		.toolbar {
+			if isRootCareerTab {
+				ToolbarItem(placement: .navigationBarLeading) {
+					NavigationLink {
+						BookmarkListView(userID: userID)
+					} label: {
+						Label(
+							String(localized: "Players", comment: "Career Tab: open player directory & bookmarks"),
+							systemImage: "person.2.fill"
+						)
+					}
+				}
+			}
+			
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
 				if !shouldAnonymize(userID) {
 					BookmarkToolbarButton(userID: userID)
@@ -550,9 +564,10 @@ struct MatchListView: View {
 }
 
 extension MatchListView {
-	init(userID: User.ID) {
+	init(userID: User.ID, isRootCareerTab: Bool = false) {
 		self.init(
 			userID: userID,
+			isRootCareerTab: isRootCareerTab,
 			user: .init(id: userID),
 			matchList: .init(id: userID),
 			summary: .init(id: userID),

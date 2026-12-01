@@ -53,10 +53,12 @@ struct LoadoutDetailsView: View {
 			}
 		}
 		
-		VStack(spacing: 14) {
+		VStack(spacing: 16) {
 			cardSection(loadoutBinding)
 			
-			// Block 1: Title, Level Border, Weapon Loadout & Privacy Settings
+			arsenalQuickStrip(loadoutBinding)
+			
+			// Identity & Privacy Settings
 			LoadoutBlockCard {
 				changeTitleRow(loadoutBinding)
 				
@@ -68,95 +70,18 @@ struct LoadoutDetailsView: View {
 				Divider()
 					.padding(.leading, 50)
 				
-				weaponLoadoutRow(loadoutBinding)
-				
-				Divider()
-					.padding(.leading, 50)
-				
 				privacySettingsSection(loadoutBinding)
 			}
 			
-			// Block 2: Presets & Randomize
-			LoadoutBlockCard {
-				Button {
-					activePresetSheet = .loadout
-				} label: {
-					LoadoutActionRow(icon: "square.stack.3d.up.fill", title: "Loadout Presets")
-				}
-				.buttonStyle(.tactileRow)
-				
-				Divider()
-					.padding(.leading, 50)
-				
-				Button {
-					activePresetSheet = .favorites
-				} label: {
-					LoadoutActionRow(icon: "star.square.on.square.fill", title: "Favorites Presets")
-				}
-				.buttonStyle(.tactileRow)
-				
-				Divider()
-					.padding(.leading, 50)
-				
-				Button {
-					showingRandomizeDialog = true
-				} label: {
-					LoadoutActionRow(
-						icon: "dice.fill",
-						title: isRandomizing ? "Randomizing..." : "Randomize",
-						showChevron: false
-					) {
-						if isRandomizing {
-							ProgressView()
-								.controlSize(.small)
-						}
-					}
-				}
-				.buttonStyle(.tactileRow)
-				.disabled(isRandomizing)
-			}
-			
-			// Block 3: Standalone Share menu
-			LoadoutBlockCard {
-				Menu {
-					Button {
-						activeShareCard = .profile
-					} label: {
-						Label("Profile Card", systemImage: "person.text.rectangle")
-					}
-					
-					Button {
-						activeShareCard = .loadout
-					} label: {
-						Label("Loadout Card", systemImage: "scope")
-					}
-					
-					Button {
-						activeShareCard = .collection
-					} label: {
-						Label("Collection Card", systemImage: "square.grid.2x2")
-					}
-				} label: {
-					LoadoutActionRow(icon: "square.and.arrow.up", title: "Share", showChevron: false)
-				}
-				.buttonStyle(.tactileRow)
-			}
-			.padding(.top, 4)
-			
-			Divider()
-				.padding(.vertical, 2)
+			// 2x2 Action Bento Grid: Presets, Favorites, Randomize, Share
+			actionBentoGrid
 			
 			VStack(spacing: 10) {
-				HStack {
-					Text("Expressions")
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.secondary)
-					Spacer()
+				ReconSectionHeader("Expressions") {
 					Text("Tap a slot to change")
 						.font(.caption)
 						.foregroundStyle(.tertiary)
 				}
-				.padding(.horizontal, 4)
 				
 				SprayWheelView(expressions: loadoutBinding.expressions, inventory: inventory)
 					.padding(.vertical, 4)
@@ -226,6 +151,212 @@ struct LoadoutDetailsView: View {
 		}
 	}
 	
+	private static let showcaseWeaponIDs: [Weapon.ID] = [.vandal, .phantom, .operator, .melee]
+	
+	private func arsenalQuickStrip(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
+		let gridCols = [
+			GridItem(.flexible(), spacing: 8),
+			GridItem(.flexible(), spacing: 8),
+		]
+		let availableShowcase = Self.showcaseWeaponIDs.filter { loadout.guns[$0] != nil }
+		
+		return NavigationLink {
+			WeaponLoadoutView(loadout: loadoutBinding, inventory: inventory)
+		} label: {
+			VStack(alignment: .leading, spacing: 12) {
+				HStack(spacing: 10) {
+					Image(systemName: "scope")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(Color.accentColor)
+						.frame(width: 28, height: 28)
+						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
+					VStack(alignment: .leading, spacing: 1) {
+						Text("Weapon Loadout")
+							.font(.headline)
+							.foregroundStyle(.primary)
+						Text("\(loadout.guns.count) equipped weapons")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					Spacer()
+					
+					Text("Customize")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(Color.accentColor)
+					
+					Image(systemName: "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+				}
+				
+				if !availableShowcase.isEmpty {
+					LazyVGrid(columns: gridCols, spacing: 8) {
+						ForEach(availableShowcase, id: \.self) { weaponID in
+							if let gun = loadout.guns[weaponID] {
+								arsenalPreviewTile(gun: gun)
+							}
+						}
+					}
+				}
+			}
+			.padding(14)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	@ViewBuilder
+	private func arsenalPreviewTile(gun: Loadout.Gun) -> some View {
+		let resolved = assets?.resolveSkin(gun.skin.level)
+		let weaponName = assets?.weapons[gun.id]?.displayName ?? ""
+		let chroma = resolved?.chroma(gun.skin.chroma)
+		let icon = chroma?.fullRender ?? chroma?.displayIcon ?? resolved?.displayIcon
+		let tierColor = resolved?.skin.contentTierID.flatMap { assets?.contentTiers[$0]?.color?.opaque() }
+		
+		VStack(alignment: .leading, spacing: 6) {
+			HStack {
+				Text(weaponName)
+					.font(.system(size: 10, weight: .bold))
+					.tracking(0.8)
+					.textCase(.uppercase)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+				Spacer()
+			}
+			
+			if let icon {
+				icon.view(bucket: .banner)
+					.frame(height: 36)
+					.frame(maxWidth: .infinity)
+			} else {
+				Color.clear.frame(height: 36)
+			}
+		}
+		.padding(10)
+		.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme, accentTint: tierColor, isElevated: true)
+	}
+	
+	private var actionBentoGrid: some View {
+		let cols = [
+			GridItem(.flexible(), spacing: 10),
+			GridItem(.flexible(), spacing: 10),
+		]
+		return LazyVGrid(columns: cols, spacing: 10) {
+			Button {
+				activePresetSheet = .loadout
+			} label: {
+				loadoutBentoTile(
+					icon: "square.stack.3d.up.fill",
+					tint: .accentColor,
+					title: "Loadout Presets",
+					subtitle: "Full gun sets"
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			Button {
+				activePresetSheet = .favorites
+			} label: {
+				loadoutBentoTile(
+					icon: "star.square.on.square.fill",
+					tint: .valorantGold,
+					title: "Favorites Presets",
+					subtitle: "In-game favorites"
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			Button {
+				showingRandomizeDialog = true
+			} label: {
+				loadoutBentoTile(
+					icon: "dice.fill",
+					tint: .valorantBlue,
+					title: isRandomizing ? "Randomizing..." : "Randomize",
+					subtitle: "Shuffle skin pool",
+					isLoading: isRandomizing
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			.disabled(isRandomizing)
+			
+			Menu {
+				Button {
+					activeShareCard = .profile
+				} label: {
+					Label("Profile Card", systemImage: "person.text.rectangle")
+				}
+				
+				Button {
+					activeShareCard = .loadout
+				} label: {
+					Label("Loadout Card", systemImage: "scope")
+				}
+				
+				Button {
+					activeShareCard = .collection
+				} label: {
+					Label("Collection Card", systemImage: "square.grid.2x2")
+				}
+			} label: {
+				loadoutBentoTile(
+					icon: "square.and.arrow.up",
+					tint: .valorantPositive,
+					title: "Share",
+					subtitle: "Profile & cards"
+				)
+			}
+			.buttonStyle(.reconCardPress)
+		}
+	}
+	
+	private func loadoutBentoTile(
+		icon: String,
+		tint: Color,
+		title: LocalizedStringKey,
+		subtitle: LocalizedStringKey,
+		isLoading: Bool = false
+	) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Group {
+					if isLoading {
+						ProgressView()
+							.controlSize(.small)
+					} else {
+						Image(systemName: icon)
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(tint)
+					}
+				}
+				.frame(width: 30, height: 30)
+				.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				Spacer()
+				
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Text(subtitle)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+	
 	private func cardSection(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
 		NavigationLink {
 			PlayerCardPicker(selection: loadoutBinding.identity.card, inventory: inventory)
@@ -285,15 +416,6 @@ struct LoadoutDetailsView: View {
 						.lineLimit(1)
 				}
 			)
-		}
-		.buttonStyle(.tactileRow)
-	}
-	
-	private func weaponLoadoutRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
-		NavigationLink {
-			WeaponLoadoutView(loadout: loadoutBinding, inventory: inventory)
-		} label: {
-			LoadoutActionRow(icon: "scope", title: "Weapon Loadout")
 		}
 		.buttonStyle(.tactileRow)
 	}
@@ -466,11 +588,7 @@ private struct LoadoutBlockCard<Content: View>: View {
 		VStack(spacing: 0) {
 			content
 		}
-		.background(
-			Color.tertiaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-		)
-		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 }
 

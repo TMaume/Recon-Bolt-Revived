@@ -29,11 +29,11 @@ struct ContentView: View {
 	
 	var body: some View {
 		TabView(selection: $tab) {
-			onlineView { BookmarkListView(userID: $0) }
+			onlineView { MatchListView(userID: $0, isRootCareerTab: true) }
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Career", comment: "Top-Level Tab Title"),
-					systemImage: "clock"
+					systemImage: "shield.lefthalf.filled"
 				) }
 				.tag(Tab.career)
 			
@@ -41,9 +41,17 @@ struct ContentView: View {
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Live", comment: "Top-Level Tab Title"),
-					systemImage: "play"
+					systemImage: "bolt.fill"
 				) }
 				.tag(Tab.live)
+			
+			onlineView { StoreTabView(userID: $0, isTabActive: tab == .store) }
+				.withToolbar()
+				.tabItem { Label(
+					String(localized: "Store", comment: "Top-Level Tab Title"),
+					systemImage: "bag.fill"
+				) }
+				.tag(Tab.store)
 			
 			ReferenceView()
 				.withToolbar()
@@ -57,7 +65,7 @@ struct ContentView: View {
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Settings", comment: "Top-Level Tab Title"),
-					systemImage: "gearshape"
+					systemImage: "gearshape.fill"
 				) }
 				.tag(Tab.settings)
 		}
@@ -142,7 +150,9 @@ struct ContentView: View {
 		switch link.destination {
 		case .career:
 			tab = .career
-		case .store, .missions:
+		case .store:
+			tab = .store
+		case .missions:
 			tab = .live
 		case nil:
 			break
@@ -156,7 +166,7 @@ struct ContentView: View {
 		case .storefront:
 			tab = .settings
 		case .store:
-			tab = .live
+			tab = .store
 		}
 		
 		handleWithDelay(.inApp(link))
@@ -181,6 +191,7 @@ struct ContentView: View {
 	enum Tab: String {
 		case career
 		case live
+		case store
 		case reference
 		case settings
 	}

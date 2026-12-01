@@ -1,12 +1,220 @@
 import SwiftUI
 import ValorantAPI
 
+struct StoreTabView: View {
+	let userID: User.ID
+	var isTabActive: Bool = true
+	
+	@State private var storefront: Storefront?
+	@State private var wallet: StoreWallet?
+	@State private var updateTime: Date = .now
+	@State private var lastRefreshDate: Date?
+	@State private var isRefreshing = false
+	@State private var shouldExpandNightMarket = false
+	
+	@Environment(\.valorantLoad) private var load
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
+	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
+	@Environment(\.wishlistManagerRef) private var wishlistManager
+	@EnvironmentObject private var wishlistManagerEnv: WishlistManager
+	@EnvironmentObject private var shopHistoryStoreEnv: ShopHistoryStore
+	
+	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
+	private let refreshCooldown: TimeInterval = 60
+	
+	private struct LoadTrigger: Equatable {
+		var userID: User.ID
+		var isTabActive: Bool
+	}
+	
+	var body: some View {
+		ScrollView {
+			VStack(spacing: 16) {
+				if let storefront, let wallet {
+					walletHeaderBar(wallet: wallet)
+					
+					StoreDetailsView(
+						updateTime: updateTime,
+						storefront: storefront,
+						wallet: wallet,
+						userID: userID,
+						autoExpandNightMarket: $shouldExpandNightMarket,
+						showWalletFooter: false
+					)
+				} else {
+					emptyStoreCard
+				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationTitle("Store")
+		.toolbar {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				NavigationLink {
+					WishlistView()
+				} label: {
+					Image(systemName: wishlistManagerEnv.entries.isEmpty ? "heart" : "heart.fill")
+				}
+				
+				NavigationLink {
+					ShopHistoryView()
+				} label: {
+					Image(systemName: "clock.arrow.circlepath")
+				}
+				
+				AsyncButton {
+					await refreshStore(force: true)
+				} label: {
+					if isRefreshing {
+						ProgressView()
+							.controlSize(.small)
+					} else {
+						Image(systemName: "arrow.clockwise")
+					}
+				}
+				.disabled(isRefreshing)
+			}
+		}
+		.refreshable {
+			await refreshStore(force: true)
+		}
+		.task(id: LoadTrigger(userID: userID, isTabActive: isTabActive)) {
+			guard isTabActive else { return }
+			await refreshStore(force: false)
+		}
+		.onSceneActivation {
+			guard isTabActive else { return }
+			await refreshStore(force: true)
+		}
+		.deepLinkHandler { link in
+			switch link {
+			case .inApp(.store(let expandNightMarket)):
+				if expandNightMarket {
+					shouldExpandNightMarket = true
+				}
+			default:
+				break
+			}
+		}
+		.id(userID)
+	}
+	
+	private func walletHeaderBar(wallet: StoreWallet) -> some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				ForEach(Self.currencies, id: \.self) { currencyID in
+					let info = assets?.currencies[currencyID]
+					HStack(spacing: 6) {
+						info?.displayIcon.view(renderingMode: .template, bucket: .icon)
+							.frame(width: 16, height: 16)
+							.foregroundStyle(Color.accentColor)
+						
+						Text(wallet[currencyID].formatted())
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(.primary)
+					}
+					.padding(.horizontal, 12)
+					.padding(.vertical, 8)
+					.reconSurface(radius: 999, colorScheme: colorScheme)
+				}
+			}
+			.padding(.vertical, 2)
+		}
+	}
+	
+	private var emptyStoreCard: some View {
+		VStack(spacing: 12) {
+			if isRefreshing {
+				ProgressView()
+					.controlSize(.regular)
+				Text("Loading Storefront…")
+					.font(.subheadline.weight(.medium))
+					.foregroundStyle(.secondary)
+			} else {
+				Image(systemName: "bag")
+					.font(.system(size: 30, weight: .semibold))
+					.foregroundStyle(.tint)
+					.frame(width: 56, height: 56)
+					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				
+				Text("Store not loaded yet")
+					.font(.headline)
+				
+				Text("Pull to refresh or tap below to inspect today's bundles, daily weapon offers, and accessories.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+					.multilineTextAlignment(.center)
+				
+				AsyncButton {
+					await refreshStore(force: true)
+				} label: {
+					Label("Load Store", systemImage: "arrow.clockwise")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 20)
+						.padding(.vertical, 10)
+						.background(Color.accentColor, in: Capsule())
+				}
+				.buttonStyle(.plain)
+			}
+		}
+		.frame(maxWidth: .infinity)
+		.padding(.vertical, 36)
+		.padding(.horizontal, 20)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
+	}
+	
+	@Sendable
+	private func refreshStore(force: Bool) async {
+		guard !isRefreshing else { return }
+		if !force, storefront != nil,
+		   let lastRefreshDate, Date.now.timeIntervalSince(lastRefreshDate) < refreshCooldown {
+			return
+		}
+		isRefreshing = true
+		defer { isRefreshing = false }
+		await load { client in
+			async let fetchedStorefront = client.getStorefront()
+			async let fetchedWallet = client.getStoreWallet()
+			let resolvedStorefront = try await fetchedStorefront
+			let resolvedWallet = try await fetchedWallet
+			let now = Date.now
+			
+			storefront = resolvedStorefront
+			wallet = resolvedWallet
+			updateTime = now
+			lastRefreshDate = now
+			
+			progressTimelineStore?.record(wallet: resolvedWallet, for: userID)
+			shopHistoryStore?.record(storefront: resolvedStorefront, for: userID)
+			let assetsSnapshot = assets
+			let wishlistEntries = wishlistManager?.entries ?? []
+			let accountID = userID
+			Task(priority: .utility) {
+				await StoreNotificationManager.shared.processObservedStorefront(
+					resolvedStorefront,
+					for: accountID,
+					fetchDate: now,
+					assets: assetsSnapshot,
+					wishlistEntries: wishlistEntries,
+					isBackground: false
+				)
+			}
+		}
+	}
+}
+
 struct StoreDetailsView: View {
 	var updateTime: Date
 	var storefront: Storefront
 	var wallet: StoreWallet
 	var userID: User.ID? = nil
 	@Binding var autoExpandNightMarket: Bool
+	var showWalletFooter: Bool = true
 	
 	@State var isNightMarketExpanded = false
 	
@@ -19,26 +227,32 @@ struct StoreDetailsView: View {
 		storefront: Storefront,
 		wallet: StoreWallet,
 		userID: User.ID? = nil,
-		autoExpandNightMarket: Binding<Bool> = .constant(false)
+		autoExpandNightMarket: Binding<Bool> = .constant(false),
+		showWalletFooter: Bool = true
 	) {
 		self.updateTime = updateTime
 		self.storefront = storefront
 		self.wallet = wallet
 		self.userID = userID
 		self._autoExpandNightMarket = autoExpandNightMarket
+		self.showWalletFooter = showWalletFooter
 	}
 	
 	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
+	private let offerColumns = [
+		GridItem(.flexible(), spacing: 12),
+		GridItem(.flexible(), spacing: 12),
+	]
 	
 	var body: some View {
-		VStack(spacing: 16) {
+		VStack(spacing: 18) {
 			ForEach(storefront.featuredBundle.bundles) { bundle in
 				NavigationLink {
 					BundleDetailsView(bundle: bundle)
 				} label: {
 					bundleCell(for: bundle)
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 			}
 			
 			if let offers = storefront.accessoryStore.offers {
@@ -48,89 +262,105 @@ struct StoreDetailsView: View {
 					) {
 						HStack {
 							remainingTimeLabel(storefront.accessoryStore.remainingDuration)
-								.foregroundColor(.primary) // secondary relative to this
+								.foregroundColor(.primary)
 							Spacer()
 							CurrencyLabel(amount: wallet[.kingdomCredits], currencyID: .kingdomCredits)
 						}
 					}
 				} label: {
 					accessoryStoreCell(offers: offers)
-						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-						.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
-						.tint(.primary)
 				}
+				.buttonStyle(.reconCardPress)
 			}
-			
-			Divider()
 			
 			if let nightMarket = storefront.nightMarket {
-				ExpandButton(isExpanded: $isNightMarketExpanded) {
-					Text("Night Market", comment: "Store")
-						.font(.headline)
-					
-					Spacer()
-					
-					remainingTimeLabel(nightMarket.remainingDuration)
-				}
-				
-				if isNightMarketExpanded {
-					nightMarketView(for: nightMarket)
-				}
-				
-				Divider()
-			}
-			
-			HStack {
-				Text("Daily Offers", comment: "Store")
-					.font(.headline)
-				
-				Spacer()
-				
-				remainingTimeLabel(storefront.dailySkinStore.remainingDuration)
-			}
-			
-			let wishlistMatches = wishlistManager.matchingDailyOffers(in: storefront, assets: assets)
-			if !wishlistMatches.isEmpty {
-				HStack(spacing: 10) {
-					Image(systemName: "heart.fill")
-						.foregroundStyle(Color.accentColor)
-					VStack(alignment: .leading, spacing: 2) {
-						Text("Wishlist Match in Today's Shop!")
-							.font(.subheadline.weight(.semibold))
-						Text(wishlistMatches.map(\.skin.displayName).joined(separator: ", "))
-							.font(.caption)
-							.foregroundStyle(.secondary)
+				VStack(spacing: 12) {
+					Button {
+						withAnimation(.easeInOut(duration: Double(0.22))) {
+							isNightMarketExpanded.toggle()
+						}
+					} label: {
+						HStack(spacing: 10) {
+							Image(systemName: "moon.stars.fill")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(Color.accentColor)
+							
+							Text("Night Market", comment: "Store")
+								.font(.headline)
+								.foregroundStyle(.primary)
+							
+							Spacer()
+							
+							remainingTimeLabel(nightMarket.remainingDuration)
+							
+							Image(systemName: isNightMarketExpanded ? "chevron.up" : "chevron.down")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.secondary)
+						}
+						.padding(14)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 					}
-					Spacer()
+					.buttonStyle(.reconCardPress)
+					
+					if isNightMarketExpanded {
+						LazyVGrid(columns: offerColumns, spacing: 12) {
+							nightMarketView(for: nightMarket)
+						}
+					}
 				}
-				.padding(10)
-				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
 			}
 			
-			ForEach(storefront.dailySkinStore.offers) { offer in
-				OfferCell(
-					offer: offer,
-					isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
-				)
-			}
-			
-			VStack(spacing: 8) {
-				NavigationLink {
-					WishlistView()
-				} label: {
-					StoreFeatureRow(
-						icon: "heart",
-						title: "Wishlist",
-						trailingText: wishlistManager.entries.isEmpty ? nil : "\(wishlistManager.entries.count)"
-					)
+			VStack(alignment: .leading, spacing: 10) {
+				ReconSectionHeader("Daily Offers", systemImage: "sparkles", tint: .accentColor) {
+					remainingTimeLabel(storefront.dailySkinStore.remainingDuration)
 				}
-				.buttonStyle(.plain)
 				
-				StoreShopHistoryLink(userID: userID)
+				let wishlistMatches = wishlistManager.matchingDailyOffers(in: storefront, assets: assets)
+				if !wishlistMatches.isEmpty {
+					HStack(spacing: 10) {
+						Image(systemName: "heart.fill")
+							.foregroundStyle(Color.accentColor)
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Wishlist Match in Today's Shop!")
+								.font(.subheadline.weight(.semibold))
+							Text(wishlistMatches.map(\.skin.displayName).joined(separator: ", "))
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						Spacer()
+					}
+					.padding(12)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .accentColor)
+				}
+				
+				LazyVGrid(columns: offerColumns, spacing: 12) {
+					ForEach(storefront.dailySkinStore.offers) { offer in
+						OfferCell(
+							offer: offer,
+							isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
+						)
+					}
+				}
 			}
-			.padding(.top, 4)
+			
+			if showWalletFooter {
+				VStack(spacing: 8) {
+					NavigationLink {
+						WishlistView()
+					} label: {
+						StoreFeatureRow(
+							icon: "heart",
+							title: "Wishlist",
+							trailingText: wishlistManager.entries.isEmpty ? nil : "\(wishlistManager.entries.count)"
+						)
+					}
+					.buttonStyle(.tactileRow)
+					
+					StoreShopHistoryLink(userID: userID)
+				}
+				.padding(.top, 2)
+			}
 		}
-		.padding()
 		.onAppear {
 			if autoExpandNightMarket {
 				isNightMarketExpanded = true
@@ -144,93 +374,120 @@ struct StoreDetailsView: View {
 			}
 		}
 		
-		Divider()
-		
-		HStack(spacing: 20) {
-			Image(systemName: "briefcase")
-				.foregroundStyle(.secondary)
+		if showWalletFooter {
+			Divider()
+				.padding(.vertical, 8)
 			
-			Spacer(minLength: 0)
-			
-			ForEach(Self.currencies, id: \.self) { currency in
-				CurrencyLabel(amount: wallet[currency], currencyID: currency)
+			HStack(spacing: 20) {
+				Image(systemName: "briefcase")
+					.foregroundStyle(.secondary)
+				
+				Spacer(minLength: 0)
+				
+				ForEach(Self.currencies, id: \.self) { currency in
+					CurrencyLabel(amount: wallet[currency], currencyID: currency)
+				}
 			}
+			.minimumScaleFactor(0.5)
+			.lineLimit(1)
+			.padding()
 		}
-		.minimumScaleFactor(0.5)
-		.lineLimit(1)
-		.padding()
 	}
 	
 	@ViewBuilder
 	func bundleCell(for bundle: StoreBundle) -> some View {
-		VStack(spacing: 0) {
-			if let info = assets?.bundles[bundle.assetID] {
-				Color.clear
-					.aspectRatio(16.0 / 9.0, contentMode: .fit)
+		let shape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+		if let info = assets?.bundles[bundle.assetID] {
+			let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
+			Color.clear
+				.aspectRatio(16.0 / 9.0, contentMode: .fit)
+				.overlay {
+					info.displayIcon.view(aspectRatio: 16.0 / 9.0, bucket: .medium)
+						.scaledToFill()
+				}
+				.clipped()
+				.overlay {
+					LinearGradient(
+						stops: [
+							.init(color: .clear, location: 0.2),
+							.init(color: .black.opacity(0.42), location: 0.55),
+							.init(color: .black.opacity(0.88), location: 1.0),
+						],
+						startPoint: .top,
+						endPoint: .bottom
+					)
+				}
+				.overlay(alignment: .topTrailing) {
+					HStack(spacing: 4) {
+						CountdownText(target: updateTime + bundle.remainingDuration)
+						Image(systemName: "clock")
+					}
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.white)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(Color.black.opacity(0.55), in: Capsule())
 					.overlay {
-						info.displayIcon.view(aspectRatio: 16.0 / 9.0, bucket: .medium)
-							.scaledToFill()
+						Capsule()
+							.strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
 					}
-					.clipped()
-					.overlay(alignment: .bottom) {
-						LinearGradient(
-							colors: [.clear, Color.tertiaryGroupedBackground.opacity(0.65)],
-							startPoint: .top,
-							endPoint: .bottom
+					.padding(12)
+				}
+				.overlay(alignment: .bottomLeading) {
+					HStack(alignment: .bottom, spacing: 12) {
+						VStack(alignment: .leading, spacing: 3) {
+							Text("FEATURED BUNDLE")
+								.font(.system(size: 10, weight: .bold))
+								.tracking(1.3)
+								.foregroundStyle(.white.opacity(0.72))
+							
+							Text(info.displayName)
+								.font(.title2.bold())
+								.foregroundStyle(.white)
+								.lineLimit(2)
+							
+							if let extra = info.extraDescription, !extra.isEmpty {
+								Text(extra)
+									.font(.caption)
+									.foregroundStyle(.white.opacity(0.78))
+									.lineLimit(1)
+							}
+						}
+						
+						Spacer(minLength: 8)
+						
+						HStack(spacing: 6) {
+							assets?.currencies[bundle.currencyID]?.displayIcon.view(renderingMode: .template, bucket: .icon)
+								.frame(width: 15, height: 15)
+							Text(totalCost.formatted())
+								.font(.subheadline.weight(.bold).monospacedDigit())
+							Image(systemName: "chevron.right")
+								.font(.caption2.weight(.bold))
+								.foregroundStyle(.white.opacity(0.78))
+						}
+						.foregroundStyle(.white)
+						.padding(.horizontal, 12)
+						.padding(.vertical, 7)
+						.background(Color.accentColor, in: Capsule())
+					}
+					.padding(16)
+				}
+				.clipShape(shape)
+				.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+				.background {
+					shape
+						.fill(Color.secondaryGroupedBackground)
+						.shadow(
+							color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+							radius: 14, x: 0, y: 6
 						)
-						.frame(height: 28)
-					}
-				
-				VStack(spacing: 4) {
-					Text(info.displayName)
-						.font(.title3.bold())
-						.multilineTextAlignment(.center)
-						.foregroundStyle(.primary)
-					
-					if let extra = info.extraDescription, !extra.isEmpty {
-						Text(extra)
-							.font(.caption.italic())
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
-							.lineLimit(2)
-					}
 				}
+		} else {
+			Text("Unknown Bundle", comment: "placeholder")
+				.padding(14)
 				.frame(maxWidth: .infinity)
-				.padding(.horizontal, 14)
-				.padding(.vertical, 12)
-				
-				Divider()
-					.opacity(0.35)
-				
-				let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
-				HStack {
-					HStack(spacing: 6) {
-						assets?.currencies[bundle.currencyID]?.displayIcon.view(renderingMode: .template, bucket: .icon)
-							.frame(width: 18, height: 18)
-						Text(totalCost.formatted())
-							.monospacedDigit()
-					}
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-					
-					Spacer()
-					
-					remainingTimeLabel(bundle.remainingDuration)
-					
-					Image(systemName: "chevron.forward")
-						.font(.caption.weight(.semibold))
-						.foregroundStyle(.secondary)
-				}
-				.padding(.horizontal, 14)
-				.padding(.vertical, 10)
-			} else {
-				Text("Unknown Bundle", comment: "placeholder")
-					.padding(14)
-			}
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
-		.background(Color.tertiaryGroupedBackground)
-		.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	func nightMarketView(for market: Storefront.NightMarket) -> some View {
@@ -247,37 +504,40 @@ struct StoreDetailsView: View {
 	func remainingTimeLabel(_ seconds: TimeInterval) -> some View {
 		HStack(spacing: 4) {
 			CountdownText(target: updateTime + seconds)
-			
 			Image(systemName: "clock")
 		}
-		.font(.caption.weight(.medium))
+		.font(.caption.weight(.medium).monospacedDigit())
 		.foregroundStyle(.secondary)
 	}
 	
 	func accessoryStoreCell(offers: [Storefront.AccessoryStore.Offer]) -> some View {
 		VStack(spacing: 12) {
-			HStack {
+			HStack(spacing: 10) {
 				ForEach(offers, id: \.offer.id) { offer in
 					icon(for: offer.offer.rewards.first!)
-						.frame(width: 60, height: 60)
+						.frame(width: 48, height: 48)
+						.padding(6)
+						.frame(maxWidth: .infinity)
+						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
 			}
 			
-			Divider()
-			
-			HStack {
+			HStack(spacing: 8) {
 				Text("Accessories", comment: "Store: accessory section")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
 				
 				Spacer()
 				
 				remainingTimeLabel(storefront.accessoryStore.remainingDuration)
+				
 				Image(systemName: "chevron.right")
-					.foregroundStyle(.secondary)
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.tertiary)
 			}
 		}
-		.font(.body.weight(.medium))
-		.imageScale(.small)
-		.padding(12)
+		.padding(14)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	@ViewBuilder
@@ -370,46 +630,17 @@ struct OfferCell: View {
 				SkinDetailsView(skin: resolved.skin)
 			}
 		} label: {
-			VStack(spacing: 10) {
-				let chroma = resolved?.skin.chromas.first
-				(chroma?.fullRender ?? chroma?.displayIcon ?? resolved?.displayIcon)?
-					.view(bucket: .banner)
-					.frame(height: 68)
-					.frame(maxWidth: .infinity)
-					.padding(.horizontal, 14)
-				
-				HStack(alignment: .lastTextBaseline, spacing: 8) {
-					(resolved?.skin).label()
-						.font(.body.weight(.medium))
-						.multilineTextAlignment(.leading)
-						.fixedSize(horizontal: false, vertical: true)
+			VStack(alignment: .leading, spacing: 10) {
+				HStack(alignment: .center) {
+					if let tier {
+						tier.displayIcon.view(bucket: .icon)
+							.frame(width: 18, height: 18)
+					} else {
+						Color.clear.frame(width: 18, height: 18)
+					}
 					
 					Spacer()
 					
-					if let discountPercent = nightMarketDiscountPercent,
-					   let discountedCost = nightMarketDiscountedCost {
-						HStack(spacing: 6) {
-							Text("-\(discountPercent)%", comment: "Store: night market discount")
-								.font(.caption.bold().monospacedDigit())
-								.foregroundStyle(.white)
-								.padding(.horizontal, 7)
-								.padding(.vertical, 3)
-								.background(Color.accentColor, in: Capsule())
-							
-							CurrencyLabel.multiple(for: discountedCost)
-								.fontWeight(.semibold)
-						}
-					} else {
-						CurrencyLabel.multiple(for: offer.cost)
-					}
-				}
-			}
-			.overlay(alignment: .topLeading) {
-				tier?.displayIcon.view(bucket: .icon)
-					.frame(width: 20, height: 20)
-			}
-			.overlay(alignment: .topTrailing) {
-				HStack(spacing: 6) {
 					if isWishlisted {
 						Image(systemName: "heart.fill")
 							.font(.caption.bold())
@@ -417,23 +648,65 @@ struct OfferCell: View {
 					}
 					if resolved != nil {
 						Image(systemName: "chevron.forward")
-							.font(.body.weight(.medium))
-							.imageScale(.small)
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.secondary)
+					}
+				}
+				
+				let chroma = resolved?.skin.chromas.first
+				(chroma?.fullRender ?? chroma?.displayIcon ?? resolved?.displayIcon)?
+					.view(bucket: .banner)
+					.frame(height: 68)
+					.frame(maxWidth: .infinity)
+					.padding(.horizontal, 4)
+				
+				Spacer(minLength: 0)
+				
+				VStack(alignment: .leading, spacing: 6) {
+					(resolved?.skin).label()
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.primary)
+						.multilineTextAlignment(.leading)
+						.lineLimit(2)
+						.fixedSize(horizontal: false, vertical: true)
+					
+					if let discountPercent = nightMarketDiscountPercent,
+					   let discountedCost = nightMarketDiscountedCost {
+						HStack(spacing: 6) {
+							Text("-\(discountPercent)%", comment: "Store: night market discount")
+								.font(.caption2.bold().monospacedDigit())
+								.foregroundStyle(.white)
+								.padding(.horizontal, 6)
+								.padding(.vertical, 2)
+								.background(Color.accentColor, in: Capsule())
+							
+							Spacer(minLength: 2)
+							
+							CurrencyLabel.multiple(for: discountedCost)
+								.font(.caption.weight(.bold))
+								.foregroundColor(tierColor, adjustedFor: colorScheme)
+						}
+					} else {
+						HStack {
+							Spacer(minLength: 0)
+							CurrencyLabel.multiple(for: offer.cost)
+								.font(.subheadline.weight(.semibold))
+								.foregroundColor(tierColor, adjustedFor: colorScheme)
+						}
 					}
 				}
 			}
 			.padding(12)
-			.foregroundColor(tierColor, adjustedFor: colorScheme)
-			.background((tierColor ?? Color.tertiaryGroupedBackground).opacity(tierColor == nil ? 1 : 0.2))
-			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.overlay(
-				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-					.strokeBorder(
-						tierColor?.opacity(colorScheme == .dark ? 0.38 : 0.45) ?? Color.cardBorder(for: colorScheme),
-						lineWidth: 1
-					)
-			)
+			.frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
+			.overlay {
+				if let tierColor {
+					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.35 : 0.28), lineWidth: 0.75)
+				}
+			}
 		}
+		.buttonStyle(.reconCardPress)
 		.disabled(resolved == nil)
 	}
 }
