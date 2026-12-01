@@ -8,8 +8,8 @@ struct AgentListView: View {
 	@State private var selectedRole: AgentInfo.Role.ID? = nil
 	
 	private let columns = [
-		GridItem(.flexible(), spacing: 10),
-		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 12),
+		GridItem(.flexible(), spacing: 12),
 	]
 	
 	var body: some View {
@@ -36,12 +36,16 @@ struct AgentListView: View {
 					ScrollView(.horizontal, showsIndicators: false) {
 						HStack(spacing: 8) {
 							roleChip(title: "All", icon: nil, isSelected: selectedRole == nil) {
-								selectedRole = nil
+								withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+									selectedRole = nil
+								}
 							}
 							
 							ForEach(roles, id: \.id) { role in
 								roleChip(title: role.displayName, icon: role.displayIcon, isSelected: selectedRole == role.id) {
-									selectedRole = role.id
+									withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+										selectedRole = role.id
+									}
 								}
 							}
 						}
@@ -58,16 +62,15 @@ struct AgentListView: View {
 						}
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 32)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 						.padding(.horizontal, 16)
 					} else {
-						LazyVGrid(columns: columns, spacing: 10) {
+						LazyVGrid(columns: columns, spacing: 12) {
 							ForEach(filteredAgents) { agent in
 								NavigationLink(destination: AgentInfoView(agent: agent)) {
 									agentCard(for: agent)
 								}
-								.buttonStyle(.tactileRow)
+								.buttonStyle(.reconCardPress)
 							}
 						}
 						.padding(.horizontal, 16)
@@ -97,7 +100,7 @@ struct AgentListView: View {
 					.font(.subheadline.weight(.semibold))
 			}
 			.foregroundStyle(isSelected ? Color.white : Color.primary)
-			.padding(.horizontal, 12)
+			.padding(.horizontal, 13)
 			.padding(.vertical, 7)
 			.background(
 				isSelected ? Color.accentColor : Color.secondaryGroupedBackground,
@@ -106,46 +109,77 @@ struct AgentListView: View {
 			.overlay {
 				if !isSelected {
 					Capsule()
-						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
 				}
 			}
 		}
-		.buttonStyle(.tactileRow)
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func agentCard(for agent: AgentInfo) -> some View {
-		HStack(spacing: 12) {
-			SquareAgentIcon(agentID: agent.id)
-				.frame(width: 48, height: 48)
-				.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-			
-			VStack(alignment: .leading, spacing: 3) {
-				Text(agent.displayName)
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-					.lineLimit(1)
-				
+		let rawColors = (agent.backgroundGradientColors ?? []).compactMap(\.wrappedValue)
+		let gradientColors = rawColors.isEmpty
+			? [Color.accentColor.opacity(0.45), Color.secondaryGroupedBackground]
+			: rawColors
+		
+		return Color.secondaryGroupedBackground
+			.frame(height: 196)
+			.frame(maxWidth: .infinity)
+			.overlay {
+				LinearGradient(
+					colors: gradientColors.map { $0.opacity(colorScheme == .dark ? Double(0.55) : Double(0.42)) },
+					startPoint: .topLeading,
+					endPoint: .bottomTrailing
+				)
+			}
+			.overlay {
+				AgentImage.fullPortrait(agent.id, bucket: .medium)
+					.scaledToFill()
+					.frame(height: 220)
+					.offset(y: 12)
+			}
+			.clipped()
+			.overlay {
+				LinearGradient(
+					colors: [.clear, .clear, .black.opacity(0.84)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay(alignment: .topTrailing) {
 				if let role = agent.role {
-					HStack(spacing: 4) {
-						role.displayIcon.view(renderingMode: .template, bucket: .icon)
-							.frame(width: 11, height: 11)
-						Text(role.displayName)
-							.font(.caption)
-							.lineLimit(1)
-					}
-					.foregroundStyle(.secondary)
+					role.displayIcon.view(renderingMode: .template, bucket: .icon)
+						.frame(width: 14, height: 14)
+						.foregroundStyle(.white)
+						.padding(7)
+						.background(.black.opacity(0.45), in: Circle())
+						.overlay {
+							Circle()
+								.strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+						}
+						.padding(10)
 				}
 			}
-			
-			Spacer(minLength: 0)
-		}
-		.padding(12)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-		)
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.overlay(alignment: .bottomLeading) {
+				VStack(alignment: .leading, spacing: 2) {
+					if let role = agent.role {
+						Text(role.displayName)
+							.font(.system(size: 10, weight: .bold))
+							.tracking(1.0)
+							.textCase(.uppercase)
+							.foregroundStyle(.white.opacity(0.76))
+							.lineLimit(1)
+					}
+					
+					Text(agent.displayName)
+						.font(.headline.weight(.heavy))
+						.foregroundStyle(.white)
+						.lineLimit(1)
+				}
+				.padding(12)
+			}
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 }
 

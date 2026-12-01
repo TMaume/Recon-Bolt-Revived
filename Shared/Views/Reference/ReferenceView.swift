@@ -20,119 +20,13 @@ struct ReferenceView: View {
 			
 			ScrollView {
 				LazyVStack(alignment: .leading, spacing: 20) {
-					quickAccessGrid(userID: userID)
+					socialHeroGrid
 					
-					hubSection("Social & Account") {
-						if let userID {
-							NavigationLink {
-								BookmarkListView(userID: userID)
-							} label: {
-								hubRow(icon: "bookmark.fill", tint: .valorantBlue, title: "Bookmarks")
-							}
-							.buttonStyle(.tactileRow)
-							rowDivider
-						}
-						
-						NavigationLink {
-							UsernameHistoryView()
-						} label: {
-							hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							PurchaseHistoryView()
-						} label: {
-							hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							PlayerSettingsSnapshotsView()
-						} label: {
-							hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
-						}
-						.buttonStyle(.tactileRow)
-					}
+					encyclopediaShowcase(in: assets)
 					
-					hubSection("Progress") {
-						if let userID {
-							NavigationLink {
-								MapRatingsView(userID: userID)
-							} label: {
-								hubRow(icon: "map.fill", tint: .accentColor, title: "Map Ranks")
-							}
-							.buttonStyle(.tactileRow)
-							rowDivider
-							
-							NavigationLink {
-								HubSessionRecapLoaderView(userID: userID)
-							} label: {
-								hubRow(icon: "clock.badge.checkmark", tint: .teal, title: "Session Recap")
-							}
-							.buttonStyle(.tactileRow)
-							rowDivider
-						}
-						
-						NavigationLink {
-							ProgressTimelinesView()
-						} label: {
-							hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
-						}
-						.buttonStyle(.tactileRow)
-					}
+					analyticsGrid(userID: userID)
 					
-					hubSection("Shop") {
-						NavigationLink {
-							ShopHistoryView()
-						} label: {
-							hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
-						}
-						.buttonStyle(.tactileRow)
-					}
-					
-					hubSection("Game Info") {
-						NavigationLink {
-							MapListView()
-						} label: {
-							hubRow(icon: "map", tint: .teal, title: "Maps")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							AgentListView()
-						} label: {
-							hubRow(icon: "person", tint: .indigo, title: "Agents")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							WeaponListView()
-						} label: {
-							hubRow(icon: "scope", tint: .accentColor, title: "Weapons")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							LineupsView()
-						} label: {
-							hubRow(icon: "location.north.line", tint: .valorantBlue, title: "Line-Ups")
-						}
-						.buttonStyle(.tactileRow)
-						rowDivider
-						
-						NavigationLink {
-							ContractArchiveView()
-						} label: {
-							hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
-						}
-						.buttonStyle(.tactileRow)
-					}
+					toolsAndArchivesSection(userID: userID)
 					
 					Text("VALORANT Assets \(ver)", comment: "Hub")
 						.font(.footnote)
@@ -147,66 +41,393 @@ struct ReferenceView: View {
 		.navigationTitle("Hub")
 	}
 	
-	@ViewBuilder
-	private func quickAccessGrid(userID: User.ID?) -> some View {
+	// MARK: - Social & Competitive Hero
+	
+	private var socialHeroGrid: some View {
 		LazyVGrid(columns: quickColumns, spacing: 10) {
 			NavigationLink {
 				FriendsView()
 			} label: {
-				quickCard(icon: "person.2.fill", tint: .valorantBlue, title: "Friends") {
+				heroActionCard(
+					icon: "person.2.fill",
+					tint: .valorantBlue,
+					title: "Friends",
+					subtitle: "Social & Party"
+				) {
 					FriendsOnlineCountPill()
 				}
 			}
-			.buttonStyle(.tactileRow)
-			
-			if let userID {
-				NavigationLink {
-					HubStatisticsLoaderView(userID: userID)
-				} label: {
-					quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
-				}
-				.buttonStyle(.tactileRow)
-			}
-			
-			NavigationLink {
-				SeasonGoalsView()
-			} label: {
-				quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
-			}
-			.buttonStyle(.tactileRow)
-			
-			if let userID {
-				NavigationLink {
-					GroupPerformanceView(userID: userID)
-				} label: {
-					quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
-				}
-				.buttonStyle(.tactileRow)
-			}
+			.buttonStyle(.reconCardPress)
 			
 			NavigationLink {
 				LeaderboardView()
 			} label: {
-				quickCard(icon: "trophy.fill", tint: .purple, title: "Leaderboard")
+				heroActionCard(
+					icon: "trophy.fill",
+					tint: .purple,
+					title: "Leaderboard",
+					subtitle: "Top Radiant Ranks"
+				)
 			}
-			.buttonStyle(.tactileRow)
+			.buttonStyle(.reconCardPress)
+		}
+	}
+	
+	// MARK: - Visual Encyclopedia
+	
+	private func encyclopediaShowcase(in assets: AssetCollection) -> some View {
+		let playableAgents = assets.agents.values
+			.filter(\.isPlayableCharacter)
+			.sorted(on: \.displayName)
+		let featuredAgents = showcaseAgents(from: playableAgents)
+		let featuredMap = showcaseMap(in: assets)
+		let featuredWeapon = showcaseWeapon(in: assets)
+		
+		return VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Encyclopedia", systemImage: "book.closed.fill")
 			
 			NavigationLink {
-				WishlistView()
+				AgentListView()
 			} label: {
-				quickCard(icon: "heart.fill", tint: .pink, title: "Wishlist") {
-					if !wishlistManager.entries.isEmpty {
-						Text("\(wishlistManager.entries.count)")
-							.font(.caption.weight(.semibold).monospacedDigit())
-							.foregroundStyle(.pink)
-							.padding(.horizontal, 7)
-							.padding(.vertical, 2)
-							.background(Color.pink.opacity(0.14), in: Capsule())
-					}
+				agentsShowcaseBanner(agents: featuredAgents, totalCount: playableAgents.count)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			LazyVGrid(columns: quickColumns, spacing: 10) {
+				NavigationLink {
+					MapListView()
+				} label: {
+					mapsVisualCard(map: featuredMap, totalCount: assets.maps.count)
+				}
+				.buttonStyle(.reconCardPress)
+				
+				NavigationLink {
+					WeaponListView()
+				} label: {
+					weaponsVisualCard(weapon: featuredWeapon, totalCount: assets.weapons.count)
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+	
+	private func agentsShowcaseBanner(agents: [AgentInfo], totalCount: Int) -> some View {
+		HStack(alignment: .center, spacing: 12) {
+			VStack(alignment: .leading, spacing: 6) {
+				HStack(spacing: 8) {
+					Image(systemName: "person.2.crop.square.stack.fill")
+						.font(.system(size: 13, weight: .bold))
+						.foregroundStyle(.indigo)
+						.frame(width: 28, height: 28)
+						.background(Color.indigo.opacity(0.16), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
+					Text("Agents")
+						.font(.headline.weight(.bold))
+						.foregroundStyle(.primary)
+				}
+				
+				Text("Abilities & Roles")
+					.font(.caption.weight(.medium))
+					.foregroundStyle(.secondary)
+				
+				Text("\(totalCount) Playable", comment: "Hub: playable agents count")
+					.font(.caption2.weight(.bold).monospacedDigit())
+					.foregroundStyle(.indigo)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 3)
+					.background(Color.indigo.opacity(0.14), in: Capsule())
+			}
+			.padding(.vertical, 14)
+			.padding(.leading, 14)
+			
+			Spacer(minLength: 4)
+			
+			HStack(spacing: -24) {
+				ForEach(agents.indexed(), id: \.element.id) { index, agent in
+					AgentImage.fullPortrait(agent.id, bucket: .medium)
+						.scaledToFill()
+						.frame(width: 68, height: 112)
+						.offset(y: 6)
+						.zIndex(Double(agents.count - index))
 				}
 			}
-			.buttonStyle(.tactileRow)
+			.padding(.trailing, 4)
 		}
+		.frame(height: 116)
+		.frame(maxWidth: .infinity)
+		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .indigo)
+	}
+	
+	private func mapsVisualCard(map: MapInfo?, totalCount: Int) -> some View {
+		Color.secondaryGroupedBackground
+			.frame(height: 118)
+			.frame(maxWidth: .infinity)
+			.overlay {
+				if let map {
+					map.splash.view(bucket: .banner)
+						.scaledToFill()
+				}
+			}
+			.clipped()
+			.overlay {
+				LinearGradient(
+					colors: [.black.opacity(0.12), .black.opacity(0.32), .black.opacity(0.84)],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay(alignment: .topTrailing) {
+				HStack(spacing: 4) {
+					Image(systemName: "map.fill")
+						.font(.caption2.weight(.bold))
+					Image(systemName: "chevron.right")
+						.font(.caption2.weight(.semibold))
+				}
+				.foregroundStyle(.white.opacity(0.88))
+				.padding(.horizontal, 8)
+				.padding(.vertical, 5)
+				.background(.black.opacity(0.45), in: Capsule())
+				.padding(10)
+			}
+			.overlay(alignment: .bottomLeading) {
+				VStack(alignment: .leading, spacing: 2) {
+					Text("Maps")
+						.font(.headline.weight(.bold))
+						.foregroundStyle(.white)
+					Text("\(totalCount) Locations", comment: "Hub: map count")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.white.opacity(0.78))
+				}
+				.padding(12)
+			}
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func weaponsVisualCard(weapon: WeaponInfo?, totalCount: Int) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			HStack {
+				Image(systemName: "scope")
+					.font(.system(size: 12, weight: .bold))
+					.foregroundStyle(Color.accentColor)
+					.frame(width: 24, height: 24)
+					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+				
+				Spacer()
+				
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+			
+			if let weapon {
+				weapon.displayIcon.view(bucket: .medium)
+					.scaledToFit()
+					.frame(maxWidth: .infinity, maxHeight: 42)
+			} else {
+				Spacer()
+			}
+			
+			VStack(alignment: .leading, spacing: 1) {
+				Text("Weapons")
+					.font(.subheadline.weight(.bold))
+					.foregroundStyle(.primary)
+				Text("\(totalCount) Arsenal", comment: "Hub: weapon count")
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+		}
+		.padding(12)
+		.frame(height: 118)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
+	}
+	
+	// MARK: - Analytics & Goals Bento Grid
+	
+	@ViewBuilder
+	private func analyticsGrid(userID: User.ID?) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Analytics & Goals", systemImage: "chart.bar.fill")
+			
+			LazyVGrid(columns: quickColumns, spacing: 10) {
+				if let userID {
+					NavigationLink {
+						HubStatisticsLoaderView(userID: userID)
+					} label: {
+						quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				
+				NavigationLink {
+					SeasonGoalsView()
+				} label: {
+					quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
+				}
+				.buttonStyle(.reconCardPress)
+				
+				if let userID {
+					NavigationLink {
+						GroupPerformanceView(userID: userID)
+					} label: {
+						quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				
+				NavigationLink {
+					WishlistView()
+				} label: {
+					quickCard(icon: "heart.fill", tint: .pink, title: "Wishlist") {
+						if !wishlistManager.entries.isEmpty {
+							Text("\(wishlistManager.entries.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.pink)
+								.padding(.horizontal, 7)
+								.padding(.vertical, 2)
+								.background(Color.pink.opacity(0.14), in: Capsule())
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				if let userID {
+					NavigationLink {
+						MapRatingsView(userID: userID)
+					} label: {
+						quickCard(icon: "map.fill", tint: .valorantBlue, title: "Map Ranks")
+					}
+					.buttonStyle(.reconCardPress)
+					
+					NavigationLink {
+						HubSessionRecapLoaderView(userID: userID)
+					} label: {
+						quickCard(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
+					}
+					.buttonStyle(.reconCardPress)
+				}
+			}
+		}
+	}
+	
+	// MARK: - Tools & Archives
+	
+	private func toolsAndArchivesSection(userID: User.ID?) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Tools & Archives", systemImage: "archivebox.fill")
+			
+			SettingsCard {
+				if let userID {
+					NavigationLink {
+						BookmarkListView(userID: userID)
+					} label: {
+						hubRow(icon: "bookmark.fill", tint: .valorantBlue, title: "Bookmarks")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+				}
+				
+				NavigationLink {
+					LineupsView()
+				} label: {
+					hubRow(icon: "location.north.line", tint: .valorantBlue, title: "Line-Ups")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					ContractArchiveView()
+				} label: {
+					hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					ShopHistoryView()
+				} label: {
+					hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					ProgressTimelinesView()
+				} label: {
+					hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					UsernameHistoryView()
+				} label: {
+					hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					PurchaseHistoryView()
+				} label: {
+					hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					PlayerSettingsSnapshotsView()
+				} label: {
+					hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+	
+	private func heroActionCard<Badge: View>(
+		icon: String,
+		tint: Color,
+		title: LocalizedStringKey,
+		subtitle: LocalizedStringKey,
+		@ViewBuilder badge: () -> Badge = { EmptyView() }
+	) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			HStack {
+				Image(systemName: icon)
+					.font(.system(size: 16, weight: .bold))
+					.foregroundStyle(tint)
+					.frame(width: 34, height: 34)
+					.background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				Spacer(minLength: 4)
+				
+				badge()
+			}
+			
+			VStack(alignment: .leading, spacing: 2) {
+				HStack(spacing: 4) {
+					Text(title)
+						.font(.headline.weight(.bold))
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+					Spacer(minLength: 2)
+					Image(systemName: "chevron.right")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(.tertiary)
+				}
+				
+				Text(subtitle)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+		.padding(14)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tint)
 	}
 	
 	private func quickCard<Badge: View>(
@@ -241,39 +462,7 @@ struct ReferenceView: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(
-			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-		)
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
-	
-	private func hubSection<Content: View>(
-		_ header: LocalizedStringKey,
-		@ViewBuilder content: () -> Content
-	) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			Text(header)
-				.font(.footnote.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
-			
-			VStack(spacing: 0) {
-				content()
-			}
-			.background(
-				Color.secondaryGroupedBackground,
-				in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-			)
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
-		}
-	}
-	
-	private var rowDivider: some View {
-		Divider()
-			.opacity(0.32)
-			.padding(.leading, 56)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 	
 	private func hubRow<Trailing: View>(
@@ -304,6 +493,28 @@ struct ReferenceView: View {
 		.padding(.horizontal, 14)
 		.padding(.vertical, 11)
 		.contentShape(Rectangle())
+	}
+	
+	private func showcaseAgents(from playableAgents: [AgentInfo]) -> [AgentInfo] {
+		let preferredNames = ["Jett", "Omen", "Reyna"]
+		var chosen: [AgentInfo] = preferredNames.compactMap { name in
+			playableAgents.first { $0.displayName.localizedCaseInsensitiveCompare(name) == .orderedSame }
+		}
+		for agent in playableAgents where chosen.count < 3 {
+			if !chosen.contains(where: { $0.id == agent.id }) {
+				chosen.append(agent)
+			}
+		}
+		return chosen
+	}
+	
+	private func showcaseMap(in assets: AssetCollection) -> MapInfo? {
+		assets.maps.values.first { $0.displayName.localizedCaseInsensitiveCompare("Ascent") == .orderedSame }
+			?? assets.maps.values.sorted(on: \.displayName).first
+	}
+	
+	private func showcaseWeapon(in assets: AssetCollection) -> WeaponInfo? {
+		assets.weapons[.vandal] ?? assets.weapons.values.sorted(on: \.displayName).first
 	}
 }
 

@@ -3,10 +3,14 @@ import ValorantAPI
 
 struct WeaponListView: View {
 	@Environment(\.colorScheme) private var colorScheme
-	@ScaledMetric(relativeTo: .title2) private var weaponIconHeight = 34
 	
 	private static let categoryOrder: [WeaponInfo.Category] = [
 		.sidearm, .smg, .shotgun, .rifle, .sniper, .heavy, .melee,
+	]
+	
+	private let columns = [
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
 	]
 	
 	var body: some View {
@@ -14,31 +18,19 @@ struct WeaponListView: View {
 			let grouped = categorizedWeapons(from: assets)
 			
 			ScrollView {
-				LazyVStack(alignment: .leading, spacing: 18) {
+				LazyVStack(alignment: .leading, spacing: 20) {
 					ForEach(grouped, id: \.category) { section in
-						VStack(alignment: .leading, spacing: 8) {
-							Text(section.category.localizedTitle)
-								.font(.headline)
-								.padding(.horizontal, 4)
+						VStack(alignment: .leading, spacing: 10) {
+							ReconSectionHeader(LocalizedStringKey(section.category.localizedTitle))
 							
-							VStack(spacing: 0) {
-								ForEach(section.weapons.indexed(), id: \.element.id) { index, weapon in
-									if index > 0 {
-										Divider()
-											.padding(.leading, 16)
-									}
-									
+							LazyVGrid(columns: columns, spacing: 10) {
+								ForEach(section.weapons) { weapon in
 									NavigationLink(destination: WeaponInfoView(weapon: weapon)) {
-										row(for: weapon)
+										weaponCard(for: weapon)
 									}
-									.buttonStyle(.tactileRow)
+									.buttonStyle(.reconCardPress)
 								}
 							}
-							.background(
-								Color.secondaryGroupedBackground,
-								in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-							)
-							.cardStroke(AppRadius.card, colorScheme: colorScheme)
 						}
 					}
 				}
@@ -63,48 +55,64 @@ struct WeaponListView: View {
 		}
 	}
 	
-	func row(for weapon: WeaponInfo) -> some View {
-		HStack(spacing: 12) {
-			VStack(alignment: .leading, spacing: 3) {
+	private func weaponCard(for weapon: WeaponInfo) -> some View {
+		let skinCount = max(0, weapon.skins.count - 2)
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			HStack(alignment: .center, spacing: 6) {
 				Text(weapon.displayName)
-					.font(.headline)
+					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.primary)
+					.lineLimit(1)
 				
-				HStack(spacing: 6) {
-					if let price = weapon.shopData?.price {
-						Text(
-							price == 0
-							? String(localized: "Free", comment: "Weapon Reference: sidearm/melee price")
-							: String(localized: "\(price) credits", comment: "Weapon Reference: price")
-						)
-					}
-					
-					if weapon.shopData != nil {
-						Text("•")
-							.foregroundStyle(.tertiary)
-					}
-					
-					let skinCount = max(0, weapon.skins.count - 2)
-					Text("\(skinCount) skins", comment: "Weapon Reference: skin count subtitle")
+				Spacer(minLength: 4)
+				
+				if let price = weapon.shopData?.price {
+					Text(
+						price == 0
+						? String(localized: "Free", comment: "Weapon Reference: sidearm/melee price")
+						: "\(price)"
+					)
+					.font(.caption2.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 7)
+					.padding(.vertical, 3)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
 				}
-				.font(.caption)
-				.foregroundStyle(.secondary)
-				.monospacedDigit()
 			}
 			
-			Spacer(minLength: 8)
+			ZStack {
+				ReconAmbientWash(
+					color: .accentColor,
+					opacity: colorScheme == .dark ? Double(0.12) : Double(0.06),
+					center: .center,
+					radius: 90
+				)
+				
+				weapon.displayIcon.view(bucket: .medium)
+					.scaledToFit()
+					.padding(.horizontal, 4)
+			}
+			.frame(height: 62)
+			.frame(maxWidth: .infinity)
 			
-			WeaponImage.killStreamIcon(weapon.id)
-				.frame(maxWidth: 120, maxHeight: weaponIconHeight)
-				.foregroundColor(.valorantRed)
-			
-			Image(systemName: "chevron.right")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.tertiary)
+			HStack(spacing: 4) {
+				Text("\(skinCount) skins", comment: "Weapon Reference: skin count subtitle")
+					.font(.caption.monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+				
+				Spacer(minLength: 4)
+				
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
 		}
-		.padding(.horizontal, 16)
-		.padding(.vertical, 12)
-		.contentShape(Rectangle())
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		.contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 	}
 }
 
