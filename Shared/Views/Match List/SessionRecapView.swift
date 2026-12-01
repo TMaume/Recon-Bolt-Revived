@@ -566,6 +566,7 @@ private struct SessionRecapShareSheet: View {
 						preloadedCardImage: preloadedCard,
 						preloadedAgentImage: preloadedAgent
 					)
+					.environment(\.colorScheme, .dark)
 					
 					if let renderedImage {
 						ShareLink(
@@ -619,14 +620,15 @@ private struct SessionRecapShareSheet: View {
 				preloadedCardImage: preloadedCard,
 				preloadedAgentImage: preloadedAgent
 			)
-			.environment(\.assets, assets)
-			.environment(\.imageManager, imageManager)
 			.frame(width: 375)
 			.padding(16)
 			.background(Color.groupedBackground)
-			.preferredColorScheme(.dark)
+			.environment(\.assets, assets)
+			.environment(\.imageManager, imageManager)
+			.environment(\.colorScheme, .dark)
 		)
 		renderer.scale = 3.0
+		renderer.isOpaque = true
 		renderedImage = renderer.uiImage
 		isRendering = false
 	}
