@@ -9,6 +9,7 @@ struct GunCustomizer: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
+	@State private var inspectedBuddy: BuddyLevel?
 	
 	private var currentResolved: ResolvedLevel {
 		assets?.resolveSkin(gun.skin.level) ?? resolved
@@ -29,6 +30,14 @@ struct GunCustomizer: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(title)
 		.navigationBarTitleDisplayMode(.inline)
+		.sheet(item: $inspectedBuddy) { level in
+			BuddyInspectorSheet(
+				buddy: level.buddy,
+				level: level,
+				inventory: inventory,
+				loadout: loadout
+			)
+		}
 	}
 	
 	var title: Text {
@@ -139,22 +148,33 @@ struct GunCustomizer: View {
 				HStack(spacing: 14) {
 					if let buddy = gun.buddy {
 						let info = assets?.buddies[buddy.buddy]
-						(info?.displayIcon).view(bucket: .icon)
-							.frame(width: 56, height: 56)
-							.padding(6)
-							.background(
-								Color.tertiaryGroupedBackground,
-								in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-							)
-						
-						VStack(alignment: .leading, spacing: 3) {
-							info.label()
-								.font(.body.weight(.medium))
-								.foregroundStyle(.primary)
-							Text("Equipped")
-								.font(.caption)
-								.foregroundStyle(.secondary)
+						let inspectLevel = info.flatMap { !$0.levels.isEmpty ? BuddyLevel($0) : nil }
+						Button {
+							if let inspectLevel {
+								inspectedBuddy = inspectLevel
+							}
+						} label: {
+							HStack(spacing: 14) {
+								(info?.displayIcon).view(bucket: .icon)
+									.frame(width: 56, height: 56)
+									.padding(6)
+									.background(
+										Color.tertiaryGroupedBackground,
+										in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+									)
+								
+								VStack(alignment: .leading, spacing: 3) {
+									info.label()
+										.font(.body.weight(.medium))
+										.foregroundStyle(.primary)
+									Text("Equipped")
+										.font(.caption)
+										.foregroundStyle(.secondary)
+								}
+							}
+							.contentShape(Rectangle())
 						}
+						.buttonStyle(.plain)
 						
 						Spacer(minLength: 8)
 						
@@ -198,6 +218,18 @@ struct GunCustomizer: View {
 					customizerRow(icon: "sparkles", title: Text("Change Buddy"))
 				}
 				.buttonStyle(.reconCardPress)
+				
+				if let buddy = gun.buddy,
+				   let info = assets?.buddies[buddy.buddy],
+				   !info.levels.isEmpty {
+					Divider().opacity(Double(0.25))
+					Button {
+						inspectedBuddy = BuddyLevel(info)
+					} label: {
+						customizerRow(icon: "eye", title: Text("Inspect Buddy"))
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
