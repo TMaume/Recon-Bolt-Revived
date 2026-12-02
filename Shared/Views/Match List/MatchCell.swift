@@ -454,21 +454,26 @@ struct MatchCell: View {
 		guard let matchDetails, let myself, let myStats = myself.stats, myStats.roundsPlayed > 0 else {
 			return nil
 		}
+		if DeathmatchAnalytics.isDeathmatchMatch(matchDetails) {
+			return DeathmatchAnalytics.rankedPlayers(in: matchDetails).first?.id == myself.id ? "Match MVP" : nil
+		}
 		let myACS = Double(myStats.score) / Double(myStats.roundsPlayed)
 		let maxAll = matchDetails.players.compactMap { p -> Double? in
 			guard let s = p.stats, s.roundsPlayed > 0 else { return nil }
 			return Double(s.score) / Double(s.roundsPlayed)
-		}.max() ?? 0
-		if myACS >= maxAll - 0.01 {
+		}.max() ?? Double(0)
+		if myACS >= maxAll - Double(0.01) {
 			return "Match MVP"
 		}
-		let teamMax = matchDetails.players
-			.filter { $0.teamID == myself.teamID }
-			.compactMap { p -> Double? in
-				guard let s = p.stats, s.roundsPlayed > 0 else { return nil }
-				return Double(s.score) / Double(s.roundsPlayed)
-			}.max() ?? 0
-		if myACS >= teamMax - 0.01 {
+		let teammates = matchDetails.players.filter { $0.teamID == myself.teamID && $0.teamID != .neutral }
+		guard teammates.count > 1 else {
+			return nil
+		}
+		let teamMax = teammates.compactMap { p -> Double? in
+			guard let s = p.stats, s.roundsPlayed > 0 else { return nil }
+			return Double(s.score) / Double(s.roundsPlayed)
+		}.max() ?? Double(0)
+		if myACS >= teamMax - Double(0.01) {
 			return "Team MVP"
 		}
 		return nil

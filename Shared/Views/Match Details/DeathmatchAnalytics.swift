@@ -70,6 +70,34 @@ struct DeathmatchAnalytics {
 		return modeLower.contains("deathmatch") && !modeLower.contains("hurm")
 	}
 
+	static func rankedPlayers(in details: MatchDetails) -> [Player] {
+		let activePlayers = details.players.filter { $0.teamID != .neutral }
+		let teamByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
+
+		// Authoritative FFA ranking: winner flag, kills/points desc, score desc, deaths asc, assists desc
+		return activePlayers.sorted { lhs, rhs in
+			let lWon = teamByID[lhs.teamID]?.won ?? false
+			let rWon = teamByID[rhs.teamID]?.won ?? false
+			if lWon != rWon { return lWon && !rWon }
+
+			let lKills = lhs.stats?.kills ?? (teamByID[lhs.teamID]?.pointCount ?? 0)
+			let rKills = rhs.stats?.kills ?? (teamByID[rhs.teamID]?.pointCount ?? 0)
+			if lKills != rKills { return lKills > rKills }
+
+			if lhs.score != rhs.score { return lhs.score > rhs.score }
+
+			let lDeaths = lhs.stats?.deaths ?? 0
+			let rDeaths = rhs.stats?.deaths ?? 0
+			if lDeaths != rDeaths { return lDeaths < rDeaths }
+
+			let lAssists = lhs.stats?.assists ?? 0
+			let rAssists = rhs.stats?.assists ?? 0
+			if lAssists != rAssists { return lAssists > rAssists }
+
+			return lhs.id.description < rhs.id.description
+		}
+	}
+
 	static func formatMatchTime(_ ms: Int) -> String {
 		let totalSeconds = max(0, ms / 1000)
 		let minutes = totalSeconds / 60
@@ -88,7 +116,6 @@ struct DeathmatchAnalytics {
 		guard Self.isDeathmatchMatch(details) else { return nil }
 
 		let activePlayers = details.players.filter { $0.teamID != .neutral }
-		let teamByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
 
 		let maxKillsAmongPlayers = activePlayers.compactMap { $0.stats?.kills }.max() ?? 0
 		let resolvedTarget = max(40, maxKillsAmongPlayers)
@@ -251,27 +278,7 @@ struct DeathmatchAnalytics {
 		}
 
 		// Authoritative FFA ranking: winner flag, kills/points desc, score desc, deaths asc, assists desc
-		let rankedPlayers = activePlayers.sorted { lhs, rhs in
-			let lWon = teamByID[lhs.teamID]?.won ?? false
-			let rWon = teamByID[rhs.teamID]?.won ?? false
-			if lWon != rWon { return lWon && !rWon }
-
-			let lKills = lhs.stats?.kills ?? (teamByID[lhs.teamID]?.pointCount ?? 0)
-			let rKills = rhs.stats?.kills ?? (teamByID[rhs.teamID]?.pointCount ?? 0)
-			if lKills != rKills { return lKills > rKills }
-
-			if lhs.score != rhs.score { return lhs.score > rhs.score }
-
-			let lDeaths = lhs.stats?.deaths ?? 0
-			let rDeaths = rhs.stats?.deaths ?? 0
-			if lDeaths != rDeaths { return lDeaths < rDeaths }
-
-			let lAssists = lhs.stats?.assists ?? 0
-			let rAssists = rhs.stats?.assists ?? 0
-			if lAssists != rAssists { return lAssists > rAssists }
-
-			return lhs.id.description < rhs.id.description
-		}
+		let rankedPlayers = Self.rankedPlayers(in: details)
 
 		let totalPlayers = max(1, rankedPlayers.count)
 		var summaries: [Player.ID: DMPlayerSummary] = [:]

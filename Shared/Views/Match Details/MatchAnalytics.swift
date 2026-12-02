@@ -1021,6 +1021,7 @@ final class MatchAnalytics {
 			let teamsByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
 			var teamMVPs: [Team.ID: Player.ID] = [:]
 			for (teamID, teamPlayers) in Dictionary(grouping: activePlayers, by: \.teamID) {
+				guard teamPlayers.count > 1 else { continue }
 				if let explicitMVP = teamsByID[teamID]?.mvp,
 				   teamPlayers.contains(where: { $0.id == explicitMVP }) {
 					teamMVPs[teamID] = explicitMVP
