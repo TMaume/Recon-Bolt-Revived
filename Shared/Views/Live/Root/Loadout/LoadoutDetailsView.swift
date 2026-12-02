@@ -421,7 +421,11 @@ struct LoadoutDetailsView: View {
 	}
 	
 	private func privacySettingsSection(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
-		VStack(spacing: 0) {
+		let isIncognito = loadout.isIncognito
+		let isLevelHidden = loadout.identity.isLevelHidden
+		let isActRankHidden = actRankHiddenOverride ?? summary?.isActRankBadgeHidden ?? false
+		
+		return VStack(spacing: 0) {
 			Button {
 				withAnimation(.easeInOut(duration: 0.2)) {
 					privacyExpanded.toggle()
@@ -434,6 +438,36 @@ struct LoadoutDetailsView: View {
 					Text("Privacy Settings")
 						.font(.body.weight(.medium))
 					Spacer()
+					
+					if !privacyExpanded && (isIncognito || isLevelHidden || isActRankHidden) {
+						HStack(spacing: 8) {
+							if isIncognito {
+								Image(systemName: "eye.slash")
+									.font(.system(size: 13.5, weight: .semibold))
+									.foregroundStyle(.secondary)
+									.accessibilityLabel("Incognito enabled")
+							}
+							if isLevelHidden {
+								SlashedPrivacyIcon {
+									Text("123")
+										.font(.system(size: 10.5, weight: .bold, design: .rounded))
+										.monospacedDigit()
+								}
+								.foregroundStyle(.secondary)
+								.accessibilityLabel("Account level hidden")
+							}
+							if isActRankHidden {
+								SlashedPrivacyIcon {
+									Image(systemName: "medal")
+										.font(.system(size: 13.5, weight: .semibold))
+								}
+								.foregroundStyle(.secondary)
+								.accessibilityLabel("Previous Act Rank hidden")
+							}
+						}
+						.transition(.opacity)
+					}
+					
 					Image(systemName: privacyExpanded ? "chevron.up" : "chevron.down")
 						.font(.caption.weight(.semibold))
 						.foregroundStyle(.secondary)
@@ -589,6 +623,45 @@ private struct LoadoutBlockCard<Content: View>: View {
 			content
 		}
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+}
+
+private struct DiagonalSlashShape: Shape {
+	var inset: CGFloat = 1
+	
+	func path(in rect: CGRect) -> Path {
+		var path = Path()
+		path.move(to: CGPoint(x: rect.minX + inset, y: rect.minY + inset))
+		path.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY - inset))
+		return path
+	}
+}
+
+private struct SlashedPrivacyIcon<Content: View>: View {
+	@ViewBuilder var content: () -> Content
+	
+	var body: some View {
+		let padded = content()
+			.padding(.horizontal, 2)
+			.padding(.vertical, 1)
+		
+		ZStack {
+			padded
+				.overlay {
+					DiagonalSlashShape()
+						.stroke(style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+						.blendMode(.destinationOut)
+				}
+				.compositingGroup()
+			
+			padded
+				.hidden()
+				.overlay {
+					DiagonalSlashShape()
+						.stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+				}
+		}
+		.fixedSize()
 	}
 }
 
