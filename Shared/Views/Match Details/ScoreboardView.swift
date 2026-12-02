@@ -11,14 +11,23 @@ enum MatchScoreboardSort: String, CaseIterable, Identifiable {
 	
 	var id: String { rawValue }
 	
-	static func availableOptions(isTeamDeathmatch: Bool) -> [MatchScoreboardSort] {
+	static func availableOptions(isTeamDeathmatch: Bool, isDeathmatch: Bool = false) -> [MatchScoreboardSort] {
+		if isDeathmatch {
+			return [.kills, .acs, .score, .deaths]
+		}
 		if isTeamDeathmatch {
 			return [.acs, .score, .kills, .deaths, .adr]
 		}
 		return allCases
 	}
 	
-	func displayTitle(isTeamDeathmatch: Bool) -> String {
+	func displayTitle(isTeamDeathmatch: Bool, isDeathmatch: Bool = false) -> String {
+		if isDeathmatch {
+			switch self {
+			case .acs: return "Match Score"
+			default: return rawValue
+			}
+		}
 		guard isTeamDeathmatch else { return rawValue }
 		switch self {
 		case .acs: return "Match Score"
@@ -27,7 +36,14 @@ enum MatchScoreboardSort: String, CaseIterable, Identifiable {
 		}
 	}
 	
-	func compactTitle(isTeamDeathmatch: Bool) -> String {
+	func compactTitle(isTeamDeathmatch: Bool, isDeathmatch: Bool = false) -> String {
+		if isDeathmatch {
+			switch self {
+			case .acs: return "Match Score"
+			case .score: return "Perf Score"
+			default: return rawValue
+			}
+		}
 		if isTeamDeathmatch {
 			switch self {
 			case .acs: return "Match Score"
@@ -140,10 +156,12 @@ struct ScoreboardView: View {
 		let playersByTeam = Dictionary(grouping: data.details.players, by: \.teamID)
 		let hasGroupedTeams = playersByTeam.values.contains { $0.count > 1 }
 		
-		if !hasGroupedTeams || !groupedByTeam {
+		if data.isDeathmatch || !hasGroupedTeams || !groupedByTeam {
 			let sorted = sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
 			ForEach(sorted) { player in
-				let placement = data.placement(of: player.teamID).map(PlacementFormatter.ordinal)
+				let rank = analytics.deathmatch?.summary(for: player.id)?.placement
+					?? data.placement(of: player.teamID)
+				let placement = rank.map(PlacementFormatter.ordinal)
 				ScoreboardRowView(
 					player: player,
 					data: data,
@@ -287,10 +305,24 @@ struct ScoreboardView: View {
 				let lv = l?.kills ?? 0
 				let rv = r?.kills ?? 0
 				if lv != rv { return lv > rv }
+				if let lRank = analytics.deathmatch?.summary(for: lhs.id)?.placement,
+				   let rRank = analytics.deathmatch?.summary(for: rhs.id)?.placement,
+				   lRank != rRank {
+					return lRank < rRank
+				}
 			case .acs:
-				let lv = l?.acs ?? Double(lhs.score)
-				let rv = r?.acs ?? Double(rhs.score)
-				if abs(lv - rv) > 0.01 { return lv > rv }
+				if data.isDeathmatch || data.isTeamDeathmatch {
+					if lhs.score != rhs.score { return lhs.score > rhs.score }
+				} else {
+					let lv = l?.acs ?? Double(lhs.score)
+					let rv = r?.acs ?? Double(rhs.score)
+					if abs(lv - rv) > 0.01 { return lv > rv }
+				}
+			}
+			if let lRank = analytics.deathmatch?.summary(for: lhs.id)?.placement,
+			   let rRank = analytics.deathmatch?.summary(for: rhs.id)?.placement,
+			   lRank != rRank {
+				return lRank < rRank
 			}
 			return lhs.score > rhs.score
 		}
@@ -314,6 +346,7 @@ struct ScoreboardRowView: View {
 	@LocalData var summary: CareerSummary?
 	
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
+	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.colorScheme) private var colorScheme
@@ -511,6 +544,12 @@ struct ScoreboardRowView: View {
 	
 	private func compactHeader(stats: MatchAnalytics.PlayerMatchAnalytics?) -> some View {
 		HStack(spacing: 6) {
+			if let placement, data.isDeathmatch {
+				Text(placement)
+					.font(.caption2.bold().monospacedDigit())
+					.foregroundStyle(.secondary)
+					.frame(minWidth: 22, alignment: .leading)
+			}
 			agentAvatar(size: 36)
 			
 			VStack(alignment: .leading, spacing: 2) {
@@ -556,7 +595,7 @@ struct ScoreboardRowView: View {
 				}
 				.frame(minWidth: 50)
 				
-				if data.isTeamDeathmatch {
+				if data.isTeamDeathmatch || data.isDeathmatch {
 					VStack(spacing: 1) {
 						Text(String(format: "%.2f", stats.kd))
 							.font(.caption.weight(.bold).monospacedDigit())
@@ -687,7 +726,18 @@ struct ScoreboardRowView: View {
 					label: "K/D/A",
 					valueColor: .primary
 				)
-				if data.isTeamDeathmatch {
+				if data.isDeathmatch, let dmSummary = analytics.deathmatch?.summary(for: player.id) {
+					metricColumn(
+						value: "\(dmSummary.bestKillStreak)",
+						label: "STREAK",
+						valueColor: .primary
+					)
+					metricColumn(
+						value: "\(stats.score)",
+						label: "PTS",
+						valueColor: .primary
+					)
+				} else if data.isTeamDeathmatch {
 					metricColumn(
 						value: "\(stats.totalDamage)",
 						label: "DMG",
@@ -751,7 +801,26 @@ struct ScoreboardRowView: View {
 			}
 			.buttonStyle(.plain)
 			
-			if data.isTeamDeathmatch, let tdmSummary = analytics.tdm?.summary(for: player.id) {
+			if data.isDeathmatch, let dmSummary = analytics.deathmatch?.summary(for: player.id) {
+				VStack(spacing: 8) {
+					expandedStatRow("Placement", value: "\(PlacementFormatter.ordinal(dmSummary.placement)) of \(dmSummary.totalPlayers)")
+					expandedStatRow("Kills / Min", value: String(format: "%.2f", dmSummary.killsPerMinute))
+					expandedStatRow("Best Kill Streak", value: "\(dmSummary.bestKillStreak)")
+					if let pace = dmSummary.avgSecondsBetweenKills {
+						expandedStatRow("Avg Kill Pace", value: String(format: "%.1fs", pace))
+					}
+					if let avgRange = dmSummary.avgKillRangeMeters {
+						expandedStatRow("Avg Kill Range", value: String(format: "%.1fm", avgRange))
+					}
+					if let longest = dmSummary.longestKillRangeMeters {
+						expandedStatRow("Longest Kill", value: String(format: "%.0fm", longest))
+					}
+					if let topWeaponID = dmSummary.topWeaponID {
+						let wName = assets?.weapons[topWeaponID]?.displayName ?? (topWeaponID == .melee ? "Melee" : "Weapon")
+						expandedStatRow("Top Weapon", value: wName)
+					}
+				}
+			} else if data.isTeamDeathmatch, let tdmSummary = analytics.tdm?.summary(for: player.id) {
 				VStack(spacing: 8) {
 					expandedStatRow("Total Damage", value: "\(tdmSummary.totalDamage)")
 					expandedStatRow("Damage / Min", value: "\(Int(tdmSummary.damagePerMinute.rounded()))")

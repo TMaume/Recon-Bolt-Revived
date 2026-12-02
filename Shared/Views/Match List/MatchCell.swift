@@ -145,6 +145,7 @@ struct MatchCell: View {
 		let myself = matchDetails?.players.firstElement(withID: userID)
 		let isGauntlet = matchDetails.map { GauntletMatchAnalytics.isGauntletMatch($0) } ?? false
 		let isTDM = matchDetails.map { TeamDeathmatchAnalytics.isTeamDeathmatchMatch($0) } ?? false
+		let isDM = matchDetails.map { DeathmatchAnalytics.isDeathmatchMatch($0) } ?? false
 		let agentID = myself?.agentID
 		let isOVariant = (myself != nil && matchDetails != nil) ? Team.ID.isGauntletOVariant(
 			for: myself!.id,
@@ -241,7 +242,7 @@ struct MatchCell: View {
 								.foregroundStyle(.white.opacity(0.92))
 							
 							if let stats = myself.stats, stats.roundsPlayed > 0 {
-								if isTDM {
+								if isTDM || isDM {
 									Text("· \(stats.score) PTS")
 										.font(.caption2.weight(.semibold).monospacedDigit())
 										.foregroundStyle(.white.opacity(0.72))

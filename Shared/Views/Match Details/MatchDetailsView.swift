@@ -87,6 +87,7 @@ struct MatchDetailsView: View {
 			?? data.details.players.first?.id
 			?? Player.ID()
 		self._focusedPlayerID = State(initialValue: initialFocus)
+		self._scoreboardSort = State(initialValue: data.isDeathmatch ? .kills : .acs)
 		let initialFocusedData = (initialFocus == data.myself?.id)
 			? data
 			: MatchViewData(details: data.details, userID: initialFocus)
@@ -106,6 +107,9 @@ struct MatchDetailsView: View {
 	}
 	
 	private var availableTabs: [Tab] {
+		if data.isDeathmatch {
+			return [.summary, .scoreboard, .performance]
+		}
 		if data.isTeamDeathmatch {
 			return [.summary, .scoreboard, .rounds, .duels, .performance]
 		}
@@ -305,6 +309,22 @@ struct MatchDetailsView: View {
 					.foregroundStyle(Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56)))
 					.fixedSize(horizontal: true, vertical: false)
 				}
+			} else if data.isDeathmatch,
+					  let dmSummary = analytics.deathmatch?.summary(for: focusedPlayer.id) {
+				let placementColor: Color = dmSummary.placement == 1
+					? .valorantPositive
+					: (dmSummary.placement <= 3 ? .valorantBlue : .secondary)
+				Text("\(PlacementFormatter.ordinal(dmSummary.placement)) of \(dmSummary.totalPlayers)")
+					.font(.subheadline.weight(.bold).monospacedDigit())
+					.foregroundColor(placementColor)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
+				
+				Text("· \(dmSummary.kills)K")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
 			} else if data.details.teams.count == 2,
 			   let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 			   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }) {
@@ -394,6 +414,12 @@ struct MatchDetailsView: View {
 		let menuPlayers = data.details.players
 			.filter { $0.teamID != .neutral }
 			.sorted { lhs, rhs in
+				if data.isDeathmatch,
+				   let lRank = analytics.deathmatch?.summary(for: lhs.id)?.placement,
+				   let rRank = analytics.deathmatch?.summary(for: rhs.id)?.placement,
+				   lRank != rRank {
+					return lRank < rRank
+				}
 				let lOwn = lhs.teamID == focusedPlayer.teamID
 				let rOwn = rhs.teamID == focusedPlayer.teamID
 				if lOwn != rOwn { return lOwn }
@@ -404,15 +430,17 @@ struct MatchDetailsView: View {
 		return Menu {
 			if activeTab == .scoreboard {
 				ControlGroup {
-					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
-							groupedByTeam.toggle()
+					if !data.isDeathmatch {
+						Button {
+							withAnimation(.easeInOut(duration: 0.2)) {
+								groupedByTeam.toggle()
+							}
+						} label: {
+							Label(
+								groupedByTeam ? "Combined Lobby" : "Group by Team",
+								systemImage: groupedByTeam ? "person.2.fill" : "person.2"
+							)
 						}
-					} label: {
-						Label(
-							groupedByTeam ? "Combined Lobby" : "Group by Team",
-							systemImage: groupedByTeam ? "person.2.fill" : "person.2"
-						)
 					}
 					
 					Button {
@@ -443,11 +471,11 @@ struct MatchDetailsView: View {
 				Divider()
 				
 				Menu {
-					ForEach(MatchScoreboardSort.availableOptions(isTeamDeathmatch: data.isTeamDeathmatch)) { option in
+					ForEach(MatchScoreboardSort.availableOptions(isTeamDeathmatch: data.isTeamDeathmatch, isDeathmatch: data.isDeathmatch)) { option in
 						Button {
 							scoreboardSort = option
 						} label: {
-							let title = option.displayTitle(isTeamDeathmatch: data.isTeamDeathmatch)
+							let title = option.displayTitle(isTeamDeathmatch: data.isTeamDeathmatch, isDeathmatch: data.isDeathmatch)
 							if scoreboardSort == option {
 								Label(title, systemImage: "checkmark")
 							} else {
@@ -537,7 +565,7 @@ struct MatchDetailsView: View {
 							.font(.system(size: 9, weight: .bold))
 							.tracking(0.8)
 							.foregroundStyle(.secondary)
-						Text(scoreboardSort.compactTitle(isTeamDeathmatch: data.isTeamDeathmatch))
+						Text(scoreboardSort.compactTitle(isTeamDeathmatch: data.isTeamDeathmatch, isDeathmatch: data.isDeathmatch))
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(.primary)
 					}
@@ -805,6 +833,8 @@ private struct MatchShareSheet: View {
 		let gauntlet = analytics.gauntlet
 		let tdm = data.isTeamDeathmatch ? analytics.tdm : nil
 		let tdmSummary = tdm?.summary(for: focusedPlayer.id)
+		let dm = data.isDeathmatch ? analytics.deathmatch : nil
+		let dmSummary = dm?.summary(for: focusedPlayer.id)
 		let gauntletTeam = data.isGauntlet ? gauntlet?.teamSummary(for: focusedPlayer.teamID) : nil
 		let gauntletBuild = data.isGauntlet ? gauntlet?.build(for: focusedPlayer.id) : nil
 		let agentName: String? = {
@@ -831,6 +861,16 @@ private struct MatchShareSheet: View {
 				}
 				return Array(labels.prefix(4))
 			}
+			if data.isDeathmatch, let dmSummary {
+				var labels: [String] = []
+				if dmSummary.placement == 1 {
+					labels.append("1ST PLACE")
+				}
+				for item in highlights where !labels.contains(item.label) {
+					labels.append(item.label)
+				}
+				return Array(labels.prefix(4))
+			}
 			return highlights.map(\.label)
 		}()
 		
@@ -842,6 +882,15 @@ private struct MatchShareSheet: View {
 					return ("\(ordinal) OF \(totalTeams) · VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 				}
 				return ("\(ordinal) OF \(totalTeams) · ELIMINATED", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+			}
+			if data.isDeathmatch, let dmSummary {
+				let ordinal = PlacementFormatter.ordinal(dmSummary.placement).uppercased()
+				if dmSummary.placement == 1 {
+					return ("\(ordinal) OF \(dmSummary.totalPlayers) · VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+				} else if dmSummary.placement <= 3 {
+					return ("\(ordinal) OF \(dmSummary.totalPlayers) · TOP 3", Color.valorantBlue)
+				}
+				return ("\(ordinal) OF \(dmSummary.totalPlayers)", .white.opacity(Double(0.70)))
 			}
 			if data.isTeamDeathmatch, let own = ownTeam, let enemy = enemyTeam {
 				if own.won || own.pointCount > enemy.pointCount {
@@ -927,6 +976,24 @@ private struct MatchShareSheet: View {
 							.padding(.vertical, 5)
 							.background(Color(red: 0.24, green: 0.85, blue: 0.50).opacity(Double(0.16)), in: Capsule())
 						}
+					}
+				} else if data.isDeathmatch, let dm, let dmSummary {
+					HStack(alignment: .center, spacing: 12) {
+						Text(PlacementFormatter.ordinal(dmSummary.placement))
+							.font(.system(size: 40, weight: .heavy, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+						
+						Spacer(minLength: 4)
+						
+						Text("\(dmSummary.kills)/\(dm.targetKills) KILLS · \(DeathmatchAnalytics.formatDuration(TimeInterval(dm.durationMillis) / Double(1000)))")
+							.font(.system(size: 10.5, weight: .bold, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white.opacity(Double(0.76)))
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color.white.opacity(Double(0.08)), in: Capsule())
+							.lineLimit(1)
 					}
 				} else if data.isTeamDeathmatch, let own = ownTeam, let enemy = enemyTeam {
 					HStack(alignment: .center, spacing: 12) {
@@ -1047,7 +1114,43 @@ private struct MatchShareSheet: View {
 				let kastDelta = comparison.map { Int((stats.kastPercent - $0.avgKASTPercent).rounded()) }
 				
 				HStack(spacing: 0) {
-					if data.isTeamDeathmatch, let tdm, let tdmSummary {
+					if data.isDeathmatch, let dm, let dmSummary {
+						let scoreDelta = Int((Double(dmSummary.score) - dm.lobbyAvgScore).rounded())
+						statColumn(
+							value: "\(stats.kills)/\(stats.deaths)/\(stats.assists)",
+							label: "K/D/A",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(dmSummary.score)",
+							label: "SCORE",
+							delta: scoreDelta,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: String(format: "%.2f", stats.kd),
+							label: "K/D",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: String(format: "%.2f", dmSummary.killsPerMinute),
+							label: "K/MIN",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(dmSummary.bestKillStreak)",
+							label: "STREAK",
+							delta: nil,
+							isPercent: false
+						)
+					} else if data.isTeamDeathmatch, let tdm, let tdmSummary {
 						let scoreDelta = Int((Double(tdmSummary.score) - tdm.lobbyAvgScore).rounded())
 						statColumn(
 							value: "\(stats.kills)/\(stats.deaths)/\(stats.assists)",

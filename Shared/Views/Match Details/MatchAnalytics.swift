@@ -303,6 +303,7 @@ final class MatchAnalytics {
 	let details: MatchDetails
 	let gauntlet: GauntletMatchAnalytics?
 	let tdm: TeamDeathmatchAnalytics?
+	let deathmatch: DeathmatchAnalytics?
 	let byPlayer: [Player.ID: PlayerMatchAnalytics]
 	let matchMVPID: Player.ID?
 	let teamMVPByTeam: [Team.ID: Player.ID]
@@ -326,6 +327,8 @@ final class MatchAnalytics {
 		self.gauntlet = gauntlet
 		let tdm = TeamDeathmatchAnalytics(details: details)
 		self.tdm = tdm
+		let dm = DeathmatchAnalytics(details: details)
+		self.deathmatch = dm
 		self.serverDisplayName = Self.parseServerName(from: details.matchInfo.gamePodID)
 		
 		let activePlayers = details.players.filter { $0.teamID != .neutral }
@@ -698,20 +701,22 @@ final class MatchAnalytics {
 			let totalHits = headshots + bodyshots + legshots
 			let hsPercent = totalHits > 0 ? (Double(headshots) * Double(100) / Double(totalHits)) : Double(0)
 			let evaluatedRounds = gauntlet != nil ? max(1, participatedRounds) : max(1, details.roundResults.count)
-			let effectiveKastPercent: Double = (details.roundResults.isEmpty || tdm != nil)
+			let effectiveKastPercent: Double = (details.roundResults.isEmpty || tdm != nil || dm != nil)
 				? Double(0)
 				: (Double(kastRounds) * Double(100) / Double(evaluatedRounds))
-			let fkPerRound = tdm != nil ? Double(0) : (Double(firstBloods) / Double(effectiveRoundsForADR))
+			let fkPerRound = (tdm != nil || dm != nil) ? Double(0) : (Double(firstBloods) / Double(effectiveRoundsForADR))
 			
 			let abilityCasts = stats?.abilityCasts?.totalCasts ?? 0
 			let tdmSummary = tdm?.summary(for: player.id)
-			let effectiveMultiKills = tdmSummary?.rapidMultiKills ?? multiKills
-			let effectivePlants = tdm != nil ? 0 : plants
-			let effectiveDefuses = tdm != nil ? 0 : defuses
-			let effectiveClutchesWon = tdm != nil ? 0 : clutchesWon
-			let effectiveClutchesLost = tdm != nil ? 0 : clutchesLost
-			let effectiveFirstBloods = tdm != nil ? 0 : firstBloods
-			let effectiveFirstDeaths = tdm != nil ? 0 : firstDeaths
+			let dmSummary = dm?.summary(for: player.id)
+			let effectiveMultiKills = tdmSummary?.rapidMultiKills ?? dmSummary?.rapidMultiKills ?? multiKills
+			let isDeathmatchLike = (tdm != nil || dm != nil)
+			let effectivePlants = isDeathmatchLike ? 0 : plants
+			let effectiveDefuses = isDeathmatchLike ? 0 : defuses
+			let effectiveClutchesWon = isDeathmatchLike ? 0 : clutchesWon
+			let effectiveClutchesLost = isDeathmatchLike ? 0 : clutchesLost
+			let effectiveFirstBloods = isDeathmatchLike ? 0 : firstBloods
+			let effectiveFirstDeaths = isDeathmatchLike ? 0 : firstDeaths
 			
 			let fightsScore: Int
 			let supportScore: Int
@@ -719,7 +724,93 @@ final class MatchAnalytics {
 			let breakdownItems: [PerformanceBreakdownItem]
 			var highlights: [MatchHighlight] = []
 			
-			if let tdm, let tdmSummary {
+			if let dm, let dmSummary {
+				let mins = max(Double(1.0), dm.durationMinutes)
+				let multiBonus = Double(
+					dmSummary.rapidMultiKills[2, default: 0] * 6
+					+ dmSummary.rapidMultiKills[3, default: 0] * 16
+					+ dmSummary.rapidMultiKills[4, default: 0] * 28
+					+ dmSummary.rapidMultiKills[5, default: 0] * 40
+				) / mins
+				let streakBonus = Double(max(0, dmSummary.bestKillStreak - 2)) * Double(7.5)
+				let killProgress = Double(dmSummary.kills) / Double(max(1, dm.targetKills))
+				let fightsRaw = Double(45)
+					+ (dmSummary.killsPerMinute / Double(4.0)) * Double(115)
+					+ min(Double(3.0), kd) * Double(55)
+					+ killProgress * Double(85)
+					+ streakBonus
+					+ multiBonus
+				fightsScore = min(500, max(0, Int(fightsRaw.rounded())))
+				
+				let placementFraction = dmSummary.totalPlayers > 1
+					? Double(dmSummary.totalPlayers - dmSummary.placement) / Double(dmSummary.totalPlayers - 1)
+					: Double(1)
+				let supportRaw = Double(70)
+					+ placementFraction * Double(180)
+					+ min(Double(2.5), kd) * Double(60)
+					+ (Double(assists) / mins) * Double(90)
+				supportScore = min(500, max(0, Int(supportRaw.rounded())))
+				performanceScore = min(500, max(0, Int((Double(fightsScore) * Double(0.80) + Double(supportScore) * Double(0.20)).rounded())))
+				
+				var dmItems: [PerformanceBreakdownItem] = [
+					PerformanceBreakdownItem(
+						title: "Placement",
+						value: PlacementFormatter.ordinal(dmSummary.placement),
+						detail: "\(dmSummary.kills) / \(dm.targetKills) kills"
+					),
+					PerformanceBreakdownItem(
+						title: "Kill / Death Ratio",
+						value: String(format: "%.2f", kd),
+						detail: "\(kills) / \(deaths) · \(assists)A"
+					),
+					PerformanceBreakdownItem(
+						title: "Kills / Minute",
+						value: String(format: "%.2f", dmSummary.killsPerMinute),
+						detail: "\(DeathmatchAnalytics.formatDuration(TimeInterval(dm.durationMillis) / Double(1000))) match"
+					),
+					PerformanceBreakdownItem(
+						title: "Best Kill Streak",
+						value: "\(dmSummary.bestKillStreak)",
+						detail: dmSummary.avgSecondsBetweenKills.map { String(format: "%.1fs avg pace", $0) } ?? "Peak spree"
+					),
+					PerformanceBreakdownItem(
+						title: "Match Score",
+						value: "\(dmSummary.score)",
+						detail: "Total combat score"
+					),
+				]
+				if let avgRange = dmSummary.avgKillRangeMeters {
+					let longestStr = dmSummary.longestKillRangeMeters.map { String(format: "Max %.0fm", $0) } ?? "Kill distance"
+					dmItems.append(PerformanceBreakdownItem(
+						title: "Avg Kill Range",
+						value: String(format: "%.1fm", avgRange),
+						detail: longestStr
+					))
+				}
+				breakdownItems = dmItems
+				
+				if dmSummary.placement == 1 {
+					highlights.append(.init(label: "WINNER", isNegative: false))
+				} else if dmSummary.placement <= 3 {
+					highlights.append(.init(label: "TOP \(dmSummary.placement)", isNegative: false))
+				}
+				if dmSummary.bestKillStreak >= 5 {
+					highlights.append(.init(label: "STREAK ×\(dmSummary.bestKillStreak)", isNegative: false))
+				}
+				if let k2 = dmSummary.rapidMultiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? "DOUBLE ×\(k2)" : "DOUBLE", isNegative: false)) }
+				if let k3 = dmSummary.rapidMultiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? "TRIPLE ×\(k3)" : "TRIPLE", isNegative: false)) }
+				if let k4 = dmSummary.rapidMultiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? "QUAD ×\(k4)" : "QUAD", isNegative: false)) }
+				if let k5 = dmSummary.rapidMultiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? "PENTA ×\(k5)" : "PENTA", isNegative: false)) }
+				if dmSummary.killsPerMinute >= Double(4.0) {
+					highlights.append(.init(label: "HIGH PACE", isNegative: false))
+				}
+				if dmSummary.kills >= dm.targetKills {
+					highlights.append(.init(label: "\(dmSummary.kills) KILLS", isNegative: false))
+				}
+				if dmSummary.isOpeningKill {
+					highlights.append(.init(label: "OPENING KILL", isNegative: false))
+				}
+			} else if let tdm, let tdmSummary {
 				let mins = max(Double(1.0), tdm.durationMinutes)
 				let multiBonus = Double(
 					tdmSummary.rapidMultiKills[2, default: 0] * 8
@@ -840,7 +931,7 @@ final class MatchAnalytics {
 			let dmgPer1k = totalSpent > 0 ? (Double(totalDamage) * Double(1000) / Double(totalSpent)) : Double(0)
 			
 			let allWeapons = Set(killsByWeapon.keys).union(damageByWeapon.keys)
-			let weaponsUsed: [WeaponUsageStat] = allWeapons.compactMap { wid in
+			var weaponsUsed: [WeaponUsageStat] = allWeapons.compactMap { wid in
 				let kCount = killsByWeapon[wid, default: 0]
 				let dCount = damageByWeapon[wid, default: 0]
 				guard kCount > 0 || dCount > 0 else { return nil }
@@ -856,6 +947,11 @@ final class MatchAnalytics {
 				if lhs.kills != rhs.kills { return lhs.kills > rhs.kills }
 				if lhs.damage != rhs.damage { return lhs.damage > rhs.damage }
 				return lhs.roundsUsed > rhs.roundsUsed
+			}
+			if weaponsUsed.isEmpty, let dmSummary {
+				weaponsUsed = dmSummary.weapons.map {
+					WeaponUsageStat(weaponID: $0.weaponID, kills: $0.kills, damage: 0, headshots: 0, roundsUsed: 1)
+				}
 			}
 			
 			tempStats[player.id] = PlayerMatchAnalytics(
@@ -882,7 +978,7 @@ final class MatchAnalytics {
 				trades: trades,
 				clutchesWon: effectiveClutchesWon,
 				clutchesLost: effectiveClutchesLost,
-				clutchWonSizes: tdm != nil ? [:] : clutchWonSizes,
+				clutchWonSizes: isDeathmatchLike ? [:] : clutchWonSizes,
 				multiKills: effectiveMultiKills,
 				abilityCasts: abilityCasts,
 				performanceScore: performanceScore,
@@ -911,24 +1007,29 @@ final class MatchAnalytics {
 		self.lobbyAvgADR = lobbyCount > 0 ? totalLobbyADR / Double(lobbyCount) : Double(0)
 		self.lobbyAvgKills = lobbyCount > 0 ? totalLobbyKills / Double(lobbyCount) : Double(0)
 		
-		self.matchMVPID = activePlayers.max { lhs, rhs in
-			let lACS = tempStats[lhs.id]?.acs ?? 0
-			let rACS = tempStats[rhs.id]?.acs ?? 0
-			if abs(lACS - rACS) > 0.01 { return lACS < rACS }
-			return lhs.score < rhs.score
-		}?.id
-		
-		let teamsByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
-		var teamMVPs: [Team.ID: Player.ID] = [:]
-		for (teamID, teamPlayers) in Dictionary(grouping: activePlayers, by: \.teamID) {
-			if let explicitMVP = teamsByID[teamID]?.mvp,
-			   teamPlayers.contains(where: { $0.id == explicitMVP }) {
-				teamMVPs[teamID] = explicitMVP
-			} else if let best = teamPlayers.max(by: { (tempStats[$0.id]?.acs ?? 0) < (tempStats[$1.id]?.acs ?? 0) }) {
-				teamMVPs[teamID] = best.id
+		if let dm {
+			self.matchMVPID = dm.orderedSummaries.first?.playerID
+			self.teamMVPByTeam = [:]
+		} else {
+			self.matchMVPID = activePlayers.max { lhs, rhs in
+				let lACS = tempStats[lhs.id]?.acs ?? 0
+				let rACS = tempStats[rhs.id]?.acs ?? 0
+				if abs(lACS - rACS) > 0.01 { return lACS < rACS }
+				return lhs.score < rhs.score
+			}?.id
+			
+			let teamsByID = Dictionary(uniqueKeysWithValues: details.teams.map { ($0.id, $0) })
+			var teamMVPs: [Team.ID: Player.ID] = [:]
+			for (teamID, teamPlayers) in Dictionary(grouping: activePlayers, by: \.teamID) {
+				if let explicitMVP = teamsByID[teamID]?.mvp,
+				   teamPlayers.contains(where: { $0.id == explicitMVP }) {
+					teamMVPs[teamID] = explicitMVP
+				} else if let best = teamPlayers.max(by: { (tempStats[$0.id]?.acs ?? 0) < (tempStats[$1.id]?.acs ?? 0) }) {
+					teamMVPs[teamID] = best.id
+				}
 			}
+			self.teamMVPByTeam = teamMVPs
 		}
-		self.teamMVPByTeam = teamMVPs
 	}
 	
 	func lobbyComparison(for playerID: Player.ID) -> LobbyComparison? {
@@ -1309,7 +1410,29 @@ final class MatchAnalytics {
 		var teamRecordsByID: [Team.ID: TeamDuelRecord] = [:]
 		var eventCounter = 0
 		
-		for round in precomputedRounds {
+		let effectiveRounds: [PrecomputedRound] = {
+			if !precomputedRounds.isEmpty || deathmatch == nil || details.kills.isEmpty {
+				return precomputedRounds
+			}
+			let sorted = details.kills.sorted { $0.roundTimeMillis < $1.roundTimeMillis }
+			return [
+				PrecomputedRound(
+					number: 0,
+					winningTeam: focusedTeamID,
+					outcomeRawValue: "",
+					ceremony: "",
+					plantActor: nil,
+					defusalActor: nil,
+					allKills: sorted,
+					playerStats: [],
+					statsByPlayer: [:],
+					scoreByPlayer: [:],
+					economyByPlayer: [:]
+				),
+			]
+		}()
+		
+		for round in effectiveRounds {
 			let roundArena = gauntlet?.roundSummary(for: round.number)?.arena(for: focusedTeamID)
 			if gauntlet != nil && roundArena == nil {
 				continue
@@ -1405,7 +1528,7 @@ final class MatchAnalytics {
 						let range = Self.duelDistanceMeters(from: playerID, to: kill.victimPosition, in: kill.playerLocations)
 						
 						matchups[kill.victim]?.allyKills += 1
-						if isFirst { matchups[kill.victim]?.allyFirstBloods += 1 }
+						if isFirst && deathmatch == nil { matchups[kill.victim]?.allyFirstBloods += 1 }
 						eventCounter += 1
 						matchups[kill.victim]?.events.append(DuelKillEvent(
 							id: "\(round.number)-\(kill.roundTimeMillis)-mt-kill-\(eventCounter)",
@@ -1413,7 +1536,7 @@ final class MatchAnalytics {
 							roundTimeMillis: kill.roundTimeMillis,
 							outcome: .kill,
 							killerIsAlly: true,
-							isFirstBlood: isFirst,
+							isFirstBlood: isFirst && deathmatch == nil,
 							allyWonRound: allyWonRound,
 							weaponID: finishingWeaponID,
 							allyWeaponID: finishingWeaponID ?? lastWeaponByPlayer[playerID],
@@ -1438,7 +1561,7 @@ final class MatchAnalytics {
 						let range = Self.duelDistanceMeters(from: killer, to: kill.victimPosition, in: kill.playerLocations)
 						
 						matchups[killer]?.enemyKills += 1
-						if isFirst { matchups[killer]?.enemyFirstBloods += 1 }
+						if isFirst && deathmatch == nil { matchups[killer]?.enemyFirstBloods += 1 }
 						eventCounter += 1
 						matchups[killer]?.events.append(DuelKillEvent(
 							id: "\(round.number)-\(kill.roundTimeMillis)-mt-death-\(eventCounter)",
@@ -1446,7 +1569,7 @@ final class MatchAnalytics {
 							roundTimeMillis: kill.roundTimeMillis,
 							outcome: .death,
 							killerIsAlly: false,
-							isFirstBlood: isFirst,
+							isFirstBlood: isFirst && deathmatch == nil,
 							allyWonRound: allyWonRound,
 							weaponID: finishingWeaponID,
 							allyWeaponID: lastWeaponByPlayer[playerID],

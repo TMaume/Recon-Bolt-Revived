@@ -148,7 +148,7 @@ struct MatchHeroBanner: View {
 								.font(.caption2)
 								.foregroundStyle(.white.opacity(0.45))
 							
-							Text(data.isTeamDeathmatch ? "\(stats.score) PTS" : "\(Int(stats.acs.rounded())) ACS")
+							Text(data.isTeamDeathmatch || data.isDeathmatch ? "\(stats.score) PTS" : "\(Int(stats.acs.rounded())) ACS")
 								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.white.opacity(0.92))
 							
@@ -156,7 +156,7 @@ struct MatchHeroBanner: View {
 								.font(.caption2)
 								.foregroundStyle(.white.opacity(0.45))
 							
-							Text(String(format: "%.0f%% HS", stats.hsPercent))
+							Text(data.isDeathmatch ? String(format: "%.2f K/D", stats.kd) : String(format: "%.0f%% HS", stats.hsPercent))
 								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.white.opacity(0.86))
 						}
@@ -225,6 +225,26 @@ struct MatchHeroBanner: View {
 					
 					Text("\(summary.roundsWon)W / \(max(summary.activeRoundsCount, summary.roundsWon)) Arenas")
 						.foregroundStyle(teamColor)
+				}
+				.font(.caption.weight(.bold).monospacedDigit())
+			}
+		} else if data.isDeathmatch,
+				  let dm = analytics.deathmatch,
+				  let dmSummary = dm.summary(for: focusedPlayer.id) {
+			VStack(spacing: 4) {
+				Text("\(PlacementFormatter.ordinal(dmSummary.placement)) of \(dmSummary.totalPlayers)")
+					.font(.system(size: 32, weight: .black, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(.white)
+					.shadow(color: .black.opacity(Double(0.55)), radius: 8, y: 2)
+				
+				HStack(spacing: 8) {
+					Text("\(dmSummary.kills)/\(dm.targetKills) Kills")
+						.foregroundStyle(dmSummary.placement == 1 ? Color.valorantPositive : .white.opacity(Double(0.88)))
+					Text("•")
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					Text(String(format: "%.2f K/min", dmSummary.killsPerMinute))
+						.foregroundStyle(.white.opacity(Double(0.84)))
 				}
 				.font(.caption.weight(.bold).monospacedDigit())
 			}
@@ -308,6 +328,8 @@ struct MatchSummaryTabView: View {
 					gauntletCombatSummaryCard(stats: stats)
 				} else if let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
 					tdmCombatSummaryCard(stats: stats, tdmSummary: tdmSummary)
+				} else if let dm = analytics.deathmatch, let dmSummary = dm.summary(for: focusedPlayer.id) {
+					dmCombatSummaryCard(dm: dm, dmSummary: dmSummary)
 				}
 				
 				performanceScoreCard(stats: stats)
@@ -316,7 +338,7 @@ struct MatchSummaryTabView: View {
 					vsLobbyCard(stats: stats, comparison: comparison)
 				}
 				
-				if !data.isMultiTeam && !data.isTeamDeathmatch && !data.details.roundResults.isEmpty {
+				if !data.isMultiTeam && !data.isTeamDeathmatch && !data.isDeathmatch && !data.details.roundResults.isEmpty {
 					halvesSection(stats: stats)
 				}
 				
@@ -333,7 +355,9 @@ struct MatchSummaryTabView: View {
 		.alert("Performance Score", isPresented: $showScoreInfo) {
 			Button("OK", role: .cancel) {}
 		} message: {
-			if data.isTeamDeathmatch {
+			if data.isDeathmatch {
+				Text("Combines Fight Impact (Kills/Min, K/D, Kill Progress, Streaks, Multi-Kills) and Lobby Consistency (Placement, Survival, Assists/Min) on a 0–500 curve where 250 is average and 420+ is Masterful.")
+			} else if data.isTeamDeathmatch {
 				Text("Combines Fight Impact (Kills/Min, K/D, Damage/Min, Kill Streaks, Multi-Kills) and Support (Assists, Trades, Team Kill Share) on a 0–500 curve where 250 is average and 420+ is Masterful.")
 			} else {
 				Text("Combines Fight Impact (ACS, K/D, ADR, First Bloods, Multi-kills, Clutches) and Support (KAST, Assists, Trades, Spike objectives) on a 0–500 curve where 250 is average and 420+ is Masterful.")
@@ -403,7 +427,13 @@ struct MatchSummaryTabView: View {
 			Spacer()
 			
 			VStack(alignment: .trailing, spacing: 2) {
-				if let ownTeam, data.details.teams.count == 2 {
+				if data.isDeathmatch, let dm = analytics.deathmatch, let dmSummary = dm.summary(for: focusedPlayer.id) {
+					Text(PlacementFormatter.ordinal(dmSummary.placement).uppercased())
+						.font(.caption.weight(.heavy))
+						.foregroundStyle(dmSummary.placement == 1 ? Color.valorantPositive : (dmSummary.placement <= 3 ? Color.valorantBlue : .secondary))
+					Text("\(dmSummary.kills) / \(dm.targetKills) KILLS")
+						.font(.subheadline.weight(.bold).monospacedDigit())
+				} else if let ownTeam, data.details.teams.count == 2 {
 					let anyWon = data.details.teams.contains(where: \.won)
 					let title = !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
 					let color: Color = !anyWon ? .secondary : (ownTeam.won ? .valorantPositive : Color.valorantRed)
@@ -433,7 +463,18 @@ struct MatchSummaryTabView: View {
 							.foregroundStyle(.secondary)
 					}
 					
-					if let comparison {
+					if let dmSummary = analytics.deathmatch?.summary(for: focusedPlayer.id) {
+						let isTop3 = dmSummary.placement <= 3
+						Text("#\(dmSummary.placement) / \(dmSummary.totalPlayers)")
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundStyle(isTop3 ? Color.valorantPositive : .secondary)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 2)
+							.background(
+								(isTop3 ? Color.valorantPositive : Color.secondary).opacity(Double(0.14)),
+								in: Capsule()
+							)
+					} else if let comparison {
 						let isTop3 = comparison.acsRank <= 3
 						Text("#\(comparison.acsRank) / \(comparison.totalPlayers)")
 							.font(.caption2.weight(.bold).monospacedDigit())
@@ -753,6 +794,60 @@ struct MatchSummaryTabView: View {
 		}()
 		
 		let rows: [(key: String, title: String, mine: Double, avg: Double, formatted: String, avgFormatted: String, deltaFormatted: String, rank: Int)] = {
+			if let dm = analytics.deathmatch, let dmSummary = dm.summary(for: focusedPlayer.id) {
+				let killsDelta = Double(dmSummary.kills) - dm.lobbyAvgKills
+				let scoreDelta = Int((Double(dmSummary.score) - dm.lobbyAvgScore).rounded())
+				return [
+					(
+						"perf", "Performance Score",
+						Double(stats.performanceScore), comparison.avgPerformanceScore,
+						"\(stats.performanceScore)",
+						String(format: "%.0f", comparison.avgPerformanceScore),
+						String(format: "%.0f", abs(Double(stats.performanceScore) - comparison.avgPerformanceScore)),
+						comparison.perfRank
+					),
+					(
+						"kills", "Kills",
+						Double(dmSummary.kills), dm.lobbyAvgKills,
+						"\(dmSummary.kills)",
+						String(format: "%.1f", dm.lobbyAvgKills),
+						String(format: "%.1f", abs(killsDelta)),
+						dm.killsRank(for: focusedPlayer.id)
+					),
+					(
+						"score", "Match Score",
+						Double(dmSummary.score), dm.lobbyAvgScore,
+						"\(dmSummary.score)",
+						String(format: "%.0f", dm.lobbyAvgScore),
+						"\(abs(scoreDelta))",
+						dm.scoreRank(for: focusedPlayer.id)
+					),
+					(
+						"kpm", "Kills / Min",
+						dmSummary.killsPerMinute, dm.lobbyAvgKPM,
+						String(format: "%.2f", dmSummary.killsPerMinute),
+						String(format: "%.2f", dm.lobbyAvgKPM),
+						String(format: "%.2f", abs(dmSummary.killsPerMinute - dm.lobbyAvgKPM)),
+						dm.kpmRank(for: focusedPlayer.id)
+					),
+					(
+						"kd", "K/D",
+						stats.kd, dm.lobbyAvgKD,
+						String(format: "%.2f", stats.kd),
+						String(format: "%.2f", dm.lobbyAvgKD),
+						String(format: "%.2f", abs(stats.kd - dm.lobbyAvgKD)),
+						comparison.kdRank
+					),
+					(
+						"streak", "Best Streak",
+						Double(dmSummary.bestKillStreak), dm.lobbyAvgBestStreak,
+						"\(dmSummary.bestKillStreak)",
+						String(format: "%.1f", dm.lobbyAvgBestStreak),
+						String(format: "%.1f", abs(Double(dmSummary.bestKillStreak) - dm.lobbyAvgBestStreak)),
+						dm.streakRank(for: focusedPlayer.id)
+					),
+				]
+			}
 			if let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
 				let scoreDelta = Int((Double(tdmSummary.score) - tdm.lobbyAvgScore).rounded())
 				return [
@@ -882,8 +977,9 @@ struct MatchSummaryTabView: View {
 				
 				Spacer()
 				
-				let isTop3 = comparison.acsRank <= 3
-				Text("#\(comparison.acsRank) in Lobby")
+				let lobbyRank = analytics.deathmatch?.summary(for: focusedPlayer.id)?.placement ?? comparison.acsRank
+				let isTop3 = lobbyRank <= 3
+				Text("#\(lobbyRank) in Lobby")
 					.font(.caption2.weight(.bold).monospacedDigit())
 					.foregroundStyle(isTop3 ? Color.valorantPositive : .secondary)
 					.padding(.horizontal, 8)
@@ -1210,6 +1306,82 @@ struct MatchSummaryTabView: View {
 					}
 				}
 			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func dmCombatSummaryCard(
+		dm: DeathmatchAnalytics,
+		dmSummary: DMPlayerSummary
+	) -> some View {
+		let totalRangeKills = dmSummary.closeRangeKills + dmSummary.midRangeKills + dmSummary.longRangeKills
+		let paceValue: String = {
+			if let avgRange = dmSummary.avgKillRangeMeters {
+				return String(format: "%.1fm", avgRange)
+			}
+			if let pace = dmSummary.avgSecondsBetweenKills {
+				return String(format: "%.1fs", pace)
+			}
+			return "—"
+		}()
+		let thirdBottomTitle = dmSummary.avgKillRangeMeters != nil ? "AVG RANGE" : "KILL PACE"
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("DEATHMATCH PACE & COMBAT")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				HStack(spacing: 0) {
+					compactStatColumn(title: "KILLS", value: "\(dmSummary.kills)/\(dm.targetKills)")
+					compactStatColumn(title: "BEST STREAK", value: "\(dmSummary.bestKillStreak)")
+					compactStatColumn(title: "KILLS / MIN", value: String(format: "%.2f", dmSummary.killsPerMinute))
+				}
+				
+				Divider().opacity(Double(0.25))
+				
+				HStack(spacing: 0) {
+					compactStatColumn(title: "SCORE", value: "\(dmSummary.score)")
+					compactStatColumn(title: "K/D RATIO", value: String(format: "%.2f", dmSummary.kd))
+					compactStatColumn(title: thirdBottomTitle, value: paceValue)
+				}
+				
+				if totalRangeKills > 0 {
+					let closeFraction = Double(dmSummary.closeRangeKills) / Double(totalRangeKills)
+					let midFraction = Double(dmSummary.midRangeKills) / Double(totalRangeKills)
+					let longFraction = Double(dmSummary.longRangeKills) / Double(totalRangeKills)
+					
+					Divider().opacity(Double(0.25))
+					
+					VStack(alignment: .leading, spacing: 6) {
+						GeometryReader { geo in
+							HStack(spacing: 2) {
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(width: max(0, geo.size.width * CGFloat(closeFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.accentColor.opacity(Double(0.75)))
+									.frame(width: max(0, geo.size.width * CGFloat(midFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantGold)
+									.frame(width: max(0, geo.size.width * CGFloat(longFraction)))
+							}
+						}
+						.frame(height: 8)
+						
+						HStack {
+							hitZoneLabel(color: .valorantBlue, title: "<15m", count: dmSummary.closeRangeKills, pct: Int((closeFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: "15–30m", count: dmSummary.midRangeKills, pct: Int((midFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: .valorantGold, title: "30m+", count: dmSummary.longRangeKills, pct: Int((longFraction * Double(100)).rounded()))
+						}
+					}
+				}
+			}
+			.padding(14)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}

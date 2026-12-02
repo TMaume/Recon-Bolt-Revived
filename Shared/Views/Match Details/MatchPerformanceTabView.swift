@@ -58,7 +58,15 @@ struct MatchPerformanceTabView: View {
 		}()
 		
 		VStack(alignment: .leading, spacing: 14) {
-			if data.isTeamDeathmatch, let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
+			if data.isDeathmatch, let dm = analytics.deathmatch, let dmSummary = dm.summary(for: focusedPlayer.id) {
+				dmMinuteChartCard(dm: dm, dmSummary: dmSummary)
+				
+				dmPaceAndRangeCard(dm: dm, dmSummary: dmSummary)
+				
+				opponentMatchupsSection
+				
+				dmWeaponsUsedSection(dmSummary: dmSummary)
+			} else if data.isTeamDeathmatch, let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
 				tdmMinuteChartCard(tdm: tdm, tdmSummary: tdmSummary)
 				
 				tdmStagesCard(tdmSummary: tdmSummary)
@@ -414,15 +422,28 @@ struct MatchPerformanceTabView: View {
 							
 							if isExpanded {
 								HStack(spacing: 16) {
-									roundDetailMetric("Dmg Dealt", "\(row.damageDealt)")
-									roundDetailMetric("Dmg Taken", "\(row.damageTaken)")
-									roundDetailMetric("HS Dealt", "\(row.headshotsDealt)")
-									if data.isTeamDeathmatch {
+									if data.isDeathmatch {
 										let decided = row.myKills + row.theirKills
 										let wr = decided > 0 ? "\(Int((Double(row.myKills) * Double(100) / Double(decided)).rounded()))%" : "—"
+										let ranges = row.events.compactMap(\.rangeMeters)
+										let avgRangeStr = ranges.isEmpty
+											? "—"
+											: String(format: "%.1fm", ranges.reduce(Double(0), +) / Double(ranges.count))
+										roundDetailMetric("Kills", "\(row.myKills)")
+										roundDetailMetric("Deaths", "\(row.theirKills)")
 										roundDetailMetric("Duel WR", wr)
+										roundDetailMetric("Avg Range", avgRangeStr)
 									} else {
-										roundDetailMetric("FK / FD", "\(row.firstBloodsWon) / \(row.firstBloodsLost)")
+										roundDetailMetric("Dmg Dealt", "\(row.damageDealt)")
+										roundDetailMetric("Dmg Taken", "\(row.damageTaken)")
+										roundDetailMetric("HS Dealt", "\(row.headshotsDealt)")
+										if data.isTeamDeathmatch {
+											let decided = row.myKills + row.theirKills
+											let wr = decided > 0 ? "\(Int((Double(row.myKills) * Double(100) / Double(decided)).rounded()))%" : "—"
+											roundDetailMetric("Duel WR", wr)
+										} else {
+											roundDetailMetric("FK / FD", "\(row.firstBloodsWon) / \(row.firstBloodsLost)")
+										}
 									}
 									Spacer()
 								}
@@ -654,6 +675,258 @@ struct MatchPerformanceTabView: View {
 			.padding(14)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func dmMinuteChartCard(
+		dm: DeathmatchAnalytics,
+		dmSummary: DMPlayerSummary
+	) -> some View {
+		let buckets = dmSummary.minuteBuckets
+		let maxCount = max(1, buckets.map { max($0.kills, $0.deaths) }.max() ?? 1)
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Text("KILLS & DEATHS PER MINUTE")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+				Spacer()
+				Text(String(format: "%.2f K/min · Streak %d", dmSummary.killsPerMinute, dmSummary.bestKillStreak))
+					.font(.caption2.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				HStack(alignment: .bottom, spacing: 8) {
+					ForEach(buckets) { bucket in
+						VStack(spacing: 4) {
+							Text("\(bucket.kills)")
+								.font(.system(size: 10, weight: .bold).monospacedDigit())
+								.foregroundStyle(Color.valorantBlue)
+							
+							GeometryReader { geo in
+								let maxH = max(12, geo.size.height)
+								HStack(alignment: .bottom, spacing: 3) {
+									RoundedRectangle(cornerRadius: 3, style: .continuous)
+										.fill(Color.valorantBlue)
+										.frame(height: max(3, maxH * CGFloat(bucket.kills) / CGFloat(maxCount)))
+									RoundedRectangle(cornerRadius: 3, style: .continuous)
+										.fill(Color.valorantRed.opacity(Double(0.75)))
+										.frame(height: max(3, maxH * CGFloat(bucket.deaths) / CGFloat(maxCount)))
+								}
+								.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+							}
+							.frame(height: 92)
+							
+							Text(bucket.label)
+								.font(.system(size: 10, weight: .medium).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						.frame(maxWidth: .infinity)
+					}
+				}
+				
+				HStack(spacing: 16) {
+					HStack(spacing: 5) {
+						Circle().fill(Color.valorantBlue).frame(width: 7, height: 7)
+						Text("Kills (\(dmSummary.kills))")
+					}
+					HStack(spacing: 5) {
+						Circle().fill(Color.valorantRed.opacity(Double(0.75))).frame(width: 7, height: 7)
+						Text("Deaths (\(dmSummary.deaths))")
+					}
+					Spacer()
+					Text(DeathmatchAnalytics.formatMatchTime(dm.durationMillis))
+						.monospacedDigit()
+				}
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.secondary)
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func dmPaceAndRangeCard(
+		dm: DeathmatchAnalytics,
+		dmSummary: DMPlayerSummary
+	) -> some View {
+		let totalRangeKills = dmSummary.closeRangeKills + dmSummary.midRangeKills + dmSummary.longRangeKills
+		let multiBadges: [String] = dmSummary.rapidMultiKills.keys.sorted().compactMap { size in
+			guard let count = dmSummary.rapidMultiKills[size], count > 0 else { return nil }
+			let title: String
+			switch size {
+			case 2: title = "DOUBLE"
+			case 3: title = "TRIPLE"
+			case 4: title = "QUAD"
+			default: title = "PENTA"
+			}
+			return count > 1 ? "\(title) ×\(count)" : title
+		}
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("COMBAT PACE & RANGE")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(alignment: .leading, spacing: 12) {
+				HStack(spacing: 0) {
+					dmCompactMetricColumn(title: "BEST STREAK", value: "\(dmSummary.bestKillStreak)")
+					dmCompactMetricColumn(
+						title: "KILL PACE",
+						value: dmSummary.avgSecondsBetweenKills.map { String(format: "%.1fs", $0) } ?? "—"
+					)
+					dmCompactMetricColumn(
+						title: "LONGEST KILL",
+						value: dmSummary.longestKillRangeMeters.map { String(format: "%.0fm", $0) } ?? "—"
+					)
+				}
+				
+				if totalRangeKills > 0 {
+					let closeFraction = Double(dmSummary.closeRangeKills) / Double(totalRangeKills)
+					let midFraction = Double(dmSummary.midRangeKills) / Double(totalRangeKills)
+					let longFraction = Double(dmSummary.longRangeKills) / Double(totalRangeKills)
+					
+					Divider().opacity(Double(0.25))
+					
+					VStack(alignment: .leading, spacing: 6) {
+						GeometryReader { geo in
+							HStack(spacing: 2) {
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(width: max(0, geo.size.width * CGFloat(closeFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.accentColor.opacity(Double(0.75)))
+									.frame(width: max(0, geo.size.width * CGFloat(midFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantGold)
+									.frame(width: max(0, geo.size.width * CGFloat(longFraction)))
+							}
+						}
+						.frame(height: 8)
+						
+						HStack {
+							dmRangeLegend(color: .valorantBlue, title: "Close <15m", count: dmSummary.closeRangeKills, pct: Int((closeFraction * Double(100)).rounded()))
+							Spacer()
+							dmRangeLegend(color: Color.accentColor.opacity(Double(0.75)), title: "Mid 15–30m", count: dmSummary.midRangeKills, pct: Int((midFraction * Double(100)).rounded()))
+							Spacer()
+							dmRangeLegend(color: .valorantGold, title: "Long 30m+", count: dmSummary.longRangeKills, pct: Int((longFraction * Double(100)).rounded()))
+						}
+					}
+				}
+				
+				if !multiBadges.isEmpty {
+					Divider().opacity(Double(0.25))
+					
+					HighlightFlowLayout(spacing: 6) {
+						ForEach(multiBadges, id: \.self) { label in
+							Text(label)
+								.font(.caption2.weight(.bold).monospacedDigit())
+								.foregroundStyle(Color.valorantGold)
+								.padding(.horizontal, 9)
+								.padding(.vertical, 4)
+								.background(Color.valorantGold.opacity(Double(0.14)), in: Capsule())
+								.overlay(
+									Capsule().stroke(Color.valorantGold.opacity(Double(0.28)), lineWidth: 1)
+								)
+						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+				}
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	@ViewBuilder
+	private func dmWeaponsUsedSection(dmSummary: DMPlayerSummary) -> some View {
+		if !dmSummary.weapons.isEmpty {
+			VStack(alignment: .leading, spacing: 8) {
+				Text("WEAPONS USED")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 4)
+				
+				VStack(spacing: 0) {
+					ForEach(Array(dmSummary.weapons.enumerated()), id: \.element.id) { index, weapon in
+						HStack(spacing: 12) {
+							WeaponImage.killStreamIcon(weapon.weaponID)
+								.scaledToFit()
+								.foregroundStyle(.secondary)
+								.frame(width: 56, height: 22)
+							
+							Text(weaponDisplayName(for: weapon.weaponID))
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.primary)
+								.lineLimit(1)
+							
+							Spacer()
+							
+							VStack(spacing: 1) {
+								Text("\(weapon.kills)")
+									.font(.subheadline.weight(.bold).monospacedDigit())
+								Text("KILLS")
+									.font(.system(size: 9, weight: .semibold))
+									.foregroundStyle(.secondary)
+							}
+							.frame(minWidth: 38)
+							
+							VStack(spacing: 1) {
+								Text("\(Int(weapon.killSharePercent.rounded()))%")
+									.font(.subheadline.weight(.bold).monospacedDigit())
+								Text("SHARE")
+									.font(.system(size: 9, weight: .semibold))
+									.foregroundStyle(.secondary)
+							}
+							.frame(minWidth: 42)
+							
+							VStack(spacing: 1) {
+								Text(weapon.avgRangeMeters.map { String(format: "%.0fm", $0) } ?? "—")
+									.font(.subheadline.weight(.bold).monospacedDigit())
+								Text("AVG RNG")
+									.font(.system(size: 9, weight: .semibold))
+									.foregroundStyle(.secondary)
+							}
+							.frame(minWidth: 48)
+						}
+						.padding(.horizontal, 14)
+						.padding(.vertical, 12)
+						
+						if index < dmSummary.weapons.count - 1 {
+							Divider()
+								.opacity(Double(0.25))
+								.padding(.leading, 14)
+						}
+					}
+				}
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			}
+		}
+	}
+	
+	private func dmCompactMetricColumn(title: String, value: String) -> some View {
+		VStack(spacing: 2) {
+			Text(value)
+				.font(.subheadline.weight(.bold).monospacedDigit())
+			Text(title)
+				.font(.system(size: 9, weight: .semibold))
+				.foregroundStyle(.secondary)
+		}
+		.frame(maxWidth: .infinity)
+	}
+	
+	private func dmRangeLegend(color: Color, title: String, count: Int, pct: Int) -> some View {
+		HStack(spacing: 4) {
+			Circle().fill(color).frame(width: 7, height: 7)
+			Text("\(title) · \(count) (\(pct)%)")
+				.font(.caption2.weight(.medium).monospacedDigit())
+				.foregroundStyle(.secondary)
 		}
 	}
 	
