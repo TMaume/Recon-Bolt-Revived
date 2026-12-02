@@ -16,6 +16,7 @@ struct PlayerCardPicker: View {
 	@State private var filter: LoadoutItemFilter = .favoritesAndOwned
 	@State private var cachedCards: [PlayerCardInfo] = []
 	@State private var cachedStats: (total: Int, shown: Int, favs: Int, owned: Int) = (0, 0, 0, 0)
+	@State private var previewCard: PlayerCardInfo?
 	
 	private struct FilterKey: Equatable {
 		let search: String
@@ -51,6 +52,15 @@ struct PlayerCardPicker: View {
 						PlayerCardImage.wide(selection)
 							.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 							.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+							.contextMenu {
+								if let equippedCard = assets.playerCards[selection] {
+									Button {
+										previewCard = equippedCard
+									} label: {
+										Label("Preview All Formats", systemImage: "rectangle.3.group")
+									}
+								}
+							}
 						
 						if let equippedCard = assets.playerCards[selection] {
 							Text("Equipped: \(equippedCard.displayName)")
@@ -139,6 +149,19 @@ struct PlayerCardPicker: View {
 				favoritesManager.cacheInventory(inventory, for: client.userID)
 				await favoritesManager.refreshIfNeeded(using: client)
 			}
+			.sheet(item: $previewCard) { card in
+				let isOwned = inventory.cards.contains(card.id)
+				let isSelected = selection == card.id
+				PlayerCardFormatsPreviewSheet(
+					card: card,
+					isOwned: isOwned,
+					isSelected: isSelected,
+					onEquip: {
+						selection = card.id
+						dismiss()
+					}
+				)
+			}
 		}
 	}
 	
@@ -194,6 +217,21 @@ struct PlayerCardPicker: View {
 		}
 		.buttonStyle(.tactileRow)
 		.contextMenu {
+			Button {
+				previewCard = card
+			} label: {
+				Label("Preview All Formats", systemImage: "rectangle.3.group")
+			}
+			
+			if isOwned && !isSelected {
+				Button {
+					selection = card.id
+					dismiss()
+				} label: {
+					Label("Equip Card", systemImage: "checkmark.circle")
+				}
+			}
+			
 			if isOwned && activeAccountID != nil {
 				Button {
 					Task {
@@ -208,6 +246,138 @@ struct PlayerCardPicker: View {
 					)
 				}
 			}
+		}
+	}
+}
+
+private struct PlayerCardFormatsPreviewSheet: View {
+	let card: PlayerCardInfo
+	let isOwned: Bool
+	let isSelected: Bool
+	let onEquip: () -> Void
+	
+	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					formatSection(title: "Horizontal Banner", subtitle: "Loading Screen & Header") {
+						card.wideArt.view(bucket: .banner)
+							.aspectRatio(452 / 128, contentMode: .fit)
+							.frame(maxWidth: .infinity)
+							.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+							.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+					}
+					
+					formatSection(title: "Square Icon", subtitle: "1:1 · Friends & Scoreboard") {
+						HStack(spacing: 14) {
+							card.smallArt.view(bucket: .icon)
+								.frame(width: 132, height: 132)
+								.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+								.cardStroke(AppRadius.card, colorScheme: colorScheme)
+							
+							VStack(alignment: .leading, spacing: 8) {
+								Text(card.displayName)
+									.font(.headline)
+									.foregroundStyle(.primary)
+								
+								statusPill
+							}
+							.frame(maxWidth: .infinity, alignment: .leading)
+						}
+					}
+					
+					formatSection(title: "Vertical Banner", subtitle: "Lobby & Pre-Game Roster") {
+						HStack {
+							Spacer(minLength: 0)
+							if let largeArt = card.largeArt {
+								largeArt.view(bucket: .full)
+									.aspectRatio(268 / 640, contentMode: .fit)
+									.frame(maxWidth: 230)
+									.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+									.cardStroke(AppRadius.card, colorScheme: colorScheme)
+							} else {
+								VStack(spacing: 8) {
+									Image(systemName: "rectangle.portrait.slash")
+										.font(.title2)
+										.foregroundStyle(.secondary)
+									Text("Vertical format unavailable for this card")
+										.font(.subheadline)
+										.foregroundStyle(.secondary)
+										.multilineTextAlignment(.center)
+								}
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 36)
+								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+							}
+							Spacer(minLength: 0)
+						}
+					}
+				}
+				.padding(16)
+			}
+			.background(Color.groupedBackground.ignoresSafeArea())
+			.navigationTitle(card.displayName)
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .cancellationAction) {
+					Button {
+						dismiss()
+					} label: {
+						Image(systemName: "xmark")
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.tint)
+					}
+				}
+				
+				if isOwned && !isSelected {
+					ToolbarItem(placement: .confirmationAction) {
+						Button("Equip") {
+							dismiss()
+							onEquip()
+						}
+						.font(.subheadline.weight(.semibold))
+					}
+				}
+			}
+		}
+	}
+	
+	private var statusPill: some View {
+		let label: String = isSelected ? "Equipped" : (isOwned ? "Owned" : "Not Owned")
+		let color: Color = isSelected ? .accentColor : (isOwned ? .valorantPositive : .secondary)
+		return Label(label, systemImage: isSelected ? "checkmark.circle.fill" : (isOwned ? "checkmark" : "lock.fill"))
+			.font(.caption.weight(.bold))
+			.foregroundStyle(color)
+			.padding(.horizontal, 10)
+			.padding(.vertical, 5)
+			.background(color.opacity(Double(0.14)), in: Capsule())
+	}
+	
+	private func formatSection<Content: View>(
+		title: String,
+		subtitle: String,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack(alignment: .firstTextBaseline) {
+				Text(title)
+					.font(.caption.weight(.semibold))
+					.textCase(.uppercase)
+					.foregroundStyle(.secondary)
+				Spacer()
+				Text(subtitle)
+					.font(.caption2)
+					.foregroundStyle(.tertiary)
+			}
+			.padding(.horizontal, 4)
+			
+			content()
+				.padding(14)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 }
