@@ -186,6 +186,8 @@ struct MatchDuelsTabView: View {
 	
 	private func summaryTotalsCard(matrix: MatchAnalytics.DuelMatrixData) -> some View {
 		let pct = Int(round(matrix.allyDuelWinRate * Double(100)))
+		let totalAllyKills = matrix.cells.values.reduce(0) { $0 + $1.allyKills }
+		let totalEnemyKills = matrix.cells.values.reduce(0) { $0 + $1.enemyKills }
 		return HStack(spacing: 0) {
 			VStack(spacing: 4) {
 				Text("TOTAL DUELS")
@@ -197,10 +199,10 @@ struct MatchDuelsTabView: View {
 			.frame(maxWidth: .infinity)
 			
 			VStack(spacing: 4) {
-				Text("FIRST BLOODS")
+				Text(data.isTeamDeathmatch ? "KILLS / DEATHS" : "FIRST BLOODS")
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.secondary)
-				Text("\(matrix.allyFirstBloods)")
+				Text(data.isTeamDeathmatch ? "\(totalAllyKills) / \(totalEnemyKills)" : "\(matrix.allyFirstBloods)")
 					.font(.title3.bold().monospacedDigit())
 			}
 			.frame(maxWidth: .infinity)
@@ -432,6 +434,7 @@ private struct DuelHistoryView: View {
 						ForEach(matchup.events) { event in
 							DuelEventCard(
 								event: event,
+								isTeamDeathmatch: data.isTeamDeathmatch,
 								isExpanded: expandedEventIDs.contains(event.id),
 								onToggle: {
 									withAnimation(.easeInOut(duration: 0.2)) {
@@ -577,6 +580,7 @@ private struct DuelHistoryView: View {
 
 private struct DuelEventCard: View {
 	let event: MatchAnalytics.DuelKillEvent
+	let isTeamDeathmatch: Bool
 	let isExpanded: Bool
 	let onToggle: () -> Void
 	
@@ -611,11 +615,11 @@ private struct DuelEventCard: View {
 			Button(action: onToggle) {
 				HStack(alignment: .center, spacing: 10) {
 					VStack(alignment: .leading, spacing: 4) {
-						Text("ROUND")
+						Text(isTeamDeathmatch ? "TIME" : "ROUND")
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.secondary)
 						HStack(spacing: 5) {
-							Text("\(event.roundNumber + 1)")
+							Text(isTeamDeathmatch ? TeamDeathmatchAnalytics.formatMatchTime(event.roundTimeMillis) : "\(event.roundNumber + 1)")
 								.font(.subheadline.weight(.bold).monospacedDigit())
 								.foregroundStyle(.primary)
 							Image(systemName: outcomeSymbol)
@@ -634,7 +638,7 @@ private struct DuelEventCard: View {
 					.frame(maxWidth: .infinity)
 					
 					VStack(alignment: .trailing, spacing: 4) {
-						Text("DAMAGE")
+						Text(isTeamDeathmatch ? "STAGE" : "DAMAGE")
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.secondary)
 						HStack(spacing: 4) {
@@ -643,9 +647,9 @@ private struct DuelEventCard: View {
 									.font(.caption2)
 									.foregroundStyle(.orange)
 							}
-							Text("\(event.damageDealt)")
+							Text(isTeamDeathmatch ? "S\(TeamDeathmatchAnalytics.stageNumber(forTimeMillis: event.roundTimeMillis))" : "\(event.damageDealt)")
 								.font(.subheadline.weight(.bold).monospacedDigit())
-								.foregroundStyle(outcomeColor)
+								.foregroundStyle(isTeamDeathmatch ? .primary : outcomeColor)
 						}
 					}
 					.frame(minWidth: 66, alignment: .trailing)
@@ -687,47 +691,51 @@ private struct DuelEventCard: View {
 			breakdownRow(title: "YOUR WEAPON") {
 				HStack(spacing: 6) {
 					weaponLabel(weaponID: event.allyWeaponID, fallbackName: event.allyWeaponFallbackName)
-					ValorantShieldBadge(armorID: event.allyArmorID)
+					if !isTeamDeathmatch {
+						ValorantShieldBadge(armorID: event.allyArmorID)
+					}
 				}
 			}
 			
-			rowDivider
-			
-			breakdownRow(title: "DAMAGE DEALT") {
-				HStack(spacing: 10) {
-					HitBodySilhouetteView(
-						headshots: event.dealtHeadshots,
-						bodyshots: event.dealtBodyshots,
-						legshots: event.dealtLegshots
-					)
-					Text("\(event.damageDealt)")
-						.font(.subheadline.weight(.bold).monospacedDigit())
-						.foregroundStyle(event.damageDealt > 0 ? Color.green : .secondary)
-						.frame(minWidth: 34, alignment: .trailing)
+			if !isTeamDeathmatch {
+				rowDivider
+				
+				breakdownRow(title: "DAMAGE DEALT") {
+					HStack(spacing: 10) {
+						HitBodySilhouetteView(
+							headshots: event.dealtHeadshots,
+							bodyshots: event.dealtBodyshots,
+							legshots: event.dealtLegshots
+						)
+						Text("\(event.damageDealt)")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(event.damageDealt > 0 ? Color.green : .secondary)
+							.frame(minWidth: 34, alignment: .trailing)
+					}
 				}
-			}
-			
-			rowDivider
-			
-			breakdownRow(title: "RANGE") {
-				Text(event.rangeMeters.map { String(format: "%.1fm", $0) } ?? "—")
-					.font(.subheadline.weight(.semibold).monospacedDigit())
-					.foregroundStyle(event.rangeMeters != nil ? .primary : .secondary)
-			}
-			
-			rowDivider
-			
-			breakdownRow(title: "DAMAGE RECEIVED") {
-				HStack(spacing: 10) {
-					HitBodySilhouetteView(
-						headshots: event.receivedHeadshots,
-						bodyshots: event.receivedBodyshots,
-						legshots: event.receivedLegshots
-					)
-					Text("\(event.damageReceived)")
-						.font(.subheadline.weight(.bold).monospacedDigit())
-						.foregroundStyle(event.damageReceived > 0 ? Color.valorantRed : .secondary)
-						.frame(minWidth: 34, alignment: .trailing)
+				
+				rowDivider
+				
+				breakdownRow(title: "RANGE") {
+					Text(event.rangeMeters.map { String(format: "%.1fm", $0) } ?? "—")
+						.font(.subheadline.weight(.semibold).monospacedDigit())
+						.foregroundStyle(event.rangeMeters != nil ? .primary : .secondary)
+				}
+				
+				rowDivider
+				
+				breakdownRow(title: "DAMAGE RECEIVED") {
+					HStack(spacing: 10) {
+						HitBodySilhouetteView(
+							headshots: event.receivedHeadshots,
+							bodyshots: event.receivedBodyshots,
+							legshots: event.receivedLegshots
+						)
+						Text("\(event.damageReceived)")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(event.damageReceived > 0 ? Color.valorantRed : .secondary)
+							.frame(minWidth: 34, alignment: .trailing)
+					}
 				}
 			}
 			
@@ -736,20 +744,29 @@ private struct DuelEventCard: View {
 			breakdownRow(title: "OPPONENT WEAPON") {
 				HStack(spacing: 6) {
 					weaponLabel(weaponID: event.enemyWeaponID, fallbackName: event.enemyWeaponFallbackName)
-					ValorantShieldBadge(armorID: event.enemyArmorID)
+					if !isTeamDeathmatch {
+						ValorantShieldBadge(armorID: event.enemyArmorID)
+					}
 				}
 			}
 			
 			rowDivider
 			
-			breakdownRow(title: "ROUND") {
-				HStack(spacing: 6) {
-					Text("\(event.roundNumber + 1)")
+			breakdownRow(title: isTeamDeathmatch ? "TIME" : "ROUND") {
+				if isTeamDeathmatch {
+					let stage = TeamDeathmatchAnalytics.stageNumber(forTimeMillis: event.roundTimeMillis)
+					Text("\(TeamDeathmatchAnalytics.formatMatchTime(event.roundTimeMillis)) · Stage \(stage)")
 						.font(.subheadline.weight(.bold).monospacedDigit())
 						.foregroundStyle(.primary)
-					Image(systemName: event.allyWonRound ? "checkmark.circle.fill" : "xmark.circle.fill")
-						.font(.subheadline)
-						.foregroundStyle(event.allyWonRound ? Color.green : Color.valorantRed)
+				} else {
+					HStack(spacing: 6) {
+						Text("\(event.roundNumber + 1)")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(.primary)
+						Image(systemName: event.allyWonRound ? "checkmark.circle.fill" : "xmark.circle.fill")
+							.font(.subheadline)
+							.foregroundStyle(event.allyWonRound ? Color.green : Color.valorantRed)
+					}
 				}
 			}
 		}

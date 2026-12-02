@@ -58,51 +58,65 @@ struct MatchPerformanceTabView: View {
 		}()
 		
 		VStack(alignment: .leading, spacing: 14) {
-			HStack {
-				Text(metric.headerTitle)
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-				Spacer()
-				Menu {
-					ForEach(Metric.allCases) { item in
-						Button {
-							metric = item
-						} label: {
-							if metric == item {
-								Label(item.rawValue, systemImage: "checkmark")
-							} else {
-								Text(item.rawValue)
+			if data.isTeamDeathmatch, let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
+				tdmMinuteChartCard(tdm: tdm, tdmSummary: tdmSummary)
+				
+				tdmStagesCard(tdmSummary: tdmSummary)
+				
+				if let stats {
+					hitDistributionSection(stats: stats)
+				}
+				
+				opponentMatchupsSection
+				
+				weaponsUsedSection(stats: stats)
+			} else {
+				HStack {
+					Text(metric.headerTitle)
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+					Spacer()
+					Menu {
+						ForEach(Metric.allCases) { item in
+							Button {
+								metric = item
+							} label: {
+								if metric == item {
+									Label(item.rawValue, systemImage: "checkmark")
+								} else {
+									Text(item.rawValue)
+								}
 							}
 						}
+					} label: {
+						HStack(spacing: 4) {
+							Text(metric.rawValue)
+							Image(systemName: "chevron.up.chevron.down")
+						}
+						.font(.caption.weight(.bold))
+						.foregroundStyle(Color.accentColor)
 					}
-				} label: {
-					HStack(spacing: 4) {
-						Text(metric.rawValue)
-						Image(systemName: "chevron.up.chevron.down")
-					}
-					.font(.caption.weight(.bold))
-					.foregroundStyle(Color.accentColor)
 				}
+				.padding(.horizontal, 4)
+				
+				chartCard(entries: entries, lobbyAvg: lobbyAvg)
+				
+				roundsSection(entries: entries)
+				
+				if data.isGauntlet, let build = analytics.gauntlet?.build(for: focusedPlayer.id) {
+					gauntletBuildCastsSection(build: build)
+				}
+				
+				if data.isGauntlet, let stats {
+					hitDistributionSection(stats: stats)
+				}
+				
+				opponentMatchupsSection
+				
+				sitePreferenceSection
+				
+				weaponsUsedSection(stats: stats)
 			}
-			.padding(.horizontal, 4)
-			
-			chartCard(entries: entries, lobbyAvg: lobbyAvg)
-			
-			roundsSection(entries: entries)
-			
-			if data.isGauntlet, let build = analytics.gauntlet?.build(for: focusedPlayer.id) {
-				gauntletBuildCastsSection(build: build)
-			}
-			
-			if data.isGauntlet, let stats {
-				hitDistributionSection(stats: stats)
-			}
-			
-			opponentMatchupsSection
-			
-			sitePreferenceSection
-			
-			weaponsUsedSection(stats: stats)
 		}
 	}
 	
@@ -403,7 +417,13 @@ struct MatchPerformanceTabView: View {
 									roundDetailMetric("Dmg Dealt", "\(row.damageDealt)")
 									roundDetailMetric("Dmg Taken", "\(row.damageTaken)")
 									roundDetailMetric("HS Dealt", "\(row.headshotsDealt)")
-									roundDetailMetric("FK / FD", "\(row.firstBloodsWon) / \(row.firstBloodsLost)")
+									if data.isTeamDeathmatch {
+										let decided = row.myKills + row.theirKills
+										let wr = decided > 0 ? "\(Int((Double(row.myKills) * Double(100) / Double(decided)).rounded()))%" : "—"
+										roundDetailMetric("Duel WR", wr)
+									} else {
+										roundDetailMetric("FK / FD", "\(row.firstBloodsWon) / \(row.firstBloodsLost)")
+									}
 									Spacer()
 								}
 								.padding(.bottom, 12)
@@ -632,6 +652,133 @@ struct MatchPerformanceTabView: View {
 				}
 			}
 			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func tdmMinuteChartCard(
+		tdm: TeamDeathmatchAnalytics,
+		tdmSummary: TDMPlayerSummary
+	) -> some View {
+		let buckets = tdmSummary.minuteBuckets
+		let maxCount = max(1, buckets.map { max($0.kills, $0.deaths) }.max() ?? 1)
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Text("KILLS & DEATHS PER MINUTE")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+				Spacer()
+				Text(String(format: "%.2f K/min · %d DMG/min", tdmSummary.killsPerMinute, Int(tdmSummary.damagePerMinute.rounded())))
+					.font(.caption2.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				HStack(alignment: .bottom, spacing: 8) {
+					ForEach(buckets) { bucket in
+						VStack(spacing: 4) {
+							Text("\(bucket.kills)")
+								.font(.system(size: 10, weight: .bold).monospacedDigit())
+								.foregroundStyle(Color.valorantBlue)
+							
+							GeometryReader { geo in
+								let maxH = max(12, geo.size.height)
+								HStack(alignment: .bottom, spacing: 3) {
+									RoundedRectangle(cornerRadius: 3, style: .continuous)
+										.fill(Color.valorantBlue)
+										.frame(height: max(3, maxH * CGFloat(bucket.kills) / CGFloat(maxCount)))
+									RoundedRectangle(cornerRadius: 3, style: .continuous)
+										.fill(Color.valorantRed.opacity(Double(0.75)))
+										.frame(height: max(3, maxH * CGFloat(bucket.deaths) / CGFloat(maxCount)))
+								}
+								.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+							}
+							.frame(height: 92)
+							
+							Text(bucket.label)
+								.font(.system(size: 10, weight: .medium).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						.frame(maxWidth: .infinity)
+					}
+				}
+				
+				HStack(spacing: 16) {
+					HStack(spacing: 5) {
+						Circle().fill(Color.valorantBlue).frame(width: 7, height: 7)
+						Text("Kills (\(tdmSummary.kills))")
+					}
+					HStack(spacing: 5) {
+						Circle().fill(Color.valorantRed.opacity(Double(0.75))).frame(width: 7, height: 7)
+						Text("Deaths (\(tdmSummary.deaths))")
+					}
+					Spacer()
+					Text(TeamDeathmatchAnalytics.formatMatchTime(tdm.durationMillis))
+						.monospacedDigit()
+				}
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.secondary)
+			}
+			.padding(14)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func tdmStagesCard(tdmSummary: TDMPlayerSummary) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("STAGE PERFORMANCE")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 0) {
+				ForEach(Array(tdmSummary.stages.enumerated()), id: \.element.id) { index, stage in
+					HStack(spacing: 10) {
+						Text("S\(stage.stageNumber)")
+							.font(.caption.weight(.black).monospacedDigit())
+							.foregroundStyle(Color.accentColor)
+							.frame(width: 28, height: 28)
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Stage \(stage.stageNumber) · \(stage.timeRangeLabel)")
+								.font(.subheadline.weight(.semibold))
+							HStack(spacing: 4) {
+								Text("Team +\(stage.ownTeamPointsDelta)")
+									.foregroundStyle(Color.valorantBlue)
+								Text("vs")
+									.foregroundStyle(.tertiary)
+								Text("+\(stage.enemyTeamPointsDelta)")
+									.foregroundStyle(Color.valorantRed)
+							}
+							.font(.caption2.weight(.semibold).monospacedDigit())
+						}
+						
+						Spacer()
+						
+						if let wid = stage.topWeaponID {
+							WeaponImage.killStreamIcon(wid)
+								.scaledToFit()
+								.frame(maxWidth: 40, maxHeight: 16)
+								.foregroundStyle(.secondary)
+						}
+						
+						Text("\(stage.kills)/\(stage.deaths)/\(stage.assists)")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.frame(minWidth: 46, alignment: .trailing)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 11)
+					
+					if index < tdmSummary.stages.count - 1 {
+						Divider().opacity(Double(0.24)).padding(.leading, 14)
+					}
+				}
+			}
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}

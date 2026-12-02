@@ -10,6 +10,34 @@ enum MatchScoreboardSort: String, CaseIterable, Identifiable {
 	case acs = "ACS"
 	
 	var id: String { rawValue }
+	
+	static func availableOptions(isTeamDeathmatch: Bool) -> [MatchScoreboardSort] {
+		if isTeamDeathmatch {
+			return [.acs, .score, .kills, .deaths, .adr]
+		}
+		return allCases
+	}
+	
+	func displayTitle(isTeamDeathmatch: Bool) -> String {
+		guard isTeamDeathmatch else { return rawValue }
+		switch self {
+		case .acs: return "Match Score"
+		case .adr: return "Total Damage"
+		default: return rawValue
+		}
+	}
+	
+	func compactTitle(isTeamDeathmatch: Bool) -> String {
+		if isTeamDeathmatch {
+			switch self {
+			case .acs: return "Match Score"
+			case .adr: return "Damage"
+			case .score: return "Perf Score"
+			default: return rawValue
+			}
+		}
+		return self == .score ? "Score" : rawValue
+	}
 }
 
 struct ScoreboardView: View {
@@ -55,10 +83,18 @@ struct ScoreboardView: View {
 			let headerTitle = isOwnTeam ? "YOUR TEAM" : "ENEMY TEAM"
 			
 			VStack(alignment: .leading, spacing: 8) {
-				Text(headerTitle)
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+				HStack {
+					Text(headerTitle)
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+					if data.isTeamDeathmatch {
+						Spacer()
+						Text("\(team.pointCount) PTS")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(isOwnTeam ? Color.valorantBlue : Color.valorantRed)
+					}
+				}
+				.padding(.horizontal, 4)
 				
 				ForEach(teamPlayers) { player in
 					ScoreboardRowView(
@@ -520,27 +556,51 @@ struct ScoreboardRowView: View {
 				}
 				.frame(minWidth: 50)
 				
-				VStack(spacing: 1) {
-					Text(stats.performanceScore > 0 ? "\(stats.performanceScore)" : "—")
-						.font(.caption.weight(.bold).monospacedDigit())
-						.lineLimit(1)
-						.minimumScaleFactor(0.8)
-					Text("SCORE")
-						.font(.system(size: 9, weight: .semibold))
-						.foregroundStyle(.secondary)
+				if data.isTeamDeathmatch {
+					VStack(spacing: 1) {
+						Text(String(format: "%.2f", stats.kd))
+							.font(.caption.weight(.bold).monospacedDigit())
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						Text("K/D")
+							.font(.system(size: 9, weight: .semibold))
+							.foregroundStyle(.secondary)
+					}
+					.frame(minWidth: 36)
+					
+					VStack(spacing: 1) {
+						Text("\(stats.score)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						Text("PTS")
+							.font(.system(size: 9, weight: .semibold))
+							.foregroundStyle(.secondary)
+					}
+					.frame(minWidth: 38)
+				} else {
+					VStack(spacing: 1) {
+						Text(stats.performanceScore > 0 ? "\(stats.performanceScore)" : "—")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						Text("SCORE")
+							.font(.system(size: 9, weight: .semibold))
+							.foregroundStyle(.secondary)
+					}
+					.frame(minWidth: 36)
+					
+					VStack(spacing: 1) {
+						Text("\(Int(stats.acs.rounded()))")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						Text("ACS")
+							.font(.system(size: 9, weight: .semibold))
+							.foregroundStyle(.secondary)
+					}
+					.frame(minWidth: 30)
 				}
-				.frame(minWidth: 36)
-				
-				VStack(spacing: 1) {
-					Text("\(Int(stats.acs.rounded()))")
-						.font(.caption.weight(.bold).monospacedDigit())
-						.lineLimit(1)
-						.minimumScaleFactor(0.8)
-					Text("ACS")
-						.font(.system(size: 9, weight: .semibold))
-						.foregroundStyle(.secondary)
-				}
-				.frame(minWidth: 30)
 			}
 			
 			Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -627,16 +687,29 @@ struct ScoreboardRowView: View {
 					label: "K/D/A",
 					valueColor: .primary
 				)
-				metricColumn(
-					value: stats.performanceScore > 0 ? "\(stats.performanceScore)" : "—",
-					label: "SCORE",
-					valueColor: .primary
-				)
-				metricColumn(
-					value: "\(Int(stats.acs.rounded()))",
-					label: "ACS",
-					valueColor: .primary
-				)
+				if data.isTeamDeathmatch {
+					metricColumn(
+						value: "\(stats.totalDamage)",
+						label: "DMG",
+						valueColor: .primary
+					)
+					metricColumn(
+						value: "\(stats.score)",
+						label: "PTS",
+						valueColor: .primary
+					)
+				} else {
+					metricColumn(
+						value: stats.performanceScore > 0 ? "\(stats.performanceScore)" : "—",
+						label: "SCORE",
+						valueColor: .primary
+					)
+					metricColumn(
+						value: "\(Int(stats.acs.rounded()))",
+						label: "ACS",
+						valueColor: .primary
+					)
+				}
 			}
 		}
 	}
@@ -678,12 +751,23 @@ struct ScoreboardRowView: View {
 			}
 			.buttonStyle(.plain)
 			
-			VStack(spacing: 8) {
-				expandedStatRow("ADR", value: "\(Int(stats.adr.rounded()))")
-				expandedStatRow("Headshot Rate", value: "\(Int(stats.hsPercent.rounded())) %")
-				expandedStatRow("KAST", value: "\(Int(stats.kastPercent.rounded())) %")
-				expandedStatRow("First Bloods", value: "\(stats.firstBloods)")
-				expandedStatRow("First Deaths", value: "\(stats.firstDeaths)")
+			if data.isTeamDeathmatch, let tdmSummary = analytics.tdm?.summary(for: player.id) {
+				VStack(spacing: 8) {
+					expandedStatRow("Total Damage", value: "\(tdmSummary.totalDamage)")
+					expandedStatRow("Damage / Min", value: "\(Int(tdmSummary.damagePerMinute.rounded()))")
+					expandedStatRow("Kills / Min", value: String(format: "%.2f", tdmSummary.killsPerMinute))
+					expandedStatRow("Best Kill Streak", value: "\(tdmSummary.bestKillStreak)")
+					expandedStatRow("Headshot Rate", value: "\(Int(stats.hsPercent.rounded())) %")
+					expandedStatRow("Ability Casts", value: "\(stats.abilityCasts)")
+				}
+			} else {
+				VStack(spacing: 8) {
+					expandedStatRow("ADR", value: "\(Int(stats.adr.rounded()))")
+					expandedStatRow("Headshot Rate", value: "\(Int(stats.hsPercent.rounded())) %")
+					expandedStatRow("KAST", value: "\(Int(stats.kastPercent.rounded())) %")
+					expandedStatRow("First Bloods", value: "\(stats.firstBloods)")
+					expandedStatRow("First Deaths", value: "\(stats.firstDeaths)")
+				}
 			}
 			
 			Divider().opacity(0.28)

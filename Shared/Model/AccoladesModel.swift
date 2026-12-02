@@ -369,6 +369,7 @@ enum AccoladesCalculator {
 		guard let player = match.players.firstElement(withID: playerID),
 			  let stats = player.stats else { return [] }
 		
+		let isTDM = TeamDeathmatchAnalytics.isTeamDeathmatchMatch(match)
 		let roundsPlayed = max(1, stats.roundsPlayed)
 		let teamByPlayer = Dictionary(match.players.map { ($0.id, $0.teamID) }, uniquingKeysWith: { first, _ in first })
 		
@@ -410,14 +411,16 @@ enum AccoladesCalculator {
 					lastVictimKillTimeByKiller[killer] = (victimTeam, kill.roundTimeMillis)
 				}
 			}
-			for (killerID, count) in killsInRound where count >= 5 {
-				acesByPlayer[killerID, default: 0] += 1
-			}
-			
-			if round.ceremony.range(of: "clutch", options: .caseInsensitive) != nil {
-				let deadPlayers = Set(roundKills.map(\.victim))
-				for p in match.players where p.teamID == round.winningTeam && !deadPlayers.contains(p.id) {
-					clutchesByPlayer[p.id, default: 0] += 1
+			if !isTDM {
+				for (killerID, count) in killsInRound where count >= 5 {
+					acesByPlayer[killerID, default: 0] += 1
+				}
+				
+				if round.ceremony.range(of: "clutch", options: .caseInsensitive) != nil {
+					let deadPlayers = Set(roundKills.map(\.victim))
+					for p in match.players where p.teamID == round.winningTeam && !deadPlayers.contains(p.id) {
+						clutchesByPlayer[p.id, default: 0] += 1
+					}
 				}
 			}
 			
@@ -473,10 +476,16 @@ enum AccoladesCalculator {
 		}
 		
 		let myDmg = damageByPlayer[playerID, default: 0]
-		let myADR = Int((Double(myDmg) / Double(roundsPlayed)).rounded())
 		let maxDmg = damageByPlayer.values.max() ?? 0
-		if myADR >= 165 || (myDmg > 0 && myDmg == maxDmg) {
-			earned[.damage] = myADR
+		if isTDM {
+			if myDmg > 0 && (myDmg == maxDmg || myDmg >= 3500) {
+				earned[.damage] = myDmg
+			}
+		} else {
+			let myADR = Int((Double(myDmg) / Double(roundsPlayed)).rounded())
+			if myADR >= 165 || (myDmg > 0 && myDmg == maxDmg) {
+				earned[.damage] = myADR
+			}
 		}
 		
 		if totalHits >= 10 {
@@ -486,20 +495,22 @@ enum AccoladesCalculator {
 			}
 		}
 		
-		let myFK = firstKillsByPlayer[playerID, default: 0]
-		let maxFK = firstKillsByPlayer.values.max() ?? 0
-		if myFK >= 3 || (myFK >= 2 && myFK == maxFK) {
-			earned[.firstBloods] = myFK
-		}
-		
-		let myAces = acesByPlayer[playerID, default: 0]
-		if myAces >= 1 {
-			earned[.aces] = myAces
-		}
-		
-		let myClutches = clutchesByPlayer[playerID, default: 0]
-		if myClutches >= 1 {
-			earned[.clutches] = myClutches
+		if !isTDM {
+			let myFK = firstKillsByPlayer[playerID, default: 0]
+			let maxFK = firstKillsByPlayer.values.max() ?? 0
+			if myFK >= 3 || (myFK >= 2 && myFK == maxFK) {
+				earned[.firstBloods] = myFK
+			}
+			
+			let myAces = acesByPlayer[playerID, default: 0]
+			if myAces >= 1 {
+				earned[.aces] = myAces
+			}
+			
+			let myClutches = clutchesByPlayer[playerID, default: 0]
+			if myClutches >= 1 {
+				earned[.clutches] = myClutches
+			}
 		}
 		
 		let myTrades = tradesByPlayer[playerID, default: 0]
@@ -512,7 +523,7 @@ enum AccoladesCalculator {
 			earned[.assists] = stats.assists
 		}
 		
-		if userSpikeActions >= 3 {
+		if !isTDM && userSpikeActions >= 3 {
 			earned[.spikePlants] = userSpikeActions
 		}
 		

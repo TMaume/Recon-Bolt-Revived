@@ -148,7 +148,7 @@ struct MatchHeroBanner: View {
 								.font(.caption2)
 								.foregroundStyle(.white.opacity(0.45))
 							
-							Text("\(Int(stats.acs.rounded())) ACS")
+							Text(data.isTeamDeathmatch ? "\(stats.score) PTS" : "\(Int(stats.acs.rounded())) ACS")
 								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.white.opacity(0.92))
 							
@@ -231,12 +231,14 @@ struct MatchHeroBanner: View {
 		} else if let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 		   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }),
 		   data.details.teams.count == 2 {
+			let ownScore = data.isTeamDeathmatch ? ownTeam.pointCount : ownTeam.roundsWon
+			let enemyScore = data.isTeamDeathmatch ? enemyTeam.pointCount : enemyTeam.roundsWon
 			HStack(spacing: 10) {
-				Text("\(ownTeam.roundsWon)")
+				Text("\(ownScore)")
 					.foregroundStyle(.white)
 				Text("–")
 					.foregroundStyle(.white.opacity(0.55))
-				Text("\(enemyTeam.roundsWon)")
+				Text("\(enemyScore)")
 					.foregroundStyle(Color.valorantRed)
 			}
 			.font(.system(size: 38, weight: .black, design: .rounded))
@@ -304,6 +306,8 @@ struct MatchSummaryTabView: View {
 					gauntletStandingsCard(gauntlet: gauntlet)
 					
 					gauntletCombatSummaryCard(stats: stats)
+				} else if let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
+					tdmCombatSummaryCard(stats: stats, tdmSummary: tdmSummary)
 				}
 				
 				performanceScoreCard(stats: stats)
@@ -312,7 +316,7 @@ struct MatchSummaryTabView: View {
 					vsLobbyCard(stats: stats, comparison: comparison)
 				}
 				
-				if !data.isMultiTeam && !data.details.roundResults.isEmpty {
+				if !data.isMultiTeam && !data.isTeamDeathmatch && !data.details.roundResults.isEmpty {
 					halvesSection(stats: stats)
 				}
 				
@@ -329,7 +333,11 @@ struct MatchSummaryTabView: View {
 		.alert("Performance Score", isPresented: $showScoreInfo) {
 			Button("OK", role: .cancel) {}
 		} message: {
-			Text("Combines Fight Impact (ACS, K/D, ADR, First Bloods, Multi-kills, Clutches) and Support (KAST, Assists, Trades, Spike objectives) on a 0–500 curve where 250 is average and 420+ is Masterful.")
+			if data.isTeamDeathmatch {
+				Text("Combines Fight Impact (Kills/Min, K/D, Damage/Min, Kill Streaks, Multi-Kills) and Support (Assists, Trades, Team Kill Share) on a 0–500 curve where 250 is average and 420+ is Masterful.")
+			} else {
+				Text("Combines Fight Impact (ACS, K/D, ADR, First Bloods, Multi-kills, Clutches) and Support (KAST, Assists, Trades, Spike objectives) on a 0–500 curve where 250 is average and 420+ is Masterful.")
+			}
 		}
 	}
 	
@@ -403,7 +411,9 @@ struct MatchSummaryTabView: View {
 						.font(.caption.weight(.heavy))
 						.foregroundStyle(color)
 					if let enemyTeam {
-						Text("\(ownTeam.roundsWon) – \(enemyTeam.roundsWon)")
+						let ownScore = data.isTeamDeathmatch ? ownTeam.pointCount : ownTeam.roundsWon
+						let enemyScore = data.isTeamDeathmatch ? enemyTeam.pointCount : enemyTeam.roundsWon
+						Text("\(ownScore) – \(enemyScore)")
 							.font(.subheadline.weight(.bold).monospacedDigit())
 					}
 				} else if let placement = data.placement(of: focusedPlayer.teamID) {
@@ -742,64 +752,127 @@ struct MatchSummaryTabView: View {
 			return "\(absStr) (\(pct >= 0 ? "+\(pct)" : "\(pct)")%)"
 		}()
 		
-		let rows: [(key: String, title: String, mine: Double, avg: Double, formatted: String, avgFormatted: String, deltaFormatted: String, rank: Int)] = [
-			(
-				"perf", "Performance Score",
-				Double(stats.performanceScore), comparison.avgPerformanceScore,
-				"\(stats.performanceScore)",
-				String(format: "%.0f", comparison.avgPerformanceScore),
-				String(format: "%.0f", abs(Double(stats.performanceScore) - comparison.avgPerformanceScore)),
-				comparison.perfRank
-			),
-			(
-				"acs", "ACS",
-				stats.acs, comparison.avgACS,
-				String(format: "%.0f", stats.acs),
-				String(format: "%.0f", comparison.avgACS),
-				acsDeltaStr,
-				comparison.acsRank
-			),
-			(
-				"adr", "ADR",
-				stats.adr, comparison.avgADR,
-				String(format: "%.0f", stats.adr),
-				String(format: "%.0f", comparison.avgADR),
-				String(format: "%.0f", abs(stats.adr - comparison.avgADR)),
-				comparison.adrRank
-			),
-			(
-				"hs", "HS%",
-				stats.hsPercent, comparison.avgHSPercent,
-				String(format: "%.0f%%", stats.hsPercent),
-				String(format: "%.0f%%", comparison.avgHSPercent),
-				String(format: "%.0f%%", abs(stats.hsPercent - comparison.avgHSPercent)),
-				comparison.hsRank
-			),
-			(
-				"kast", "KAST",
-				stats.kastPercent, comparison.avgKASTPercent,
-				String(format: "%.0f%%", stats.kastPercent),
-				String(format: "%.0f%%", comparison.avgKASTPercent),
-				String(format: "%.0f%%", abs(stats.kastPercent - comparison.avgKASTPercent)),
-				comparison.kastRank
-			),
-			(
-				"kd", "K/D",
-				stats.kd, comparison.avgKD,
-				String(format: "%.2f", stats.kd),
-				String(format: "%.2f", comparison.avgKD),
-				String(format: "%.2f", abs(stats.kd - comparison.avgKD)),
-				comparison.kdRank
-			),
-			(
-				"fk", "FK / round",
-				stats.fkPerRound, comparison.avgFKPerRound,
-				String(format: "%.2f", stats.fkPerRound),
-				String(format: "%.2f", comparison.avgFKPerRound),
-				String(format: "%.2f", abs(stats.fkPerRound - comparison.avgFKPerRound)),
-				comparison.fkRank
-			),
-		]
+		let rows: [(key: String, title: String, mine: Double, avg: Double, formatted: String, avgFormatted: String, deltaFormatted: String, rank: Int)] = {
+			if let tdm = analytics.tdm, let tdmSummary = tdm.summary(for: focusedPlayer.id) {
+				let scoreDelta = Int((Double(tdmSummary.score) - tdm.lobbyAvgScore).rounded())
+				return [
+					(
+						"perf", "Performance Score",
+						Double(stats.performanceScore), comparison.avgPerformanceScore,
+						"\(stats.performanceScore)",
+						String(format: "%.0f", comparison.avgPerformanceScore),
+						String(format: "%.0f", abs(Double(stats.performanceScore) - comparison.avgPerformanceScore)),
+						comparison.perfRank
+					),
+					(
+						"score", "Match Score",
+						Double(tdmSummary.score), tdm.lobbyAvgScore,
+						"\(tdmSummary.score)",
+						String(format: "%.0f", tdm.lobbyAvgScore),
+						"\(abs(scoreDelta))",
+						tdm.scoreRank(for: focusedPlayer.id)
+					),
+					(
+						"kpm", "Kills / Min",
+						tdmSummary.killsPerMinute, tdm.lobbyAvgKPM,
+						String(format: "%.2f", tdmSummary.killsPerMinute),
+						String(format: "%.2f", tdm.lobbyAvgKPM),
+						String(format: "%.2f", abs(tdmSummary.killsPerMinute - tdm.lobbyAvgKPM)),
+						tdm.kpmRank(for: focusedPlayer.id)
+					),
+					(
+						"dpm", "Damage / Min",
+						tdmSummary.damagePerMinute, tdm.lobbyAvgDPM,
+						String(format: "%.0f", tdmSummary.damagePerMinute),
+						String(format: "%.0f", tdm.lobbyAvgDPM),
+						String(format: "%.0f", abs(tdmSummary.damagePerMinute - tdm.lobbyAvgDPM)),
+						tdm.dpmRank(for: focusedPlayer.id)
+					),
+					(
+						"kd", "K/D",
+						stats.kd, comparison.avgKD,
+						String(format: "%.2f", stats.kd),
+						String(format: "%.2f", comparison.avgKD),
+						String(format: "%.2f", abs(stats.kd - comparison.avgKD)),
+						comparison.kdRank
+					),
+					(
+						"hs", "HS%",
+						stats.hsPercent, comparison.avgHSPercent,
+						String(format: "%.0f%%", stats.hsPercent),
+						String(format: "%.0f%%", comparison.avgHSPercent),
+						String(format: "%.0f%%", abs(stats.hsPercent - comparison.avgHSPercent)),
+						comparison.hsRank
+					),
+					(
+						"streak", "Best Streak",
+						Double(tdmSummary.bestKillStreak), tdm.lobbyAvgBestStreak,
+						"\(tdmSummary.bestKillStreak)",
+						String(format: "%.1f", tdm.lobbyAvgBestStreak),
+						String(format: "%.1f", abs(Double(tdmSummary.bestKillStreak) - tdm.lobbyAvgBestStreak)),
+						tdm.streakRank(for: focusedPlayer.id)
+					),
+				]
+			}
+			return [
+				(
+					"perf", "Performance Score",
+					Double(stats.performanceScore), comparison.avgPerformanceScore,
+					"\(stats.performanceScore)",
+					String(format: "%.0f", comparison.avgPerformanceScore),
+					String(format: "%.0f", abs(Double(stats.performanceScore) - comparison.avgPerformanceScore)),
+					comparison.perfRank
+				),
+				(
+					"acs", "ACS",
+					stats.acs, comparison.avgACS,
+					String(format: "%.0f", stats.acs),
+					String(format: "%.0f", comparison.avgACS),
+					acsDeltaStr,
+					comparison.acsRank
+				),
+				(
+					"adr", "ADR",
+					stats.adr, comparison.avgADR,
+					String(format: "%.0f", stats.adr),
+					String(format: "%.0f", comparison.avgADR),
+					String(format: "%.0f", abs(stats.adr - comparison.avgADR)),
+					comparison.adrRank
+				),
+				(
+					"hs", "HS%",
+					stats.hsPercent, comparison.avgHSPercent,
+					String(format: "%.0f%%", stats.hsPercent),
+					String(format: "%.0f%%", comparison.avgHSPercent),
+					String(format: "%.0f%%", abs(stats.hsPercent - comparison.avgHSPercent)),
+					comparison.hsRank
+				),
+				(
+					"kast", "KAST",
+					stats.kastPercent, comparison.avgKASTPercent,
+					String(format: "%.0f%%", stats.kastPercent),
+					String(format: "%.0f%%", comparison.avgKASTPercent),
+					String(format: "%.0f%%", abs(stats.kastPercent - comparison.avgKASTPercent)),
+					comparison.kastRank
+				),
+				(
+					"kd", "K/D",
+					stats.kd, comparison.avgKD,
+					String(format: "%.2f", stats.kd),
+					String(format: "%.2f", comparison.avgKD),
+					String(format: "%.2f", abs(stats.kd - comparison.avgKD)),
+					comparison.kdRank
+				),
+				(
+					"fk", "FK / round",
+					stats.fkPerRound, comparison.avgFKPerRound,
+					String(format: "%.2f", stats.fkPerRound),
+					String(format: "%.2f", comparison.avgFKPerRound),
+					String(format: "%.2f", abs(stats.fkPerRound - comparison.avgFKPerRound)),
+					comparison.fkRank
+				),
+			]
+		}()
 		
 		return VStack(alignment: .leading, spacing: 8) {
 			HStack {
@@ -1137,6 +1210,71 @@ struct MatchSummaryTabView: View {
 					}
 				}
 			}
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+		}
+	}
+	
+	private func tdmCombatSummaryCard(
+		stats: MatchAnalytics.PlayerMatchAnalytics,
+		tdmSummary: TDMPlayerSummary
+	) -> some View {
+		let totalHits = max(1, stats.headshots + stats.bodyshots + stats.legshots)
+		let hsFraction = Double(stats.headshots) / Double(totalHits)
+		let bodyFraction = Double(stats.bodyshots) / Double(totalHits)
+		let legFraction = Double(stats.legshots) / Double(totalHits)
+		
+		return VStack(alignment: .leading, spacing: 8) {
+			Text("TEAM DEATHMATCH PACE & ACCURACY")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 4)
+			
+			VStack(spacing: 12) {
+				HStack(spacing: 0) {
+					compactStatColumn(title: "SCORE", value: "\(tdmSummary.score)")
+					compactStatColumn(title: "BEST STREAK", value: "\(tdmSummary.bestKillStreak)")
+					compactStatColumn(title: "KILLS / MIN", value: String(format: "%.2f", tdmSummary.killsPerMinute))
+				}
+				
+				Divider().opacity(Double(0.25))
+				
+				HStack(spacing: 0) {
+					compactStatColumn(title: "TOTAL DMG", value: "\(tdmSummary.totalDamage)")
+					compactStatColumn(title: "DMG / MIN", value: "\(Int(tdmSummary.damagePerMinute.rounded()))")
+					compactStatColumn(title: "KILL SHARE", value: "\(Int(tdmSummary.killSharePercent.rounded()))%")
+				}
+				
+				if stats.headshots + stats.bodyshots + stats.legshots > 0 {
+					Divider().opacity(Double(0.25))
+					
+					VStack(alignment: .leading, spacing: 6) {
+						GeometryReader { geo in
+							HStack(spacing: 2) {
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(width: max(0, geo.size.width * CGFloat(hsFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.accentColor.opacity(Double(0.75)))
+									.frame(width: max(0, geo.size.width * CGFloat(bodyFraction)))
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.45)))
+									.frame(width: max(0, geo.size.width * CGFloat(legFraction)))
+							}
+						}
+						.frame(height: 8)
+						
+						HStack {
+							hitZoneLabel(color: .valorantBlue, title: "Head", count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: "Body", count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
+							Spacer()
+							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: "Leg", count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
+						}
+					}
+				}
+			}
+			.padding(14)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}

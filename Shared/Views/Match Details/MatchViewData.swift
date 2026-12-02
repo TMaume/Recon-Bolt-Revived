@@ -17,6 +17,10 @@ struct MatchViewData {
 	var isGauntlet: Bool {
 		GauntletMatchAnalytics.isGauntletMatch(details)
 	}
+
+	var isTeamDeathmatch: Bool {
+		TeamDeathmatchAnalytics.isTeamDeathmatchMatch(details)
+	}
 	
 	init(details: MatchDetails, userID: Player.ID?) {
 		self.details = details

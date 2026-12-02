@@ -144,6 +144,7 @@ struct MatchCell: View {
 	private func broadcastCard(mapID: MapID, cardHeight: CGFloat) -> some View {
 		let myself = matchDetails?.players.firstElement(withID: userID)
 		let isGauntlet = matchDetails.map { GauntletMatchAnalytics.isGauntletMatch($0) } ?? false
+		let isTDM = matchDetails.map { TeamDeathmatchAnalytics.isTeamDeathmatchMatch($0) } ?? false
 		let agentID = myself?.agentID
 		let isOVariant = (myself != nil && matchDetails != nil) ? Team.ID.isGauntletOVariant(
 			for: myself!.id,
@@ -240,12 +241,20 @@ struct MatchCell: View {
 								.foregroundStyle(.white.opacity(0.92))
 							
 							if let stats = myself.stats, stats.roundsPlayed > 0 {
-								let acs = stats.score / stats.roundsPlayed
-								Text("· \(acs) ACS")
-									.font(.caption2.weight(.semibold).monospacedDigit())
-									.foregroundStyle(.white.opacity(0.72))
-									.lineLimit(1)
-									.fixedSize(horizontal: true, vertical: false)
+								if isTDM {
+									Text("· \(stats.score) PTS")
+										.font(.caption2.weight(.semibold).monospacedDigit())
+										.foregroundStyle(.white.opacity(0.72))
+										.lineLimit(1)
+										.fixedSize(horizontal: true, vertical: false)
+								} else {
+									let acs = stats.score / stats.roundsPlayed
+									Text("· \(acs) ACS")
+										.font(.caption2.weight(.semibold).monospacedDigit())
+										.foregroundStyle(.white.opacity(0.72))
+										.lineLimit(1)
+										.fixedSize(horizontal: true, vertical: false)
+								}
 							}
 						}
 						

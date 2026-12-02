@@ -12,6 +12,13 @@ struct MatchDetailsView: View {
 		case economy = "Economy"
 		
 		var id: String { rawValue }
+		
+		func displayTitle(for data: MatchViewData) -> String {
+			if self == .rounds && data.isTeamDeathmatch {
+				return "Stages"
+			}
+			return rawValue
+		}
 	}
 	
 	let data: MatchViewData
@@ -99,6 +106,9 @@ struct MatchDetailsView: View {
 	}
 	
 	private var availableTabs: [Tab] {
+		if data.isTeamDeathmatch {
+			return [.summary, .scoreboard, .rounds, .duels, .performance]
+		}
 		if data.details.teams.count == 2 && !data.details.roundResults.isEmpty {
 			return Tab.allCases
 		}
@@ -258,7 +268,7 @@ struct MatchDetailsView: View {
 			options: availableTabs,
 			selection: $activeTab,
 			isScrollable: true,
-			label: \.rawValue
+			label: { $0.displayTitle(for: data) }
 		)
 		.padding(.horizontal, 16)
 	}
@@ -298,10 +308,12 @@ struct MatchDetailsView: View {
 			} else if data.details.teams.count == 2,
 			   let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID }),
 			   let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID }) {
+				let ownScore = data.isTeamDeathmatch ? ownTeam.pointCount : ownTeam.roundsWon
+				let enemyScore = data.isTeamDeathmatch ? enemyTeam.pointCount : enemyTeam.roundsWon
 				(
-					Text("\(ownTeam.roundsWon)").foregroundColor(.valorantBlue)
+					Text("\(ownScore)").foregroundColor(.valorantBlue)
 					+ Text(" – ").foregroundColor(.secondary)
-					+ Text("\(enemyTeam.roundsWon)").foregroundColor(.valorantRed)
+					+ Text("\(enemyScore)").foregroundColor(.valorantRed)
 				)
 				.font(.subheadline.weight(.bold).monospacedDigit())
 				.lineLimit(1)
@@ -317,7 +329,14 @@ struct MatchDetailsView: View {
 	@ViewBuilder
 	private func roundsTab(focusedData: MatchViewData, focusedPlayer: Player) -> some View {
 		VStack(spacing: 16) {
-			if focusedData.isGauntlet {
+			if focusedData.isTeamDeathmatch {
+				TeamDeathmatchTimelineView(
+					data: focusedData,
+					analytics: analytics,
+					focusedPlayer: focusedPlayer,
+					resolvedUsers: resolvedUsers
+				)
+			} else if focusedData.isGauntlet {
 				GauntletRoundsView(
 					data: focusedData,
 					analytics: analytics,
@@ -424,14 +443,15 @@ struct MatchDetailsView: View {
 				Divider()
 				
 				Menu {
-					ForEach(MatchScoreboardSort.allCases) { option in
+					ForEach(MatchScoreboardSort.availableOptions(isTeamDeathmatch: data.isTeamDeathmatch)) { option in
 						Button {
 							scoreboardSort = option
 						} label: {
+							let title = option.displayTitle(isTeamDeathmatch: data.isTeamDeathmatch)
 							if scoreboardSort == option {
-								Label(option.rawValue, systemImage: "checkmark")
+								Label(title, systemImage: "checkmark")
 							} else {
-								Text(option.rawValue)
+								Text(title)
 							}
 						}
 					}
@@ -517,7 +537,7 @@ struct MatchDetailsView: View {
 							.font(.system(size: 9, weight: .bold))
 							.tracking(0.8)
 							.foregroundStyle(.secondary)
-						Text(scoreboardSort == .score ? "Score" : scoreboardSort.rawValue)
+						Text(scoreboardSort.compactTitle(isTeamDeathmatch: data.isTeamDeathmatch))
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(.primary)
 					}
@@ -783,6 +803,8 @@ private struct MatchShareSheet: View {
 		let info = data.details.matchInfo
 		let mapName = assets?.maps[info.mapID]?.displayName ?? "Map"
 		let gauntlet = analytics.gauntlet
+		let tdm = data.isTeamDeathmatch ? analytics.tdm : nil
+		let tdmSummary = tdm?.summary(for: focusedPlayer.id)
 		let gauntletTeam = data.isGauntlet ? gauntlet?.teamSummary(for: focusedPlayer.teamID) : nil
 		let gauntletBuild = data.isGauntlet ? gauntlet?.build(for: focusedPlayer.id) : nil
 		let agentName: String? = {
@@ -796,25 +818,49 @@ private struct MatchShareSheet: View {
 		let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID })
 		let enemyTeam = data.details.teams.first(where: { $0.id != focusedPlayer.teamID })
 		let highlights = (stats?.highlights ?? []).filter { !$0.isNegative }.prefix(4)
+		let cardHighlightLabels: [String] = {
+			if data.isTeamDeathmatch {
+				var labels: [String] = []
+				if analytics.matchMVPID == focusedPlayer.id {
+					labels.append("MATCH MVP")
+				} else if analytics.teamMVPByTeam[focusedPlayer.teamID] == focusedPlayer.id {
+					labels.append("TEAM MVP")
+				}
+				for item in highlights where !labels.contains(item.label) {
+					labels.append(item.label)
+				}
+				return Array(labels.prefix(4))
+			}
+			return highlights.map(\.label)
+		}()
 		
 		let outcome: (title: String, color: Color) = {
 			if data.isGauntlet, let gauntletTeam {
 				let totalTeams = gauntlet?.orderedTeamSummaries.count ?? 8
 				let ordinal = PlacementFormatter.ordinal(gauntletTeam.placement).uppercased()
 				if gauntletTeam.won || gauntletTeam.placement == 1 {
-					return ("\(ordinal) OF \(totalTeams) · VICTORY", Color(red: 0.24, green: 0.85, blue: 0.50))
+					return ("\(ordinal) OF \(totalTeams) · VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 				}
-				return ("\(ordinal) OF \(totalTeams) · ELIMINATED", Color(red: 0.96, green: 0.34, blue: 0.42))
+				return ("\(ordinal) OF \(totalTeams) · ELIMINATED", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+			}
+			if data.isTeamDeathmatch, let own = ownTeam, let enemy = enemyTeam {
+				if own.won || own.pointCount > enemy.pointCount {
+					return ("VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+				} else if enemy.won || own.pointCount < enemy.pointCount {
+					return ("DEFEAT", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+				} else {
+					return ("DRAW", .white.opacity(Double(0.7)))
+				}
 			}
 			guard let own = ownTeam, let enemy = enemyTeam else {
-				return ("MATCH", .white.opacity(0.7))
+				return ("MATCH", .white.opacity(Double(0.7)))
 			}
 			if own.roundsWon > enemy.roundsWon {
-				return ("VICTORY", Color(red: 0.24, green: 0.85, blue: 0.50))
+				return ("VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 			} else if own.roundsWon < enemy.roundsWon {
-				return ("DEFEAT", Color(red: 0.96, green: 0.34, blue: 0.42))
+				return ("DEFEAT", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
 			} else {
-				return ("DRAW", .white.opacity(0.7))
+				return ("DRAW", .white.opacity(Double(0.7)))
 			}
 		}()
 		
@@ -880,6 +926,32 @@ private struct MatchShareSheet: View {
 							.padding(.horizontal, 10)
 							.padding(.vertical, 5)
 							.background(Color(red: 0.24, green: 0.85, blue: 0.50).opacity(Double(0.16)), in: Capsule())
+						}
+					}
+				} else if data.isTeamDeathmatch, let own = ownTeam, let enemy = enemyTeam {
+					HStack(alignment: .center, spacing: 12) {
+						HStack(spacing: 8) {
+							Text("\(own.pointCount)")
+								.foregroundStyle(.white)
+							Text("–")
+								.foregroundStyle(.white.opacity(Double(0.35)))
+							Text("\(enemy.pointCount)")
+								.foregroundStyle(.white.opacity(Double(0.55)))
+						}
+						.font(.system(size: 46, weight: .heavy, design: .rounded))
+						.monospacedDigit()
+						
+						Spacer(minLength: 4)
+						
+						if let tdm {
+							Text("FIRST TO \(tdm.targetPoints) · \(TeamDeathmatchAnalytics.formatDuration(info.gameLength))")
+								.font(.system(size: 10.5, weight: .bold, design: .rounded))
+								.monospacedDigit()
+								.foregroundStyle(.white.opacity(Double(0.76)))
+								.padding(.horizontal, 10)
+								.padding(.vertical, 5)
+								.background(Color.white.opacity(Double(0.08)), in: Capsule())
+								.lineLimit(1)
 						}
 					}
 				} else if let own = ownTeam, let enemy = enemyTeam {
@@ -975,48 +1047,86 @@ private struct MatchShareSheet: View {
 				let kastDelta = comparison.map { Int((stats.kastPercent - $0.avgKASTPercent).rounded()) }
 				
 				HStack(spacing: 0) {
-					statColumn(
-						value: "\(stats.kills)/\(stats.deaths)/\(stats.assists)",
-						label: "K/D/A",
-						delta: nil,
-						isPercent: false
-					)
-					statDivider
-					statColumn(
-						value: "\(Int(stats.acs.rounded()))",
-						label: "ACS",
-						delta: acsDelta,
-						isPercent: false
-					)
-					statDivider
-					statColumn(
-						value: "\(Int(stats.adr.rounded()))",
-						label: "ADR",
-						delta: adrDelta,
-						isPercent: false
-					)
-					statDivider
-					statColumn(
-						value: "\(Int(stats.hsPercent.rounded()))%",
-						label: "HS%",
-						delta: hsDelta,
-						isPercent: true
-					)
-					statDivider
-					if data.isGauntlet, let gauntletTeam {
+					if data.isTeamDeathmatch, let tdm, let tdmSummary {
+						let scoreDelta = Int((Double(tdmSummary.score) - tdm.lobbyAvgScore).rounded())
 						statColumn(
-							value: "\(gauntletTeam.roundsWon)W",
-							label: "ARENAS",
+							value: "\(stats.kills)/\(stats.deaths)/\(stats.assists)",
+							label: "K/D/A",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(tdmSummary.score)",
+							label: "SCORE",
+							delta: scoreDelta,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: String(format: "%.2f", stats.kd),
+							label: "K/D",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(Int(stats.hsPercent.rounded()))%",
+							label: "HS%",
+							delta: hsDelta,
+							isPercent: true
+						)
+						statDivider
+						statColumn(
+							value: "\(tdmSummary.totalDamage)",
+							label: "DMG",
 							delta: nil,
 							isPercent: false
 						)
 					} else {
 						statColumn(
-							value: "\(Int(stats.kastPercent.rounded()))%",
-							label: "KAST",
-							delta: kastDelta,
+							value: "\(stats.kills)/\(stats.deaths)/\(stats.assists)",
+							label: "K/D/A",
+							delta: nil,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(Int(stats.acs.rounded()))",
+							label: "ACS",
+							delta: acsDelta,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(Int(stats.adr.rounded()))",
+							label: "ADR",
+							delta: adrDelta,
+							isPercent: false
+						)
+						statDivider
+						statColumn(
+							value: "\(Int(stats.hsPercent.rounded()))%",
+							label: "HS%",
+							delta: hsDelta,
 							isPercent: true
 						)
+						statDivider
+						if data.isGauntlet, let gauntletTeam {
+							statColumn(
+								value: "\(gauntletTeam.roundsWon)W",
+								label: "ARENAS",
+								delta: nil,
+								isPercent: false
+							)
+						} else {
+							statColumn(
+								value: "\(Int(stats.kastPercent.rounded()))%",
+								label: "KAST",
+								delta: kastDelta,
+								isPercent: true
+							)
+						}
 					}
 				}
 				.padding(.vertical, 13)
@@ -1036,19 +1146,19 @@ private struct MatchShareSheet: View {
 				}
 			}
 			
-			if !highlights.isEmpty {
+			if !cardHighlightLabels.isEmpty {
 				HighlightFlowLayout(spacing: 6) {
-					ForEach(Array(highlights)) { item in
-						Text(item.label)
+					ForEach(cardHighlightLabels, id: \.self) { label in
+						Text(label)
 							.font(.system(size: 9.5, weight: .bold))
 							.tracking(0.5)
-							.foregroundStyle(.white.opacity(0.72))
+							.foregroundStyle(.white.opacity(Double(0.72)))
 							.padding(.horizontal, 9)
 							.padding(.vertical, 5)
-							.background(Color.white.opacity(0.065), in: Capsule())
+							.background(Color.white.opacity(Double(0.065)), in: Capsule())
 							.overlay {
 								Capsule()
-									.stroke(.white.opacity(0.09), lineWidth: 1)
+									.stroke(.white.opacity(Double(0.09)), lineWidth: 1)
 							}
 							.lineLimit(1)
 					}
