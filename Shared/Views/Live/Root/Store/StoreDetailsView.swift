@@ -805,6 +805,7 @@ struct StoreDetailsView_Previews: PreviewProvider {
 				.forPreviews()
 		}
 		.environmentObject(WishlistManager())
+		.environmentObject(FavoritesManager())
 		.environmentObject(ShopHistoryStore())
 		.environmentObject(AccountManager.mocked)
 		.environmentObject(StoreNotificationManager.shared)

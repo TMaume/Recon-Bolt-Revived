@@ -42,6 +42,11 @@ struct BuddyLevel: Identifiable {
 	var id: BuddyInfo.Level.ID
 	var buddy: BuddyInfo
 	
+	init(id: BuddyInfo.Level.ID, buddy: BuddyInfo) {
+		self.id = id
+		self.buddy = buddy
+	}
+	
 	init(_ buddy: BuddyInfo) {
 		self.buddy = buddy
 		// buddies currently only have one level, and we only care about the id (the image is the same and the name is wrong)

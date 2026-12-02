@@ -551,13 +551,14 @@ struct BuddyPicker: View {
 struct BuddyInspectorSheet: View {
 	let buddy: BuddyInfo
 	let level: BuddyLevel
-	let inventory: Inventory
-	let loadout: UpdatableLoadout
+	var inventory: Inventory? = nil
+	var loadout: UpdatableLoadout? = nil
 	var targetWeaponName: String? = nil
 	var onEquip: (() -> Void)? = nil
 	
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var favoritesManager: FavoritesManager
+	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
@@ -567,8 +568,15 @@ struct BuddyInspectorSheet: View {
 		accountManager.activeAccount?.id
 	}
 	
+	private var effectiveInventory: Inventory? {
+		inventory ?? favoritesManager.inventory(for: activeAccountID)
+	}
+	
 	private var instances: [Weapon.Buddy.Instance.ID] {
-		inventory.buddies[level.id] ?? []
+		if let direct = effectiveInventory?.buddies[level.id], !direct.isEmpty {
+			return direct
+		}
+		return buddy.levels.flatMap { effectiveInventory?.buddies[$0.id] ?? [] }
 	}
 	
 	private var isOwned: Bool {
@@ -580,13 +588,19 @@ struct BuddyInspectorSheet: View {
 			|| favoritesManager.isFavorited(buddy.id.rawID, for: activeAccountID)
 	}
 	
+	private var isWishlisted: Bool {
+		wishlistManager.contains(kind: .buddy, itemID: buddy.id.rawID)
+	}
+	
 	var body: some View {
-		let freeCount = instances.count { loadout.currentWeapon(for: $0) == nil }
-		let equippedWeapons: [(weaponID: Weapon.ID, name: String)] = instances.compactMap { instance in
-			guard let wID = loadout.currentWeapon(for: instance) else { return nil }
-			let wName = assets?.weapons[wID]?.displayName ?? "Weapon"
-			return (wID, wName)
-		}
+		let freeCount = loadout.map { current in instances.count { current.currentWeapon(for: $0) == nil } } ?? 0
+		let equippedWeapons: [(weaponID: Weapon.ID, name: String)] = loadout.map { current in
+			instances.compactMap { instance in
+				guard let wID = current.currentWeapon(for: instance) else { return nil }
+				let wName = assets?.weapons[wID]?.displayName ?? "Weapon"
+				return (wID, wName)
+			}
+		} ?? []
 		
 		NavigationStack {
 			ScrollView {
@@ -650,56 +664,68 @@ struct BuddyInspectorSheet: View {
 					.frame(maxWidth: .infinity)
 					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					
-					// Instances & equipped weapons
-					VStack(alignment: .leading, spacing: 8) {
-						ReconSectionHeader("Instances & Loadout", systemImage: "tag.fill")
-						
-						VStack(spacing: 0) {
-							HStack(spacing: 0) {
-								instanceStatColumn(value: "\(instances.count)", label: "Owned Instances", color: .primary)
-								Divider().frame(height: 28).opacity(Double(0.28))
-								instanceStatColumn(value: "\(freeCount)", label: "Available", color: freeCount > 0 ? .valorantPositive : .secondary)
-							}
-							.padding(.vertical, 14)
+					if loadout != nil {
+						// Instances & equipped weapons
+						VStack(alignment: .leading, spacing: 8) {
+							ReconSectionHeader("Instances & Loadout", systemImage: "tag.fill")
 							
-							Divider().opacity(Double(0.25))
-							
-							if equippedWeapons.isEmpty {
-								HStack(spacing: 10) {
-									Image(systemName: "minus.circle")
-										.foregroundStyle(.secondary)
-									Text("Not currently equipped on any weapon")
-										.font(.subheadline)
-										.foregroundStyle(.secondary)
-									Spacer()
+							VStack(spacing: 0) {
+								HStack(spacing: 0) {
+									instanceStatColumn(value: "\(instances.count)", label: "Owned Instances", color: .primary)
+									Divider().frame(height: 28).opacity(Double(0.28))
+									instanceStatColumn(value: "\(freeCount)", label: "Available", color: freeCount > 0 ? .valorantPositive : .secondary)
 								}
-								.padding(14)
-							} else {
-								VStack(spacing: 0) {
-									ForEach(Array(equippedWeapons.enumerated()), id: \.offset) { index, item in
-										HStack(spacing: 12) {
-											WeaponImage.killStreamIcon(item.weaponID)
-												.scaledToFit()
-												.frame(width: 56, height: 22)
-												.foregroundStyle(.primary)
-											Text(item.name)
-												.font(.subheadline.weight(.semibold))
-											Spacer()
-											Text("Equipped")
-												.font(.caption.weight(.semibold))
-												.foregroundStyle(Color.accentColor)
-										}
-										.padding(.horizontal, 14)
-										.padding(.vertical, 11)
-										
-										if index < equippedWeapons.count - 1 {
-											Divider().opacity(Double(0.22)).padding(.leading, 14)
+								.padding(.vertical, 14)
+								
+								Divider().opacity(Double(0.25))
+								
+								if equippedWeapons.isEmpty {
+									HStack(spacing: 10) {
+										Image(systemName: "minus.circle")
+											.foregroundStyle(.secondary)
+										Text("Not currently equipped on any weapon")
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+										Spacer()
+									}
+									.padding(14)
+								} else {
+									VStack(spacing: 0) {
+										ForEach(Array(equippedWeapons.enumerated()), id: \.offset) { index, item in
+											HStack(spacing: 12) {
+												WeaponImage.killStreamIcon(item.weaponID)
+													.scaledToFit()
+													.frame(width: 56, height: 22)
+													.foregroundStyle(.primary)
+												Text(item.name)
+													.font(.subheadline.weight(.semibold))
+												Spacer()
+												Text("Equipped")
+													.font(.caption.weight(.semibold))
+													.foregroundStyle(Color.accentColor)
+											}
+											.padding(.horizontal, 14)
+											.padding(.vertical, 11)
+											
+											if index < equippedWeapons.count - 1 {
+												Divider().opacity(Double(0.22)).padding(.leading, 14)
+											}
 										}
 									}
 								}
 							}
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 						}
-						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					} else if isOwned {
+						VStack(alignment: .leading, spacing: 8) {
+							ReconSectionHeader("Inventory", systemImage: "tag.fill")
+							
+							HStack(spacing: 0) {
+								instanceStatColumn(value: "\(instances.count)", label: "Owned Instances", color: .valorantPositive)
+							}
+							.padding(.vertical, 14)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						}
 					}
 					
 					if isOwned, let onEquip {
@@ -731,6 +757,28 @@ struct BuddyInspectorSheet: View {
 							.font(.subheadline.weight(.bold))
 							.foregroundStyle(.tint)
 					}
+				}
+				
+				if loadout == nil {
+					ToolbarItem(placement: .navigationBarTrailing) {
+						LoadoutActionCircleButton(
+							icon: isWishlisted ? "heart.fill" : "heart",
+							isActive: isWishlisted,
+							activeColor: .accentColor
+						) {
+							wishlistManager.toggle(kind: .buddy, itemID: buddy.id.rawID)
+						}
+					}
+				}
+			}
+			.valorantLoadTask(id: activeAccountID) { client in
+				if let inventory {
+					favoritesManager.cacheInventory(inventory, for: client.userID)
+					await favoritesManager.refreshIfNeeded(using: client)
+				} else {
+					async let favsTask: Void = favoritesManager.refreshIfNeeded(using: client)
+					async let invTask: Void = favoritesManager.refreshInventoryIfNeeded(using: client)
+					_ = await (favsTask, invTask)
 				}
 			}
 		}

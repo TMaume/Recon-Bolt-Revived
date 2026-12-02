@@ -150,6 +150,9 @@ struct BundleDetailsView: View {
 struct BundleDetailsView_Previews: PreviewProvider {
 	static var previews: some View {
 		BundleDetailsView(bundle: PreviewData.storefront.featuredBundle.bundles.first!)
+			.environmentObject(WishlistManager())
+			.environmentObject(FavoritesManager())
+			.environmentObject(AccountManager.mocked)
 			.withToolbar()
 	}
 }

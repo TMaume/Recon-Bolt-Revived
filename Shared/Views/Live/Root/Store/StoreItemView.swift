@@ -11,9 +11,18 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
+	@State private var previewingCard: PlayerCardInfo?
+	@State private var inspectingBuddy: BuddyLevel?
+	
 	var body: some View {
 		contents()
 			.frame(maxWidth: .infinity)
+			.sheet(item: $previewingCard) { card in
+				PlayerCardFormatsPreviewSheet(card: card)
+			}
+			.sheet(item: $inspectingBuddy) { level in
+				BuddyInspectorSheet(buddy: level.buddy, level: level)
+			}
 	}
 	
 	@ViewBuilder
@@ -76,10 +85,14 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 				icon: {
 					info?.displayIcon.view(bucket: .icon)
 				},
+				trailingIcon: "chevron.right",
 				onTap: {
-					fullscreenImages = info.map { [$0.displayIcon] }
+					if let info {
+						inspectingBuddy = BuddyLevel(id: buddy, buddy: info)
+					}
 				}
 			)
+			.disabled(info == nil)
 		} else if let card = item.card {
 			let info = assets?.playerCards[card]
 			accessoryCardRow(
@@ -87,10 +100,14 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 				icon: {
 					info?.smallArt.view(bucket: .icon)
 				},
+				trailingIcon: "chevron.right",
 				onTap: {
-					fullscreenImages = info.map { [$0.largeArt, $0.wideArt, $0.smallArt] }
+					if let info {
+						previewingCard = info
+					}
 				}
 			)
+			.disabled(info == nil)
 		} else if let title = item.title {
 			HStack(spacing: 12) {
 				Image.bundledAsset("Player Title", renderingMode: .template)
@@ -116,26 +133,32 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 			}
 		} else if let spray = item.spray {
 			let info = assets?.sprays[spray]
-			accessoryCardRow(
+			accessoryLinkRow(
 				title: { info.label() },
 				icon: {
 					info?.bestIcon.view(bucket: .icon)
 				},
-				onTap: {
-					fullscreenImages = info.map { [$0.fullIcon, $0.displayIcon] }
+				destination: {
+					if let info {
+						ExpressionDetailsView(subject: .spray(info))
+					}
 				}
 			)
+			.disabled(info == nil)
 		} else if let totem = item.totem {
 			let info = assets?.flex[totem]
-			accessoryCardRow(
+			accessoryLinkRow(
 				title: { info.label() },
 				icon: {
 					info?.displayIcon?.view(bucket: .icon)
 				},
-				onTap: {
-					fullscreenImages = info?.displayIcon.map { AssetImageCollection(images: [$0]) }
+				destination: {
+					if let info {
+						ExpressionDetailsView(subject: .totem(info))
+					}
 				}
 			)
+			.disabled(info == nil)
 		} else {
 			Text("Unknown item of type \(item.itemTypeID.description)", comment: "Store Bundle Details: should never show, but if Riot adds a new kind of item to a bundle, this would show")
 				.foregroundStyle(.secondary)
@@ -150,36 +173,56 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 	private func accessoryCardRow<TitleView: View, IconView: View>(
 		@ViewBuilder title: () -> TitleView,
 		@ViewBuilder icon: () -> IconView,
+		trailingIcon: String = "chevron.right",
 		onTap: @escaping () -> Void
 	) -> some View {
 		Button(action: onTap) {
-			HStack(spacing: 12) {
-				icon()
-					.frame(width: 56, height: 56)
-					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-					.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-				
-				title()
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-					.multilineTextAlignment(.leading)
-					.lineLimit(2)
-				
-				Spacer(minLength: 6)
-				
-				priceLabel
-				
-				Image(systemName: "arrow.up.left.and.arrow.down.right")
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.tertiary)
-			}
-			.padding(12)
-			.if(usesCardSurface) {
-				$0.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-			}
-			.contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			accessoryRowContent(title: title, icon: icon, trailingIcon: trailingIcon)
 		}
 		.buttonStyle(.reconCardPress)
+	}
+	
+	private func accessoryLinkRow<TitleView: View, IconView: View, Destination: View>(
+		@ViewBuilder title: () -> TitleView,
+		@ViewBuilder icon: () -> IconView,
+		@ViewBuilder destination: () -> Destination
+	) -> some View {
+		NavigationLink(destination: destination) {
+			accessoryRowContent(title: title, icon: icon, trailingIcon: "chevron.right")
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	private func accessoryRowContent<TitleView: View, IconView: View>(
+		@ViewBuilder title: () -> TitleView,
+		@ViewBuilder icon: () -> IconView,
+		trailingIcon: String
+	) -> some View {
+		HStack(spacing: 12) {
+			icon()
+				.frame(width: 56, height: 56)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+			
+			title()
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(.primary)
+				.multilineTextAlignment(.leading)
+				.lineLimit(2)
+			
+			Spacer(minLength: 6)
+			
+			priceLabel
+			
+			Image(systemName: trailingIcon)
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.tertiary)
+		}
+		.padding(12)
+		.if(usesCardSurface) {
+			$0.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		}
+		.contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 	}
 }
 

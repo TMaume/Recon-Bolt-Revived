@@ -250,14 +250,35 @@ struct PlayerCardPicker: View {
 	}
 }
 
-private struct PlayerCardFormatsPreviewSheet: View {
+struct PlayerCardFormatsPreviewSheet: View {
 	let card: PlayerCardInfo
-	let isOwned: Bool
-	let isSelected: Bool
-	let onEquip: () -> Void
+	var isOwned: Bool? = nil
+	var isSelected: Bool = false
+	var onEquip: (() -> Void)? = nil
 	
+	@EnvironmentObject private var accountManager: AccountManager
+	@EnvironmentObject private var favoritesManager: FavoritesManager
+	@EnvironmentObject private var wishlistManager: WishlistManager
+	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
+	
+	private var activeAccountID: User.ID? {
+		accountManager.activeAccount?.id
+	}
+	
+	private var effectiveIsOwned: Bool {
+		if let isOwned { return isOwned }
+		return favoritesManager.inventory(for: activeAccountID)?.cards.contains(card.id) ?? false
+	}
+	
+	private var isFavorited: Bool {
+		favoritesManager.isFavorited(card.id.rawID, for: activeAccountID)
+	}
+	
+	private var isWishlisted: Bool {
+		wishlistManager.contains(kind: .card, itemID: card.id.rawID)
+	}
 	
 	var body: some View {
 		NavigationStack {
@@ -332,7 +353,7 @@ private struct PlayerCardFormatsPreviewSheet: View {
 					}
 				}
 				
-				if isOwned && !isSelected {
+				if effectiveIsOwned && !isSelected, let onEquip {
 					ToolbarItem(placement: .confirmationAction) {
 						Button("Equip") {
 							dismiss()
@@ -340,15 +361,50 @@ private struct PlayerCardFormatsPreviewSheet: View {
 						}
 						.font(.subheadline.weight(.semibold))
 					}
+				} else if onEquip == nil {
+					ToolbarItemGroup(placement: .navigationBarTrailing) {
+						if effectiveIsOwned && activeAccountID != nil {
+							LoadoutActionCircleButton(
+								icon: isFavorited ? "star.fill" : "star",
+								isActive: isFavorited,
+								activeColor: .accentColor,
+								isLoading: favoritesManager.isLoading(card.id.rawID)
+							) {
+								Task {
+									await load { client in
+										try await favoritesManager.toggleFavorite(itemID: card.id.rawID, using: client)
+									}
+								}
+							}
+						}
+						
+						LoadoutActionCircleButton(
+							icon: isWishlisted ? "heart.fill" : "heart",
+							isActive: isWishlisted,
+							activeColor: .accentColor
+						) {
+							wishlistManager.toggle(kind: .card, itemID: card.id.rawID)
+						}
+					}
+				}
+			}
+			.valorantLoadTask(id: activeAccountID) { client in
+				if isOwned == nil {
+					async let favsTask: Void = favoritesManager.refreshIfNeeded(using: client)
+					async let invTask: Void = favoritesManager.refreshInventoryIfNeeded(using: client)
+					_ = await (favsTask, invTask)
+				} else {
+					await favoritesManager.refreshIfNeeded(using: client)
 				}
 			}
 		}
 	}
 	
 	private var statusPill: some View {
-		let label: String = isSelected ? "Equipped" : (isOwned ? "Owned" : "Not Owned")
-		let color: Color = isSelected ? .accentColor : (isOwned ? .valorantPositive : .secondary)
-		return Label(label, systemImage: isSelected ? "checkmark.circle.fill" : (isOwned ? "checkmark" : "lock.fill"))
+		let owned = effectiveIsOwned
+		let label: String = isSelected ? "Equipped" : (owned ? "Owned" : "Not Owned")
+		let color: Color = isSelected ? .accentColor : (owned ? .valorantPositive : .secondary)
+		return Label(label, systemImage: isSelected ? "checkmark.circle.fill" : (owned ? "checkmark" : "lock.fill"))
 			.font(.caption.weight(.bold))
 			.foregroundStyle(color)
 			.padding(.horizontal, 10)
