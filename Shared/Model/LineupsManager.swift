@@ -57,6 +57,58 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 	
 	static let siteURL = URL(string: "https://tricks.gg/lineups")!
 	
+	var pageURL: URL {
+		let encodedID = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+		return URL(string: "https://tricks.gg/lineups/\(encodedID)") ?? Self.siteURL
+	}
+	
+	var youtubeVideoID: String? {
+		guard let videoURL,
+			  let components = URLComponents(url: videoURL, resolvingAgainstBaseURL: false),
+			  let host = components.host?.lowercased()
+		else { return nil }
+		
+		let candidate: String?
+		if host == "youtu.be" || host.hasSuffix(".youtu.be") {
+			candidate = videoURL.pathComponents.first { $0 != "/" }
+		} else if host.contains("youtube.com") || host.contains("youtube-nocookie.com") {
+			if let v = components.queryItems?.first(where: { $0.name == "v" })?.value, !v.isEmpty {
+				candidate = v
+			} else {
+				let parts = videoURL.pathComponents
+				if let idx = parts.firstIndex(where: { $0 == "embed" || $0 == "shorts" }),
+				   idx + 1 < parts.count {
+					candidate = parts[idx + 1]
+				} else {
+					candidate = nil
+				}
+			}
+		} else {
+			candidate = nil
+		}
+		
+		guard let raw = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+			return nil
+		}
+		let isValid = raw.unicodeScalars.allSatisfy { scalar in
+			(scalar.value >= 48 && scalar.value <= 57)
+				|| (scalar.value >= 65 && scalar.value <= 90)
+				|| (scalar.value >= 97 && scalar.value <= 122)
+				|| scalar == "-"
+				|| scalar == "_"
+		}
+		return isValid ? raw : nil
+	}
+	
+	var youtubeThumbnailURL: URL? {
+		guard let ytID = youtubeVideoID else { return nil }
+		return URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg")
+	}
+	
+	var listThumbnailURL: URL? {
+		imageURL ?? youtubeThumbnailURL
+	}
+	
 	private enum CodingKeys: String, CodingKey {
 		case id
 		case title
@@ -111,12 +163,51 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 	}
 	
 	private static func absoluteURL(_ string: String) -> URL? {
-		guard !string.isEmpty else { return nil }
-		if string.hasPrefix("http") {
-			return URL(string: string)
+		let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !trimmed.isEmpty else { return nil }
+		
+		let normalized: String
+		if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
+			normalized = trimmed
+		} else if trimmed.hasPrefix("/") {
+			normalized = "https://tricks.gg\(trimmed)"
+		} else {
+			normalized = "https://tricks.gg/\(trimmed)"
 		}
-		guard let base = URL(string: "https://tricks.gg") else { return nil }
-		return URL(string: string, relativeTo: base)?.absoluteURL
+		
+		let beforeHash: String
+		let fragmentPart: String
+		if let hashIndex = normalized.firstIndex(of: "#") {
+			beforeHash = String(normalized[..<hashIndex])
+			fragmentPart = String(normalized[hashIndex...])
+		} else {
+			beforeHash = normalized
+			fragmentPart = ""
+		}
+		
+		let baseAndPath: String
+		let queryPart: String
+		if let queryIndex = beforeHash.firstIndex(of: "?") {
+			baseAndPath = String(beforeHash[..<queryIndex])
+			queryPart = String(beforeHash[queryIndex...])
+		} else {
+			baseAndPath = beforeHash
+			queryPart = ""
+		}
+		
+		guard let schemeRange = baseAndPath.range(of: "://"),
+			  let pathStart = baseAndPath[schemeRange.upperBound...].firstIndex(of: "/")
+		else {
+			return URL(string: normalized)
+		}
+		
+		let origin = String(baseAndPath[..<pathStart])
+		let rawPath = String(baseAndPath[pathStart...])
+		let decodedPath = rawPath.removingPercentEncoding ?? rawPath
+		var allowed = CharacterSet.urlPathAllowed
+		allowed.remove(charactersIn: "{} ")
+		let encodedPath = decodedPath.addingPercentEncoding(withAllowedCharacters: allowed) ?? decodedPath
+		return URL(string: origin + encodedPath + queryPart + fragmentPart)
 	}
 	
 	private static let isoFractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
