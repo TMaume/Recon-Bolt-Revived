@@ -5,9 +5,9 @@ struct ContractDetailsView: View {
 	enum SectionTab: String, CaseIterable, Identifiable {
 		case missions = "Missions"
 		case battlePass = "Battle Pass"
-		case newAgent = "New Agent"
-		case account = "Account"
 		case agents = "Agents"
+		case account = "Account"
+		case newAgent = "New Agent"
 		
 		var id: String { rawValue }
 	}
