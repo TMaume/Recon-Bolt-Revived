@@ -440,17 +440,19 @@ struct LoadoutDetailsView: View {
 					Spacer()
 					
 					if !privacyExpanded && (isIncognito || isLevelHidden || isActRankHidden) {
-						HStack(spacing: 8) {
+						HStack(alignment: .center, spacing: 6) {
 							if isIncognito {
-								Image(systemName: "eye.slash")
-									.font(.system(size: 13.5, weight: .semibold))
-									.foregroundStyle(.secondary)
-									.accessibilityLabel("Incognito enabled")
+								SlashedPrivacyIcon {
+									Image(systemName: "eye")
+										.font(.system(size: 13.5, weight: .medium))
+								}
+								.foregroundStyle(.secondary)
+								.accessibilityLabel("Incognito enabled")
 							}
 							if isLevelHidden {
 								SlashedPrivacyIcon {
 									Text("123")
-										.font(.system(size: 10.5, weight: .bold, design: .rounded))
+										.font(.system(size: 11.5, weight: .semibold, design: .rounded))
 										.monospacedDigit()
 								}
 								.foregroundStyle(.secondary)
@@ -459,7 +461,7 @@ struct LoadoutDetailsView: View {
 							if isActRankHidden {
 								SlashedPrivacyIcon {
 									Image(systemName: "medal")
-										.font(.system(size: 13.5, weight: .semibold))
+										.font(.system(size: 13.5, weight: .medium))
 								}
 								.foregroundStyle(.secondary)
 								.accessibilityLabel("Previous Act Rank hidden")
@@ -490,28 +492,6 @@ struct LoadoutDetailsView: View {
 						title: "Hide Account Level",
 						subtitle: "Hides your account level from other players.",
 						isOn: loadoutBinding.identity.isLevelHidden
-					)
-					
-					privacyToggleRow(
-						title: "Hide Previous Act Rank",
-						subtitle: "Hides your previous act rank from your player card.",
-						isOn: Binding(
-							get: { actRankHiddenOverride ?? summary?.isActRankBadgeHidden ?? false },
-							set: { newValue in
-								actRankToggleGeneration &+= 1
-								let gen = actRankToggleGeneration
-								actRankHiddenOverride = newValue
-								Task {
-									await load { client in
-										try await client.setActRankBadgeHidden(newValue)
-										try await client.fetchCareerSummary(for: loadout.subject, forceFetch: true)
-									}
-									if gen == actRankToggleGeneration {
-										actRankHiddenOverride = nil
-									}
-								}
-							}
-						)
 					)
 				}
 				.padding(12)
@@ -627,41 +607,35 @@ private struct LoadoutBlockCard<Content: View>: View {
 }
 
 private struct DiagonalSlashShape: Shape {
-	var inset: CGFloat = 1
+	var span: CGFloat = 12.5
 	
 	func path(in rect: CGRect) -> Path {
+		let half = span / 2
 		var path = Path()
-		path.move(to: CGPoint(x: rect.minX + inset, y: rect.minY + inset))
-		path.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY - inset))
+		path.move(to: CGPoint(x: rect.midX - half, y: rect.midY - half))
+		path.addLine(to: CGPoint(x: rect.midX + half, y: rect.midY + half))
 		return path
 	}
 }
 
 private struct SlashedPrivacyIcon<Content: View>: View {
+	var slashSpan: CGFloat = 12.5
 	@ViewBuilder var content: () -> Content
 	
 	var body: some View {
-		let padded = content()
-			.padding(.horizontal, 2)
-			.padding(.vertical, 1)
-		
-		ZStack {
-			padded
-				.overlay {
-					DiagonalSlashShape()
-						.stroke(style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
-						.blendMode(.destinationOut)
-				}
-				.compositingGroup()
-			
-			padded
-				.hidden()
-				.overlay {
-					DiagonalSlashShape()
-						.stroke(style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-				}
-		}
-		.fixedSize()
+		content()
+			.frame(minWidth: slashSpan + 4, minHeight: 18)
+			.overlay {
+				DiagonalSlashShape(span: slashSpan)
+					.stroke(style: StrokeStyle(lineWidth: 3.1, lineCap: .round))
+					.blendMode(.destinationOut)
+			}
+			.compositingGroup()
+			.overlay {
+				DiagonalSlashShape(span: slashSpan)
+					.stroke(style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+			}
+			.fixedSize()
 	}
 }
 
