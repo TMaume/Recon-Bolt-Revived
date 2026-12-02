@@ -116,6 +116,16 @@ struct GunCustomizer: View {
 					customizerRow(icon: "paintbrush", title: Text("Change Skin", comment: "Gun Customizer: button"))
 				}
 				.buttonStyle(.reconCardPress)
+				
+				if let weaponInfo = assets?.weapons[gun.id] {
+					Divider().opacity(Double(0.25))
+					NavigationLink {
+						WeaponInfoView(weapon: weaponInfo)
+					} label: {
+						customizerRow(icon: "scope", title: Text("Weapon Detail", comment: "Gun Customizer: button"))
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tierColor)
 		}
