@@ -41,7 +41,7 @@ struct WeaponInfo: AssetItem, Codable, Identifiable {
 	struct Category: NamespacedID {
 		static let melee = Self("Melee")
 		static let sidearm = Self("Sidearm")
-		static let smg = Self("Smg")
+		static let smg = Self("SMG")
 		static let shotgun = Self("Shotgun")
 		static let rifle = Self("Rifle")
 		static let heavy = Self("Heavy")
