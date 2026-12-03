@@ -10,6 +10,9 @@ final class AssetManager: ObservableObject {
 	@Published private(set) var error: Error?
 	private var isDownloading = false
 	private var initialDiskLoadTask: Task<Void, Never>?
+	private var missingBundleAttemptDates: [StoreBundle.Asset.ID: Date] = [:]
+	private var inFlightBundleTasks: [StoreBundle.Asset.ID: Task<Bool, Never>] = [:]
+	private static let missingBundleCooldown: TimeInterval = 300
 	
 	var languageOverride: String? {
 		storage.languageOverride
@@ -116,10 +119,10 @@ final class AssetManager: ObservableObject {
 		}
 	}
 	
-	/// Checks for newer assets on Valorant-API and downloads them if an update is available.
+	/// Checks for newer assets on Valorant-API and downloads them if an update is available (or when `force` is true).
 	/// - returns: `true` if new assets were downloaded, `false` if already up to date.
 	@discardableResult
-	func checkForUpdates() async throws -> Bool {
+	func checkForUpdates(force: Bool = false) async throws -> Bool {
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return false }
 		isDownloading = true
@@ -130,13 +133,49 @@ final class AssetManager: ObservableObject {
 		let client = AssetClient(language: language)
 		let newest = try await client.getCurrentVersion()
 		
-		if let current = assets, storage.schemaVersion == Self.currentSchemaVersion, current.version == newest, current.language == language {
+		if !force, let current = assets, storage.schemaVersion == Self.currentSchemaVersion, current.version == newest, current.language == language {
 			return false
 		}
 		
 		let downloaded = try await downloadAndStore(client: client, version: newest, existingAssets: assets)
 		assets = downloaded
 		return true
+	}
+	
+	/// Fetches a single missing bundle from Valorant-API on demand, coalescing concurrent requests and throttling retries.
+	@discardableResult
+	func fetchMissingBundleIfNeeded(id: StoreBundle.Asset.ID, force: Bool = false) async -> Bool {
+		await initialDiskLoadTask?.value
+		if assets?.bundles[id] != nil {
+			return true
+		}
+		if !force,
+		   let lastAttempt = missingBundleAttemptDates[id],
+		   Date().timeIntervalSince(lastAttempt) < Self.missingBundleCooldown {
+			return false
+		}
+		if let existingTask = inFlightBundleTasks[id] {
+			return await existingTask.value
+		}
+		
+		let language = resolvedLanguage
+		let task = Task<Bool, Never> {
+			self.missingBundleAttemptDates[id] = Date()
+			do {
+				let bundle = try await AssetClient(language: language).getBundleInfo(id: id)
+				guard let current = self.assets, current.language == language else { return false }
+				let updated = current.withBundle(bundle)
+				self.assets = updated
+				try? await self.persistCollection(updated)
+				return true
+			} catch {
+				return false
+			}
+		}
+		inFlightBundleTasks[id] = task
+		let resolved = await task.value
+		inFlightBundleTasks[id] = nil
+		return resolved
 	}
 	
 	func repairAssets(imageManager: ImageManager = .shared) async {
@@ -317,7 +356,14 @@ final class AssetManager: ObservableObject {
 			}
 		}
 		let finalCollection = downloaded
-		try await Task.detached(priority: .userInitiated) {
+		try await persistCollection(finalCollection)
+		storage.schemaVersion = Self.currentSchemaVersion
+		storage.installedAt = Date()
+		return finalCollection
+	}
+	
+	private func persistCollection(_ collection: AssetCollection) async throws {
+		try await Task.detached(priority: .utility) {
 			let fm = FileManager.default
 			try fm.createDirectory(
 				at: Self.storedFileURL.deletingLastPathComponent(),
@@ -334,13 +380,10 @@ final class AssetManager: ObservableObject {
 			} else if let legacyData = Self.legacyStoredDefaultsData() {
 				try? legacyData.write(to: Self.backupFileURL, options: .atomic)
 			}
-			let encoded = try JSONEncoder().encode(finalCollection)
+			let encoded = try JSONEncoder().encode(collection)
 			try encoded.write(to: Self.storedFileURL, options: .atomic)
 			UserDefaults.shared.removeObject(forKey: Self.legacyStoredDefaultsKey)
 		}.value
-		storage.schemaVersion = Self.currentSchemaVersion
-		storage.installedAt = Date()
-		return finalCollection
 	}
 	
 	private struct Storage {
@@ -354,9 +397,18 @@ final class AssetManager: ObservableObject {
 }
 
 extension EnvironmentValues {
+	var assetManager: AssetManager? {
+		get { self[ManagerKey.self] }
+		set { self[ManagerKey.self] = newValue }
+	}
+	
 	var assets: AssetCollection? {
 		get { self[Key.self] }
 		set { self[Key.self] = newValue }
+	}
+	
+	private enum ManagerKey: EnvironmentKey {
+		static let defaultValue: AssetManager? = nil
 	}
 	
 	private enum Key: EnvironmentKey {

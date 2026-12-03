@@ -14,6 +14,7 @@ struct StoreTabView: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
@@ -219,6 +220,7 @@ struct StoreDetailsView: View {
 	@State var isNightMarketExpanded = false
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	
@@ -253,6 +255,11 @@ struct StoreDetailsView: View {
 					bundleCell(for: bundle)
 				}
 				.buttonStyle(.reconCardPress)
+				.task(id: bundle.assetID) {
+					if assets?.bundles[bundle.assetID] == nil {
+						await assetManager?.fetchMissingBundleIfNeeded(id: bundle.assetID)
+					}
+				}
 			}
 			
 			if let offers = storefront.accessoryStore.offers {
@@ -483,10 +490,45 @@ struct StoreDetailsView: View {
 						)
 				}
 		} else {
-			Text("Unknown Bundle", comment: "placeholder")
-				.padding(14)
-				.frame(maxWidth: .infinity)
-				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
+			HStack(alignment: .center, spacing: 12) {
+				VStack(alignment: .leading, spacing: 4) {
+					HStack(spacing: 8) {
+						Text("FEATURED BUNDLE")
+							.font(.system(size: 10, weight: .bold))
+							.tracking(1.3)
+							.foregroundStyle(.secondary)
+						remainingTimeLabel(bundle.remainingDuration)
+					}
+					
+					Text("Unknown Bundle", comment: "placeholder")
+						.font(.headline)
+						.foregroundStyle(.primary)
+					
+					Text("\(bundle.items.count) items")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				
+				Spacer(minLength: 8)
+				
+				HStack(spacing: 6) {
+					assets?.currencies[bundle.currencyID]?.displayIcon.view(renderingMode: .template, bucket: .icon)
+						.frame(width: 15, height: 15)
+					Text(totalCost.formatted())
+						.font(.subheadline.weight(.bold).monospacedDigit())
+					Image(systemName: "chevron.right")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(.white.opacity(0.78))
+				}
+				.foregroundStyle(.white)
+				.padding(.horizontal, 12)
+				.padding(.vertical, 7)
+				.background(Color.accentColor, in: Capsule())
+			}
+			.padding(16)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 		}
 	}
 	
@@ -617,6 +659,7 @@ struct OfferCell: View {
 	var nightMarketDiscountedCost: [Currency.ID: Int]? = nil
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
@@ -717,6 +760,7 @@ struct AccessoryStoreView<Footer: View>: View {
 	@State var fullscreenImages: AssetImageCollection?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
@@ -771,6 +815,7 @@ struct CurrencyLabel: View {
 	var currencyID: Currency.ID
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@ScaledMetric(relativeTo: .body) private var iconSize = 20.0
 	
 	var body: some View {

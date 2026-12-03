@@ -22,7 +22,7 @@ struct AssetCollection: Codable {
 	let buddies: [Weapon.Buddy.ID: BuddyInfo]
 	let buddiesByLevelID: [Weapon.Buddy.Level.ID: Weapon.Buddy.ID]
 	let currencies: [Currency.ID: CurrencyInfo]
-	let bundles: [StoreBundle.Asset.ID: StoreBundleInfo]
+	private(set) var bundles: [StoreBundle.Asset.ID: StoreBundleInfo]
 	let contentTiers: [ContentTier.ID: ContentTier]
 	let flex: [Totem.ID: FlexInfo]
 	let levelBorders: [LevelBorder.ID: LevelBorderInfo]
@@ -35,6 +35,13 @@ struct AssetCollection: Codable {
 	let knownNonTacticalMapPathsLowercased: Set<String>
 	let canonicalMapPathsByShortName: [String: String]
 	let modeFoldersByShortName: [String: String]
+	
+	/// Returns a copy with `bundle` inserted without rebuilding unrelated lookup tables.
+	func withBundle(_ bundle: StoreBundleInfo) -> AssetCollection {
+		var copy = self
+		copy.bundles[bundle.id] = bundle
+		return copy
+	}
 	
 	init(
 		version: AssetVersion,

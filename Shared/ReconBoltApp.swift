@@ -75,6 +75,7 @@ struct ReconBoltApp: App {
 					.environmentObject(notificationManager)
 					.environment(\.configs, configManager.configs())
 					.environment(\.assets, assetManager.assets)
+					.environment(\.assetManager, assetManager)
 					.environment(\.location, accountManager.activeAccount?.location)
 					.environment(\.ownsProVersion, store.ownsProVersion)
 					.environment(\.backupStores, BackupStores(

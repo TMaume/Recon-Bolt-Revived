@@ -5,8 +5,10 @@ struct BundleDetailsView: View {
 	var bundle: StoreBundle
 	
 	@State var fullscreenImages: AssetImageCollection?
+	@State private var isRefreshingAssets = false
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
@@ -15,32 +17,7 @@ struct BundleDetailsView: View {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 18) {
 						heroBanner(for: info)
-						
-						VStack(alignment: .leading, spacing: 10) {
-							ReconSectionHeader("Included Items", systemImage: "bag.fill") {
-								Text("\(bundle.items.count)")
-									.font(.caption.weight(.bold).monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-							
-							LazyVStack(spacing: 10) {
-								ForEach(bundle.items) { item in
-									StoreItemView(item: item.info, fullscreenImages: $fullscreenImages) {
-										HStack(spacing: 6) {
-											if item.discountedPrice != item.basePrice {
-												Text(item.basePrice.formatted())
-													.font(.caption2.monospacedDigit())
-													.strikethrough()
-													.foregroundStyle(.tertiary)
-											}
-											CurrencyLabel(amount: item.discountedPrice, currencyID: item.currencyID)
-												.font(.subheadline.weight(.bold))
-												.foregroundStyle(.primary)
-										}
-									}
-								}
-							}
-						}
+						includedItemsSection
 					}
 					.padding(16)
 				}
@@ -49,20 +26,101 @@ struct BundleDetailsView: View {
 				.navigationBarTitleDisplayMode(.inline)
 				.lightbox(for: $fullscreenImages)
 			} else {
-				VStack(spacing: 8) {
-					Image(systemName: "questionmark.folder")
-						.font(.system(size: 32, weight: .light))
-						.foregroundStyle(.secondary)
-					Text("Unknown bundle!")
-						.font(.headline)
-					Text("Are your assets outdated?")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
+				ScrollView {
+					VStack(alignment: .leading, spacing: 18) {
+						unknownBundleCard
+						if !bundle.items.isEmpty {
+							includedItemsSection
+						}
+					}
+					.padding(16)
 				}
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.padding()
 				.background(Color.groupedBackground.ignoresSafeArea())
+				.navigationTitle(Text("Unknown Bundle", comment: "placeholder"))
+				.navigationBarTitleDisplayMode(.inline)
+				.lightbox(for: $fullscreenImages)
 			}
+		}
+		.task(id: bundle.assetID) {
+			if assets?.bundles[bundle.assetID] == nil {
+				await assetManager?.fetchMissingBundleIfNeeded(id: bundle.assetID)
+			}
+		}
+	}
+	
+	private var includedItemsSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Included Items", systemImage: "bag.fill") {
+				Text("\(bundle.items.count)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+			
+			LazyVStack(spacing: 10) {
+				ForEach(bundle.items) { item in
+					StoreItemView(item: item.info, fullscreenImages: $fullscreenImages) {
+						HStack(spacing: 6) {
+							if item.discountedPrice != item.basePrice {
+								Text(item.basePrice.formatted())
+									.font(.caption2.monospacedDigit())
+									.strikethrough()
+									.foregroundStyle(.tertiary)
+							}
+							CurrencyLabel(amount: item.discountedPrice, currencyID: item.currencyID)
+								.font(.subheadline.weight(.bold))
+								.foregroundStyle(.primary)
+						}
+					}
+				}
+			}
+		}
+	}
+	
+	private var unknownBundleCard: some View {
+		VStack(spacing: 10) {
+			Image(systemName: "questionmark.folder")
+				.font(.system(size: 30, weight: .light))
+				.foregroundStyle(.secondary)
+			Text("Unknown bundle!")
+				.font(.headline)
+			Text("Are your assets outdated?")
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+			
+			Button {
+				Task { await refreshAssets() }
+			} label: {
+				HStack(spacing: 6) {
+					if isRefreshingAssets {
+						ProgressView()
+							.controlSize(.small)
+					} else {
+						Image(systemName: "arrow.clockwise")
+					}
+					Text("Refresh Assets")
+				}
+				.font(.subheadline.weight(.semibold))
+				.padding(.horizontal, 14)
+				.padding(.vertical, 8)
+			}
+			.buttonStyle(.borderedProminent)
+			.disabled(isRefreshingAssets)
+			.padding(.top, 2)
+		}
+		.frame(maxWidth: .infinity)
+		.padding(18)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+	}
+	
+	@MainActor
+	private func refreshAssets() async {
+		guard !isRefreshingAssets else { return }
+		isRefreshingAssets = true
+		defer { isRefreshingAssets = false }
+		
+		let foundBundle = await assetManager?.fetchMissingBundleIfNeeded(id: bundle.assetID, force: true) ?? false
+		if !foundBundle {
+			_ = try? await assetManager?.checkForUpdates(force: true)
 		}
 	}
 	
