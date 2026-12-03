@@ -390,6 +390,76 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.4.1",
+			versionTag: "v2.4.1",
+			releaseTitle: "Gauntlet, TDM & Loadout",
+			tagline: "Gauntlet 51-ability catalog, TDM & FFA Deathmatch upgrades, live party stats & lineup fixes.",
+			dateLabel: "DEC 2026",
+			accent: .crimson,
+			valorantTags: ["Gauntlet", "TDM & FFA", "Live Lobby", "Loadout"],
+			defaultAppIconAsset: "app icons/AppIconStealthCrimson",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.4.1-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "square.grid.2x2.fill",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "abilities", value: "51", label: "GAUNTLET SKILLS", tone: .accent),
+						.init(id: "modes", value: "TDM + FFA", label: "MATCH DETAILS", tone: .info),
+						.init(id: "fixes", value: "Lineups", label: "MEDIA & ZOOM", tone: .positive),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.4.1-highlights",
+					title: "WHAT'S NEW",
+					icon: "sparkles",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "gauntlet",
+							badge: .new,
+							icon: "bolt.shield.fill",
+							title: "Gauntlet Ability Catalog",
+							detail: "51-ability catalog, per-round HP tracking & dedicated Gauntlet UI"
+						),
+						.init(
+							id: "tdm-ffa",
+							badge: .ui,
+							icon: "person.3.sequence.fill",
+							title: "TDM & FFA Match Details",
+							detail: "Redesigned Team & FFA Deathmatch scoreboards, stats & share cards"
+						),
+						.init(
+							id: "live-party",
+							badge: .new,
+							icon: "person.2.wave.2.fill",
+							title: "Live Party & Player Stats",
+							detail: "Party detection badges & on-demand player stats in Live Match"
+						),
+						.init(
+							id: "loadout-store",
+							badge: .improved,
+							icon: "paintbrush.fill",
+							title: "Loadout, Store & Lineups",
+							detail: "Buddy sorting, card previews, privacy indicators & zoomable lineups"
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.4.1-fixes",
+					title: "KEY FIXES",
+					icon: "checkmark.seal.fill",
+					controlLabel: "Key Fixes",
+					kind: .fixes([
+						"Lineup YouTube embeds, MP4 redirects & pinch-to-zoom images",
+						"Friend name change history tracking & scoped filtering",
+						"Disabled Team MVP on solo FFA Deathmatch teams",
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.4",
 			versionTag: "v2.4",
 			releaseTitle: "Tactical Editorial Overhaul",

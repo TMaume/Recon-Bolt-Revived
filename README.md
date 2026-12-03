@@ -40,7 +40,7 @@ Recon Bolt Revived brings desktop-grade Valorant stats and lobby control to your
 
 Pre-built `.ipa` packages are published on the [**Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest) page.
 
-1. Download **`Recon_Bolt.ipa`** from the [latest release (`v2.4`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
+1. Download **`Recon_Bolt.ipa`** from the [latest release (`v2.4.1`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
 2. Sideload the `.ipa` onto your iPhone/iPad using your preferred tool:
    - **Windows / macOS:** [Sideloadly](https://sideloadly.io/)
    - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb Recon_Bolt.ipa`
