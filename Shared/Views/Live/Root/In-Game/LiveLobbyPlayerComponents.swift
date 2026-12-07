@@ -48,6 +48,7 @@ struct LiveLobbyPlayerMenuButton: View {
 	let overviewState: LiveLobbyIntelligence.OverviewLoadState
 	let onToggleDrawer: () -> Void
 	let onLoadOverview: (_ force: Bool) -> Void
+	var onInspectLoadout: (() -> Void)? = nil
 	
 	private var isLoading: Bool {
 		if case .loading = overviewState { return true }
@@ -61,6 +62,14 @@ struct LiveLobbyPlayerMenuButton: View {
 	
 	var body: some View {
 		Menu {
+			if let onInspectLoadout {
+				Button {
+					onInspectLoadout()
+				} label: {
+					Label("Inspect Loadout", systemImage: "square.grid.2x2")
+				}
+			}
+			
 			Button {
 				onLoadOverview(hasLoaded)
 			} label: {

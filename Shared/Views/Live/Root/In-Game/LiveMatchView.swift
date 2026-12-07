@@ -7,8 +7,13 @@ struct LiveMatchView: View {
 	let userID: User.ID
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
 	
+	private struct InspectedPlayerSelection: Identifiable {
+		let id: Player.ID
+	}
+	
 	@Environment(\.valorantLoad) private var load
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
+	@State private var inspectedPlayer: InspectedPlayerSelection?
 	
 	var body: some View {
 		ScrollView {
@@ -20,6 +25,27 @@ struct LiveMatchView: View {
 		}
 		.navigationTitle("Live Match")
 		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			if gameInfo.players.contains(where: { $0.id == userID }) {
+				ToolbarItem(placement: .topBarTrailing) {
+					Button {
+						inspectedPlayer = InspectedPlayerSelection(id: userID)
+					} label: {
+						Label("Loadouts", systemImage: "square.grid.2x2")
+					}
+				}
+			}
+		}
+		.sheet(item: $inspectedPlayer) { selection in
+			if let ownPlayer = gameInfo.players.firstElement(withID: userID) {
+				LiveLoadoutInspectorSheet(
+					gameInfo: gameInfo,
+					ownPlayer: ownPlayer,
+					selectedPlayerID: selection.id,
+					lobbyIntel: lobbyIntel
+				)
+			}
+		}
 	}
 	
 	@ViewBuilder
@@ -132,6 +158,9 @@ struct LiveMatchView: View {
 						await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
 					}
 				}
+			},
+			onInspectLoadout: {
+				inspectedPlayer = InspectedPlayerSelection(id: player.id)
 			}
 		)
 	}
@@ -146,6 +175,7 @@ struct LiveMatchView: View {
 		var isExpanded: Bool = false
 		var onToggleExpand: () -> Void = {}
 		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
+		var onInspectLoadout: () -> Void = {}
 		
 		@LocalData var playerUser: User?
 		@LocalData var summary: CareerSummary?
@@ -162,7 +192,8 @@ struct LiveMatchView: View {
 			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
 			isExpanded: Bool = false,
 			onToggleExpand: @escaping () -> Void = {},
-			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in }
+			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
+			onInspectLoadout: @escaping () -> Void = {}
 		) {
 			self.player = player
 			self.ownPlayer = ownPlayer
@@ -173,6 +204,7 @@ struct LiveMatchView: View {
 			self.isExpanded = isExpanded
 			self.onToggleExpand = onToggleExpand
 			self.onLoadOverview = onLoadOverview
+			self.onInspectLoadout = onInspectLoadout
 			self._playerUser = .init(id: player.id)
 			self._summary = .init(id: player.id)
 		}
@@ -241,11 +273,23 @@ struct LiveMatchView: View {
 							}
 						}
 						
+						Button {
+							onInspectLoadout()
+						} label: {
+							Image(systemName: "square.grid.2x2")
+								.font(.subheadline.weight(.medium))
+								.foregroundStyle(.secondary)
+								.padding(4)
+								.contentShape(Rectangle())
+						}
+						.buttonStyle(.plain)
+						
 						LiveLobbyPlayerMenuButton(
 							isDrawerExpanded: isExpanded,
 							overviewState: overviewState,
 							onToggleDrawer: onToggleExpand,
-							onLoadOverview: onLoadOverview
+							onLoadOverview: onLoadOverview,
+							onInspectLoadout: onInspectLoadout
 						)
 						
 						RankInfoView(summary: summary, size: iconSize)
