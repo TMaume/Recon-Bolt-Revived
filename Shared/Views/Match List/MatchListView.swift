@@ -657,29 +657,7 @@ struct MatchListView: View {
 		
 		return ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: 10) {
-				// 1. Statistics
-				NavigationLink {
-					if let user, let matchList {
-						StatisticsContainer(user: user, matchList: matchList)
-					}
-				} label: {
-					insightTile(
-						icon: "chart.line.uptrend.xyaxis",
-						tint: .accentColor,
-						title: "Statistics"
-					) {
-						Text("Analytics")
-							.font(.title3.weight(.heavy))
-							.foregroundStyle(.primary)
-						Text("RR, K/D & Economy")
-							.font(.caption2)
-							.foregroundStyle(.secondary)
-					}
-				}
-				.buttonStyle(.reconCardPress)
-				.disabled(user == nil || matchList == nil)
-				
-				// 2. This Act / Career Summary
+				// 1. This Act / Career Summary
 				NavigationLink {
 					if let summary {
 						CareerSummaryView(summary: summary)
@@ -711,7 +689,7 @@ struct MatchListView: View {
 				.buttonStyle(.reconCardPress)
 				.disabled(summary == nil)
 				
-				// 3. Session Recap
+				// 2. Session Recap
 				NavigationLink {
 					SessionRecapView(
 						userID: userID,
@@ -753,7 +731,53 @@ struct MatchListView: View {
 				}
 				.buttonStyle(.reconCardPress)
 				
-				// 4. Agent Mastery
+				// 3. Statistics
+				NavigationLink {
+					if let user, let matchList {
+						StatisticsContainer(user: user, matchList: matchList)
+					}
+				} label: {
+					insightTile(
+						icon: "chart.line.uptrend.xyaxis",
+						tint: .accentColor,
+						title: "Statistics"
+					) {
+						Text("Analytics")
+							.font(.title3.weight(.heavy))
+							.foregroundStyle(.primary)
+						Text("RR, K/D & Economy")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				.disabled(user == nil || matchList == nil)
+				
+				// 4. Group Synergy
+				NavigationLink {
+					GroupPerformanceView(
+						userID: userID,
+						isOwnAccount: userID == accountManager.activeAccount?.id,
+						subjectDisplayName: user?.gameName,
+						initialMatches: shownMatches
+					)
+				} label: {
+					insightTile(
+						icon: "person.3.fill",
+						tint: .valorantBlue,
+						title: "Group Stats"
+					) {
+						Text("Synergy")
+							.font(.title3.weight(.heavy))
+							.foregroundStyle(.primary)
+						Text("Duo & stack win rates")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				
+				// 5. Agent Mastery
 				NavigationLink {
 					AgentMasteryListView(summaries: computedMastery, actEndDate: currentAct?.timeSpan.end)
 				} label: {
@@ -784,7 +808,7 @@ struct MatchListView: View {
 				}
 				.buttonStyle(.reconCardPress)
 				
-				// 5. Map Ranks
+				// 6. Map Ranks
 				NavigationLink {
 					MapRatingsView(
 						userID: userID,
@@ -817,7 +841,7 @@ struct MatchListView: View {
 				}
 				.buttonStyle(.reconCardPress)
 				
-				// 6. Accolades
+				// 7. Accolades
 				NavigationLink {
 					AccoladesView(userID: userID, knownMatchIDs: shownMatches.map(\.id))
 				} label: {
@@ -831,30 +855,6 @@ struct MatchListView: View {
 							.foregroundStyle(.primary)
 						Text(accoladesReport.totalEarned > 0 ? "\(accoladesReport.totalEarned) earned this Act" : "Medals & Feats")
 							.font(.caption2.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-				}
-				.buttonStyle(.reconCardPress)
-				
-				// 7. Group Synergy
-				NavigationLink {
-					GroupPerformanceView(
-						userID: userID,
-						isOwnAccount: userID == accountManager.activeAccount?.id,
-						subjectDisplayName: user?.gameName,
-						initialMatches: shownMatches
-					)
-				} label: {
-					insightTile(
-						icon: "person.3.fill",
-						tint: .valorantBlue,
-						title: "Group Stats"
-					) {
-						Text("Synergy")
-							.font(.title3.weight(.heavy))
-							.foregroundStyle(.primary)
-						Text("Duo & stack win rates")
-							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
 				}
@@ -882,10 +882,11 @@ struct MatchListView: View {
 				
 				Text(title)
 					.font(.system(size: 10.5, weight: .bold))
-					.tracking(0.8)
+					.tracking(0.4)
 					.textCase(.uppercase)
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
+					.minimumScaleFactor(0.75)
 				
 				Spacer(minLength: 2)
 				
