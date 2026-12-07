@@ -18,21 +18,24 @@
 
 ## Features
 
-Recon Bolt Revived brings desktop-grade Valorant stats and lobby control to your iPhone in a unified **Tactical Editorial** interface across five core tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`):
+Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and lobby control to your iPhone across five core tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`):
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Career & Match Stats** | Competitive RR progression, rank impact cards, full match scoreboards with lobby rank & ACS% badges, 2D round maps, kill timelines, redesigned **Duel History** (hit zones, range, shield badges), **Ranked & MMR Analysis**, **Map Ranks**, and **Group Performance** analytics. |
-| **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, server ping selection, custom game configuration, remote **Agent Pick/Lock** from your phone, and a confirmed **Dodge Match** action. |
-| **Store, Wishlist & Loadout** | Daily Store & **Night Market** showcase with local refresh notifications & diagnostics, **Wishlist** & UTC-deduplicated **Shop History**, Weapon Loadout grid, Gun Customizer, and Loadout/Favorites **Presets**. |
-| **Hub Encyclopedia & Archives** | Artwork-first **Agents** (with styled ability markup), **Maps**, and **Weapons** browser, Lineups, Contract Pass & Archive, Season Goals, Progress Timelines, and Player Settings Snapshots. |
-| **Multi-Account & Backups** | Seamless multi-account switching with a unified **Account Overview**, encrypted `.rbbackup` export/import, and the **Overhaul** app icon suite (**Stealth Crimson** default + **Obsidian Crimson**, **Crimson Stats**, **Revived**, and **OG**). |
+| **Career & Match Stats** | Competitive RR progression, rank impact cards, full match scoreboards with lobby rank & ACS% badges, 2D round maps, kill & damage breakdowns, tabbed **Win Rate** and **K/D** views, grouped **Hit Distribution**, **Ranked & MMR Analysis**, **Map Ranks**, and **Group Performance** analytics. |
+| **Widgets & Lock Screen** | **6 new interactive Home & Lock Screen widgets** with iOS 18 accented rendering, offline snapshots, deep links, and custom **Sync Widget Accent** color theming. |
+| **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, server ping selection, custom game configuration, **Live Loadout Inspector**, remote **Agent Pick/Lock** from your phone, and a confirmed **Dodge Match** action. |
+| **Store, Wishlist & Loadout** | Daily Store & **Night Market** showcase with local refresh notifications, **Shop History Calendar**, **Wishlist**, Weapon Loadout grid, Gun Customizer, and Loadout/Favorites **Presets**. |
+| **Hub, Crosshairs & Archives** | **Crosshair Studio** with a **12k+ VCRDB database** & real map previews, **Player Settings Inspector**, artwork-first **Agents**, **Maps**, **Weapons**, Lineups, Contract Pass & Archive, Season Goals, and Progress Timelines. |
+| **Multi-Account & Backups** | Seamless multi-account switching with an across-accounts **Account Overview**, concurrent encrypted `.rbbackup` export/import, and **Blueprint** (**Blueprint Blue** default, **Blueprint Dark**) + **Overhaul** app icon suites. |
 
 > [!NOTE]
 > **Security & Privacy:** Authentication uses Riot's official web login page directly inside an isolated `WKWebView`, supporting 2FA app switching and automatic cookie-based token refresh. Your Riot credentials are never handled in plaintext or sent anywhere outside Riot's servers.
 
-> [!IMPORTANT]
-> **Widgets & Free Developer Accounts:** Since I do not have a paid Apple Developer account, I have not been able to test whether Home Screen widgets still function, and they will not work under a free Apple ID (App Groups and app extensions require a paid Apple Developer membership).
+> [!WARNING]
+> **Two `.ipa` Builds Available (`Widgets` vs `NoWidgets`):**
+> - **`Recon_Bolt-v2.5-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Use this if you have a paid Apple Developer account, TrollStore, or enough free App IDs.
+> - **`Recon_Bolt-v2.5-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended for free Apple ID sideloading (AltStore / SideStore / Sideloadly) to stay within the 10-App-ID limit (App Groups & widget extensions also require a paid Apple Developer membership to sync across processes).
 
 ---
 
@@ -40,10 +43,10 @@ Recon Bolt Revived brings desktop-grade Valorant stats and lobby control to your
 
 Pre-built `.ipa` packages are published on the [**Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest) page.
 
-1. Download **`Recon_Bolt.ipa`** from the [latest release (`v2.4.1`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
+1. Download **`Recon_Bolt-v2.5-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.5-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.5`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
 2. Sideload the `.ipa` onto your iPhone/iPad using your preferred tool:
-   - **Windows / macOS:** [Sideloadly](https://sideloadly.io/)
-   - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb Recon_Bolt.ipa`
+   - **Windows / macOS:** [Sideloadly](https://sideloadly.io/) or AltStore / SideStore
+   - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb <file>.ipa`
 3. Trust the developer certificate on iOS under **Settings → General → VPN & Device Management**.
 
 > [!NOTE]
@@ -73,10 +76,14 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
   <sub><strong>Row 1:</strong> Career · Match Summary · Duel Matrix · Store · Loadout &nbsp;|&nbsp; <strong>Row 2:</strong> Missions · Hub · Weapons · Statistics · Settings</sub>
 </p>
 
-### Overhaul App Icon Suite (v2.4)
+### Blueprint & Overhaul App Icons (v2.4 – v2.5)
 
 <p align="center">
-  <img src="Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Stealth Crimson (Default)" width="110" />
+  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png" alt="Blueprint Blue (Default)" width="110" />
+  &nbsp;&nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png" alt="Blueprint Dark" width="110" />
+  &nbsp;&nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Stealth Crimson" width="110" />
   &nbsp;&nbsp;
   <img src="Shared/BundledAssets/app%20icons/AppIconObsidianCrimson.png" alt="Obsidian Crimson" width="110" />
   &nbsp;&nbsp;
@@ -86,7 +93,7 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
 </p>
 
 <p align="center">
-  <sub><strong>Stealth Crimson</strong> (Default) · <strong>Obsidian Crimson</strong> · <strong>Crimson Stats</strong> · <strong>Revived</strong></sub>
+  <sub><strong>Blueprint Blue</strong> (Default) · <strong>Blueprint Dark</strong> · <strong>Stealth Crimson</strong> · <strong>Obsidian Crimson</strong> · <strong>Crimson Stats</strong> · <strong>Revived</strong></sub>
 </p>
 
 <details>
@@ -179,7 +186,8 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 **[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and modernize it from top to bottom:
 
 - **Restored Connectivity & Riot Auth:** Persistent `WKWebView` OAuth login with 2FA app-switching support, automatic session refresh, and updated Riot & asset endpoints.
-- **Full Tactical Editorial UI Overhaul (`v2.4`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Overhaul** app icon suite (**Stealth Crimson** default), and formatted Riot ability descriptions.
+- **Full UI Overhaul (`v2.4` – `v2.5`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Blueprint** & **Overhaul** app icon suites (**Blueprint Blue** default), and formatted Riot ability descriptions.
+- **Widgets, Crosshair Studio & Expanded Stats (`v2.5`):** Added 6 new interactive Home & Lock Screen widgets, Crosshair Studio with a 12k+ VCRDB database & Player Settings Inspector, tabbed Win Rate & K/D stats, round damage breakdowns, Shop History Calendar, Live Loadout Inspector, and dual 1-ID / 2-ID `.ipa` builds.
 - **Expanded Analytics & Stats:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
 - **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
 - **Multi-Account, Backups & Performance:** Unified Account Overview, encrypted `.rbbackup` export/import, major async caching & storage optimizations, and `xtool` SwiftPM packaging for iOS 16+ sideloading.
