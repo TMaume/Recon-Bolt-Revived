@@ -11,9 +11,11 @@ struct AccountOverviewView: View {
 	
 	@State private var snapshots: [User.ID: AccountSnapshot] = [:]
 	@State private var isRefreshing = false
+	@State private var lastUpdatedAt: Date?
 	@State private var switchError: Error?
 	
 	struct AccountSnapshot {
+		var user: User?
 		var accountXP: AccountXP?
 		var resolvedContracts: ResolvedContracts?
 		var battlePassSummaryText: String?
@@ -28,6 +30,12 @@ struct AccountOverviewView: View {
 				if accountManager.storedAccounts.isEmpty {
 					emptyState
 				} else {
+					AcrossAccountsSummaryCard(
+						accountIDs: accountManager.storedAccounts,
+						snapshots: snapshots,
+						isRefreshing: isRefreshing
+					)
+					
 					ForEach(accountManager.storedAccounts, id: \.self) { accountID in
 						AccountOverviewCard(
 							accountID: accountID,
@@ -36,6 +44,20 @@ struct AccountOverviewView: View {
 						) {
 							switchToAccount(accountID)
 						}
+					}
+					
+					if let lastUpdatedAt {
+						Text("Last updated \(lastUpdatedAt.formatted(date: .abbreviated, time: .shortened))")
+							.font(.footnote)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .center)
+							.padding(.top, 4)
+					} else if isRefreshing {
+						Text("Updating accounts…")
+							.font(.footnote)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity, alignment: .center)
+							.padding(.top, 4)
 					}
 				}
 			}
@@ -139,6 +161,7 @@ struct AccountOverviewView: View {
 				}
 			}
 		}
+		lastUpdatedAt = Date()
 	}
 	
 	private static func fetchSnapshot(
@@ -147,8 +170,10 @@ struct AccountOverviewView: View {
 		assets: AssetCollection?,
 		seasons: SeasonCollection.Accessor?
 	) async -> AccountSnapshot {
+		let cachedUser = await LocalDataProvider.shared.userManager.cachedObject(for: accountID)
 		guard let client else {
 			return AccountSnapshot(
+				user: cachedUser,
 				loadError: "Session missing — switch to sign in.",
 				isLoading: false
 			)
@@ -167,6 +192,7 @@ struct AccountOverviewView: View {
 			identityTask,
 			userTask
 		)
+		let resolvedUser = await LocalDataProvider.shared.userManager.cachedObject(for: accountID) ?? cachedUser
 		
 		let loadError: String? = (xp == nil && contracts == nil && summary == nil)
 			? "Could not refresh — session may have expired."
@@ -192,6 +218,7 @@ struct AccountOverviewView: View {
 		}
 		
 		return AccountSnapshot(
+			user: resolvedUser,
 			accountXP: xp,
 			resolvedContracts: resolvedContracts,
 			battlePassSummaryText: battlePassSummaryText,
@@ -233,6 +260,172 @@ struct AccountOverviewView: View {
 		}
 		if let matched { return matched }
 		return fallback.map { ($0, nil) }
+	}
+}
+
+private struct AcrossAccountsSummaryCard: View {
+	let accountIDs: [User.ID]
+	let snapshots: [User.ID: AccountOverviewView.AccountSnapshot]
+	let isRefreshing: Bool
+	
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private struct SummaryItem: Identifiable {
+		let id: String
+		let icon: String
+		let iconColor: Color
+		let title: LocalizedStringKey
+		let detail: String
+	}
+	
+	var body: some View {
+		let items = buildItems(now: Date())
+		let hasLoadedAnyData = accountIDs.contains { id in
+			guard let snap = snapshots[id] else { return false }
+			return snap.accountXP != nil || snap.resolvedContracts != nil || snap.loadError != nil
+		}
+		
+		VStack(alignment: .leading, spacing: 12) {
+			Text("Today across your accounts")
+				.font(.headline)
+			
+			if !items.isEmpty {
+				VStack(alignment: .leading, spacing: 10) {
+					ForEach(items) { item in
+						HStack(alignment: .top, spacing: 10) {
+							Image(systemName: item.icon)
+								.font(.subheadline)
+								.foregroundStyle(item.iconColor)
+								.frame(width: 20, alignment: .center)
+								.padding(.top, 1)
+							
+							VStack(alignment: .leading, spacing: 2) {
+								Text(item.title)
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(.primary)
+								
+								Text(item.detail)
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+							}
+						}
+					}
+				}
+			} else if isRefreshing && !hasLoadedAnyData {
+				HStack(spacing: 8) {
+					ProgressView()
+						.controlSize(.small)
+					Text("Checking account progress…")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+				}
+			} else if hasLoadedAnyData {
+				HStack(alignment: .top, spacing: 10) {
+					Image(systemName: "checkmark.circle")
+						.font(.subheadline)
+						.foregroundStyle(Color.valorantPositive)
+						.frame(width: 20, alignment: .center)
+						.padding(.top, 1)
+					
+					VStack(alignment: .leading, spacing: 2) {
+						Text("All caught up")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+						
+						Text("Daily checkpoints, weekly missions, and first wins are complete.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+				}
+			}
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.padding(16)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func buildItems(now: Date) -> [SummaryItem] {
+		var dailyIncomplete: [User.ID] = []
+		var firstWinAvailable: [User.ID] = []
+		var weeklyIncomplete: [User.ID] = []
+		var needsAttention: [User.ID] = []
+		
+		for id in accountIDs {
+			guard let snap = snapshots[id] else { continue }
+			
+			if let resolved = snap.resolvedContracts {
+				let totalDaily = resolved.daily.milestones.count
+				let completedDaily = resolved.daily.milestones.count(where: \.isComplete)
+				if totalDaily > 0 && completedDaily < totalDaily {
+					dailyIncomplete.append(id)
+				}
+				
+				if resolved.weeklies.contains(where: { !$0.mission.isComplete }) {
+					weeklyIncomplete.append(id)
+				}
+			}
+			
+			if let xp = snap.accountXP {
+				if xp.nextTimeFirstWinAvailable.map({ $0 <= now }) ?? true {
+					firstWinAvailable.append(id)
+				}
+			}
+			
+			if snap.loadError != nil {
+				needsAttention.append(id)
+			}
+		}
+		
+		var result: [SummaryItem] = []
+		if !dailyIncomplete.isEmpty {
+			result.append(SummaryItem(
+				id: "daily",
+				icon: "checklist",
+				iconColor: .secondary,
+				title: "Daily Checkpoints not finished",
+				detail: formattedAccountList(dailyIncomplete)
+			))
+		}
+		if !firstWinAvailable.isEmpty {
+			result.append(SummaryItem(
+				id: "first-win",
+				icon: "trophy",
+				iconColor: .secondary,
+				title: "First Win available",
+				detail: formattedAccountList(firstWinAvailable)
+			))
+		}
+		if !weeklyIncomplete.isEmpty {
+			result.append(SummaryItem(
+				id: "weekly",
+				icon: "calendar.badge.clock",
+				iconColor: .secondary,
+				title: "Weekly Missions not finished",
+				detail: formattedAccountList(weeklyIncomplete)
+			))
+		}
+		if !needsAttention.isEmpty {
+			result.append(SummaryItem(
+				id: "session",
+				icon: "exclamationmark.triangle",
+				iconColor: .orange,
+				title: "Needs sign-in",
+				detail: formattedAccountList(needsAttention)
+			))
+		}
+		return result
+	}
+	
+	private func formattedAccountList(_ ids: [User.ID]) -> String {
+		ids.map(displayName(for:)).joined(separator: ", ")
+	}
+	
+	private func displayName(for id: User.ID) -> String {
+		if let user = snapshots[id]?.user ?? LocalDataProvider.shared.userManager.loadedObject(for: id),
+		   !user.gameName.isEmpty {
+			return "\(user.gameName)#\(user.tagLine)"
+		}
+		return "Unknown Player"
 	}
 }
 
