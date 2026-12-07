@@ -9,12 +9,20 @@ struct StoreEntryProvider: FetchingIntentTimelineProvider {
 	
 	func fetchValue(in context: inout FetchingContext) async throws -> StorefrontInfo {
 		context.link.destination = .store
+		let accountID = context.client.userID
+		let scope = accountID.rawID.description
+		
+		if WidgetInteractiveState.wasRecentlyInteracted(for: "store.\(scope)"),
+		   let cached = await WidgetSnapshotStore.loadStore(for: accountID),
+		   cached.nextRefresh > .now {
+			return await resolveInfo(from: cached, assets: context.assets, isCachedFallback: false)
+		}
 		
 		let storefront = try await context.client.getStorefront()
 		let wishlistEntries = await LocalJSONStore.loadAsync([WishlistEntry].self, from: WishlistManager.storageFilename) ?? []
 		let snapshot = WidgetSnapshotStore.buildStoreSnapshot(
 			storefront: storefront,
-			accountID: context.client.userID,
+			accountID: accountID,
 			assets: context.assets,
 			wishlistEntries: wishlistEntries,
 			fetchDate: .now
@@ -55,6 +63,7 @@ struct StoreEntryProvider: FetchingIntentTimelineProvider {
 			async let icon = WidgetImagePreloader.loadImage(for: iconAsset, bucket: .widgetCard)
 			async let tierIcon = WidgetImagePreloader.loadImage(for: tierAsset, bucket: .icon)
 			return await StorefrontInfo.Skin(
+				skinID: offer.skinID,
 				name: offer.name,
 				priceVP: offer.priceVP,
 				icon: icon,
@@ -70,6 +79,7 @@ struct StoreEntryProvider: FetchingIntentTimelineProvider {
 			return snapshot.nextRefresh
 		}()
 		return StorefrontInfo(
+			accountID: snapshot.accountID,
 			nextRefresh: effectiveRefresh,
 			skins: skins,
 			nightMarketWishlistCount: snapshot.nightMarketWishlistCount,
@@ -82,6 +92,7 @@ struct StoreEntryProvider: FetchingIntentTimelineProvider {
 extension ViewStoreIntent: SelfFetchingIntent {}
 
 struct StorefrontInfo: FetchedTimelineValue {
+	var accountID: User.ID? = nil
 	var nextRefresh: Date
 	var skins: [Skin]
 	var nightMarketWishlistCount: Int = 0
@@ -97,6 +108,7 @@ struct StorefrontInfo: FetchedTimelineValue {
 	}
 	
 	struct Skin {
+		var skinID: WeaponSkin.ID? = nil
 		var name: String
 		var priceVP: Int? = nil
 		var icon: Image?

@@ -197,7 +197,7 @@ struct StoreEntryView: TimelineEntryView {
 		return VStack(spacing: 6) {
 			HStack(spacing: 6) {
 				ForEach(0..<min(2, skins.count), id: \.self) { idx in
-					mediumSkinTile(skins[idx])
+					mediumSkinTile(skins[idx], accountID: info.accountID)
 						.frame(maxWidth: .infinity, maxHeight: .infinity)
 				}
 			}
@@ -206,7 +206,7 @@ struct StoreEntryView: TimelineEntryView {
 			if skins.count > 2 {
 				HStack(spacing: 6) {
 					ForEach(2..<min(4, skins.count), id: \.self) { idx in
-						mediumSkinTile(skins[idx])
+						mediumSkinTile(skins[idx], accountID: info.accountID)
 							.frame(maxWidth: .infinity, maxHeight: .infinity)
 					}
 				}
@@ -216,7 +216,7 @@ struct StoreEntryView: TimelineEntryView {
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 	}
 	
-	private func mediumSkinTile(_ skin: StorefrontInfo.Skin) -> some View {
+	private func mediumSkinTile(_ skin: StorefrontInfo.Skin, accountID: User.ID?) -> some View {
 		let tierTint = skin.tierColor?.opaque()
 		let isHit = showWishlistBadges && skin.isWishlisted
 		let showIcon = entry.configuration.shouldShowIcon
@@ -262,7 +262,25 @@ struct StoreEntryView: TimelineEntryView {
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
 				
 				HStack(spacing: 3) {
-					if isHit {
+					if #available(iOS 17.0, *), let skinID = skin.skinID {
+						Button(intent: ToggleStoreWishlistIntent(
+							skinID: skinID.description,
+							accountID: accountID?.rawID.description ?? ""
+						)) {
+							Image(systemName: isHit ? "heart.fill" : "heart")
+								.font(.system(size: 9, weight: .bold))
+								.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(0.65))
+								.reconAccentable()
+								.padding(3.5)
+								.background(
+									isHit
+										? (renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.18))
+										: Color.primary.opacity(0.06),
+									in: Circle()
+								)
+						}
+						.buttonStyle(.plain)
+					} else if isHit {
 						Image(systemName: "heart.fill")
 							.font(.system(size: 9, weight: .bold))
 							.foregroundStyle(Color.valorantGold)
@@ -286,7 +304,7 @@ struct StoreEntryView: TimelineEntryView {
 	private func largeList(for info: StorefrontInfo) -> some View {
 		VStack(spacing: 6) {
 			ForEach(Array(info.skins.prefix(4).enumerated()), id: \.offset) { _, skin in
-				largeSkinRow(skin)
+				largeSkinRow(skin, accountID: info.accountID)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 			}
 			
@@ -300,7 +318,7 @@ struct StoreEntryView: TimelineEntryView {
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 	}
 	
-	private func largeSkinRow(_ skin: StorefrontInfo.Skin) -> some View {
+	private func largeSkinRow(_ skin: StorefrontInfo.Skin, accountID: User.ID?) -> some View {
 		let tierTint = skin.tierColor?.opaque()
 		let isHit = showWishlistBadges && skin.isWishlisted
 		let showIcon = entry.configuration.shouldShowIcon
@@ -357,7 +375,25 @@ struct StoreEntryView: TimelineEntryView {
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
 				
-				if let tierIcon = skin.tierIcon {
+				if #available(iOS 17.0, *), let skinID = skin.skinID {
+					Button(intent: ToggleStoreWishlistIntent(
+						skinID: skinID.description,
+						accountID: accountID?.rawID.description ?? ""
+					)) {
+						Image(systemName: isHit ? "heart.fill" : "heart")
+							.font(.system(size: 13, weight: .bold))
+							.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(0.55))
+							.reconAccentable()
+							.padding(5)
+							.background(
+								isHit
+									? (renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.16))
+									: Color.primary.opacity(0.06),
+								in: Circle()
+							)
+					}
+					.buttonStyle(.plain)
+				} else if let tierIcon = skin.tierIcon {
 					tierIcon
 						.resizable()
 						.widgetFullColorInAccented()

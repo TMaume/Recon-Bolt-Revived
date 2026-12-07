@@ -59,11 +59,35 @@ extension TimelineEntryView {
 		.environment(\.configs, entry.configs)
 		.environment(\.location, entry.location)
 		.tint(accent)
-		.reconWidgetBackground {
-			WidgetCanvasBackground(ambientColor: resolvedAmbient)
-				.environment(\.widgetAccentColor, accent)
-		}
+		.modifier(TimelineEntryBackgroundModifier(accent: accent, ambient: resolvedAmbient))
 		.modifier(WidgetLinkResolver(link: entry.link))
+	}
+}
+
+private struct TimelineEntryBackgroundModifier: ViewModifier {
+	let accent: Color
+	let ambient: Color?
+	
+	@Environment(\.widgetFamily) private var widgetFamily
+	
+	private var isAccessoryFamily: Bool {
+		switch widgetFamily {
+		case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+			return true
+		default:
+			return false
+		}
+	}
+	
+	func body(content: Content) -> some View {
+		content.reconWidgetBackground {
+			if isAccessoryFamily {
+				Color.clear
+			} else {
+				WidgetCanvasBackground(ambientColor: ambient)
+					.environment(\.widgetAccentColor, accent)
+			}
+		}
 	}
 }
 

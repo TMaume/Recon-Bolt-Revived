@@ -57,3 +57,42 @@ public final class ViewBattlePassIntent: INIntent {
 	@NSManaged public var useActiveAccount: NSNumber?
 	@NSManaged public var account: Account?
 }
+
+@objc(ViewLastMatchIntent)
+public final class ViewLastMatchIntent: INIntent {
+	@NSManaged public var showMetrics: NSNumber?
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
+
+@objc(ViewSessionRecapIntent)
+public final class ViewSessionRecapIntent: INIntent {
+	@NSManaged public var showHighlights: NSNumber?
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
+
+@objc(ViewTopAgentIntent)
+public final class ViewTopAgentIntent: INIntent {
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
+
+@objc(ViewSquadSynergyIntent)
+public final class ViewSquadSynergyIntent: INIntent {
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
+
+@objc(ViewWalletIntent)
+public final class ViewWalletIntent: INIntent {
+	@NSManaged public var showKCCap: NSNumber?
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
+
+@objc(ViewFriendsIntent)
+public final class ViewFriendsIntent: INIntent {
+	@NSManaged public var useActiveAccount: NSNumber?
+	@NSManaged public var account: Account?
+}
