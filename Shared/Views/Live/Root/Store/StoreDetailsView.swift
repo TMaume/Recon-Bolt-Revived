@@ -195,6 +195,16 @@ struct StoreTabView: View {
 			let assetsSnapshot = assets
 			let wishlistEntries = wishlistManager?.entries ?? []
 			let accountID = userID
+			if let assetsSnapshot {
+				let storeSnapshot = WidgetSnapshotStore.buildStoreSnapshot(
+					storefront: resolvedStorefront,
+					accountID: accountID,
+					assets: assetsSnapshot,
+					wishlistEntries: wishlistEntries,
+					fetchDate: now
+				)
+				WidgetSnapshotStore.saveStore(storeSnapshot, reloadWidget: true)
+			}
 			Task(priority: .utility) {
 				await StoreNotificationManager.shared.processObservedStorefront(
 					resolvedStorefront,

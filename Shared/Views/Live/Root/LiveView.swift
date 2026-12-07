@@ -12,7 +12,8 @@ struct LiveView: View {
 	@State var contractsProgress: ContractsProgress? {
 		didSet {
 			if let oldValue, let contractsProgress, contractsProgress.contracts != oldValue.contracts {
-				WidgetCenter.shared.reloadTimelines(ofKind: "view missions")
+				SharedAppGroup.reloadWidget(.viewMissions)
+				SharedAppGroup.reloadWidget(.viewBattlePass)
 			}
 		}
 	}
@@ -23,6 +24,7 @@ struct LiveView: View {
 	@State private var resolvedContracts: ResolvedContracts?
 	@State private var contractsGeneration = 0
 	@State private var resolvedContractsKey: ContractRefreshKey?
+	@State private var selectedContractTab: ContractDetailsView.SectionTab = .missions
 	
 	@State private var lastContractsRefresh: Date?
 	@State private var isRefreshingContracts = false
@@ -312,7 +314,8 @@ struct LiveView: View {
 					userID: userID,
 					accountXP: accountXP,
 					activeRecruitment: activeRecruitment,
-					agentMastery: agentMastery
+					agentMastery: agentMastery,
+					selectedTab: $selectedContractTab
 				)
 				.groupBoxStyle(MissionNestedGroupBoxStyle())
 				.padding(.bottom, 6)
@@ -482,6 +485,24 @@ struct LiveView: View {
 			activeRecruitment = recruitment
 			agentMastery = mastery
 			lastContractsRefresh = .now
+			
+			let missionsSnap = WidgetSnapshotStore.buildMissionsSnapshot(
+				contracts: resolved,
+				accountID: client.userID,
+				assets: assetsSnapshot,
+				fetchDate: .now
+			)
+			WidgetSnapshotStore.saveMissions(missionsSnap, reloadWidget: true)
+			if let bpSnap = WidgetSnapshotStore.buildBattlePassSnapshot(
+				contracts: resolved,
+				accountID: client.userID,
+				assets: assetsSnapshot,
+				seasons: seasonsSnapshot,
+				includeEpilogue: true,
+				fetchDate: .now
+			) {
+				WidgetSnapshotStore.saveBattlePass(bpSnap, reloadWidget: true)
+			}
 		}
 	}
 	
@@ -509,8 +530,15 @@ struct LiveView: View {
 	func handle(_ link: DeepLink) {
 		switch link {
 		case .widget(let link):
-			if case .missions = link.destination {
+			switch link.destination {
+			case .missions:
 				selectedSegment = .contracts
+				selectedContractTab = .missions
+			case .battlePass:
+				selectedSegment = .contracts
+				selectedContractTab = .battlePass
+			default:
+				break
 			}
 		default:
 			break

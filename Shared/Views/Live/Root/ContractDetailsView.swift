@@ -17,11 +17,27 @@ struct ContractDetailsView: View {
 	var accountXP: AccountXP? = nil
 	var activeRecruitment: ActiveRecruitmentEvent? = nil
 	var agentMastery: AgentMastery? = nil
+	@Binding var selectedTab: SectionTab
+	
+	init(
+		contracts: ResolvedContracts,
+		userID: User.ID? = nil,
+		accountXP: AccountXP? = nil,
+		activeRecruitment: ActiveRecruitmentEvent? = nil,
+		agentMastery: AgentMastery? = nil,
+		selectedTab: Binding<SectionTab>? = nil
+	) {
+		self.contracts = contracts
+		self.userID = userID
+		self.accountXP = accountXP
+		self.activeRecruitment = activeRecruitment
+		self.agentMastery = agentMastery
+		self._selectedTab = selectedTab ?? .constant(.missions)
+	}
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	
-	@State private var selectedTab: SectionTab = .missions
 	@State private var includeEpilogue = true
 	@State private var cachedMasterySummaries: [AgentMasterySummary] = []
 	@State private var cachedMasteryActEndDate: Date?
@@ -264,24 +280,7 @@ struct ContractDetailsView: View {
 	}
 	
 	private func currentBattlePass() -> (ContractInfo, Contract?)? {
-		guard let assets else { return nil }
-		let progressByID = Dictionary(uniqueKeysWithValues: contracts.details.contracts.map { ($0.id, $0) })
-		let currentActID = seasons?.currentAct()?.id
-		
-		let seasonContracts = assets.contracts.values.filter { $0.content.relationType == .season }
-		if let currentActID,
-		   let active = seasonContracts.first(where: { $0.content.seasonID == currentActID }) {
-			return (active, progressByID[active.id])
-		}
-		if let specialID = contracts.details.activeSpecialContract,
-		   let special = assets.contracts[specialID],
-		   special.content.relationType == .season {
-			return (special, progressByID[specialID])
-		}
-		if let matched = seasonContracts.first(where: { progressByID[$0.id] != nil }) ?? seasonContracts.last {
-			return (matched, progressByID[matched.id])
-		}
-		return nil
+		PassPlanner.currentBattlePass(in: contracts, assets: assets, seasons: seasons)
 	}
 	
 	// MARK: - New Agent Recruitment
@@ -439,58 +438,17 @@ struct ContractDetailsView: View {
 	
 	@ViewBuilder
 	private func nextRewardIcon(for reward: ContractInfo.Reward) -> some View {
-		switch reward.type {
-		case .currency:
-			if let id = Currency.ID(reward.id) {
-				(assets?.currencies[id]?.displayIcon).view(bucket: .icon)
-			}
-		case .skin:
-			if let id = Weapon.Skin.Level.ID(reward.id) {
-				assets?.resolveSkin(id)?.displayIcon?.view(bucket: .icon)
-			}
-		case .spray:
-			if let id = Spray.ID(reward.id) {
-				(assets?.sprays[id]?.bestIcon).view(bucket: .icon)
-			}
-		case .flex:
-			if let id = Totem.ID(reward.id) {
-				(assets?.flex[id]?.displayIcon).view(bucket: .icon)
-			}
-		case .playerCard:
-			if let id = PlayerCard.ID(reward.id) {
-				(assets?.playerCards[id]?.smallArt).view(bucket: .icon)
-					.cornerRadius(6)
-			}
-		case .gunBuddy:
-			if let id = Weapon.Buddy.Level.ID(reward.id) {
-				(assets?.resolveBuddy(id)?.displayIcon).view(bucket: .icon)
-			}
-		default:
+		if let image = PassPlanner.rewardIcon(for: reward, assets: assets) {
+			image.view(bucket: .icon)
+				.cornerRadius(reward.type == .playerCard ? 6 : 0)
+		} else {
 			Image(systemName: "gift.fill")
 				.foregroundStyle(.secondary)
 		}
 	}
 	
 	private func nextRewardTitle(for reward: ContractInfo.Reward) -> String {
-		switch reward.type {
-		case .currency:
-			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? "Radianite"
-			return reward.amount > 1 ? "\(reward.amount) \(name)" : name
-		case .skin:
-			return Weapon.Skin.Level.ID(reward.id).flatMap { assets?.resolveSkin($0)?.skin.displayName } ?? "Weapon Skin"
-		case .spray:
-			return Spray.ID(reward.id).flatMap { assets?.sprays[$0]?.displayName } ?? "Spray"
-		case .flex:
-			return Totem.ID(reward.id).flatMap { assets?.flex[$0]?.displayName } ?? "Flex"
-		case .playerCard:
-			return PlayerCard.ID(reward.id).flatMap { assets?.playerCards[$0]?.displayName } ?? "Player Card"
-		case .gunBuddy:
-			return Weapon.Buddy.Level.ID(reward.id).flatMap { assets?.resolveBuddy($0)?.displayName } ?? "Gun Buddy"
-		case .title:
-			return PlayerTitle.ID(reward.id).flatMap { assets?.playerTitles[$0]?.displayName } ?? "Player Title"
-		default:
-			return reward.type.rawValue
-		}
+		PassPlanner.rewardTitle(for: reward, assets: assets)
 	}
 	
 	private struct Box<Content: View>: View {

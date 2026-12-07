@@ -1,22 +1,22 @@
 import Foundation
 import ValorantAPI
 
-struct ResolvedContracts {
-	let details: ContractDetails
-	let daily: DailyTicketProgress
-	let assets: AssetCollection?
+public struct ResolvedContracts {
+	public let details: ContractDetails
+	public let daily: DailyTicketProgress
+	public let assets: AssetCollection?
 	
-	let weeklies: [MissionWithInfo]
-	let upcomingMissions: [MissionInfo]?
-	let queuedUpWeeklies, futureWeeklies: [MissionInfo]?
+	public let weeklies: [MissionWithInfo]
+	public let upcomingMissions: [MissionInfo]?
+	public let queuedUpWeeklies, futureWeeklies: [MissionInfo]?
 	
-	var dailyRefresh: Date?
+	public var dailyRefresh: Date?
 	
-	var weeklyRefresh: Date? {
+	public var weeklyRefresh: Date? {
 		details.missionMetadata.weeklyRefillTime
 	}
 	
-	init(progress: ContractsProgress, assets: AssetCollection?, seasons: SeasonCollection.Accessor?) {
+	public init(progress: ContractsProgress, assets: AssetCollection?, seasons: SeasonCollection.Accessor?) {
 		self.details = progress.contracts
 		self.assets = assets
 		
@@ -75,19 +75,19 @@ private extension AssetCollection {
 	}
 }
 
-struct MissionWithInfo: Identifiable {
-	var mission: Mission
-	var info: MissionInfo?
+public struct MissionWithInfo: Identifiable {
+	public var mission: Mission
+	public var info: MissionInfo?
 	
-	var id: Mission.ID { mission.id }
+	public var id: Mission.ID { mission.id }
 }
 
-struct ResolvedMission {
-	var name: String
-	var progress: Int?
-	var toComplete: Int
+public struct ResolvedMission {
+	public var name: String
+	public var progress: Int?
+	public var toComplete: Int
 	
-	init(info: MissionInfo, mission: Mission?, assets: AssetCollection?) {
+	public init(info: MissionInfo, mission: Mission?, assets: AssetCollection?) {
 		let (objectiveID, progress) = mission?.objectiveProgress.onlyElement() ?? (nil, nil)
 		self.progress = progress
 		let objectiveValue = info.objective(id: objectiveID)

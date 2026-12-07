@@ -2,25 +2,37 @@ import Foundation
 import HandyOperators
 import ValorantAPI
 
-struct WidgetLink: Codable {
+public struct WidgetLink: Codable {
 	/// if non-nil, this becomes the active account
-	var account: User.ID?
-	var destination: Destination?
-	var timelinesToReload: WidgetKind?
+	public var account: User.ID?
+	public var destination: Destination?
+	public var timelinesToReload: WidgetKind?
 	
-	func makeURL() -> URL {
+	public init(
+		account: User.ID? = nil,
+		destination: Destination? = nil,
+		timelinesToReload: WidgetKind? = nil
+	) {
+		self.account = account
+		self.destination = destination
+		self.timelinesToReload = timelinesToReload
+	}
+	
+	public func makeURL() -> URL {
 		let data = try! JSONEncoder().encode(self)
 		return URL(string: "//widget#\(data.base64EncodedString())")!
 	}
 	
-	enum Destination: Codable {
+	public enum Destination: Codable {
 		case career(User.ID?)
 		case store
 		case missions
+		case battlePass
+		case seasonGoal
 	}
 }
 
-extension WidgetLink {
+public extension WidgetLink {
 	init?(from url: URL) throws {
 		guard url.host == "widget" else { return nil }
 		let fragment = try url.fragment ??? DecodingError.noFragment
@@ -34,9 +46,11 @@ extension WidgetLink {
 	}
 }
 
-enum WidgetKind: String, Codable {
+public enum WidgetKind: String, Codable, CaseIterable {
 	case viewRank = "view rank"
 	case viewRankChanges = "view rank changes"
 	case viewStore = "view store"
 	case viewMissions = "view missions"
+	case viewSeasonGoal = "view season goal"
+	case viewBattlePass = "view battle pass"
 }

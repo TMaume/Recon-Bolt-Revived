@@ -1,19 +1,19 @@
 import Foundation
 import ValorantAPI
 
-struct SeasonGoal: Identifiable, Codable, Equatable {
-	var id = UUID()
-	var accountID: User.ID?
-	var actID: Season.ID?
-	var targetTier: Int
-	var baselineTier: Int
-	var baselineRR: Int
-	var baselineElo: Int
-	var createdAt = Date()
-	var showsOnProfile = true
+public struct SeasonGoal: Identifiable, Codable, Equatable {
+	public var id = UUID()
+	public var accountID: User.ID?
+	public var actID: Season.ID?
+	public var targetTier: Int
+	public var baselineTier: Int
+	public var baselineRR: Int
+	public var baselineElo: Int
+	public var createdAt = Date()
+	public var showsOnProfile = true
 }
 
-enum SeasonGoalStatus: Equatable {
+public enum SeasonGoalStatus: Equatable {
 	case reached
 	case onTrack(projectedDate: Date)
 	case behindPace(projectedDate: Date?)
@@ -21,61 +21,130 @@ enum SeasonGoalStatus: Equatable {
 	case needsMoreData(playedCount: Int, requiredCount: Int)
 }
 
-struct SeasonGoalDivisionStep: Identifiable, Equatable {
-	var id: Int { tier }
-	var tier: Int
-	var name: String
+public struct SeasonGoalDivisionStep: Identifiable, Equatable {
+	public var id: Int { tier }
+	public var tier: Int
+	public var name: String
 	/// 0...1 completion through this division band `[startElo ..< endElo]`
-	var fillFraction: Double
-	var rrToReach: Int
-	var isCompleted: Bool
+	public var fillFraction: Double
+	public var rrToReach: Int
+	public var isCompleted: Bool
 }
 
-struct SeasonGoalTrajectory {
-	var currentTier: Int
-	var currentRR: Int
-	var currentTierName: String
-	var targetTier: Int
-	var targetTierName: String
-	var gamesNeededForRating: Int
+public struct SeasonGoalTrajectory {
+	public var currentTier: Int
+	public var currentRR: Int
+	public var currentTierName: String
+	public var targetTier: Int
+	public var targetTierName: String
+	public var gamesNeededForRating: Int
 	
-	var currentElo: Int
-	var targetElo: Int
-	var rrToGo: Int
-	var rrSinceSet: Int
+	public var currentElo: Int
+	public var targetElo: Int
+	public var rrToGo: Int
+	public var rrSinceSet: Int
 	/// 0...1 climb progress from `goal.baselineElo` to `targetElo`
-	var progress: Double
+	public var progress: Double
 	
-	var daysLeft: Int
-	var actEndDate: Date?
-	var isPreviousAct: Bool
+	public var daysLeft: Int
+	public var actEndDate: Date?
+	public var isPreviousAct: Bool
 	
-	var matchesPlayed: Int
-	var wins: Int
-	var losses: Int
-	var winRate: Double
-	var avgRRPerMatch: Double
-	var avgGain: Double
-	var avgLoss: Double
-	var matchesPerDay: Double
-	var matchesLeft: Int?
-	var requiredMatchesPerDay: Double?
-	var requiredWinRate: Double?
-	var momentumDelta: Double?
-	var currentStreak: Int
-	var recentChanges: [Int]
+	public var matchesPlayed: Int
+	public var wins: Int
+	public var losses: Int
+	public var winRate: Double
+	public var avgRRPerMatch: Double
+	public var avgGain: Double
+	public var avgLoss: Double
+	public var matchesPerDay: Double
+	public var matchesLeft: Int?
+	public var requiredMatchesPerDay: Double?
+	public var requiredWinRate: Double?
+	public var momentumDelta: Double?
+	public var currentStreak: Int
+	public var recentChanges: [Int]
 	
-	var status: SeasonGoalStatus
-	var divisions: [SeasonGoalDivisionStep]
-	var startDivisionTier: Int
-	var nextDivision: (tier: Int, name: String, rrToGo: Int)?
+	public var status: SeasonGoalStatus
+	public var divisions: [SeasonGoalDivisionStep]
+	public var startDivisionTier: Int
+	public var nextDivision: (tier: Int, name: String, rrToGo: Int)?
+	
+	public init(
+		currentTier: Int,
+		currentRR: Int,
+		currentTierName: String,
+		targetTier: Int,
+		targetTierName: String,
+		gamesNeededForRating: Int,
+		currentElo: Int,
+		targetElo: Int,
+		rrToGo: Int,
+		rrSinceSet: Int,
+		progress: Double,
+		daysLeft: Int,
+		actEndDate: Date?,
+		isPreviousAct: Bool,
+		matchesPlayed: Int,
+		wins: Int,
+		losses: Int,
+		winRate: Double,
+		avgRRPerMatch: Double,
+		avgGain: Double,
+		avgLoss: Double,
+		matchesPerDay: Double,
+		matchesLeft: Int?,
+		requiredMatchesPerDay: Double?,
+		requiredWinRate: Double?,
+		momentumDelta: Double?,
+		currentStreak: Int,
+		recentChanges: [Int],
+		status: SeasonGoalStatus,
+		divisions: [SeasonGoalDivisionStep],
+		startDivisionTier: Int,
+		nextDivision: (tier: Int, name: String, rrToGo: Int)?
+	) {
+		self.currentTier = currentTier
+		self.currentRR = currentRR
+		self.currentTierName = currentTierName
+		self.targetTier = targetTier
+		self.targetTierName = targetTierName
+		self.gamesNeededForRating = gamesNeededForRating
+		self.currentElo = currentElo
+		self.targetElo = targetElo
+		self.rrToGo = rrToGo
+		self.rrSinceSet = rrSinceSet
+		self.progress = progress
+		self.daysLeft = daysLeft
+		self.actEndDate = actEndDate
+		self.isPreviousAct = isPreviousAct
+		self.matchesPlayed = matchesPlayed
+		self.wins = wins
+		self.losses = losses
+		self.winRate = winRate
+		self.avgRRPerMatch = avgRRPerMatch
+		self.avgGain = avgGain
+		self.avgLoss = avgLoss
+		self.matchesPerDay = matchesPerDay
+		self.matchesLeft = matchesLeft
+		self.requiredMatchesPerDay = requiredMatchesPerDay
+		self.requiredWinRate = requiredWinRate
+		self.momentumDelta = momentumDelta
+		self.currentStreak = currentStreak
+		self.recentChanges = recentChanges
+		self.status = status
+		self.divisions = divisions
+		self.startDivisionTier = startDivisionTier
+		self.nextDivision = nextDivision
+	}
 }
 
 @MainActor
-final class SeasonGoalStore: ObservableObject {
-	@Published var goals: [SeasonGoal] = []
+public final class SeasonGoalStore: ObservableObject {
+	@Published public var goals: [SeasonGoal] = []
 	
-	private let filename = "SeasonGoals.v2.json"
+	public static let storageFilename = "SeasonGoals.v2.json"
+	private let filename = SeasonGoalStore.storageFilename
 	private var hasLoadedFromDisk = false
 	private var initialLoadTask: Task<Void, Never>?
 	private var pendingRemovedIDs: Set<UUID> = []
@@ -126,7 +195,11 @@ final class SeasonGoalStore: ObservableObject {
 		goals = working
 	}
 	
-	func goal(for accountID: User.ID?, actID: Season.ID?) -> SeasonGoal? {
+	nonisolated public static func goal(
+		for accountID: User.ID?,
+		actID: Season.ID?,
+		in goals: [SeasonGoal]
+	) -> SeasonGoal? {
 		let matchingAccount = goals.filter { goal in
 			goal.accountID == accountID || accountID == nil || goal.accountID == nil
 		}
@@ -134,6 +207,10 @@ final class SeasonGoalStore: ObservableObject {
 			return exact
 		}
 		return matchingAccount.max { $0.createdAt < $1.createdAt }
+	}
+	
+	public func goal(for accountID: User.ID?, actID: Season.ID?) -> SeasonGoal? {
+		Self.goal(for: accountID, actID: actID, in: goals)
 	}
 	
 	func setGoal(
@@ -236,29 +313,34 @@ final class SeasonGoalStore: ObservableObject {
 		working.sort { $0.createdAt > $1.createdAt }
 		goals = working
 		await LocalJSONStore.saveAndWait(goals, to: filename)
+		SharedAppGroup.reloadWidget(.viewSeasonGoal)
 		return replaceAll ? working.count : changedCount
 	}
 	
 	private func persist() {
 		if hasLoadedFromDisk {
-			LocalJSONStore.save(goals, to: filename)
+			LocalJSONStore.save(goals, to: filename) {
+				SharedAppGroup.reloadWidget(.viewSeasonGoal)
+			}
 		} else {
 			pendingSaveTask?.cancel()
 			pendingSaveTask = Task { @MainActor [weak self] in
 				await self?.waitUntilLoaded()
 				guard let self, !Task.isCancelled else { return }
-				LocalJSONStore.save(self.goals, to: self.filename)
+				LocalJSONStore.save(self.goals, to: self.filename) {
+					SharedAppGroup.reloadWidget(.viewSeasonGoal)
+				}
 			}
 		}
 	}
 	
 	// MARK: - Elo & Trajectory Calculation
 	
-	nonisolated static func lowestImmortalTier(in tiers: CompetitiveTier.Collection?) -> Int {
+	nonisolated public static func lowestImmortalTier(in tiers: CompetitiveTier.Collection?) -> Int {
 		tiers?.lowestImmortalPlusTier() ?? 24
 	}
 	
-	nonisolated static func elo(tier: Int, rr: Int, tiers: CompetitiveTier.Collection?) -> Int {
+	nonisolated public static func elo(tier: Int, rr: Int, tiers: CompetitiveTier.Collection?) -> Int {
 		guard tier >= 3 else { return 0 }
 		let lowestImm = lowestImmortalTier(in: tiers)
 		if tier < lowestImm {
@@ -269,7 +351,7 @@ final class SeasonGoalStore: ObservableObject {
 		return immBase + max(0, rr)
 	}
 	
-	nonisolated static func targetThresholdElo(for targetTier: Int, tiers: CompetitiveTier.Collection?) -> Int {
+	nonisolated public static func targetThresholdElo(for targetTier: Int, tiers: CompetitiveTier.Collection?) -> Int {
 		guard targetTier >= 3 else { return 0 }
 		let lowestImm = lowestImmortalTier(in: tiers)
 		if targetTier <= lowestImm {
@@ -284,7 +366,7 @@ final class SeasonGoalStore: ObservableObject {
 		}
 	}
 	
-	nonisolated static func currentRank(
+	nonisolated public static func currentRank(
 		summary: CareerSummary?,
 		matchList: MatchList?,
 		act: Act?
@@ -302,7 +384,7 @@ final class SeasonGoalStore: ObservableObject {
 		return (0, 0, gamesNeeded)
 	}
 	
-	nonisolated static func compute(
+	nonisolated public static func compute(
 		goal: SeasonGoal,
 		summary: CareerSummary?,
 		matchList: MatchList?,

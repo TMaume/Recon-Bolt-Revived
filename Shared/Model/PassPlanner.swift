@@ -1,41 +1,47 @@
 import Foundation
 import ValorantAPI
 
-struct PassPlanner {
-	var totalXPRequired: Int
-	var currentXP: Int
-	var endDate: Date?
+public struct PassPlanner {
+	public var totalXPRequired: Int
+	public var currentXP: Int
+	public var endDate: Date?
 	
-	var remainingXP: Int {
+	public init(totalXPRequired: Int, currentXP: Int, endDate: Date?) {
+		self.totalXPRequired = totalXPRequired
+		self.currentXP = currentXP
+		self.endDate = endDate
+	}
+	
+	public var remainingXP: Int {
 		max(0, totalXPRequired - currentXP)
 	}
 	
-	var daysRemaining: Int {
+	public var daysRemaining: Int {
 		guard let endDate else { return 0 }
 		let seconds = max(TimeInterval(0), endDate.timeIntervalSinceNow)
 		return max(1, Int(ceil(seconds / TimeInterval(86400))))
 	}
 	
-	var dailyXPRequired: Int {
+	public var dailyXPRequired: Int {
 		guard remainingXP > 0 else { return 0 }
 		let days = max(1, daysRemaining)
 		return Int(ceil(Double(remainingXP) / Double(days)))
 	}
 	
-	var dailyXPWithPassBoost: Int {
+	public var dailyXPWithPassBoost: Int {
 		// 3% Battle Pass boost estimate when planning daily grind
 		dailyXPRequired
 	}
 	
-	struct ModeBreakdown: Identifiable {
-		var id: String { name }
-		var name: String
-		var avgXP: Int
-		var totalGamesNeeded: Int
-		var gamesPerDay: Double
+	public struct ModeBreakdown: Identifiable {
+		public var id: String { name }
+		public var name: String
+		public var avgXP: Int
+		public var totalGamesNeeded: Int
+		public var gamesPerDay: Double
 	}
 	
-	var breakdowns: [ModeBreakdown] {
+	public var breakdowns: [ModeBreakdown] {
 		let modes: [(name: String, avgXP: Int)] = [
 			("Competitive / Unrated", 4500),
 			("Swiftplay", 1600),
@@ -55,7 +61,7 @@ struct PassPlanner {
 		}
 	}
 	
-	static func totalXP(for contract: ContractInfo, includeEpilogue: Bool) -> Int {
+	public static func totalXP(for contract: ContractInfo, includeEpilogue: Bool) -> Int {
 		let chapters = includeEpilogue
 			? contract.content.chapters
 			: contract.content.chapters.filter { !$0.isEpilogue }
@@ -64,7 +70,7 @@ struct PassPlanner {
 			.reduce(0) { $0 + $1.xp }
 	}
 	
-	static func levelProgress(
+	public static func levelProgress(
 		contract: ContractInfo,
 		details: Contract?,
 		includeEpilogue: Bool = true
@@ -92,5 +98,71 @@ struct PassPlanner {
 			earnedXP: earnedXP,
 			totalXP: max(1, totalXP)
 		)
+	}
+	
+	public static func currentBattlePass(
+		in contracts: ResolvedContracts,
+		assets: AssetCollection?,
+		seasons: SeasonCollection.Accessor?
+	) -> (ContractInfo, Contract?)? {
+		guard let assets else { return nil }
+		let progressByID = Dictionary(uniqueKeysWithValues: contracts.details.contracts.map { ($0.id, $0) })
+		let currentActID = seasons?.currentAct()?.id
+		
+		let seasonContracts = assets.contracts.values.filter { $0.content.relationType == .season }
+		if let currentActID,
+		   let active = seasonContracts.first(where: { $0.content.seasonID == currentActID }) {
+			return (active, progressByID[active.id])
+		}
+		if let specialID = contracts.details.activeSpecialContract,
+		   let special = assets.contracts[specialID],
+		   special.content.relationType == .season {
+			return (special, progressByID[specialID])
+		}
+		if let matched = seasonContracts.first(where: { progressByID[$0.id] != nil }) ?? seasonContracts.last {
+			return (matched, progressByID[matched.id])
+		}
+		return nil
+	}
+	
+	public static func rewardIcon(for reward: ContractInfo.Reward, assets: AssetCollection?) -> AssetImage? {
+		switch reward.type {
+		case .currency:
+			return Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayIcon }
+		case .skin:
+			return Weapon.Skin.Level.ID(reward.id).flatMap { assets?.resolveSkin($0)?.displayIcon }
+		case .spray:
+			return Spray.ID(reward.id).flatMap { assets?.sprays[$0]?.bestIcon }
+		case .flex:
+			return Totem.ID(reward.id).flatMap { assets?.flex[$0]?.displayIcon }
+		case .playerCard:
+			return PlayerCard.ID(reward.id).flatMap { assets?.playerCards[$0]?.smallArt }
+		case .gunBuddy:
+			return Weapon.Buddy.Level.ID(reward.id).flatMap { assets?.resolveBuddy($0)?.displayIcon }
+		default:
+			return nil
+		}
+	}
+	
+	public static func rewardTitle(for reward: ContractInfo.Reward, assets: AssetCollection?) -> String {
+		switch reward.type {
+		case .currency:
+			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? "Radianite"
+			return reward.amount > 1 ? "\(reward.amount) \(name)" : name
+		case .skin:
+			return Weapon.Skin.Level.ID(reward.id).flatMap { assets?.resolveSkin($0)?.skin.displayName } ?? "Weapon Skin"
+		case .spray:
+			return Spray.ID(reward.id).flatMap { assets?.sprays[$0]?.displayName } ?? "Spray"
+		case .flex:
+			return Totem.ID(reward.id).flatMap { assets?.flex[$0]?.displayName } ?? "Flex"
+		case .playerCard:
+			return PlayerCard.ID(reward.id).flatMap { assets?.playerCards[$0]?.displayName } ?? "Player Card"
+		case .gunBuddy:
+			return Weapon.Buddy.Level.ID(reward.id).flatMap { assets?.resolveBuddy($0)?.displayName } ?? "Gun Buddy"
+		case .title:
+			return PlayerTitle.ID(reward.id).flatMap { assets?.playerTitles[$0]?.displayName } ?? "Player Title"
+		default:
+			return reward.type.rawValue
+		}
 	}
 }

@@ -5,6 +5,7 @@ struct ReferenceView: View {
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.colorScheme) private var colorScheme
+	@State private var isShowingSeasonGoalsDeepLink = false
 	
 	private let quickColumns = [
 		GridItem(.flexible(), spacing: 10),
@@ -37,6 +38,20 @@ struct ReferenceView: View {
 				.padding(16)
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
+			.background {
+				TransparentNavigationLink(isActive: $isShowingSeasonGoalsDeepLink) {
+					SeasonGoalsView()
+				} label: {
+					EmptyView()
+				}
+				.hidden()
+			}
+		}
+		.deepLinkHandler { link in
+			if case .widget(let widgetLink) = link,
+			   case .seasonGoal = widgetLink.destination {
+				isShowingSeasonGoalsDeepLink = true
+			}
 		}
 		.navigationTitle("Hub")
 	}

@@ -152,8 +152,10 @@ struct ContentView: View {
 			tab = .career
 		case .store:
 			tab = .store
-		case .missions:
+		case .missions, .battlePass:
 			tab = .live
+		case .seasonGoal:
+			tab = .reference
 		case nil:
 			break
 		}

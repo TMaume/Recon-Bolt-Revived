@@ -1,7 +1,7 @@
 import Foundation
 import ValorantAPI
 
-enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
+public enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifiable, Sendable {
 	case skin
 	case buddy
 	case spray
@@ -9,9 +9,9 @@ enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifiable, Se
 	case title
 	case flex
 	
-	var id: Self { self }
+	public var id: Self { self }
 	
-	var displayName: String {
+	public var displayName: String {
 		switch self {
 		case .skin: return "Skins"
 		case .buddy: return "Buddies"
@@ -23,23 +23,23 @@ enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifiable, Se
 	}
 }
 
-struct WishlistEntry: Identifiable, Codable, Equatable {
-	var id: LowercaseUUID { itemID }
-	var kind: WishlistItemKind
-	var itemID: LowercaseUUID
-	var addedAt = Date()
+public struct WishlistEntry: Identifiable, Codable, Equatable {
+	public var id: LowercaseUUID { itemID }
+	public var kind: WishlistItemKind
+	public var itemID: LowercaseUUID
+	public var addedAt = Date()
 	
-	var skinID: WeaponSkin.ID {
+	public var skinID: WeaponSkin.ID {
 		WeaponSkin.ID(rawID: itemID)
 	}
 	
-	init(kind: WishlistItemKind, itemID: LowercaseUUID, addedAt: Date = Date()) {
+	public init(kind: WishlistItemKind, itemID: LowercaseUUID, addedAt: Date = Date()) {
 		self.kind = kind
 		self.itemID = itemID
 		self.addedAt = addedAt
 	}
 	
-	init(skinID: WeaponSkin.ID, addedAt: Date = Date()) {
+	public init(skinID: WeaponSkin.ID, addedAt: Date = Date()) {
 		self.kind = .skin
 		self.itemID = skinID.rawID
 		self.addedAt = addedAt
@@ -52,7 +52,7 @@ struct WishlistEntry: Identifiable, Codable, Equatable {
 		case addedAt
 	}
 	
-	init(from decoder: Decoder) throws {
+	public init(from decoder: Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
 		self.kind = try container.decodeIfPresent(WishlistItemKind.self, forKey: .kind) ?? .skin
 		if let itemID = try container.decodeIfPresent(LowercaseUUID.self, forKey: .itemID) {
@@ -64,7 +64,7 @@ struct WishlistEntry: Identifiable, Codable, Equatable {
 		self.addedAt = try container.decodeIfPresent(Date.self, forKey: .addedAt) ?? Date()
 	}
 	
-	func encode(to encoder: Encoder) throws {
+	public func encode(to encoder: Encoder) throws {
 		var container = encoder.container(keyedBy: CodingKeys.self)
 		try container.encode(kind, forKey: .kind)
 		try container.encode(itemID, forKey: .itemID)
@@ -73,15 +73,16 @@ struct WishlistEntry: Identifiable, Codable, Equatable {
 }
 
 @MainActor
-final class WishlistManager: ObservableObject {
+public final class WishlistManager: ObservableObject {
 	private struct LookupKey: Hashable {
 		var kind: WishlistItemKind
 		var itemID: LowercaseUUID
 	}
 	
-	@Published var entries: [WishlistEntry] = []
+	@Published public var entries: [WishlistEntry] = []
 	
-	private let filename = "Wishlist.v1.json"
+	public static let storageFilename = "Wishlist.v1.json"
+	private let filename = WishlistManager.storageFilename
 	private var lookupIndex: Set<LookupKey> = []
 	private var cachedSkinIDs: Set<WeaponSkin.ID> = []
 	private var hasLoadedFromDisk = false
@@ -219,33 +220,57 @@ final class WishlistManager: ObservableObject {
 		let working = workingByKey.values.sorted { $0.addedAt > $1.addedAt }
 		applyEntries(working)
 		await LocalJSONStore.saveAndWait(entries, to: filename)
+		SharedAppGroup.reloadWidget(.viewStore)
 		return replaceAll ? working.count : changedCount
 	}
 	
-	func isOfferWishlisted(_ offer: StoreOffer, assets: AssetCollection?) -> Bool {
-		guard let assets else { return false }
+	nonisolated public static func isOfferWishlisted(
+		_ offer: StoreOffer,
+		entries: [WishlistEntry],
+		assets: AssetCollection?
+	) -> Bool {
+		guard let assets, !entries.isEmpty else { return false }
+		let keys = Set(entries.map { LookupKey(kind: $0.kind, itemID: $0.itemID) })
+		return isOfferWishlisted(offer, lookupKeys: keys, assets: assets)
+	}
+	
+	private nonisolated static func isOfferWishlisted(
+		_ offer: StoreOffer,
+		lookupKeys: Set<LookupKey>,
+		assets: AssetCollection
+	) -> Bool {
 		for reward in offer.rewards {
-			if let level = reward.skinLevel, let resolved = assets.resolveSkin(level), contains(resolved.skin.id) {
+			if let level = reward.skinLevel, let resolved = assets.resolveSkin(level),
+			   lookupKeys.contains(LookupKey(kind: .skin, itemID: resolved.skin.id.rawID)) {
 				return true
 			}
 			if let buddy = reward.buddy, let info = assets.resolveBuddy(buddy),
-			   contains(kind: .buddy, itemID: info.id.rawID) {
+			   lookupKeys.contains(LookupKey(kind: .buddy, itemID: info.id.rawID)) {
 				return true
 			}
-			if let spray = reward.spray, contains(kind: .spray, itemID: spray.rawID) {
+			if let spray = reward.spray,
+			   lookupKeys.contains(LookupKey(kind: .spray, itemID: spray.rawID)) {
 				return true
 			}
-			if let card = reward.card, contains(kind: .card, itemID: card.rawID) {
+			if let card = reward.card,
+			   lookupKeys.contains(LookupKey(kind: .card, itemID: card.rawID)) {
 				return true
 			}
-			if let title = reward.title, contains(kind: .title, itemID: title.rawID) {
+			if let title = reward.title,
+			   lookupKeys.contains(LookupKey(kind: .title, itemID: title.rawID)) {
 				return true
 			}
-			if let totem = reward.totem, contains(kind: .flex, itemID: totem.rawID) {
+			if let totem = reward.totem,
+			   lookupKeys.contains(LookupKey(kind: .flex, itemID: totem.rawID)) {
 				return true
 			}
 		}
 		return false
+	}
+	
+	func isOfferWishlisted(_ offer: StoreOffer, assets: AssetCollection?) -> Bool {
+		guard let assets else { return false }
+		return Self.isOfferWishlisted(offer, lookupKeys: lookupIndex, assets: assets)
 	}
 	
 	func matchingDailyOffers(in storefront: Storefront, assets: AssetCollection?) -> [ResolvedLevel] {
@@ -262,13 +287,17 @@ final class WishlistManager: ObservableObject {
 	
 	private func persist() {
 		if hasLoadedFromDisk {
-			LocalJSONStore.save(entries, to: filename)
+			LocalJSONStore.save(entries, to: filename) {
+				SharedAppGroup.reloadWidget(.viewStore)
+			}
 		} else {
 			pendingSaveTask?.cancel()
 			pendingSaveTask = Task { @MainActor [weak self] in
 				await self?.waitUntilLoaded()
 				guard let self, !Task.isCancelled else { return }
-				LocalJSONStore.save(self.entries, to: self.filename)
+				LocalJSONStore.save(self.entries, to: self.filename) {
+					SharedAppGroup.reloadWidget(.viewStore)
+				}
 			}
 		}
 	}
