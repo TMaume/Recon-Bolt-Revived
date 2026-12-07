@@ -227,7 +227,8 @@ enum BackupSemanticValidator {
 				  isValidDate(day.date, now: now),
 				  day.offerSkinLevelIDs.count <= 16,
 				  (day.nightMarketLevelIDs?.count ?? 0) <= 16,
-				  (day.accessoryOffers?.count ?? 0) <= 16 else {
+				  (day.accessoryOffers?.count ?? 0) <= 16,
+				  (day.bundles?.count ?? 0) <= 16 else {
 				throw BackupError.semanticValidationFailed("Shop history day entry invalid.")
 			}
 		}
