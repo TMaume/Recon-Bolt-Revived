@@ -5,10 +5,13 @@
 <br />
 <br />
 
-[![Latest Release](https://img.shields.io/github/v/release/TMaume/Recon-Bolt-Revived?style=for-the-badge&color=1D8BFF&label=Release)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest)
-[![Platform](https://img.shields.io/badge/Platform-iOS%2016.0%2B-0A0D12?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/TMaume/Recon-Bolt-Revived)
-[![Swift](https://img.shields.io/badge/Swift-5.9%20%E2%80%A2%20SwiftUI-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
-[![Build Tool](https://img.shields.io/badge/Build-xtool%20%2F%20SwiftPM-1F2937?style=for-the-badge)](https://github.com/xtool-org/xtool)
+<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.5" height="32" /></a>
+&nbsp;
+<a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
+&nbsp;
+<a href="https://swift.org"><img src="Resources/GitHub/Badges/swift.png" alt="Swift 5.9 SwiftUI" height="32" /></a>
+&nbsp;
+<a href="https://github.com/xtool-org/xtool"><img src="Resources/GitHub/Badges/build.png" alt="Build xtool / SwiftPM" height="32" /></a>
 
 [Features](#features) • [Installation](#installation) • [Screenshots](#screenshots) • [Build from Source](#build-from-source) • [Background & Revival](#background--revival) • [Credits](#credits--thanks)
 
