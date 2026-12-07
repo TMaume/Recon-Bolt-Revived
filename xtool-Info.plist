@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.4.1</string>
+	<string>2.5</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>CFBundleIcons</key>
@@ -92,6 +92,24 @@
 				<key>CFBundleIconFiles</key>
 				<array>
 					<string>AppIconCrimsonStats60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconBlueprintDark</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBlueprintDark60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconBlueprintBlue</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBlueprintBlue60x60</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -178,6 +196,26 @@
 				<array>
 					<string>AppIconCrimsonStats60x60</string>
 					<string>AppIconCrimsonStats76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconBlueprintDark</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBlueprintDark60x60</string>
+					<string>AppIconBlueprintDark76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconBlueprintBlue</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconBlueprintBlue60x60</string>
+					<string>AppIconBlueprintBlue76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

@@ -18,12 +18,22 @@ struct AppIconPicker: View {
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Default Icons")
 					SettingsCard {
-						cell(for: .default)
+						cell(for: .blueprintBlue)
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .revived)
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .og)
 					}
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Blueprint")
+					SettingsCard {
+						cell(for: .blueprintDark)
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .blueprintBlue)
+					}
+					SettingsFooter("Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette.")
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -35,8 +45,22 @@ struct AppIconPicker: View {
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .crimsonStats)
 					}
-					SettingsFooter("Tactical Editorial v2.4 colorways built on the classic Recon Bolt silhouette.")
+					SettingsFooter("v2.4 Overhaul colorways built on the classic Recon Bolt icon.")
 				}
+				
+				HStack(spacing: 10) {
+					Rectangle()
+						.fill(Color.secondary.opacity(Double(0.25)))
+						.frame(height: 1)
+					Text("Legacy Pro / Special Icons")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.fixedSize()
+					Rectangle()
+						.fill(Color.secondary.opacity(Double(0.25)))
+						.frame(height: 1)
+				}
+				.padding(.top, 4)
 				
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Pro Icons")
@@ -157,11 +181,11 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
-	static let all = [`default`, revived, og, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
+	static let all = [`default`, revived, og, blueprintDark, blueprintBlue, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
 	static let `default` = Self(
 		key: nil, isFree: true,
 		name: Text("Stealth Crimson", comment: "App Icon Name"),
-		description: Text("The default v2.4 Overhaul look of Recon Bolt Revived.", comment: "App Icon Description: stealth crimson")
+		description: Text("Matte obsidian background with crimson rings and a crisp white bolt.", comment: "App Icon Description: stealth crimson")
 	)
 	static let revived = Self(
 		key: "AppIconRevived", isFree: true,
@@ -182,6 +206,16 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconCrimsonStats", isFree: true,
 		name: Text("Crimson Stats", comment: "App Icon Name"),
 		description: Text("Dual-tone overhaul colorway with crimson bolt and tactical teal rings.", comment: "App Icon Description: crimson stats")
+	)
+	static let blueprintDark = Self(
+		key: "AppIconBlueprintDark", isFree: true,
+		name: Text("Blueprint Dark", comment: "App Icon Name"),
+		description: Text("Matte charcoal schematic grid with crisp white Recon Bolt geometry.", comment: "App Icon Description: blueprint dark")
+	)
+	static let blueprintBlue = Self(
+		key: "AppIconBlueprintBlue", isFree: true,
+		name: Text("Blueprint Blue", comment: "App Icon Name"),
+		description: Text("Classic Apple blueprint drafting grid with white Recon Bolt geometry.", comment: "App Icon Description: blueprint blue")
 	)
 	static let pride = Self(
 		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)), // free during pride month

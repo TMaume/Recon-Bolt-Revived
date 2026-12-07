@@ -390,6 +390,80 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.5",
+			versionTag: "v2.5",
+			releaseTitle: "Widgets, Crosshairs & Stats",
+			tagline: "6 new widgets, 12k+ Crosshair Studio, Career & Stats overhaul & 2 Blueprint icons.",
+			dateLabel: "DEC 2026",
+			accent: .cyan,
+			valorantTags: ["Widgets", "12k+ Crosshairs", "Match Stats", "Hub & Store"],
+			defaultAppIconAsset: "app icons/AppIconBlueprintBlue",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.5-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "square.grid.2x2.fill",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "widgets", value: "6 New", label: "WIDGETS & LS", tone: .accent),
+						.init(id: "crosshair", value: "12k+", label: "VCRDB CROSSHAIRS", tone: .info),
+						.init(id: "icons", value: "2 Icons", label: "BLUEPRINT", tone: .positive),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.5-icons",
+					title: "BLUEPRINT ICON DUO",
+					icon: "app.badge.fill",
+					controlLabel: "Blueprint Icon Duo",
+					kind: .imageShowcase(
+						.init(
+							layout: .iconStrip,
+							items: [
+								.init(id: "bp-dark", source: .bundledAsset("app icons/AppIconBlueprintDark"), caption: "Blueprint Dark", fitMode: .fit),
+								.init(id: "bp-blue", source: .bundledAsset("app icons/AppIconBlueprintBlue"), caption: "Blueprint Blue", fitMode: .fit),
+							]
+						)
+					)
+				),
+				ReleaseCardModule(
+					id: "v2.5-highlights",
+					title: "WHAT'S NEW",
+					icon: "sparkles",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "widgets",
+							badge: .new,
+							icon: "rectangle.3.group.fill",
+							title: "Interactive & Lock Screen Widgets",
+							detail: "6 new widgets, iOS 18 accented mode, offline snapshots & accent sync"
+						),
+						.init(
+							id: "crosshair",
+							badge: .new,
+							icon: "scope",
+							title: "Crosshair Studio & 12k+ VCRDB",
+							detail: "12,000+ pro & community crosshairs, map previews & settings inspector"
+						),
+						.init(
+							id: "stats",
+							badge: .ui,
+							icon: "chart.bar.xaxis",
+							title: "Stats, Career & Hub Overhaul",
+							detail: "Tabbed Win Rate & K/D, round damage, Session Recap & split Hub tools"
+						),
+						.init(
+							id: "store-live",
+							badge: .improved,
+							icon: "bag.fill",
+							title: "Store Calendar, Live & Backups",
+							detail: "Shop calendar, Live Loadout Inspector, Mission XP & concurrent backups"
+						),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.4.1",
 			versionTag: "v2.4.1",
 			releaseTitle: "Gauntlet, TDM & Loadout",
