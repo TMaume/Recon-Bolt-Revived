@@ -901,11 +901,21 @@ private struct BodyLegsShape: Shape {
 	}
 }
 
-private struct ValorantShieldBadge: View {
+struct ValorantShieldBadge: View {
 	let armorID: Armor.ID?
 	
 	private enum ShieldKind {
 		case heavy, light, regen
+	}
+	
+	static func displayName(for armorID: Armor.ID?) -> String? {
+		guard let raw = armorID?.description.lowercased() else { return nil }
+		switch raw {
+		case "822bcab2-40a2-324e-c137-e09195ad7692": return "Heavy Armor"
+		case "4dec83d5-4902-9ab3-bed6-a7a390761157": return "Light Armor"
+		case "b1b9086d-41bd-a516-5d29-e3b34a6f1644": return "Regen Shield"
+		default: return nil
+		}
 	}
 	
 	private var kind: ShieldKind? {

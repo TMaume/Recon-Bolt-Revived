@@ -2,30 +2,6 @@ import SwiftUI
 import ValorantAPI
 
 struct MatchPerformanceTabView: View {
-	enum Metric: String, CaseIterable, Identifiable {
-		case acs = "ACS"
-		case damage = "Damage"
-		case kills = "Kills"
-		
-		var id: String { rawValue }
-		
-		var headerTitle: String {
-			switch self {
-			case .acs: return "ACS PER ROUND"
-			case .damage: return "DAMAGE PER ROUND"
-			case .kills: return "KILLS PER ROUND"
-			}
-		}
-	}
-	
-	enum SideFilter: String, CaseIterable, Identifiable {
-		case all = "All"
-		case attack = "Attack"
-		case defense = "Defense"
-		
-		var id: String { rawValue }
-	}
-	
 	let data: MatchViewData
 	let analytics: MatchAnalytics
 	let focusedPlayer: Player
@@ -33,29 +9,11 @@ struct MatchPerformanceTabView: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
-	@State private var metric: Metric = .acs
-	@State private var sideFilter: SideFilter = .all
-	@State private var expandedRounds: Set<Int> = []
 	@State private var expandedMatchups: Set<Player.ID> = []
 	@State private var expandedSites: Set<String> = []
 	
 	var body: some View {
 		let stats = analytics.byPlayer[focusedPlayer.id]
-		let activeSideFilter: SideFilter = data.isMultiTeam ? .all : sideFilter
-		let entries = (stats?.roundEntries ?? []).filter { entry in
-			switch activeSideFilter {
-			case .all: return true
-			case .attack: return entry.isAttack
-			case .defense: return !entry.isAttack
-			}
-		}
-		let lobbyAvg: Double = {
-			switch metric {
-			case .acs: return analytics.lobbyAvgACS
-			case .damage: return analytics.lobbyAvgADR
-			case .kills: return analytics.lobbyAvgKills
-			}
-		}()
 		
 		VStack(alignment: .leading, spacing: 14) {
 			if data.isDeathmatch, let dm = analytics.deathmatch, let dmSummary = dm.summary(for: focusedPlayer.id) {
@@ -79,37 +37,13 @@ struct MatchPerformanceTabView: View {
 				
 				weaponsUsedSection(stats: stats)
 			} else {
-				HStack {
-					Text(metric.headerTitle)
-						.font(.caption.weight(.semibold))
-						.foregroundStyle(.secondary)
-					Spacer()
-					Menu {
-						ForEach(Metric.allCases) { item in
-							Button {
-								metric = item
-							} label: {
-								if metric == item {
-									Label(item.rawValue, systemImage: "checkmark")
-								} else {
-									Text(item.rawValue)
-								}
-							}
-						}
-					} label: {
-						HStack(spacing: 4) {
-							Text(metric.rawValue)
-							Image(systemName: "chevron.up.chevron.down")
-						}
-						.font(.caption.weight(.bold))
-						.foregroundStyle(Color.accentColor)
-					}
-				}
-				.padding(.horizontal, 4)
-				
-				chartCard(entries: entries, lobbyAvg: lobbyAvg)
-				
-				roundsSection(entries: entries)
+				RoundByRoundSection(
+					data: data,
+					analytics: analytics,
+					focusedPlayer: focusedPlayer,
+					entries: stats?.roundEntries ?? [],
+					resolvedUsers: resolvedUsers
+				)
 				
 				if data.isGauntlet, let build = analytics.gauntlet?.build(for: focusedPlayer.id) {
 					gauntletBuildCastsSection(build: build)
@@ -125,218 +59,6 @@ struct MatchPerformanceTabView: View {
 				
 				weaponsUsedSection(stats: stats)
 			}
-		}
-	}
-	
-	private func metricValue(for entry: MatchAnalytics.PlayerRoundEntry) -> Int {
-		switch metric {
-		case .acs: return entry.acs
-		case .damage: return entry.damage
-		case .kills: return entry.kills
-		}
-	}
-	
-	private func chartCard(
-		entries: [MatchAnalytics.PlayerRoundEntry],
-		lobbyAvg: Double
-	) -> some View {
-		VStack(spacing: 14) {
-			if !data.isMultiTeam {
-				Picker("Side", selection: $sideFilter) {
-					ForEach(SideFilter.allCases) { side in
-						Text(side.rawValue).tag(side)
-					}
-				}
-				.pickerStyle(.segmented)
-			}
-			
-			if entries.isEmpty {
-				Text("No round data for this filter.")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-					.frame(height: 150)
-			} else {
-				// Top win/loss round dashes
-				HStack(spacing: 3) {
-					ForEach(entries) { entry in
-						Capsule()
-							.fill(entry.won ? Color.valorantBlue : Color.valorantRed)
-							.frame(height: 3)
-					}
-				}
-				
-				PerformanceRoundChart(
-					entries: entries,
-					values: entries.map(metricValue),
-					lobbyAverage: lobbyAvg,
-					lobbyAvgLabel: metric == .kills
-						? String(format: "%.2f", lobbyAvg)
-						: "\(Int(lobbyAvg.rounded()))"
-				)
-				.frame(height: 155)
-			}
-		}
-		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
-	
-	private func roundsSection(entries: [MatchAnalytics.PlayerRoundEntry]) -> some View {
-		let playersByID = Dictionary(uniqueKeysWithValues: data.details.players.map { ($0.id, $0) })
-		return VStack(alignment: .leading, spacing: 8) {
-			Text("ROUNDS")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
-			
-			VStack(spacing: 0) {
-				ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-					let isExpanded = expandedRounds.contains(entry.roundNumber)
-					
-					VStack(spacing: 10) {
-						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
-								if isExpanded {
-									expandedRounds.remove(entry.roundNumber)
-								} else {
-									expandedRounds.insert(entry.roundNumber)
-								}
-							}
-						} label: {
-							HStack(spacing: 10) {
-								Text("\(entry.roundNumber + 1)")
-									.font(.subheadline.weight(.bold).monospacedDigit())
-									.foregroundStyle(entry.won ? Color.valorantBlue : Color.valorantRed)
-									.frame(width: 24, alignment: .leading)
-								
-								if data.isGauntlet, let oppTeamID = entry.opponentTeamID {
-									if let mascot = oppTeamID.gauntletMascotAssetName {
-										Image.bundledAsset(mascot)
-											.resizable()
-											.scaledToFit()
-											.frame(width: 18, height: 18)
-									}
-									Text(oppTeamID.gauntletDisplayName ?? oppTeamID.rawID)
-										.font(.caption.weight(.semibold))
-										.foregroundStyle(data.relativeColor(of: oppTeamID) ?? .secondary)
-										.lineLimit(1)
-										.fixedSize(horizontal: true, vertical: false)
-								} else {
-									Group {
-										if let weaponID = entry.weaponID {
-											WeaponImage.killStreamIcon(weaponID)
-												.scaledToFit()
-												.foregroundStyle(.secondary)
-										} else {
-											Color.clear
-										}
-									}
-									.frame(width: 48, height: 18)
-								}
-								
-								HStack(spacing: 2) {
-									if data.isGauntlet, !entry.killedPlayerIDs.isEmpty {
-										ForEach(entry.killedPlayerIDs, id: \.self) { victimID in
-											if let victim = playersByID[victimID], let agentID = victim.agentID {
-												AgentImage.icon(
-													agentID,
-													teamID: victim.teamID,
-													isOVariant: data.isGauntletOVariant(for: victim)
-												)
-												.frame(width: 20, height: 20)
-												.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-												.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-											}
-										}
-									} else {
-										ForEach(Array(entry.killedAgentIDs.enumerated()), id: \.offset) { _, agentID in
-											AgentImage.icon(agentID)
-												.frame(width: 20, height: 20)
-												.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-												.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-										}
-									}
-								}
-								
-								Spacer(minLength: 4)
-								
-								Text("\(entry.kills)/\(entry.deaths)/\(entry.assists)")
-									.font(.subheadline.weight(.semibold).monospacedDigit())
-									.foregroundStyle(.primary)
-									.lineLimit(1)
-									.minimumScaleFactor(0.85)
-								
-								Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-									.font(.caption2.weight(.semibold))
-									.foregroundStyle(.secondary)
-							}
-							.padding(.vertical, 12)
-							.contentShape(Rectangle())
-						}
-						.buttonStyle(.plain)
-						
-						if isExpanded {
-							VStack(alignment: .leading, spacing: 8) {
-								HStack(spacing: 16) {
-									roundDetailMetric("ACS", "\(entry.acs)")
-									roundDetailMetric("Damage", "\(entry.damage)")
-									roundDetailMetric("Loadout", "\(entry.loadoutValue)")
-									roundDetailMetric("Spent", "\(entry.spent)")
-								}
-								
-								HStack {
-									if data.isGauntlet {
-										let oppLabel = entry.opponentTeamID?.gauntletDisplayName ?? "Arena"
-										Text("vs \(oppLabel) · \(entry.outcome)")
-											.font(.caption)
-											.foregroundStyle(.secondary)
-										
-										Spacer()
-										
-										if let hpState = analytics.gauntlet?.roundSummary(for: entry.roundNumber)?.hpState(for: focusedPlayer.teamID) {
-											let hpColor: Color = hpState.delta < 0
-												? Color.valorantRed
-												: Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
-											HStack(spacing: 3) {
-												Image(systemName: hpState.after == 0 ? "heart.slash.fill" : "heart.fill")
-													.font(.system(size: 9, weight: .bold))
-												Text("\(hpState.formattedTransition) HP")
-													.font(.caption2.weight(.bold).monospacedDigit())
-											}
-											.foregroundStyle(hpColor)
-										}
-									} else {
-										Text("\(entry.isAttack ? "Attack" : "Defense") · \(entry.outcome)")
-											.font(.caption)
-											.foregroundStyle(.secondary)
-										
-										Spacer()
-										
-										NavigationLink {
-											RoundInfoContainer(matchData: data, roundNumber: entry.roundNumber)
-										} label: {
-											Label("Round Map", systemImage: "map")
-												.font(.caption.weight(.semibold))
-												.foregroundStyle(Color.accentColor)
-										}
-										.buttonStyle(.plain)
-									}
-								}
-							}
-							.padding(.bottom, 12)
-						}
-					}
-					.padding(.horizontal, 14)
-					
-					if index < entries.count - 1 {
-						Divider()
-							.opacity(0.25)
-							.padding(.leading, 14)
-					}
-				}
-			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -1100,108 +822,867 @@ struct MatchPerformanceTabView: View {
 	}
 }
 
-private struct PerformanceRoundChart: View {
+// MARK: - Round By Round (Isolated Interactive State)
+
+private struct RoundByRoundSection: View {
+	enum Metric: String, CaseIterable, Identifiable {
+		case acs = "Combat score"
+		case damage = "Damage"
+		case kills = "Kills"
+		
+		var id: String { rawValue }
+	}
+	
+	enum SideFilter: String, CaseIterable, Identifiable {
+		case all = "All Rounds"
+		case attack = "Attack"
+		case defense = "Defense"
+		
+		var id: String { rawValue }
+	}
+	
+	let data: MatchViewData
+	let analytics: MatchAnalytics
+	let focusedPlayer: Player
 	let entries: [MatchAnalytics.PlayerRoundEntry]
-	let values: [Int]
-	let lobbyAverage: Double
-	let lobbyAvgLabel: String
+	var resolvedUsers: [Player.ID: User] = [:]
+	
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	@State private var metric: Metric = .acs
+	@State private var sideFilter: SideFilter = .all
+	@State private var selectedRoundNumber: Int?
+	
+	private var filteredEntries: [MatchAnalytics.PlayerRoundEntry] {
+		let activeFilter: SideFilter = data.isMultiTeam ? .all : sideFilter
+		switch activeFilter {
+		case .all:
+			return entries
+		case .attack:
+			return entries.filter(\.isAttack)
+		case .defense:
+			return entries.filter { !$0.isAttack }
+		}
+	}
+	
+	private var playersByID: [Player.ID: Player] {
+		Dictionary(uniqueKeysWithValues: data.details.players.map { ($0.id, $0) })
+	}
+	
+	private func playerValue(for entry: MatchAnalytics.PlayerRoundEntry) -> Int {
+		switch metric {
+		case .acs: return entry.acs
+		case .damage: return entry.damage
+		case .kills: return entry.kills
+		}
+	}
+	
+	private func lobbyValue(for entry: MatchAnalytics.PlayerRoundEntry) -> Double {
+		switch metric {
+		case .acs: return entry.lobbyAvgACS
+		case .damage: return entry.lobbyAvgDamage
+		case .kills: return entry.lobbyAvgKills
+		}
+	}
+	
+	private func resolvedSelectedIndex(in list: [MatchAnalytics.PlayerRoundEntry]) -> Int {
+		guard !list.isEmpty else { return 0 }
+		if let selectedRoundNumber, let idx = list.firstIndex(where: { $0.roundNumber == selectedRoundNumber }) {
+			return idx
+		}
+		return 0
+	}
 	
 	var body: some View {
-		Canvas { context, size in
-			let w = size.width
-			let h = size.height
-			let topPad: CGFloat = 20
-			let botPad: CGFloat = 20
-			let plotH = max(20, h - topPad - botPad)
-			
-			let maxVal = max(CGFloat(values.max() ?? 1), CGFloat(lobbyAverage), 1) * 1.1
-			let minVal: CGFloat = 0
-			let span = max(1, maxVal - minVal)
-			
-			let count = values.count
-			let points: [CGPoint] = values.enumerated().map { idx, val in
-				let x = count > 1 ? w * (CGFloat(idx) / CGFloat(count - 1)) : w * 0.5
-				let yNorm = (CGFloat(val) - minVal) / span
-				let y = topPad + plotH * (1 - yNorm)
-				return CGPoint(x: max(8, min(w - 8, x)), y: y)
-			}
-			
-			let avgYNorm = min(1, max(0, (CGFloat(lobbyAverage) - minVal) / span))
-			let avgY = topPad + plotH * (1 - avgYNorm)
-			
-			let bestIndex = values.enumerated().max { $0.element < $1.element }?.offset
-			let lowIndex = values.enumerated().min { $0.element < $1.element }?.offset
-			
-			var avgPath = Path()
-			avgPath.move(to: CGPoint(x: 0, y: avgY))
-			avgPath.addLine(to: CGPoint(x: w, y: avgY))
-			context.stroke(
-				avgPath,
-				with: .color(Color.secondary.opacity(0.45)),
-				style: StrokeStyle(lineWidth: 1, dash: [4, 4])
-			)
-			
-			let avgResolved = context.resolve(
-				Text("Ø Lobby \(lobbyAvgLabel)")
-					.font(.caption2.monospacedDigit())
-					.foregroundColor(.secondary)
-			)
-			context.draw(avgResolved, at: CGPoint(x: max(54, w - 48), y: max(10, avgY - 10)))
-			
-			let curvePath = Path { p in
-				for (i, pt) in points.enumerated() {
-					if i == 0 {
-						p.move(to: pt)
+		let list = filteredEntries
+		let selectedIdx = resolvedSelectedIndex(in: list)
+		let selectedEntry = list.isEmpty ? nil : list[selectedIdx]
+		let playerValues = list.map(playerValue)
+		let lobbyValues = list.map(lobbyValue)
+		let playerAvg: Double = list.isEmpty ? 0 : Double(playerValues.reduce(0, +)) / Double(list.count)
+		let lobbyAvg: Double = list.isEmpty ? 0 : lobbyValues.reduce(0, +) / Double(list.count)
+		
+		VStack(alignment: .leading, spacing: 14) {
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("ROUND BY ROUND", systemImage: "waveform.path.ecg")
+				
+				VStack(spacing: 14) {
+					Picker("Metric", selection: $metric) {
+						ForEach(Metric.allCases) { item in
+							Text(item.rawValue).tag(item)
+						}
+					}
+					.pickerStyle(.segmented)
+					
+					summaryHeaderRow(
+						playerAvg: playerAvg,
+						lobbyAvg: lobbyAvg
+					)
+					
+					if list.isEmpty {
+						Text("No round data for this filter.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity)
+							.frame(height: 170)
 					} else {
-						let prev = points[i - 1]
-						let midX = (prev.x + pt.x) * 0.5
-						p.addCurve(
-							to: pt,
-							control1: CGPoint(x: midX, y: prev.y),
-							control2: CGPoint(x: midX, y: pt.y)
+						PerformanceRoundChart(
+							values: playerValues,
+							lobbyValues: lobbyValues,
+							selectedIndex: selectedIdx,
+							onSelect: { idx in
+								guard list.indices.contains(idx) else { return }
+								selectedRoundNumber = list[idx].roundNumber
+							}
+						)
+						.frame(height: 176)
+						
+						roundOutcomeStrip(
+							list: list,
+							selectedIndex: selectedIdx
 						)
 					}
 				}
+				.padding(14)
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
 			}
-			context.stroke(
-				curvePath,
-				with: .color(Color.accentColor),
-				style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
-			)
 			
-			for (idx, pt) in points.enumerated() {
-				if idx == bestIndex {
-					drawDiamond(in: &context, at: pt, size: 9, color: .valorantGold)
-					let bestText = context.resolve(
-						Text("BEST")
-							.font(.system(size: 9, weight: .bold))
-							.foregroundColor(.secondary)
-					)
-					context.draw(bestText, at: CGPoint(x: min(max(pt.x, 18), w - 18), y: max(8, pt.y - 12)))
-				} else if idx == lowIndex, bestIndex != lowIndex {
-					drawDiamond(in: &context, at: pt, size: 8, color: .orange)
-					let lowText = context.resolve(
-						Text("LOW")
-							.font(.system(size: 9, weight: .bold))
-							.foregroundColor(.secondary)
-					)
-					context.draw(lowText, at: CGPoint(x: min(max(pt.x, 16), w - 16), y: min(h - 8, pt.y + 12)))
-				} else {
-					let dotRect = CGRect(x: pt.x - 3, y: pt.y - 3, width: 6, height: 6)
-					context.fill(Path(ellipseIn: dotRect), with: .color(Color.accentColor))
+			if let selectedEntry {
+				SelectedRoundDetailCard(
+					data: data,
+					analytics: analytics,
+					focusedPlayer: focusedPlayer,
+					entry: selectedEntry,
+					playersByID: playersByID,
+					resolvedUsers: resolvedUsers,
+					canStepBack: selectedIdx > 0,
+					canStepForward: selectedIdx < list.count - 1,
+					onStepBack: {
+						guard selectedIdx > 0 else { return }
+						withAnimation(.easeInOut(duration: Double(0.15))) {
+							selectedRoundNumber = list[selectedIdx - 1].roundNumber
+						}
+					},
+					onStepForward: {
+						guard selectedIdx < list.count - 1 else { return }
+						withAnimation(.easeInOut(duration: Double(0.15))) {
+							selectedRoundNumber = list[selectedIdx + 1].roundNumber
+						}
+					}
+				)
+			}
+		}
+		.onChange(of: focusedPlayer.id) { _ in
+			selectedRoundNumber = entries.first?.roundNumber
+		}
+		.onChange(of: sideFilter) { _ in
+			if let current = selectedRoundNumber, !filteredEntries.contains(where: { $0.roundNumber == current }) {
+				selectedRoundNumber = filteredEntries.first?.roundNumber
+			}
+		}
+	}
+	
+	private func summaryHeaderRow(playerAvg: Double, lobbyAvg: Double) -> some View {
+		let playerFormatted = metric == .kills
+			? String(format: "%.2f", playerAvg)
+			: "\(Int(playerAvg.rounded()))"
+		let lobbyFormatted = metric == .kills
+			? String(format: "%.2f", lobbyAvg)
+			: "\(Int(lobbyAvg.rounded()))"
+		
+		return HStack(alignment: .top, spacing: 20) {
+			VStack(alignment: .leading, spacing: 2) {
+				Text(playerFormatted)
+					.font(.title2.weight(.bold).monospacedDigit())
+					.foregroundStyle(.primary)
+				Text("Your average")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(lobbyFormatted)
+					.font(.title2.weight(.bold).monospacedDigit())
+					.foregroundStyle(.secondary)
+				HStack(spacing: 5) {
+					DashedLineIndicator()
+						.stroke(Color.secondary.opacity(Double(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+						.frame(width: 14, height: 2)
+					Text("Lobby average")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			Spacer(minLength: 8)
+			
+			if !data.isMultiTeam {
+				Menu {
+					ForEach(SideFilter.allCases) { side in
+						Button {
+							sideFilter = side
+						} label: {
+							if sideFilter == side {
+								Label(side.rawValue, systemImage: "checkmark")
+							} else {
+								Text(side.rawValue)
+							}
+						}
+					}
+				} label: {
+					HStack(spacing: 4) {
+						Text(sideFilter.rawValue)
+						Image(systemName: "chevron.up.chevron.down")
+							.font(.caption2.weight(.bold))
+					}
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(Color.accentColor)
 				}
 			}
 		}
 	}
 	
-	private func drawDiamond(in context: inout GraphicsContext, at point: CGPoint, size: CGFloat, color: Color) {
-		let half = size * 0.65
-		var path = Path()
-		path.move(to: CGPoint(x: point.x, y: point.y - half))
-		path.addLine(to: CGPoint(x: point.x + half, y: point.y))
-		path.addLine(to: CGPoint(x: point.x, y: point.y + half))
-		path.addLine(to: CGPoint(x: point.x - half, y: point.y))
-		path.closeSubpath()
-		context.fill(path, with: .color(color))
+	private func roundOutcomeStrip(
+		list: [MatchAnalytics.PlayerRoundEntry],
+		selectedIndex: Int
+	) -> some View {
+		let showSideDivider = !data.isMultiTeam && sideFilter == .all
+		let halfSwitchIdx = showSideDivider ? list.firstIndex(where: { $0.roundNumber == 12 }) : nil
+		
+		return VStack(spacing: 4) {
+			GeometryReader { geo in
+				let count = max(1, list.count)
+				let totalSpacing = CGFloat(max(0, count - 1)) * 3
+				let cellW = max(10, min(18, (geo.size.width - totalSpacing) / CGFloat(count)))
+				let needsScroll = (cellW * CGFloat(count) + totalSpacing) > geo.size.width + 1
+				
+				let stripContent = HStack(spacing: 3) {
+					ForEach(Array(list.enumerated()), id: \.element.id) { idx, entry in
+						let isSelected = idx == selectedIndex
+						let isHalfSwitch = (halfSwitchIdx == idx)
+						
+						HStack(spacing: 3) {
+							if isHalfSwitch && idx > 0 {
+								Rectangle()
+									.fill(Color.secondary.opacity(Double(0.35)))
+									.frame(width: 1, height: 26)
+									.padding(.horizontal, 1)
+							}
+							
+							Button {
+								withAnimation(.easeInOut(duration: Double(0.12))) {
+									selectedRoundNumber = entry.roundNumber
+								}
+							} label: {
+								VStack(spacing: 3) {
+									// Top highlight marker (3K+ round)
+									Image(systemName: "star.fill")
+										.font(.system(size: 7, weight: .bold))
+										.foregroundStyle(Color.valorantGold)
+										.opacity(Double(entry.kills >= 3 ? 1 : 0))
+										.frame(height: 8)
+									
+									// Outcome square
+									RoundedRectangle(cornerRadius: 3, style: .continuous)
+										.fill(entry.won ? Color.valorantBlue : Color.clear)
+										.overlay {
+											if !entry.won {
+												RoundedRectangle(cornerRadius: 3, style: .continuous)
+													.strokeBorder(Color.valorantRed, lineWidth: 1.4)
+											}
+										}
+										.overlay {
+											if isSelected {
+												RoundedRectangle(cornerRadius: 4, style: .continuous)
+													.stroke(Color.primary, lineWidth: 1.8)
+													.padding(-2)
+											}
+										}
+										.frame(width: cellW, height: cellW)
+									
+									// Bottom round event marker (defused / detonated)
+									bottomMarker(for: entry.outcome)
+										.frame(height: 8)
+									
+									// Round number label (first, half-switch, selected, last)
+									if isSelected || idx == 0 || idx == list.count - 1 || isHalfSwitch {
+										Text("\(entry.roundNumber + 1)")
+											.font(.system(size: 9, weight: isSelected ? .bold : .medium).monospacedDigit())
+											.foregroundStyle(isSelected ? .primary : .secondary)
+											.lineLimit(1)
+											.fixedSize()
+									} else {
+										Text(" ")
+											.font(.system(size: 9))
+									}
+								}
+							}
+							.buttonStyle(.plain)
+						}
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .center)
+				
+				if needsScroll {
+					ScrollView(.horizontal, showsIndicators: false) {
+						stripContent
+							.padding(.horizontal, 2)
+					}
+				} else {
+					stripContent
+				}
+			}
+			.frame(height: 52)
+		}
+	}
+	
+	@ViewBuilder
+	private func bottomMarker(for outcome: String) -> some View {
+		switch outcome {
+		case "Bomb defused":
+			Image(systemName: "scissors")
+				.font(.system(size: 7, weight: .bold))
+				.foregroundStyle(.secondary)
+		case "Bomb detonated":
+			Image(systemName: "flame.fill")
+				.font(.system(size: 7, weight: .bold))
+				.foregroundStyle(.secondary)
+		default:
+			Color.clear
+		}
+	}
+}
+
+private struct DashedLineIndicator: Shape {
+	func path(in rect: CGRect) -> Path {
+		var p = Path()
+		p.move(to: CGPoint(x: 0, y: rect.midY))
+		p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+		return p
+	}
+}
+
+private struct PerformanceRoundChart: View {
+	let values: [Int]
+	let lobbyValues: [Double]
+	let selectedIndex: Int
+	let onSelect: (Int) -> Void
+	
+	var body: some View {
+		GeometryReader { geo in
+			Canvas { context, size in
+				let w = size.width
+				let h = size.height
+				let topPad: CGFloat = 28
+				let botPad: CGFloat = 12
+				let sidePad: CGFloat = 10
+				let plotH = max(24, h - topPad - botPad)
+				let plotW = max(1, w - sidePad * 2)
+				
+				let maxPlayer = CGFloat(values.max() ?? 1)
+				let maxLobby = CGFloat(lobbyValues.max() ?? 1)
+				let maxVal = max(maxPlayer, maxLobby, 1) * 1.12
+				
+				let count = values.count
+				func point(at idx: Int, val: CGFloat) -> CGPoint {
+					let x = count > 1
+						? sidePad + plotW * (CGFloat(idx) / CGFloat(count - 1))
+						: w * 0.5
+					let yNorm = min(1, max(0, val / maxVal))
+					let y = topPad + plotH * (1 - yNorm)
+					return CGPoint(x: x, y: y)
+				}
+				
+				let playerPoints = values.enumerated().map { point(at: $0.offset, val: CGFloat($0.element)) }
+				let lobbyPoints = lobbyValues.enumerated().map { point(at: $0.offset, val: CGFloat($0.element)) }
+				
+				// Per-round lobby average dashed curve
+				if lobbyPoints.count > 1 {
+					let lobbyCurve = smoothCurve(points: lobbyPoints)
+					context.stroke(
+						lobbyCurve,
+						with: .color(Color.secondary.opacity(Double(0.45))),
+						style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [4, 4])
+					)
+				} else if let onlyLobby = lobbyPoints.first {
+					var line = Path()
+					line.move(to: CGPoint(x: sidePad, y: onlyLobby.y))
+					line.addLine(to: CGPoint(x: w - sidePad, y: onlyLobby.y))
+					context.stroke(
+						line,
+						with: .color(Color.secondary.opacity(Double(0.45))),
+						style: StrokeStyle(lineWidth: 1.2, dash: [4, 4])
+					)
+				}
+				
+				// Area fill under player curve
+				if let firstPt = playerPoints.first, let lastPt = playerPoints.last, playerPoints.count > 1 {
+					var areaPath = smoothCurve(points: playerPoints)
+					areaPath.addLine(to: CGPoint(x: lastPt.x, y: h - botPad))
+					areaPath.addLine(to: CGPoint(x: firstPt.x, y: h - botPad))
+					areaPath.closeSubpath()
+					context.fill(
+						areaPath,
+						with: .linearGradient(
+							Gradient(colors: [
+								Color.accentColor.opacity(Double(0.24)),
+								Color.accentColor.opacity(Double(0.02)),
+							]),
+							startPoint: CGPoint(x: 0, y: topPad),
+							endPoint: CGPoint(x: 0, y: h - botPad)
+						)
+					)
+				}
+				
+				// Player curve
+				if playerPoints.count > 1 {
+					context.stroke(
+						smoothCurve(points: playerPoints),
+						with: .color(Color.accentColor),
+						style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+					)
+				}
+				
+				// Selected crosshair & floating value pill
+				if playerPoints.indices.contains(selectedIndex) {
+					let selPt = playerPoints[selectedIndex]
+					let selVal = values[selectedIndex]
+					
+					var crosshair = Path()
+					crosshair.move(to: CGPoint(x: selPt.x, y: 18))
+					crosshair.addLine(to: CGPoint(x: selPt.x, y: h - 2))
+					context.stroke(
+						crosshair,
+						with: .color(Color.secondary.opacity(Double(0.45))),
+						style: StrokeStyle(lineWidth: 1)
+					)
+					
+					let badgeText = context.resolve(
+						Text("\(selVal)")
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundColor(.primary)
+					)
+					let textSize = badgeText.measure(in: size)
+					let pillW = max(24, textSize.width + 12)
+					let pillH: CGFloat = 18
+					let pillX = min(max(pillW * 0.5, selPt.x), w - pillW * 0.5)
+					let pillRect = CGRect(x: pillX - pillW * 0.5, y: 0, width: pillW, height: pillH)
+					context.fill(
+						Path(roundedRect: pillRect, cornerRadius: pillH * 0.5),
+						with: .color(Color.tertiaryGroupedBackground)
+					)
+					context.stroke(
+						Path(roundedRect: pillRect, cornerRadius: pillH * 0.5),
+						with: .color(Color.separator.opacity(Double(0.6))),
+						lineWidth: 0.75
+					)
+					context.draw(badgeText, at: CGPoint(x: pillX, y: pillH * 0.5))
+				}
+				
+				// Point markers
+				for (idx, pt) in playerPoints.enumerated() {
+					if idx == selectedIndex {
+						let outerRect = CGRect(x: pt.x - 7, y: pt.y - 7, width: 14, height: 14)
+						context.stroke(
+							Path(ellipseIn: outerRect),
+							with: .color(Color.primary),
+							lineWidth: 1.8
+						)
+						let innerRect = CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)
+						context.fill(Path(ellipseIn: innerRect), with: .color(Color.accentColor))
+					} else {
+						let dotRect = CGRect(x: pt.x - 3, y: pt.y - 3, width: 6, height: 6)
+						context.fill(Path(ellipseIn: dotRect), with: .color(Color.secondaryGroupedBackground))
+						context.stroke(Path(ellipseIn: dotRect), with: .color(Color.accentColor), lineWidth: 1.6)
+					}
+				}
+			}
+			.contentShape(Rectangle())
+			.gesture(
+				DragGesture(minimumDistance: 0)
+					.onChanged { value in
+						let count = values.count
+						guard count > 0 else { return }
+						if count == 1 {
+							onSelect(0)
+							return
+						}
+						let sidePad: CGFloat = 10
+						let plotW = max(1, geo.size.width - sidePad * 2)
+						let norm = min(1, max(0, (value.location.x - sidePad) / plotW))
+						let idx = Int((norm * CGFloat(count - 1)).rounded())
+						if idx != selectedIndex {
+							onSelect(idx)
+						}
+					}
+			)
+		}
+	}
+	
+	private func smoothCurve(points: [CGPoint]) -> Path {
+		Path { p in
+			for (i, pt) in points.enumerated() {
+				if i == 0 {
+					p.move(to: pt)
+				} else {
+					let prev = points[i - 1]
+					let midX = (prev.x + pt.x) * 0.5
+					p.addCurve(
+						to: pt,
+						control1: CGPoint(x: midX, y: prev.y),
+						control2: CGPoint(x: midX, y: pt.y)
+					)
+				}
+			}
+		}
+	}
+}
+
+private struct SelectedRoundDetailCard: View {
+	let data: MatchViewData
+	let analytics: MatchAnalytics
+	let focusedPlayer: Player
+	let entry: MatchAnalytics.PlayerRoundEntry
+	let playersByID: [Player.ID: Player]
+	let resolvedUsers: [Player.ID: User]
+	let canStepBack: Bool
+	let canStepForward: Bool
+	let onStepBack: () -> Void
+	let onStepForward: () -> Void
+	
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 14) {
+			headerRow
+			
+			subheaderRow
+			
+			metricsGrid
+			
+			if !entry.killDetails.isEmpty {
+				yourKillsSection
+			}
+			
+			if !entry.opponentDamages.isEmpty {
+				damageByOpponentSection
+			}
+			
+			if entry.weaponID != nil || ValorantShieldBadge.displayName(for: entry.armorID) != nil {
+				youCarriedSection
+			}
+			
+			footerLinkRow
+		}
+		.padding(14)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private var headerRow: some View {
+		HStack(spacing: 8) {
+			Text("Round \(entry.roundNumber + 1)")
+				.font(.headline.weight(.bold))
+			
+			Text(entry.won ? "Won" : "Lost")
+				.font(.caption.weight(.bold))
+				.foregroundStyle(entry.won ? .white : Color.valorantRed)
+				.padding(.horizontal, 9)
+				.padding(.vertical, 2)
+				.background {
+					if entry.won {
+						Capsule().fill(Color.valorantBlue)
+					} else {
+						Capsule().strokeBorder(Color.valorantRed, lineWidth: 1.2)
+					}
+				}
+			
+			Spacer()
+			
+			HStack(spacing: 16) {
+				Button(action: onStepBack) {
+					Image(systemName: "chevron.left")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(canStepBack ? Color.accentColor : Color.secondary.opacity(Double(0.35)))
+				}
+				.disabled(!canStepBack)
+				.buttonStyle(.plain)
+				
+				Button(action: onStepForward) {
+					Image(systemName: "chevron.right")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(canStepForward ? Color.accentColor : Color.secondary.opacity(Double(0.35)))
+				}
+				.disabled(!canStepForward)
+				.buttonStyle(.plain)
+			}
+		}
+	}
+	
+	private var subheaderRow: some View {
+		HStack(spacing: 6) {
+			if data.isGauntlet, let oppTeamID = entry.opponentTeamID {
+				Text("vs \(oppTeamID.gauntletDisplayName ?? oppTeamID.rawID)")
+			} else {
+				Text(entry.isAttack ? "Attack" : "Defense")
+			}
+			
+			if !entry.outcome.isEmpty {
+				Text("·")
+				Image(systemName: outcomeSymbol(for: entry.outcome))
+					.font(.caption)
+				Text(displayOutcome(for: entry.outcome))
+			}
+			
+			if data.isGauntlet, let hpState = analytics.gauntlet?.roundSummary(for: entry.roundNumber)?.hpState(for: focusedPlayer.teamID) {
+				Spacer()
+				let hpColor: Color = hpState.delta < 0
+					? Color.valorantRed
+					: Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
+				HStack(spacing: 3) {
+					Image(systemName: hpState.after == 0 ? "heart.slash.fill" : "heart.fill")
+						.font(.system(size: 9, weight: .bold))
+					Text("\(hpState.formattedTransition) HP")
+						.font(.caption2.weight(.bold).monospacedDigit())
+				}
+				.foregroundStyle(hpColor)
+			}
+		}
+		.font(.subheadline)
+		.foregroundStyle(.secondary)
+	}
+	
+	private var metricsGrid: some View {
+		LazyVGrid(
+			columns: [
+				GridItem(.flexible(), spacing: 12),
+				GridItem(.flexible(), spacing: 12),
+			],
+			spacing: 12
+		) {
+			statCell(value: "\(entry.acs)", label: "COMBAT SCORE")
+			statCell(value: "\(entry.kills)/\(entry.deaths)/\(entry.assists)", label: "K/D/A")
+			statCell(value: "\(entry.damage)", label: "DEALT")
+			statCell(value: "\(entry.damageTaken)", label: "TAKEN")
+		}
+		.padding(.vertical, 2)
+	}
+	
+	private func statCell(value: String, label: String) -> some View {
+		VStack(spacing: 2) {
+			Text(value)
+				.font(.title3.weight(.bold).monospacedDigit())
+				.foregroundStyle(.primary)
+			Text(label)
+				.font(.system(size: 10, weight: .semibold))
+				.tracking(0.6)
+				.foregroundStyle(.secondary)
+		}
+		.frame(maxWidth: .infinity)
+	}
+	
+	private var yourKillsSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("Your kills")
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.secondary)
+			
+			HighlightFlowLayout(spacing: 8) {
+				ForEach(entry.killDetails) { kill in
+					HStack(spacing: 6) {
+						if let agentID = kill.victimAgentID {
+							AgentImage.icon(
+								agentID,
+								teamID: playersByID[kill.victimID]?.teamID,
+								isOVariant: playersByID[kill.victimID].map { data.isGauntletOVariant(for: $0) } ?? false
+							)
+							.frame(width: 24, height: 24)
+							.clipShape(Circle())
+						}
+						
+						if let weaponID = kill.weaponID {
+							WeaponImage.killStreamIcon(weaponID)
+								.scaledToFit()
+								.frame(maxWidth: 44, maxHeight: 14)
+								.foregroundStyle(.primary)
+							Text(weaponName(for: weaponID))
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.primary)
+						} else if let source = kill.fallbackSource {
+							Text(source)
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.primary)
+						}
+					}
+					.padding(.horizontal, 8)
+					.padding(.vertical, 5)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+				}
+			}
+		}
+	}
+	
+	private var damageByOpponentSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("Damage by opponent")
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.secondary)
+			
+			HStack {
+				Spacer()
+				Text("Dealt")
+					.frame(width: 56, alignment: .trailing)
+				Text("Taken")
+					.frame(width: 56, alignment: .trailing)
+			}
+			.font(.caption)
+			.foregroundStyle(.secondary)
+			
+			VStack(spacing: 10) {
+				ForEach(entry.opponentDamages) { row in
+					let opponent = playersByID[row.opponentID]
+					let oppName = resolvedUsers[row.opponentID]?.name ?? opponent?.gameName ?? "Opponent"
+					let statusText: String? = row.iKilledThem
+						? "You killed them"
+						: (row.theyKilledMe ? "Killed you" : (row.iAssisted ? "Assisted" : nil))
+					
+					HStack(spacing: 10) {
+						if let agentID = opponent?.agentID {
+							AgentImage.icon(
+								agentID,
+								teamID: opponent?.teamID,
+								isOVariant: opponent.map { data.isGauntletOVariant(for: $0) } ?? false
+							)
+							.frame(width: 30, height: 30)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+							.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+						}
+						
+						VStack(alignment: .leading, spacing: 1) {
+							Text(oppName)
+								.font(.subheadline.weight(.semibold))
+								.lineLimit(1)
+							if let statusText {
+								Text(statusText)
+									.font(.caption2)
+									.foregroundStyle(row.theyKilledMe ? Color.valorantRed : .secondary)
+							}
+						}
+						
+						Spacer(minLength: 4)
+						
+						damageColumn(
+							total: row.dealt,
+							head: row.dealtHead,
+							body: row.dealtBody,
+							legs: row.dealtLegs
+						)
+						.frame(width: 56, alignment: .trailing)
+						
+						damageColumn(
+							total: row.taken,
+							head: row.takenHead,
+							body: row.takenBody,
+							legs: row.takenLegs
+						)
+						.frame(width: 56, alignment: .trailing)
+					}
+				}
+			}
+			
+			Text("Hits to the head · body · legs")
+				.font(.caption2)
+				.foregroundStyle(.secondary)
+				.padding(.top, 2)
+		}
+	}
+	
+	private func damageColumn(total: Int, head: Int, body: Int, legs: Int) -> some View {
+		VStack(alignment: .trailing, spacing: 1) {
+			if total > 0 {
+				Text("\(total)")
+					.font(.subheadline.weight(.bold).monospacedDigit())
+				Text("\(head) · \(body) · \(legs)")
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+			} else {
+				Text("–")
+					.font(.subheadline.weight(.medium))
+					.foregroundStyle(.secondary)
+			}
+		}
+	}
+	
+	private var youCarriedSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			Text("You carried")
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.secondary)
+			
+			HStack(spacing: 14) {
+				if let weaponID = entry.weaponID {
+					HStack(spacing: 6) {
+						WeaponImage.killStreamIcon(weaponID)
+							.scaledToFit()
+							.frame(maxWidth: 48, maxHeight: 16)
+							.foregroundStyle(.primary)
+						Text(weaponName(for: weaponID))
+							.font(.subheadline.weight(.medium))
+					}
+				}
+				
+				if let armorName = ValorantShieldBadge.displayName(for: entry.armorID) {
+					HStack(spacing: 6) {
+						ValorantShieldBadge(armorID: entry.armorID)
+						Text(armorName)
+							.font(.subheadline.weight(.medium))
+					}
+				}
+			}
+		}
+	}
+	
+	@ViewBuilder
+	private var footerLinkRow: some View {
+		if !data.isGauntlet {
+			NavigationLink {
+				RoundInfoContainer(matchData: data, roundNumber: entry.roundNumber)
+			} label: {
+				HStack(spacing: 4) {
+					Text("Round Details")
+					Image(systemName: "chevron.right")
+						.font(.caption2.weight(.bold))
+				}
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(Color.accentColor)
+			}
+			.buttonStyle(.plain)
+			.padding(.top, 2)
+		}
+	}
+	
+	private func weaponName(for id: Weapon.ID) -> String {
+		if id == .melee { return "Melee" }
+		return assets?.weapons[id]?.displayName ?? "Weapon"
+	}
+	
+	private func outcomeSymbol(for outcome: String) -> String {
+		switch outcome {
+		case "Eliminated": return "scope"
+		case "Bomb detonated": return "flame.fill"
+		case "Bomb defused": return "scissors"
+		case "Round timer expired": return "clock"
+		case "Surrendered": return "flag.fill"
+		default: return "circle.fill"
+		}
+	}
+	
+	private func displayOutcome(for outcome: String) -> String {
+		switch outcome {
+		case "Eliminated": return "Elimination"
+		default: return outcome
+		}
 	}
 }

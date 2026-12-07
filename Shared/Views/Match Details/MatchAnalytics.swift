@@ -27,6 +27,30 @@ final class MatchAnalytics {
 		var isNegative: Bool
 	}
 	
+	struct RoundKillDetail: Identifiable {
+		var id: Int
+		var victimID: Player.ID
+		var victimAgentID: Agent.ID?
+		var weaponID: Weapon.ID?
+		var fallbackSource: String?
+	}
+	
+	struct RoundOpponentDamage: Identifiable {
+		var id: Player.ID { opponentID }
+		var opponentID: Player.ID
+		var dealt: Int
+		var dealtHead: Int
+		var dealtBody: Int
+		var dealtLegs: Int
+		var taken: Int
+		var takenHead: Int
+		var takenBody: Int
+		var takenLegs: Int
+		var iKilledThem: Bool
+		var theyKilledMe: Bool
+		var iAssisted: Bool
+	}
+	
 	struct PlayerRoundEntry: Identifiable {
 		var id: Int { roundNumber }
 		var roundNumber: Int
@@ -34,11 +58,13 @@ final class MatchAnalytics {
 		var isAttack: Bool
 		var acs: Int
 		var damage: Int
+		var damageTaken: Int = 0
 		var kills: Int
 		var deaths: Int
 		var assists: Int
 		var killedAgentIDs: [Agent.ID]
 		var weaponID: Weapon.ID?
+		var armorID: Armor.ID? = nil
 		var loadoutValue: Int
 		var spent: Int
 		var remaining: Int
@@ -46,8 +72,13 @@ final class MatchAnalytics {
 		var ceremony: String
 		var headshots: Int
 		var totalHits: Int
+		var lobbyAvgACS: Double = 0
+		var lobbyAvgDamage: Double = 0
+		var lobbyAvgKills: Double = 0
 		var opponentTeamID: Team.ID? = nil
 		var killedPlayerIDs: [Player.ID] = []
+		var killDetails: [RoundKillDetail] = []
+		var opponentDamages: [RoundOpponentDamage] = []
 	}
 	
 	struct PlayerMatchAnalytics {
@@ -246,9 +277,10 @@ final class MatchAnalytics {
 	}
 	
 	enum BuyType: String, CaseIterable, Identifiable {
-		case pistol = "Pistol Round"
-		case save = "Save"
-		case halfBuy = "Half Buy"
+		case pistol = "Pistol"
+		case bonus = "Bonus"
+		case eco = "Eco"
+		case semiBuy = "Semi-Buy"
 		case fullBuy = "Full Buy"
 		
 		var id: String { rawValue }
@@ -260,6 +292,7 @@ final class MatchAnalytics {
 		var wins: Int
 		var losses: Int
 		var avgLoadout: Int
+		var roundResults: [Bool]
 		
 		var rounds: Int { wins + losses }
 		var winRate: Double {
@@ -272,10 +305,37 @@ final class MatchAnalytics {
 		var roundNumber: Int
 		var allyLoadout: Int
 		var enemyLoadout: Int
+		var allyAvgLoadout: Int
+		var enemyAvgLoadout: Int
+		var allyAvgBank: Int
+		var enemyAvgBank: Int
 		var allySpent: Int
 		var enemySpent: Int
 		var allyWon: Bool
+		var allyAttacking: Bool
+		var outcome: String
 		var allyBuyType: BuyType
+		var enemyBuyType: BuyType
+	}
+	
+	struct DamageForMoneyRow: Identifiable {
+		var id: BuyType { type }
+		var type: BuyType
+		var playerDmgPer1k: Double
+		var lobbyDmgPer1k: Double
+	}
+	
+	struct PlayerEconomyComparison {
+		var playerAvgSpend: Double
+		var otherAvgSpend: Double
+		var playerAvgLoadout: Double
+		var otherAvgLoadout: Double
+		var playerDmgPer1kSpent: Double
+		var otherDmgPer1kSpent: Double
+		var playerDiedHolding: Double
+		var otherDiedHolding: Double
+		var playerBuyTypes: [BuyTypeSummary]
+		var damageForMoney: [DamageForMoneyRow]
 	}
 	
 	struct EconomyAnalytics {
@@ -284,6 +344,11 @@ final class MatchAnalytics {
 		var lobbyAvgLoadout: Double
 		var lobbyAvgSpent: Double
 		var lobbyAvgDmgPer1k: Double
+		var disadvantageWon: Int
+		var disadvantageTotal: Int
+		var advantageLost: Int
+		var advantageTotal: Int
+		var playerComparisons: [Player.ID: PlayerEconomyComparison]
 	}
 	
 	private struct PrecomputedRound {
@@ -298,6 +363,10 @@ final class MatchAnalytics {
 		let statsByPlayer: [Player.ID: RoundResult.PlayerStats]
 		let scoreByPlayer: [Player.ID: Int]
 		let economyByPlayer: [Player.ID: RoundResult.PlayerEconomy]
+		let incomingDamageByReceiver: [Player.ID: [(sender: Player.ID, damage: RoundResult.PlayerStats.Damage)]]
+		let lobbyAvgACS: Double
+		let lobbyAvgDamage: Double
+		let lobbyAvgKills: Double
 	}
 	
 	let details: MatchDetails
@@ -350,6 +419,7 @@ final class MatchAnalytics {
 			opponentsByTeam[teamID] = opp
 		}
 		
+		let activePlayerIDs = Set(activePlayers.map(\.id))
 		let precomputedRounds: [PrecomputedRound] = details.roundResults.map { round in
 			let allKills = round.playerStats
 				.flatMap(\.kills)
@@ -366,6 +436,21 @@ final class MatchAnalytics {
 				(round.playerEconomies ?? []).compactMap { e in e.subject.map { ($0, e) } },
 				uniquingKeysWith: { first, _ in first }
 			)
+			var incomingDamageByReceiver: [Player.ID: [(sender: Player.ID, damage: RoundResult.PlayerStats.Damage)]] = [:]
+			var totalACS = 0
+			var totalDamage = 0
+			var totalKills = 0
+			var participantCount = 0
+			for ps in round.playerStats where activePlayerIDs.contains(ps.subject) {
+				participantCount += 1
+				totalACS += ps.combatScore
+				totalKills += ps.kills.count
+				for d in ps.damageDealt {
+					totalDamage += d.damage
+					incomingDamageByReceiver[d.receiver, default: []].append((sender: ps.subject, damage: d))
+				}
+			}
+			let denom = max(1, participantCount)
 			return PrecomputedRound(
 				number: round.number,
 				winningTeam: round.winningTeam,
@@ -377,7 +462,11 @@ final class MatchAnalytics {
 				playerStats: round.playerStats,
 				statsByPlayer: statsByPlayer,
 				scoreByPlayer: scoreByPlayer,
-				economyByPlayer: economyByPlayer
+				economyByPlayer: economyByPlayer,
+				incomingDamageByReceiver: incomingDamageByReceiver,
+				lobbyAvgACS: Double(totalACS) / Double(denom),
+				lobbyAvgDamage: Double(totalDamage) / Double(denom),
+				lobbyAvgKills: Double(totalKills) / Double(denom)
 			)
 		}
 		self.precomputedRounds = precomputedRounds
@@ -513,6 +602,8 @@ final class MatchAnalytics {
 				var roundKills = 0
 				var killedAgents: [Agent.ID] = []
 				var killedPlayerIDs: [Player.ID] = []
+				var killDetails: [RoundKillDetail] = []
+				var assistedVictims: Set<Player.ID> = []
 				var roundAssists = 0
 				var diedTime: Int?
 				var killerOfPlayer: Player.ID?
@@ -522,21 +613,36 @@ final class MatchAnalytics {
 					if k.killer == player.id && teamByPlayer[k.victim] != player.teamID {
 						roundKills += 1
 						killedPlayerIDs.append(k.victim)
-						if let victimAgent = agentByPlayer[k.victim] {
+						let victimAgent = agentByPlayer[k.victim]
+						if let victimAgent {
 							killedAgents.append(victimAgent)
 						}
+						var killWeaponID: Weapon.ID? = nil
+						var fallbackSource: String? = nil
 						if k.finishingDamage.type == .weapon,
 						let uuid = UUID(uuidString: k.finishingDamage.source),
 						let wid = Weapon.ID(uuid.uuidString.lowercased()) {
+							killWeaponID = wid
 							weaponKillsInRound[wid, default: 0] += 1
 							killsByWeapon[wid, default: 0] += 1
 						} else if k.finishingDamage.type == .melee {
+							killWeaponID = Weapon.ID.melee
 							weaponKillsInRound[Weapon.ID.melee, default: 0] += 1
 							killsByWeapon[Weapon.ID.melee, default: 0] += 1
+						} else if !k.finishingDamage.source.isEmpty {
+							fallbackSource = k.finishingDamage.source
 						}
+						killDetails.append(RoundKillDetail(
+							id: killDetails.count,
+							victimID: k.victim,
+							victimAgentID: victimAgent,
+							weaponID: killWeaponID,
+							fallbackSource: fallbackSource
+						))
 					}
 					if k.assistants.contains(player.id) {
 						roundAssists += 1
+						assistedVictims.insert(k.victim)
 					}
 					if k.victim == player.id && diedTime == nil {
 						diedTime = k.roundTimeMillis
@@ -615,6 +721,10 @@ final class MatchAnalytics {
 				var rDmg = 0
 				var rHS = 0
 				var rHits = 0
+				var opponentAccum: [Player.ID: (
+					dealt: Int, dealtH: Int, dealtB: Int, dealtL: Int,
+					taken: Int, takenH: Int, takenB: Int, takenL: Int
+				)] = [:]
 				if let myRoundStats {
 					for d in myRoundStats.damageDealt {
 						rDmg += d.damage
@@ -623,7 +733,51 @@ final class MatchAnalytics {
 						headshots += d.headshots
 						bodyshots += d.bodyshots
 						legshots += d.legshots
+						if d.receiver != player.id {
+							var entry = opponentAccum[d.receiver] ?? (0, 0, 0, 0, 0, 0, 0, 0)
+							entry.dealt += d.damage
+							entry.dealtH += d.headshots
+							entry.dealtB += d.bodyshots
+							entry.dealtL += d.legshots
+							opponentAccum[d.receiver] = entry
+						}
 					}
+				}
+				var rDmgTaken = 0
+				for incoming in round.incomingDamageByReceiver[player.id] ?? [] where incoming.sender != player.id {
+					rDmgTaken += incoming.damage.damage
+					var entry = opponentAccum[incoming.sender] ?? (0, 0, 0, 0, 0, 0, 0, 0)
+					entry.taken += incoming.damage.damage
+					entry.takenH += incoming.damage.headshots
+					entry.takenB += incoming.damage.bodyshots
+					entry.takenL += incoming.damage.legshots
+					opponentAccum[incoming.sender] = entry
+				}
+				let killedSet = Set(killedPlayerIDs)
+				if let killerOfPlayer, killerOfPlayer != player.id, opponentAccum[killerOfPlayer] == nil {
+					opponentAccum[killerOfPlayer] = (0, 0, 0, 0, 0, 0, 0, 0)
+				}
+				let opponentDamages: [RoundOpponentDamage] = opponentAccum.map { oppID, acc in
+					RoundOpponentDamage(
+						opponentID: oppID,
+						dealt: acc.dealt,
+						dealtHead: acc.dealtH,
+						dealtBody: acc.dealtB,
+						dealtLegs: acc.dealtL,
+						taken: acc.taken,
+						takenHead: acc.takenH,
+						takenBody: acc.takenB,
+						takenLegs: acc.takenL,
+						iKilledThem: killedSet.contains(oppID),
+						theyKilledMe: killerOfPlayer == oppID,
+						iAssisted: assistedVictims.contains(oppID)
+					)
+				}
+				.sorted { lhs, rhs in
+					let lPriority = (lhs.iKilledThem || lhs.theyKilledMe) ? 1 : 0
+					let rPriority = (rhs.iKilledThem || rhs.theyKilledMe) ? 1 : 0
+					if lPriority != rPriority { return lPriority > rPriority }
+					return (lhs.dealt + lhs.taken) > (rhs.dealt + rhs.taken)
 				}
 				totalDamage += rDmg
 				
@@ -674,11 +828,13 @@ final class MatchAnalytics {
 					isAttack: isAtk,
 					acs: rScore,
 					damage: rDmg,
+					damageTaken: rDmgTaken,
 					kills: roundKills,
 					deaths: roundDeaths,
 					assists: roundAssists,
 					killedAgentIDs: killedAgents,
 					weaponID: econ?.weapon,
+					armorID: econ?.armor,
 					loadoutValue: loadoutVal,
 					spent: spentVal,
 					remaining: remainingVal,
@@ -686,8 +842,13 @@ final class MatchAnalytics {
 					ceremony: round.ceremony,
 					headshots: rHS,
 					totalHits: rHits,
+					lobbyAvgACS: round.lobbyAvgACS,
+					lobbyAvgDamage: round.lobbyAvgDamage,
+					lobbyAvgKills: round.lobbyAvgKills,
 					opponentTeamID: roundOpponentTeamID,
-					killedPlayerIDs: killedPlayerIDs
+					killedPlayerIDs: killedPlayerIDs,
+					killDetails: killDetails,
+					opponentDamages: opponentDamages
 				))
 			}
 			
@@ -1428,7 +1589,11 @@ final class MatchAnalytics {
 					playerStats: [],
 					statsByPlayer: [:],
 					scoreByPlayer: [:],
-					economyByPlayer: [:]
+					economyByPlayer: [:],
+					incomingDamageByReceiver: [:],
+					lobbyAvgACS: 0,
+					lobbyAvgDamage: 0,
+					lobbyAvgKills: 0
 				),
 			]
 		}()
@@ -1754,68 +1919,119 @@ final class MatchAnalytics {
 		return result
 	}
 	
+	private static func classifyBuyType(roundNumber: Int, halfLength: Int, avgLoadout: Int, avgSpent: Int) -> BuyType {
+		if roundNumber == 0 || roundNumber == halfLength {
+			return .pistol
+		}
+		if (roundNumber == 2 || roundNumber == halfLength + 2), avgSpent < 1_500, avgLoadout >= 1_500 {
+			return .bonus
+		}
+		if avgLoadout < 1_800 { return .eco }
+		if avgLoadout < 3_600 { return .semiBuy }
+		return .fullBuy
+	}
+	
 	private func computeEconomyAnalytics(for allyTeamID: Team.ID) -> EconomyAnalytics? {
 		guard details.teams.count == 2, !details.roundResults.isEmpty else { return nil }
 		let allySet = Set(details.players.filter { $0.teamID == allyTeamID }.map(\.id))
 		let halfLength = details.roundStructure?.roundsPerHalf ?? 12
+		let firstAllyID = allySet.first
+		let allyAttackByRound: [Int: Bool] = {
+			guard let firstAllyID, let entries = byPlayer[firstAllyID]?.roundEntries else { return [:] }
+			return Dictionary(uniqueKeysWithValues: entries.map { ($0.roundNumber, $0.isAttack) })
+		}()
 		
 		var rounds: [RoundTeamEconomy] = []
-		var countsByType: [BuyType: (wins: Int, losses: Int, loadoutSum: Int)] = [:]
+		var countsByType: [BuyType: (wins: Int, losses: Int, loadoutSum: Int, results: [Bool])] = [:]
+		var disadvantageWon = 0
+		var disadvantageTotal = 0
+		var advantageLost = 0
+		var advantageTotal = 0
 		
 		for round in details.roundResults {
 			var allyLoadout = 0
 			var enemyLoadout = 0
+			var allyBank = 0
+			var enemyBank = 0
 			var allySpent = 0
 			var enemySpent = 0
 			var allyCount = 0
+			var enemyCount = 0
 			
 			if let economies = round.playerEconomies, !economies.isEmpty {
 				for e in economies {
 					guard let subj = e.subject else { continue }
 					if allySet.contains(subj) {
 						allyLoadout += e.loadoutValue
+						allyBank += e.remaining
 						allySpent += e.spent
 						allyCount += 1
 					} else {
 						enemyLoadout += e.loadoutValue
+						enemyBank += e.remaining
 						enemySpent += e.spent
+						enemyCount += 1
 					}
 				}
 			} else {
 				for ps in round.playerStats {
 					if allySet.contains(ps.subject) {
 						allyLoadout += ps.economy.loadoutValue
+						allyBank += ps.economy.remaining
 						allySpent += ps.economy.spent
 						allyCount += 1
 					} else {
 						enemyLoadout += ps.economy.loadoutValue
+						enemyBank += ps.economy.remaining
 						enemySpent += ps.economy.spent
+						enemyCount += 1
 					}
 				}
 			}
 			
 			let avgAlly = allyCount > 0 ? allyLoadout / allyCount : 0
-			let isPistol = round.number == 0 || round.number == halfLength
-			let buyType: BuyType = {
-				if isPistol { return .pistol }
-				if avgAlly < 1800 { return .save }
-				if avgAlly < 3600 { return .halfBuy }
-				return .fullBuy
-			}()
+			let avgAllySpent = allyCount > 0 ? allySpent / allyCount : 0
+			let avgAllyBank = allyCount > 0 ? allyBank / allyCount : 0
+			let avgEnemy = enemyCount > 0 ? enemyLoadout / enemyCount : 0
+			let avgEnemySpent = enemyCount > 0 ? enemySpent / enemyCount : 0
+			let avgEnemyBank = enemyCount > 0 ? enemyBank / enemyCount : 0
+			
+			let buyType = Self.classifyBuyType(roundNumber: round.number, halfLength: halfLength, avgLoadout: avgAlly, avgSpent: avgAllySpent)
+			let enemyBuyType = Self.classifyBuyType(roundNumber: round.number, halfLength: halfLength, avgLoadout: avgEnemy, avgSpent: avgEnemySpent)
 			let won = round.winningTeam == allyTeamID
-			var bucket = countsByType[buyType] ?? (0, 0, 0)
+			
+			if avgEnemy - avgAlly >= 1_000 {
+				disadvantageTotal += 1
+				if won { disadvantageWon += 1 }
+			}
+			if avgAlly - avgEnemy >= 1_000 {
+				advantageTotal += 1
+				if !won { advantageLost += 1 }
+			}
+			
+			var bucket = countsByType[buyType] ?? (0, 0, 0, [])
 			if won { bucket.wins += 1 } else { bucket.losses += 1 }
 			bucket.loadoutSum += avgAlly
+			bucket.results.append(won)
 			countsByType[buyType] = bucket
+			
+			let isAtk = allyAttackByRound[round.number] ?? (round.number < halfLength)
 			
 			rounds.append(RoundTeamEconomy(
 				roundNumber: round.number,
 				allyLoadout: allyLoadout,
 				enemyLoadout: enemyLoadout,
+				allyAvgLoadout: avgAlly,
+				enemyAvgLoadout: avgEnemy,
+				allyAvgBank: avgAllyBank,
+				enemyAvgBank: avgEnemyBank,
 				allySpent: allySpent,
 				enemySpent: enemySpent,
 				allyWon: won,
-				allyBuyType: buyType
+				allyAttacking: isAtk,
+				outcome: round.outcome.rawValue,
+				allyBuyType: buyType,
+				enemyBuyType: enemyBuyType
 			))
 		}
 		
@@ -1825,7 +2041,8 @@ final class MatchAnalytics {
 				type: type,
 				wins: b.wins,
 				losses: b.losses,
-				avgLoadout: b.loadoutSum / (b.wins + b.losses)
+				avgLoadout: b.loadoutSum / (b.wins + b.losses),
+				roundResults: b.results
 			)
 		}
 		
@@ -1835,12 +2052,106 @@ final class MatchAnalytics {
 		let avgSpent = all.reduce(Double(0)) { $0 + $1.avgSpent } / Double(n)
 		let avgDmgPer1k = all.reduce(Double(0)) { $0 + $1.damagePer1kCredits } / Double(n)
 		
+		// Per-player died-holding & buy-type damage efficiency
+		var diedHoldingByPlayer: [Player.ID: Double] = [:]
+		var buyBucketsByPlayer: [Player.ID: [BuyType: (wins: Int, losses: Int, loadoutSum: Int, dmgSum: Int, results: [Bool])]] = [:]
+		var lobbyByBuyType: [BuyType: (dmgSum: Int, loadoutSum: Int)] = [:]
+		
+		for (playerID, pStats) in byPlayer {
+			var diedLoadoutSum = 0
+			var diedRounds = 0
+			var pBuckets: [BuyType: (wins: Int, losses: Int, loadoutSum: Int, dmgSum: Int, results: [Bool])] = [:]
+			
+			for entry in pStats.roundEntries {
+				if entry.deaths > 0 {
+					diedLoadoutSum += entry.loadoutValue
+					diedRounds += 1
+				}
+				let bt = Self.classifyBuyType(
+					roundNumber: entry.roundNumber,
+					halfLength: halfLength,
+					avgLoadout: entry.loadoutValue,
+					avgSpent: entry.spent
+				)
+				var b = pBuckets[bt] ?? (0, 0, 0, 0, [])
+				if entry.won { b.wins += 1 } else { b.losses += 1 }
+				b.loadoutSum += entry.loadoutValue
+				b.dmgSum += entry.damage
+				b.results.append(entry.won)
+				pBuckets[bt] = b
+				
+				var lb = lobbyByBuyType[bt] ?? (0, 0)
+				lb.dmgSum += entry.damage
+				lb.loadoutSum += entry.loadoutValue
+				lobbyByBuyType[bt] = lb
+			}
+			diedHoldingByPlayer[playerID] = diedRounds > 0 ? Double(diedLoadoutSum) / Double(diedRounds) : Double(0)
+			buyBucketsByPlayer[playerID] = pBuckets
+		}
+		
+		let totalSpendSum = all.reduce(Double(0)) { $0 + $1.avgSpent }
+		let totalLoadoutSum = all.reduce(Double(0)) { $0 + $1.avgLoadout }
+		let totalDmg1kSum = all.reduce(Double(0)) { $0 + $1.damagePer1kCredits }
+		let totalDiedHoldingSum = diedHoldingByPlayer.values.reduce(Double(0), +)
+		let otherCount = max(1, all.count - 1)
+		
+		var comparisons: [Player.ID: PlayerEconomyComparison] = [:]
+		for (playerID, pStats) in byPlayer {
+			let pDied = diedHoldingByPlayer[playerID] ?? Double(0)
+			let otherSpend = all.count > 1 ? (totalSpendSum - pStats.avgSpent) / Double(otherCount) : pStats.avgSpent
+			let otherLoadout = all.count > 1 ? (totalLoadoutSum - pStats.avgLoadout) / Double(otherCount) : pStats.avgLoadout
+			let otherDmg1k = all.count > 1 ? (totalDmg1kSum - pStats.damagePer1kCredits) / Double(otherCount) : pStats.damagePer1kCredits
+			let otherDied = all.count > 1 ? (totalDiedHoldingSum - pDied) / Double(otherCount) : pDied
+			
+			let pBuckets = buyBucketsByPlayer[playerID] ?? [:]
+			let pBuyTypes: [BuyTypeSummary] = BuyType.allCases.compactMap { bt in
+				guard let b = pBuckets[bt], b.wins + b.losses > 0 else { return nil }
+				return BuyTypeSummary(
+					type: bt,
+					wins: b.wins,
+					losses: b.losses,
+					avgLoadout: b.loadoutSum / (b.wins + b.losses),
+					roundResults: b.results
+				)
+			}
+			
+			let dmgRows: [DamageForMoneyRow] = BuyType.allCases.compactMap { bt in
+				guard let b = pBuckets[bt], b.loadoutSum > 0 else { return nil }
+				let pDmg = (Double(b.dmgSum) / Double(b.loadoutSum)) * Double(1_000)
+				let lb = lobbyByBuyType[bt]
+				let lobbyOtherDmg = (lb?.dmgSum ?? 0) - b.dmgSum
+				let lobbyOtherLoadout = (lb?.loadoutSum ?? 0) - b.loadoutSum
+				let lDmg: Double = lobbyOtherLoadout > 0
+					? (Double(lobbyOtherDmg) / Double(lobbyOtherLoadout)) * Double(1_000)
+					: pDmg
+				return DamageForMoneyRow(type: bt, playerDmgPer1k: pDmg, lobbyDmgPer1k: lDmg)
+			}
+			
+			comparisons[playerID] = PlayerEconomyComparison(
+				playerAvgSpend: pStats.avgSpent,
+				otherAvgSpend: otherSpend,
+				playerAvgLoadout: pStats.avgLoadout,
+				otherAvgLoadout: otherLoadout,
+				playerDmgPer1kSpent: pStats.damagePer1kCredits,
+				otherDmgPer1kSpent: otherDmg1k,
+				playerDiedHolding: pDied,
+				otherDiedHolding: otherDied,
+				playerBuyTypes: pBuyTypes,
+				damageForMoney: dmgRows
+			)
+		}
+		
 		return EconomyAnalytics(
 			roundEntries: rounds,
 			allyBuyTypes: buyTypes,
 			lobbyAvgLoadout: avgLoadout,
 			lobbyAvgSpent: avgSpent,
-			lobbyAvgDmgPer1k: avgDmgPer1k
+			lobbyAvgDmgPer1k: avgDmgPer1k,
+			disadvantageWon: disadvantageWon,
+			disadvantageTotal: disadvantageTotal,
+			advantageLost: advantageLost,
+			advantageTotal: advantageTotal,
+			playerComparisons: comparisons
 		)
 	}
 	
