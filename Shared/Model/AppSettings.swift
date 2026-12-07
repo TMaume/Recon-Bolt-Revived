@@ -1,7 +1,7 @@
 import SwiftUI
 
-final class AppSettings: ObservableObject {
-	static let defaultAccentColor = Color(.displayP3, red: 0.940, green: 0.019, blue: 0.311)
+public final class AppSettings: ObservableObject {
+	public static let defaultAccentColor = Color(.displayP3, red: 0.940, green: 0.019, blue: 0.311)
 	
 	@Published var accentReloadToken = UUID()
 	
@@ -10,6 +10,22 @@ final class AppSettings: ObservableObject {
 	
 	@AppStorage("AppSettings.customAccentColor")
 	var customAccentColorComponents = ""
+	
+	@AppStorage(WidgetAccentKeys.syncWithApp, store: .shared)
+	public var syncWidgetAccentWithApp = true
+	
+	@AppStorage(WidgetAccentKeys.widgetCustomAccentColor, store: .shared)
+	public var widgetCustomAccentColorComponents = ""
+	
+	public enum WidgetAccentKeys {
+		public static let syncWithApp = "AppSettings.syncWidgetAccentWithApp"
+		public static let widgetCustomAccentColor = "AppSettings.widgetCustomAccentColor"
+		public static let sharedAppAccentColor = "AppSettings.sharedAppAccentColor"
+	}
+	
+	public init() {
+		syncAppAccentToSharedDefaults()
+	}
 	
 	// Interface settings
 	@AppStorage("LiveGameBox.shouldAutoShow")
@@ -101,8 +117,12 @@ final class AppSettings: ObservableObject {
 		notifyShopRefresh || notifyWishlistMatch || notifyBundleLeavingSoon || notifyNightMarket
 	}
 	
-	var hasCustomAccentColor: Bool {
+	public var hasCustomAccentColor: Bool {
 		!customAccentColorComponents.isEmpty
+	}
+	
+	public var hasCustomWidgetAccentColor: Bool {
+		!widgetCustomAccentColorComponents.isEmpty
 	}
 	
 	private static let sRGBSpace = CGColorSpace(name: CGColorSpace.sRGB)
@@ -121,11 +141,35 @@ final class AppSettings: ObservableObject {
 		return (r, g, b)
 	}
 	
-	var effectiveAccentColor: Color {
-		guard let (r, g, b) = Self.parseRGBComponents(customAccentColorComponents) else {
-			return Self.defaultAccentColor
+	private static func color(fromComponents raw: String) -> Color {
+		guard let (r, g, b) = parseRGBComponents(raw) else {
+			return defaultAccentColor
 		}
-		return Self.strictSRGBColor(red: r, green: g, blue: b)
+		return strictSRGBColor(red: r, green: g, blue: b)
+	}
+	
+	public var effectiveAccentColor: Color {
+		Self.color(fromComponents: customAccentColorComponents)
+	}
+	
+	public var effectiveWidgetAccentColor: Color {
+		if syncWidgetAccentWithApp {
+			return effectiveAccentColor
+		}
+		return Self.color(fromComponents: widgetCustomAccentColorComponents)
+	}
+	
+	public static func resolvedWidgetAccentColor(defaults: UserDefaults = .shared) -> Color {
+		let syncWithApp = defaults.object(forKey: WidgetAccentKeys.syncWithApp) as? Bool ?? true
+		if syncWithApp {
+			let raw = defaults.string(forKey: WidgetAccentKeys.sharedAppAccentColor)
+				?? UserDefaults.standard.string(forKey: "AppSettings.customAccentColor")
+				?? ""
+			return color(fromComponents: raw)
+		} else {
+			let raw = defaults.string(forKey: WidgetAccentKeys.widgetCustomAccentColor) ?? ""
+			return color(fromComponents: raw)
+		}
 	}
 	
 	var accentColorBinding: Binding<Color> {
@@ -186,9 +230,16 @@ final class AppSettings: ObservableObject {
 	}
 	
 	var pickerSelectedUIColor: UIColor {
-		let baseColor = hasCustomAccentColor ? effectiveAccentColor : Self.defaultAccentColor
-		let (r, g, b) = Self.clampedSRGBComponents(from: baseColor)
-		if let space = Self.sRGBSpace,
+		Self.pickerUIColor(from: hasCustomAccentColor ? effectiveAccentColor : Self.defaultAccentColor)
+	}
+	
+	public var widgetPickerSelectedUIColor: UIColor {
+		Self.pickerUIColor(from: hasCustomWidgetAccentColor ? Self.color(fromComponents: widgetCustomAccentColorComponents) : effectiveAccentColor)
+	}
+	
+	private static func pickerUIColor(from baseColor: Color) -> UIColor {
+		let (r, g, b) = clampedSRGBComponents(from: baseColor)
+		if let space = sRGBSpace,
 		   let cgColor = CGColor(colorSpace: space, components: [CGFloat(r), CGFloat(g), CGFloat(b), 1])
 		{
 			return UIColor(cgColor: cgColor)
@@ -202,6 +253,7 @@ final class AppSettings: ObservableObject {
 	
 	@MainActor
 	static func applyGlobalTint(_ color: Color) {
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
 		let uiColor = UIColor(color)
 		UIView.appearance().tintColor = uiColor
 		UITabBar.appearance().tintColor = uiColor
@@ -236,18 +288,30 @@ final class AppSettings: ObservableObject {
 		}
 	}
 	
+	private func syncAppAccentToSharedDefaults() {
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
+		if UserDefaults.shared.string(forKey: WidgetAccentKeys.sharedAppAccentColor) != customAccentColorComponents {
+			UserDefaults.shared.set(customAccentColorComponents, forKey: WidgetAccentKeys.sharedAppAccentColor)
+		}
+	}
+	
 	@MainActor
 	func setCustomAccentColor(_ uiColor: UIColor) {
 		let (r, g, b) = Self.clampedSRGBComponents(from: Color(uiColor))
 		let formatted = "\(r),\(g),\(b)"
 		guard customAccentColorComponents != formatted else { return }
 		customAccentColorComponents = formatted
+		syncAppAccentToSharedDefaults()
 	}
 	
 	@MainActor
 	func reloadAppForAccentChange() {
+		syncAppAccentToSharedDefaults()
 		Self.applyGlobalTint(effectiveAccentColor)
 		accentReloadToken = UUID()
+		if syncWidgetAccentWithApp {
+			SharedAppGroup.reloadAllWidgets()
+		}
 	}
 	
 	@MainActor
@@ -259,9 +323,37 @@ final class AppSettings: ObservableObject {
 	}
 	
 	@MainActor
+	public func setSyncWidgetAccentWithApp(_ isSynced: Bool) {
+		guard syncWidgetAccentWithApp != isSynced else { return }
+		syncWidgetAccentWithApp = isSynced
+		SharedAppGroup.reloadAllWidgets()
+	}
+	
+	@MainActor
+	public func setCustomWidgetAccentColor(_ uiColor: UIColor, reloadWidgets: Bool = true) {
+		let (r, g, b) = Self.clampedSRGBComponents(from: Color(uiColor))
+		let formatted = "\(r),\(g),\(b)"
+		guard widgetCustomAccentColorComponents != formatted else { return }
+		widgetCustomAccentColorComponents = formatted
+		if reloadWidgets {
+			SharedAppGroup.reloadAllWidgets()
+		}
+	}
+	
+	@MainActor
+	public func resetWidgetAccentColor() {
+		if !widgetCustomAccentColorComponents.isEmpty {
+			widgetCustomAccentColorComponents = ""
+		}
+		SharedAppGroup.reloadAllWidgets()
+	}
+	
+	@MainActor
 	func resetAll() {
 		if theme != .system { theme = .system }
 		if customAccentColorComponents != "" { customAccentColorComponents = "" }
+		if syncWidgetAccentWithApp != true { syncWidgetAccentWithApp = true }
+		if widgetCustomAccentColorComponents != "" { widgetCustomAccentColorComponents = "" }
 		if autoOpenMatchDetails != false { autoOpenMatchDetails = false }
 		if vibrateOnMatchFound != true { vibrateOnMatchFound = true }
 		if isCompactListStyle != false { isCompactListStyle = false }
@@ -285,11 +377,14 @@ final class AppSettings: ObservableObject {
 		if trackPartyNameHistory != true { trackPartyNameHistory = true }
 		if trackOtherNameHistory != false { trackOtherNameHistory = false }
 		reloadAppForAccentChange()
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	struct BackupSnapshot: Codable, Equatable, Sendable {
 		var theme: Theme
 		var customAccentColorComponents: String
+		var syncWidgetAccentWithApp: Bool
+		var widgetCustomAccentColorComponents: String
 		var autoOpenMatchDetails: Bool
 		var vibrateOnMatchFound: Bool
 		var isCompactListStyle: Bool
@@ -316,6 +411,8 @@ final class AppSettings: ObservableObject {
 		init(
 			theme: Theme,
 			customAccentColorComponents: String,
+			syncWidgetAccentWithApp: Bool = true,
+			widgetCustomAccentColorComponents: String = "",
 			autoOpenMatchDetails: Bool,
 			vibrateOnMatchFound: Bool,
 			isCompactListStyle: Bool,
@@ -341,6 +438,8 @@ final class AppSettings: ObservableObject {
 		) {
 			self.theme = theme
 			self.customAccentColorComponents = customAccentColorComponents
+			self.syncWidgetAccentWithApp = syncWidgetAccentWithApp
+			self.widgetCustomAccentColorComponents = widgetCustomAccentColorComponents
 			self.autoOpenMatchDetails = autoOpenMatchDetails
 			self.vibrateOnMatchFound = vibrateOnMatchFound
 			self.isCompactListStyle = isCompactListStyle
@@ -369,6 +468,8 @@ final class AppSettings: ObservableObject {
 			let container = try decoder.container(keyedBy: CodingKeys.self)
 			theme = try container.decode(Theme.self, forKey: .theme)
 			customAccentColorComponents = try container.decode(String.self, forKey: .customAccentColorComponents)
+			syncWidgetAccentWithApp = try container.decodeIfPresent(Bool.self, forKey: .syncWidgetAccentWithApp) ?? true
+			widgetCustomAccentColorComponents = try container.decodeIfPresent(String.self, forKey: .widgetCustomAccentColorComponents) ?? ""
 			autoOpenMatchDetails = try container.decode(Bool.self, forKey: .autoOpenMatchDetails)
 			vibrateOnMatchFound = try container.decode(Bool.self, forKey: .vibrateOnMatchFound)
 			isCompactListStyle = try container.decode(Bool.self, forKey: .isCompactListStyle)
@@ -398,6 +499,8 @@ final class AppSettings: ObservableObject {
 		BackupSnapshot(
 			theme: theme,
 			customAccentColorComponents: customAccentColorComponents,
+			syncWidgetAccentWithApp: syncWidgetAccentWithApp,
+			widgetCustomAccentColorComponents: widgetCustomAccentColorComponents,
 			autoOpenMatchDetails: autoOpenMatchDetails,
 			vibrateOnMatchFound: vibrateOnMatchFound,
 			isCompactListStyle: isCompactListStyle,
@@ -426,9 +529,17 @@ final class AppSettings: ObservableObject {
 	@MainActor
 	func applySnapshot(_ snapshot: BackupSnapshot) {
 		let accentChanged = customAccentColorComponents != snapshot.customAccentColorComponents
+		let widgetAccentChanged = syncWidgetAccentWithApp != snapshot.syncWidgetAccentWithApp
+			|| widgetCustomAccentColorComponents != snapshot.widgetCustomAccentColorComponents
 		if theme != snapshot.theme { theme = snapshot.theme }
 		if customAccentColorComponents != snapshot.customAccentColorComponents {
 			customAccentColorComponents = snapshot.customAccentColorComponents
+		}
+		if syncWidgetAccentWithApp != snapshot.syncWidgetAccentWithApp {
+			syncWidgetAccentWithApp = snapshot.syncWidgetAccentWithApp
+		}
+		if widgetCustomAccentColorComponents != snapshot.widgetCustomAccentColorComponents {
+			widgetCustomAccentColorComponents = snapshot.widgetCustomAccentColorComponents
 		}
 		if autoOpenMatchDetails != snapshot.autoOpenMatchDetails { autoOpenMatchDetails = snapshot.autoOpenMatchDetails }
 		if vibrateOnMatchFound != snapshot.vibrateOnMatchFound { vibrateOnMatchFound = snapshot.vibrateOnMatchFound }
@@ -454,6 +565,9 @@ final class AppSettings: ObservableObject {
 		if trackOtherNameHistory != snapshot.trackOtherNameHistory { trackOtherNameHistory = snapshot.trackOtherNameHistory }
 		if accentChanged {
 			reloadAppForAccentChange()
+		}
+		if widgetAccentChanged {
+			SharedAppGroup.reloadAllWidgets()
 		}
 	}
 	

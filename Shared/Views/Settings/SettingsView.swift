@@ -13,6 +13,7 @@ struct SettingsView: View {
 	@State private var loginTarget: AccountSettingsView.LoginTarget?
 	@StateObject private var loginWebViewModel = RiotLoginWebViewModel()
 	@State private var showingAccentColorPicker = false
+	@State private var showingWidgetAccentColorPicker = false
 	@State private var isShowingReleaseShareCard = false
 	@Environment(\.colorScheme) private var colorScheme
 	
@@ -105,49 +106,88 @@ struct SettingsView: View {
 				
 				SettingsRowDivider(leadingInset: 14)
 				
-				VStack(alignment: .leading, spacing: 12) {
-					HStack {
-						Text("Custom Accent Color")
+				accentPaletteSection(
+					title: "Custom Accent Color",
+					hasCustom: settings.hasCustomAccentColor,
+					effectiveColor: settings.effectiveAccentColor,
+					selectedUIColor: settings.pickerSelectedUIColor,
+					onReset: { settings.resetAccentColor() },
+					onSelectPreset: { uiColor in
+						if let uiColor {
+							settings.setCustomAccentColor(uiColor)
+							settings.reloadAppForAccentChange()
+						} else {
+							settings.resetAccentColor()
+						}
+					},
+					onOpenWheel: { showingAccentColorPicker = true }
+				)
+				.background(
+					AccentColorPickerPresenter(
+						isPresented: $showingAccentColorPicker,
+						title: "Accent Color",
+						selectedColor: settings.pickerSelectedUIColor,
+						currentComponents: { settings.customAccentColorComponents },
+						onSelectColor: { settings.setCustomAccentColor($0) },
+						onCommit: { settings.reloadAppForAccentChange() }
+					)
+					.frame(width: 0, height: 0)
+				)
+				
+				SettingsRowDivider(leadingInset: 14)
+				
+				Toggle(isOn: Binding(
+					get: { settings.syncWidgetAccentWithApp },
+					set: { newValue in
+						withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+							settings.setSyncWidgetAccentWithApp(newValue)
+						}
+					}
+				)) {
+					VStack(alignment: .leading, spacing: 2) {
+						Text("Sync Widget Accent")
 							.font(.subheadline.weight(.semibold))
 							.foregroundStyle(.primary)
-						
-						Spacer()
-						
-						if settings.hasCustomAccentColor {
-							Button {
-								settings.resetAccentColor()
-							} label: {
-								HStack(spacing: 4) {
-									Image(systemName: "arrow.counterclockwise")
-										.font(.caption2.weight(.bold))
-									Text("Reset")
-										.font(.caption.weight(.bold))
-								}
-								.foregroundStyle(Color.accentColor)
-								.padding(.horizontal, 10)
-								.padding(.vertical, 4)
-								.background(Color.accentColor.opacity(0.14), in: Capsule())
-							}
-							.buttonStyle(.reconCardPress)
-						}
-					}
-					
-					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 12) {
-							ForEach(AccentSwatch.presets) { swatch in
-								accentSwatchButton(for: swatch)
-							}
-							
-							customAccentPickerButton
-						}
-						.padding(.vertical, 2)
+						Text("Widgets follow your chosen app accent color.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
 					}
 				}
-				.padding(14)
-				.background(
-					AccentColorPickerPresenter(isPresented: $showingAccentColorPicker, settings: settings)
+				.tint(Color.accentColor)
+				.padding(.horizontal, 14)
+				.padding(.vertical, 12)
+				
+				if !settings.syncWidgetAccentWithApp {
+					SettingsRowDivider(leadingInset: 14)
+					
+					accentPaletteSection(
+						title: "Widget Accent Color",
+						hasCustom: settings.hasCustomWidgetAccentColor,
+						effectiveColor: settings.effectiveWidgetAccentColor,
+						selectedUIColor: settings.widgetPickerSelectedUIColor,
+						onReset: { settings.resetWidgetAccentColor() },
+						onSelectPreset: { uiColor in
+							if let uiColor {
+								settings.setCustomWidgetAccentColor(uiColor)
+							} else {
+								settings.resetWidgetAccentColor()
+							}
+						},
+						onOpenWheel: { showingWidgetAccentColorPicker = true }
+					)
+					.background(
+						AccentColorPickerPresenter(
+							isPresented: $showingWidgetAccentColorPicker,
+							title: "Widget Accent Color",
+							selectedColor: settings.widgetPickerSelectedUIColor,
+							currentComponents: { settings.widgetCustomAccentColorComponents },
+							onSelectColor: { settings.setCustomWidgetAccentColor($0, reloadWidgets: false) },
+							onCommit: { SharedAppGroup.reloadAllWidgets() }
+						)
 						.frame(width: 0, height: 0)
-				)
+					)
+					.transition(.opacity.combined(with: .move(edge: .top)))
+				}
 				
 				SettingsRowDivider(leadingInset: 14)
 				
@@ -281,16 +321,70 @@ struct SettingsView: View {
 		}
 	}
 	
-	private func accentSwatchButton(for swatch: AccentSwatch) -> some View {
-		let isSelected = isSwatchSelected(swatch)
-		return Button {
-			if let uiColor = swatch.uiColor {
-				settings.setCustomAccentColor(uiColor)
-				settings.reloadAppForAccentChange()
-			} else {
-				settings.resetAccentColor()
+	private func accentPaletteSection(
+		title: LocalizedStringKey,
+		hasCustom: Bool,
+		effectiveColor: Color,
+		selectedUIColor: UIColor,
+		onReset: @escaping () -> Void,
+		onSelectPreset: @escaping (UIColor?) -> Void,
+		onOpenWheel: @escaping () -> Void
+	) -> some View {
+		VStack(alignment: .leading, spacing: 12) {
+			HStack {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+				
+				Spacer()
+				
+				if hasCustom {
+					Button(action: onReset) {
+						HStack(spacing: 4) {
+							Image(systemName: "arrow.counterclockwise")
+								.font(.caption2.weight(.bold))
+							Text("Reset")
+								.font(.caption.weight(.bold))
+						}
+						.foregroundStyle(Color.accentColor)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 4)
+						.background(Color.accentColor.opacity(0.14), in: Capsule())
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
-		} label: {
+			
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 12) {
+					ForEach(AccentSwatch.presets) { swatch in
+						accentSwatchButton(
+							for: swatch,
+							isSelected: isSwatchSelected(swatch, hasCustom: hasCustom, selectedUIColor: selectedUIColor),
+							action: { onSelectPreset(swatch.uiColor) }
+						)
+					}
+					
+					customAccentPickerButton(
+						isCustomWheelSelected: hasCustom && !AccentSwatch.presets.contains {
+							isSwatchSelected($0, hasCustom: hasCustom, selectedUIColor: selectedUIColor)
+						},
+						effectiveColor: effectiveColor,
+						action: onOpenWheel
+					)
+				}
+				.padding(.vertical, 2)
+			}
+		}
+		.padding(14)
+	}
+	
+	private func accentSwatchButton(
+		for swatch: AccentSwatch,
+		isSelected: Bool,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
 			Circle()
 				.fill(swatch.color)
 				.frame(width: 30, height: 30)
@@ -313,11 +407,12 @@ struct SettingsView: View {
 		.buttonStyle(.reconCardPress)
 	}
 	
-	private var customAccentPickerButton: some View {
-		let isCustomWheelSelected = settings.hasCustomAccentColor && !AccentSwatch.presets.contains(where: isSwatchSelected)
-		return Button {
-			showingAccentColorPicker = true
-		} label: {
+	private func customAccentPickerButton(
+		isCustomWheelSelected: Bool,
+		effectiveColor: Color,
+		action: @escaping () -> Void
+	) -> some View {
+		Button(action: action) {
 			ZStack {
 				Circle()
 					.fill(
@@ -329,7 +424,7 @@ struct SettingsView: View {
 					.frame(width: 30, height: 30)
 				
 				Circle()
-					.fill(isCustomWheelSelected ? settings.effectiveAccentColor : Color.secondaryGroupedBackground)
+					.fill(isCustomWheelSelected ? effectiveColor : Color.secondaryGroupedBackground)
 					.frame(width: 18, height: 18)
 				
 				Image(systemName: isCustomWheelSelected ? "checkmark" : "eyedropper")
@@ -340,7 +435,7 @@ struct SettingsView: View {
 			.overlay {
 				Circle()
 					.strokeBorder(
-						isCustomWheelSelected ? settings.effectiveAccentColor : Color.cardBorder(for: colorScheme),
+						isCustomWheelSelected ? effectiveColor : Color.cardBorder(for: colorScheme),
 						lineWidth: isCustomWheelSelected ? 2 : 0.75
 					)
 			}
@@ -348,12 +443,16 @@ struct SettingsView: View {
 		.buttonStyle(.reconCardPress)
 	}
 	
-	private func isSwatchSelected(_ swatch: AccentSwatch) -> Bool {
+	private func isSwatchSelected(
+		_ swatch: AccentSwatch,
+		hasCustom: Bool,
+		selectedUIColor: UIColor
+	) -> Bool {
 		guard let uiColor = swatch.uiColor else {
-			return !settings.hasCustomAccentColor
+			return !hasCustom
 		}
-		guard settings.hasCustomAccentColor else { return false }
-		return colorDistance(uiColor, settings.pickerSelectedUIColor) < 0.03
+		guard hasCustom else { return false }
+		return colorDistance(uiColor, selectedUIColor) < 0.03
 	}
 	
 	private func colorDistance(_ a: UIColor, _ b: UIColor) -> CGFloat {
@@ -581,7 +680,11 @@ private extension AppSettings.Theme {
 
 private struct AccentColorPickerPresenter: UIViewControllerRepresentable {
 	@Binding var isPresented: Bool
-	@ObservedObject var settings: AppSettings
+	let title: String
+	let selectedColor: UIColor
+	let currentComponents: () -> String
+	let onSelectColor: @MainActor (UIColor) -> Void
+	let onCommit: @MainActor () -> Void
 	
 	func makeCoordinator() -> Coordinator {
 		Coordinator(parent: self)
@@ -596,13 +699,13 @@ private struct AccentColorPickerPresenter: UIViewControllerRepresentable {
 		guard isPresented, context.coordinator.presentedPicker == nil else { return }
 		
 		let picker = UIColorPickerViewController()
-		picker.title = "Accent Color"
+		picker.title = title
 		picker.supportsAlpha = false
-		picker.selectedColor = settings.pickerSelectedUIColor
+		picker.selectedColor = selectedColor
 		picker.delegate = context.coordinator
 		picker.presentationController?.delegate = context.coordinator
 		
-		context.coordinator.initialComponents = settings.customAccentColorComponents
+		context.coordinator.initialComponents = currentComponents()
 		context.coordinator.didFinish = false
 		context.coordinator.presentedPicker = picker
 		
@@ -653,8 +756,9 @@ private struct AccentColorPickerPresenter: UIViewControllerRepresentable {
 			didSelect color: UIColor,
 			continuously: Bool
 		) {
-			Task { @MainActor [settings = parent.settings] in
-				settings.setCustomAccentColor(color)
+			let onSelect = parent.onSelectColor
+			Task { @MainActor in
+				onSelect(color)
 			}
 		}
 		
@@ -670,13 +774,14 @@ private struct AccentColorPickerPresenter: UIViewControllerRepresentable {
 			guard !didFinish else { return }
 			didFinish = true
 			presentedPicker = nil
-			let settings = parent.settings
 			let initial = initialComponents
+			let getCurrent = parent.currentComponents
+			let onCommit = parent.onCommit
 			Task { @MainActor [weak self] in
 				self?.parent.isPresented = false
 				try? await Task.sleep(for: .milliseconds(180))
-				if settings.customAccentColorComponents != initial {
-					settings.reloadAppForAccentChange()
+				if getCurrent() != initial {
+					onCommit()
 				}
 			}
 		}
