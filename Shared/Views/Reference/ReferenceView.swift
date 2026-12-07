@@ -364,82 +364,89 @@ struct ReferenceView: View {
 	// MARK: - Tools & Archives
 	
 	private func toolsAndArchivesSection(userID: User.ID?) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Tools & Archives", systemImage: "archivebox.fill")
-			
-			SettingsCard {
-				if let userID {
+		VStack(alignment: .leading, spacing: 20) {
+			VStack(alignment: .leading, spacing: 10) {
+				ReconSectionHeader("Tools", systemImage: "wrench.and.screwdriver.fill")
+				
+				SettingsCard {
 					NavigationLink {
-						BookmarkListView(userID: userID)
+						CrosshairStudioView()
 					} label: {
-						hubRow(icon: "bookmark.fill", tint: .valorantBlue, title: "Bookmarks")
+						hubRow(icon: "scope", tint: .accentColor, title: "Crosshairs")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						LineupsView()
+					} label: {
+						hubRow(icon: "location.north.line", tint: .valorantBlue, title: "Line-Ups")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						PlayerSettingsSnapshotsView()
+					} label: {
+						hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
+					}
+					.buttonStyle(.reconCardPress)
+					
+					if let userID {
+						SettingsRowDivider(leadingInset: 56)
+						NavigationLink {
+							BookmarkListView(userID: userID)
+						} label: {
+							hubRow(icon: "bookmark.fill", tint: .valorantBlue, title: "Bookmarks")
+						}
+						.buttonStyle(.reconCardPress)
+					}
 				}
+			}
+			
+			VStack(alignment: .leading, spacing: 10) {
+				ReconSectionHeader("Archives", systemImage: "archivebox.fill")
 				
-				NavigationLink {
-					LineupsView()
-				} label: {
-					hubRow(icon: "location.north.line", tint: .valorantBlue, title: "Line-Ups")
+				SettingsCard {
+					NavigationLink {
+						ProgressTimelinesView()
+					} label: {
+						hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						ContractArchiveView()
+					} label: {
+						hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						ShopHistoryView()
+					} label: {
+						hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						PurchaseHistoryView()
+					} label: {
+						hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						UsernameHistoryView()
+					} label: {
+						hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
+					}
+					.buttonStyle(.reconCardPress)
 				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					ContractArchiveView()
-				} label: {
-					hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					ShopHistoryView()
-				} label: {
-					hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					ProgressTimelinesView()
-				} label: {
-					hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					UsernameHistoryView()
-				} label: {
-					hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					PurchaseHistoryView()
-				} label: {
-					hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					CrosshairStudioView()
-				} label: {
-					hubRow(icon: "scope", tint: .valorantRed, title: "Crosshairs")
-				}
-				.buttonStyle(.reconCardPress)
-				SettingsRowDivider(leadingInset: 56)
-				
-				NavigationLink {
-					PlayerSettingsSnapshotsView()
-				} label: {
-					hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
-				}
-				.buttonStyle(.reconCardPress)
 			}
 		}
 	}
