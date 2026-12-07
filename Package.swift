@@ -76,6 +76,7 @@ let package = Package(
 				"Assets.xcassets",
 				"Info.plist",
 				"Base.lproj",
+				"Metadata.appintents",
 			],
 			swiftSettings: [
 				.define("WIDGETS"),

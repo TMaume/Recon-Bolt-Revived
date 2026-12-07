@@ -36,3 +36,4 @@ extensions:
     entitlementsPath: ReconBolt-Widgets.entitlements
     resources:
       - Widgets/Base.lproj
+      - Widgets/Metadata.appintents
