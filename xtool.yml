@@ -1,8 +1,8 @@
 version: 1
 bundleID: com.dtl21.Recon-Bolt
-displayName: Recon Bolt Revived
+product: Recon_Bolt
 infoPath: xtool-Info.plist
-entitlements: {}
+entitlementsPath: ReconBolt-App.entitlements
 resources:
   - Shared/BundledIcons/AppIcon60x60@2x.png
   - Shared/BundledIcons/AppIcon60x60@3x.png
@@ -28,3 +28,11 @@ resources:
   - Shared/BundledIcons/AppIconCrimsonStats60x60@2x.png
   - Shared/BundledIcons/AppIconCrimsonStats60x60@3x.png
   - Shared/BundledIcons/AppIconCrimsonStats76x76@2x~ipad.png
+  - Widgets/Base.lproj
+extensions:
+  - product: Recon_Bolt_Widgets
+    bundleID: com.dtl21.Recon-Bolt.Widgets
+    infoPath: Widgets/Info.plist
+    entitlementsPath: ReconBolt-Widgets.entitlements
+    resources:
+      - Widgets/Base.lproj

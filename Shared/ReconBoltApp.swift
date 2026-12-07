@@ -1,9 +1,6 @@
 import SwiftUI
 import AVKit
 
-// TODO: remove this when FB9309847 (using implicit CGFloat–Double conversion breaks preview bounds display) is addressed
-typealias FloatLiteralType = CGFloat
-
 @MainActor
 private final class AppServices {
 	let bookmarkList = BookmarkList()
@@ -31,8 +28,7 @@ final class ReconBoltAppDelegate: NSObject, UIApplicationDelegate {
 	}
 }
 
-@main
-struct ReconBoltApp: App {
+public struct ReconBoltApp: App {
 	@UIApplicationDelegateAdaptor(ReconBoltAppDelegate.self) private var appDelegate
 	@StateObject var accountManager = AccountManager()
 	@StateObject var assetManager = AssetManager()
@@ -43,11 +39,13 @@ struct ReconBoltApp: App {
 	private let services = AppServices()
 	@State private var hasLaunched = false
 	
+	public init() {}
+	
 	private var isTesting: Bool {
 		ProcessInfo.processInfo.environment["XCInjectBundleInto"] != nil
 	}
 	
-	var body: some Scene {
+	public var body: some Scene {
 		WindowGroup {
 			if !isTesting {
 				Group {

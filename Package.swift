@@ -13,6 +13,10 @@ let package = Package(
 			name: "Recon_Bolt",
 			targets: ["Recon_Bolt"]
 		),
+		.library(
+			name: "Recon_Bolt_Widgets",
+			targets: ["Recon_Bolt_Widgets"]
+		),
 	],
 	dependencies: [
 		.package(path: "../ValorantAPI-Revived"),
@@ -24,7 +28,7 @@ let package = Package(
 	],
 	targets: [
 		.target(
-			name: "Recon_Bolt",
+			name: "ReconBoltCore",
 			dependencies: [
 				.product(name: "ValorantAPI", package: "ValorantAPI-Revived"),
 				.product(name: "CGeometry", package: "CGeometry"),
@@ -44,9 +48,43 @@ let package = Package(
 			resources: [
 				.process("Strings"),
 				.copy("BundledAssets"),
+			]
+		),
+		.target(
+			name: "Recon_Bolt",
+			dependencies: [
+				"ReconBoltCore",
 			],
+			path: "AppEntry",
 			linkerSettings: [
 				.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "16.0", "-Xlinker", "26.0"]),
+			]
+		),
+		.target(
+			name: "Recon_Bolt_Widgets",
+			dependencies: [
+				"ReconBoltCore",
+				.product(name: "ValorantAPI", package: "ValorantAPI-Revived"),
+				.product(name: "CGeometry", package: "CGeometry"),
+				.product(name: "HandyOperators", package: "HandyOperators"),
+				.product(name: "UserDefault", package: "UserDefault"),
+				.product(name: "SwiftUIMissingPieces", package: "SwifUI-Missing-Pieces"),
+				.product(name: "Algorithms", package: "swift-algorithms"),
+			],
+			path: "Widgets",
+			exclude: [
+				"Assets.xcassets",
+				"Info.plist",
+				"Base.lproj",
+			],
+			swiftSettings: [
+				.define("WIDGETS"),
+			],
+			linkerSettings: [
+				.unsafeFlags([
+					"-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "16.0", "-Xlinker", "26.0",
+					"-Xlinker", "-u", "-Xlinker", "_main",
+				]),
 			]
 		),
 	]
