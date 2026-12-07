@@ -4,106 +4,167 @@ import ValorantAPI
 struct ShopHistoryView: View {
 	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
 	@EnvironmentObject private var accountManager: AccountManager
-	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
-	@State private var showAllFrequencies = false
+	@State private var showingCalendar = false
+	
 	@State private var cachedScopeKey: ScopeKey?
 	@State private var cachedHistory: [ShopHistoryDay] = []
+	@State private var cachedDaySummaries: [ShopHistoryDaySummary] = []
 	@State private var cachedAllFrequencies: [SkinFrequencyStat] = []
-	@State private var cachedFiltered: [ShopHistoryDay] = []
-	@State private var cachedFilteredFrequencies: [SkinFrequencyStat] = []
+	@State private var cachedAccessorySeenCount = 0
+	@State private var cachedBundles: [BundleHistoryEntry] = []
+	@State private var cachedLatestTiles: [ResolvedShopSkinTile] = []
+	@State private var cachedLatestBundles: [RecordedBundle] = []
+	@State private var cachedNightMarketCount = 0
+	
+	@State private var cachedMatchingBundles: [BundleHistoryEntry] = []
+	@State private var cachedMatchingFrequencies: [SkinFrequencyStat] = []
+	@State private var cachedMatchingDays: [ShopHistoryDaySummary] = []
 	
 	private struct ScopeKey: Equatable {
-		var days: [ShopHistoryDay]
+		var revision: Int
 		var accountID: User.ID?
 		var assetVersion: AssetVersion?
 	}
 	
 	private struct FilterKey: Equatable {
-		var days: [ShopHistoryDay]
+		var revision: Int
 		var accountID: User.ID?
 		var search: String
 		var assetVersion: AssetVersion?
 	}
 	
-	private var gridColumns: [GridItem] {
-		[
-			GridItem(.flexible(), spacing: 10),
-			GridItem(.flexible(), spacing: 10),
-		]
-	}
-	
 	var body: some View {
 		ScrollView {
 			LazyVStack(spacing: 16) {
-				if cachedHistory.isEmpty {
+				if cachedHistory.isEmpty && cachedBundles.isEmpty {
 					emptyStateCard
+				} else if !search.isEmpty {
+					searchResultsContent
 				} else {
-					summaryCard(history: cachedHistory)
+					summaryCard
 					
-					if search.isEmpty, let latest = cachedHistory.first {
-						currentShopCard(day: latest)
+					if let latest = cachedHistory.first {
+						latestShopSection(day: latest)
+						FromYourWishlistSection(day: latest)
+					} else if let latestBundle = cachedBundles.first {
+						VStack(alignment: .leading, spacing: 10) {
+							ReconSectionHeader("Latest Bundle", systemImage: "bag.fill")
+							ShopHistoryBundleCard(
+								bundle: latestBundle.bundle,
+								contextText: latestBundle.lastSeenDate.formatted(date: .abbreviated, time: .omitted),
+								isActiveBadge: latestBundle.isCurrentlyActive
+							)
+						}
 					}
 					
-					if !cachedFilteredFrequencies.isEmpty {
-						frequencyCard(frequencies: cachedFilteredFrequencies)
-					}
-					
-					let olderDays = search.isEmpty ? Array(cachedFiltered.dropFirst()) : cachedFiltered
-					if !olderDays.isEmpty {
-						pastRotationsSection(days: olderDays)
-					}
+					historyNavigationCard
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.searchable(text: $search, prompt: Text("Search past offers"))
+		.searchable(text: $search, prompt: Text("Search skins, weapons, or bundles"))
 		.navigationTitle("Shop History")
 		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			ToolbarItem(placement: .navigationBarTrailing) {
+				Button {
+					showingCalendar = true
+				} label: {
+					Image(systemName: "calendar")
+				}
+				.accessibilityLabel("Shop Calendar")
+			}
+		}
+		.sheet(isPresented: $showingCalendar) {
+			ShopHistoryCalendarSheet()
+		}
 		.task(id: FilterKey(
-			days: shopHistoryStore.days,
+			revision: shopHistoryStore.revision,
 			accountID: accountManager.activeAccount?.id,
 			search: search,
 			assetVersion: assets?.version
 		)) {
-			recomputeFiltered()
+			recomputeState()
 		}
 	}
 	
-	private func recomputeFiltered() {
+	private func recomputeState() {
 		let accountID = accountManager.activeAccount?.id
 		let scopeKey = ScopeKey(
-			days: shopHistoryStore.days,
+			revision: shopHistoryStore.revision,
 			accountID: accountID,
 			assetVersion: assets?.version
 		)
+		
 		if cachedScopeKey != scopeKey {
 			cachedScopeKey = scopeKey
-			cachedHistory = shopHistoryStore.days(for: accountID)
+			let history = shopHistoryStore.days(for: accountID)
+			cachedHistory = history
 			cachedAllFrequencies = shopHistoryStore.skinFrequencies(for: accountID, assets: assets)
+			cachedAccessorySeenCount = shopHistoryStore.accessoryFrequencies(for: accountID, assets: assets).count
+			cachedBundles = shopHistoryStore.bundleHistory()
+			cachedNightMarketCount = history.count { !($0.nightMarketLevelIDs ?? []).isEmpty }
+			
+			let calendarIndex = shopHistoryStore.calendarIndex(for: accountID)
+			cachedDaySummaries = history.map { day in
+				ShopHistoryDaySummary.build(
+					for: day,
+					fallbackBundles: calendarIndex.bundlesByDayID[day.id] ?? [],
+					assets: assets
+				)
+			}
+			
+			if let latest = history.first {
+				cachedLatestTiles = ResolvedShopSkinTile.resolve(
+					levelIDs: latest.offerSkinLevelIDs,
+					prices: latest.offerPrices,
+					assets: assets
+				)
+				if let recorded = latest.bundles, !recorded.isEmpty {
+					cachedLatestBundles = recorded
+				} else {
+					cachedLatestBundles = shopHistoryStore.bundles(forDayID: latest.id, preferredAccountID: accountID)
+				}
+			} else {
+				cachedLatestTiles = []
+				cachedLatestBundles = []
+			}
 		}
 		
 		guard !search.isEmpty else {
-			cachedFiltered = cachedHistory
-			cachedFilteredFrequencies = cachedAllFrequencies
+			cachedMatchingBundles = []
+			cachedMatchingFrequencies = []
+			cachedMatchingDays = []
 			return
 		}
 		
-		cachedFiltered = cachedHistory.filter { day in
-			day.offerSkinLevelIDs.contains { level in
-				guard let resolved = assets?.resolveSkin(level) else { return false }
-				return resolved.skin.displayName.localizedCaseInsensitiveContains(search)
-					|| resolved.weapon.displayName.localizedCaseInsensitiveContains(search)
+		cachedMatchingBundles = cachedBundles.filter { entry in
+			if let info = assets?.bundles[entry.bundle.assetID],
+			   info.displayName.localizedCaseInsensitiveContains(search)
+				|| (info.extraDescription?.localizedCaseInsensitiveContains(search) ?? false) {
+				return true
 			}
+			return false
 		}
-		cachedFilteredFrequencies = cachedAllFrequencies.filter { stat in
+		
+		cachedMatchingFrequencies = cachedAllFrequencies.filter { stat in
 			stat.skin.displayName.localizedCaseInsensitiveContains(search)
 				|| stat.weapon.displayName.localizedCaseInsensitiveContains(search)
+		}
+		
+		cachedMatchingDays = cachedDaySummaries.filter { summary in
+			summary.skins.contains {
+				$0.skinName.localizedCaseInsensitiveContains(search)
+					|| $0.weaponName.localizedCaseInsensitiveContains(search)
+			} || summary.bundleNames.contains {
+				$0.localizedCaseInsensitiveContains(search)
+			}
 		}
 	}
 	
@@ -114,7 +175,7 @@ struct ShopHistoryView: View {
 				.foregroundStyle(Color.accentColor)
 			Text("No Shop History Yet")
 				.font(.headline)
-			Text("Each time you check your Daily Store in Recon Bolt, today's 4 offers are archived here automatically.")
+			Text("Each time you check your Store in Recon Bolt, today's daily offers, featured bundles, accessories, and Night Market are archived here automatically.")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
@@ -124,25 +185,33 @@ struct ShopHistoryView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
-	private func summaryCard(history: [ShopHistoryDay]) -> some View {
-		let nightMarketCount = history.count { !($0.nightMarketLevelIDs ?? []).isEmpty }
-		let firstDate = history.last?.date
+	private var summaryCard: some View {
+		let firstDate = cachedHistory.last?.rotationDisplayDate ?? cachedBundles.last?.firstSeenDate
+		var parts: [String] = []
+		if !cachedHistory.isEmpty {
+			parts.append("\(cachedHistory.count) daily")
+		}
+		if !cachedBundles.isEmpty {
+			parts.append("\(cachedBundles.count) bundle\(cachedBundles.count == 1 ? "" : "s")")
+		}
+		if cachedNightMarketCount > 0 {
+			parts.append("\(cachedNightMarketCount) night market")
+		}
 		
 		return HStack(spacing: 14) {
 			Image(systemName: "clock.arrow.circlepath")
 				.font(.system(size: 18, weight: .bold))
 				.foregroundStyle(Color.accentColor)
 				.frame(width: 42, height: 42)
-				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 3) {
-				Text("\(history.count) shop\(history.count == 1 ? "" : "s") recorded")
+				Text("\(cachedHistory.count) shop\(cachedHistory.count == 1 ? "" : "s") recorded")
 					.font(.title3.weight(.bold).monospacedDigit())
 					.foregroundStyle(.primary)
 				
-				if let firstDate {
-					let sinceText = "Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(history.count) daily"
-					Text(nightMarketCount > 0 ? "\(sinceText) · \(nightMarketCount) night market" : sinceText)
+				if let firstDate, !parts.isEmpty {
+					Text("Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(parts.joined(separator: " · "))")
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				}
@@ -153,165 +222,168 @@ struct ShopHistoryView: View {
 		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
-	private func currentShopCard(day: ShopHistoryDay) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Current Shop", systemImage: "sparkles") {
-				if let remaining = day.dailyRemainingDuration {
-					let expiry = day.date.addingTimeInterval(remaining)
-					let secondsLeft = expiry.timeIntervalSinceNow
-					if secondsLeft > 0 {
-						if secondsLeft < 3600 {
-							let minsLeft = max(1, Int(ceil(secondsLeft / Double(60))))
-							Label("Ends in \(minsLeft) min", systemImage: "clock")
-								.font(.caption2.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.secondary)
-						} else {
-							let hoursLeft = max(1, Int(ceil(secondsLeft / Double(3600))))
-							Label("Ends in \(hoursLeft) hr\(hoursLeft == 1 ? "" : "s")", systemImage: "clock")
-								.font(.caption2.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.secondary)
+	private func latestShopSection(day: ShopHistoryDay) -> some View {
+		VStack(alignment: .leading, spacing: 14) {
+			VStack(alignment: .leading, spacing: 10) {
+				ReconSectionHeader(day.isCurrentlyActive ? "Today" : "Latest Shop", systemImage: "sparkles") {
+					if day.isCurrentlyActive, let expiry = day.expiryDate {
+						HStack(spacing: 4) {
+							Image(systemName: "clock")
+							CountdownText(target: expiry)
 						}
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
 					} else {
 						Text(day.rotationDisplayDate.formatted(date: .abbreviated, time: .omitted))
 							.font(.caption2)
 							.foregroundStyle(.secondary)
 					}
 				}
+				
+				if !cachedLatestTiles.isEmpty {
+					ShopHistoryTwoColumnGrid(items: cachedLatestTiles) { tile in
+						ShopHistorySkinTile(tile: tile)
+					}
+					.padding(12)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				}
 			}
 			
-			LazyVGrid(columns: gridColumns, spacing: 10) {
-				ForEach(day.offerSkinLevelIDs, id: \.self) { levelID in
-					if let resolved = assets?.resolveSkin(levelID) {
-						shopTile(resolved: resolved)
+			if !cachedLatestBundles.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Featured Bundle", systemImage: "bag.fill")
+					
+					ForEach(cachedLatestBundles) { bundle in
+						ShopHistoryBundleCard(
+							bundle: bundle,
+							contextText: day.rotationDisplayDate.formatted(date: .abbreviated, time: .omitted),
+							isActiveBadge: day.isCurrentlyActive
+						)
 					}
 				}
 			}
-			.padding(12)
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-		}
-	}
-	
-	private func shopTile(resolved: ResolvedLevel) -> some View {
-		let tier = resolved.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
-		let tierColor = tier?.color?.opaque() ?? .accentColor
-		let isWishlisted = wishlistManager.contains(resolved.skin.id)
-		let image = resolved.skin.chromas.first?.fullRender ?? resolved.displayIcon
-		
-		return NavigationLink {
-			SkinDetailsView(skin: resolved.skin)
-		} label: {
-			VStack(alignment: .leading, spacing: 8) {
-				HStack {
-					tier?.displayIcon.view(bucket: .icon)
-						.frame(width: 16, height: 16)
-					Spacer()
-					if isWishlisted {
-						Image(systemName: "heart.fill")
-							.font(.caption.bold())
-							.foregroundColor(tierColor, adjustedFor: colorScheme)
+			
+			if let accessories = day.accessoryOffers, !accessories.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Accessory Shop", systemImage: "tag.fill") {
+						Text("\(accessories.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
 					}
+					
+					ShopHistoryAccessoryStrip(offers: accessories)
 				}
-				
-				image?.view(bucket: .icon)
-					.frame(height: 52)
-					.frame(maxWidth: .infinity)
-				
-				Text(resolved.skin.displayName)
-					.font(.caption.weight(.semibold))
-					.foregroundColor(tierColor, adjustedFor: colorScheme)
-					.lineLimit(2)
-					.multilineTextAlignment(.leading)
 			}
-			.padding(12)
-			.frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
-			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: tierColor)
-			.overlay {
-				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-					.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
+			
+			if let nm = day.nightMarketLevelIDs, !nm.isEmpty {
+				NavigationLink {
+					ShopHistoryDayDetailView(day: day, fallbackBundles: cachedLatestBundles)
+				} label: {
+					HStack(spacing: 12) {
+						Image(systemName: "moon.stars.fill")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(Color.valorantGold)
+							.frame(width: 30, height: 30)
+							.background(Color.valorantGold.opacity(Double(0.15)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Night Market")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.primary)
+							Text("\(nm.count) discounted offers recorded")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						
+						Spacer()
+						
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantGold)
+				}
+				.buttonStyle(.reconCardPress)
 			}
 		}
-		.buttonStyle(.reconCardPress)
 	}
 	
-	private func frequencyCard(frequencies: [SkinFrequencyStat]) -> some View {
-		let displayed = showAllFrequencies ? frequencies : Array(frequencies.prefix(6))
-		
-		return VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Most Seen Skins", systemImage: "chart.bar.fill")
+	private var historyNavigationCard: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("History", systemImage: "archivebox.fill")
 			
 			VStack(spacing: 0) {
-				ForEach(Array(displayed.enumerated()), id: \.element.id) { index, stat in
-					NavigationLink {
-						SkinDetailsView(skin: stat.skin)
-					} label: {
-						HStack(spacing: 12) {
-							(stat.skin.chromas.first?.fullRender ?? stat.skin.displayIcon ?? stat.skin.levels.first?.displayIcon)?
-								.view(bucket: .icon)
-								.frame(width: 54, height: 28)
-							
-							VStack(alignment: .leading, spacing: 2) {
-								HStack(spacing: 5) {
-									if wishlistManager.contains(stat.skin.id) {
-										Image(systemName: "heart.fill")
-											.font(.caption2)
-											.foregroundStyle(Color.valorantGold)
-									}
-									Text(stat.skin.displayName)
-										.font(.subheadline.weight(.medium))
-										.foregroundStyle(.primary)
-										.lineLimit(1)
-								}
-								
-								if let avgDays = stat.averageIntervalDays {
-									Text("Usually every \(avgDays) day\(avgDays == 1 ? "" : "s")")
-										.font(.caption)
-										.foregroundStyle(.secondary)
-								} else {
-									Text(stat.weapon.displayName)
-										.font(.caption)
-										.foregroundStyle(.secondary)
-								}
-							}
-							
-							Spacer(minLength: 8)
-							
-							VStack(alignment: .trailing, spacing: 2) {
-								Text("\(stat.count)×")
-									.font(.subheadline.weight(.semibold).monospacedDigit())
-									.foregroundStyle(.primary)
-								
-								Text(relativeDayLabel(for: stat.lastSeenDate))
-									.font(.caption2)
-									.foregroundStyle(.secondary)
-							}
-						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 12)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.reconCardPress)
-					
-					if index < displayed.count - 1 {
-						Divider()
-							.opacity(0.25)
-							.padding(.leading, 82)
-					}
+				NavigationLink {
+					ShopHistoryDailyListView()
+				} label: {
+					historyRow(
+						icon: "calendar",
+						title: "Daily Offers",
+						count: cachedHistory.count
+					)
 				}
+				.buttonStyle(.reconCardPress)
 				
-				if frequencies.count > 6 {
+				Divider()
+					.opacity(Double(0.25))
+					.padding(.leading, 56)
+				
+				NavigationLink {
+					ShopHistoryBundlesView()
+				} label: {
+					historyRow(
+						icon: "bag.fill",
+						title: "Bundles",
+						count: cachedBundles.count
+					)
+				}
+				.buttonStyle(.reconCardPress)
+				
+				Divider()
+					.opacity(Double(0.25))
+					.padding(.leading, 56)
+				
+				NavigationLink {
+					ShopHistorySkinsSeenView()
+				} label: {
+					historyRow(
+						icon: "square.grid.2x2.fill",
+						title: "Skins Seen",
+						count: cachedAllFrequencies.count
+					)
+				}
+				.buttonStyle(.reconCardPress)
+				
+				Divider()
+					.opacity(Double(0.25))
+					.padding(.leading, 56)
+				
+				NavigationLink {
+					ShopHistoryAccessoriesSeenView()
+				} label: {
+					historyRow(
+						icon: "tag.fill",
+						title: "Accessories Seen",
+						count: cachedAccessorySeenCount
+					)
+				}
+				.buttonStyle(.reconCardPress)
+				
+				if cachedNightMarketCount > 0 {
 					Divider()
-						.opacity(0.25)
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.2))) {
-							showAllFrequencies.toggle()
-						}
+						.opacity(Double(0.25))
+						.padding(.leading, 56)
+					
+					NavigationLink {
+						ShopHistoryNightMarketsView()
 					} label: {
-						Text(showAllFrequencies ? "Show Fewer" : "Show All \(frequencies.count) Seen Skins")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.tint)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 12)
-							.contentShape(Rectangle())
+						historyRow(
+							icon: "moon.stars.fill",
+							title: "Night Markets",
+							count: cachedNightMarketCount
+						)
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -320,45 +392,381 @@ struct ShopHistoryView: View {
 		}
 	}
 	
-	private func pastRotationsSection(days: [ShopHistoryDay]) -> some View {
-		LazyVStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Past Rotations", systemImage: "calendar")
+	private func historyRow(icon: String, title: LocalizedStringKey, count: Int) -> some View {
+		HStack(spacing: 12) {
+			Image(systemName: icon)
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 28, height: 28)
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			
-			ForEach(days) { day in
-				VStack(alignment: .leading, spacing: 10) {
-					HStack {
-						Text(day.rotationDisplayDate.formatted(date: .complete, time: .omitted))
-							.font(.subheadline.weight(.semibold))
-						Spacer()
-						if let nm = day.nightMarketLevelIDs, !nm.isEmpty {
-							Text("Night Market")
-								.font(.caption2.weight(.bold))
-								.foregroundStyle(Color.accentColor)
-								.padding(.horizontal, 8)
-								.padding(.vertical, 3)
-								.background(Color.accentColor.opacity(0.15), in: Capsule())
-						}
+			Text(title)
+				.font(.body.weight(.medium))
+				.foregroundStyle(.primary)
+			
+			Spacer()
+			
+			Text("\(count)")
+				.font(.subheadline.monospacedDigit())
+				.foregroundStyle(.secondary)
+			
+			Image(systemName: "chevron.right")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.tertiary)
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 13)
+		.contentShape(Rectangle())
+	}
+	
+	@ViewBuilder
+	private var searchResultsContent: some View {
+		let hasAny = !cachedMatchingBundles.isEmpty || !cachedMatchingFrequencies.isEmpty || !cachedMatchingDays.isEmpty
+		if !hasAny {
+			VStack(spacing: 8) {
+				Image(systemName: "magnifyingglass")
+					.font(.title2)
+					.foregroundStyle(.secondary)
+				Text("No Matching Results")
+					.font(.headline)
+				Text("Try another skin, weapon, or bundle name.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			}
+			.frame(maxWidth: .infinity)
+			.padding(28)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		} else {
+			if !cachedMatchingBundles.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Bundles", systemImage: "bag.fill") {
+						Text("\(cachedMatchingBundles.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
 					}
 					
-					LazyVGrid(columns: gridColumns, spacing: 10) {
-						ForEach(day.offerSkinLevelIDs, id: \.self) { levelID in
-							if let resolved = assets?.resolveSkin(levelID) {
-								shopTile(resolved: resolved)
-							}
+					ForEach(cachedMatchingBundles.prefix(5)) { entry in
+						ShopHistoryBundleCard(
+							bundle: entry.bundle,
+							contextText: entry.lastSeenDate.formatted(date: .abbreviated, time: .omitted),
+							isActiveBadge: entry.isCurrentlyActive
+						)
+					}
+				}
+			}
+			
+			if !cachedMatchingFrequencies.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Skins Seen", systemImage: "square.grid.2x2.fill") {
+						Text("\(cachedMatchingFrequencies.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					LazyVStack(spacing: 8) {
+						let displayed = Array(cachedMatchingFrequencies.prefix(12))
+						ForEach(displayed) { stat in
+							SkinSeenRow(model: SkinSeenRowModel.build(from: stat, isWishlisted: false))
 						}
 					}
 				}
-				.padding(14)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			}
+			
+			if !cachedMatchingDays.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Daily Offers", systemImage: "calendar") {
+						Text("\(cachedMatchingDays.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					ForEach(cachedMatchingDays.prefix(20)) { summary in
+						ShopHistoryCompactDayRow(summary: summary)
+					}
+				}
+			}
+		}
+	}
+}
+
+private struct FromYourWishlistSection: View {
+	let day: ShopHistoryDay
+	
+	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
+	@EnvironmentObject private var accountManager: AccountManager
+	@EnvironmentObject private var wishlistManager: WishlistManager
+	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
+	
+	@State private var previewingCard: PlayerCardInfo?
+	@State private var inspectingBuddy: BuddyLevel?
+	@State private var previewingTitle: PlayerTitleInfo?
+	
+	private enum MatchedWishlistOffer: Identifiable {
+		case skin(resolved: ResolvedLevel, count: Int)
+		case card(card: PlayerCardInfo, count: Int)
+		case buddy(buddy: BuddyInfo, levelID: Weapon.Buddy.Level.ID, count: Int)
+		case spray(spray: SprayInfo, count: Int)
+		case flex(flex: FlexInfo, count: Int)
+		case title(title: PlayerTitleInfo, count: Int)
+		
+		var id: String {
+			switch self {
+			case .skin(let resolved, _): return "skin-\(resolved.skin.id.rawID)"
+			case .card(let card, _): return "card-\(card.id.rawID)"
+			case .buddy(let buddy, _, _): return "buddy-\(buddy.id.rawID)"
+			case .spray(let spray, _): return "spray-\(spray.id.rawID)"
+			case .flex(let flex, _): return "flex-\(flex.id.rawID)"
+			case .title(let title, _): return "title-\(title.id.rawID)"
 			}
 		}
 	}
 	
-	private func relativeDayLabel(for date: Date) -> String {
-		let cal = Calendar.current
-		if cal.isDateInToday(date) { return "Today" }
-		if cal.isDateInYesterday(date) { return "Yesterday" }
-		let days = max(2, cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: Date())).day ?? 2)
-		return "\(days) days ago"
+	private var matchedOffers: [MatchedWishlistOffer] {
+		guard let assets else { return [] }
+		let accountID = accountManager.activeAccount?.id
+		var items: [MatchedWishlistOffer] = []
+		var seenIDs: Set<String> = []
+		
+		for levelID in day.offerSkinLevelIDs {
+			guard let resolved = assets.resolveSkin(levelID),
+				  wishlistManager.contains(resolved.skin.id) else { continue }
+			let item = MatchedWishlistOffer.skin(
+				resolved: resolved,
+				count: shopHistoryStore.appearanceCount(for: resolved.skin.id, accountID: accountID, assets: assets)
+			)
+			if seenIDs.insert(item.id).inserted {
+				items.append(item)
+			}
+		}
+		
+		if let accessories = day.accessoryOffers {
+			for offer in accessories {
+				if let cardID = offer.card,
+				   wishlistManager.contains(kind: .card, itemID: cardID.rawID),
+				   let info = assets.playerCards[cardID] {
+					let count = shopHistoryStore.appearanceStats(
+						for: WishlistEntry(kind: .card, itemID: cardID.rawID),
+						accountID: accountID,
+						assets: assets
+					).count
+					let item = MatchedWishlistOffer.card(card: info, count: count)
+					if seenIDs.insert(item.id).inserted {
+						items.append(item)
+					}
+				} else if let buddyLevel = offer.buddy,
+						  let info = assets.resolveBuddy(buddyLevel),
+						  wishlistManager.contains(kind: .buddy, itemID: info.id.rawID) {
+					let count = shopHistoryStore.appearanceStats(
+						for: WishlistEntry(kind: .buddy, itemID: info.id.rawID),
+						accountID: accountID,
+						assets: assets
+					).count
+					let item = MatchedWishlistOffer.buddy(buddy: info, levelID: buddyLevel, count: count)
+					if seenIDs.insert(item.id).inserted {
+						items.append(item)
+					}
+				} else if let sprayID = offer.spray,
+						  wishlistManager.contains(kind: .spray, itemID: sprayID.rawID),
+						  let info = assets.sprays[sprayID] {
+					let count = shopHistoryStore.appearanceStats(
+						for: WishlistEntry(kind: .spray, itemID: sprayID.rawID),
+						accountID: accountID,
+						assets: assets
+					).count
+					let item = MatchedWishlistOffer.spray(spray: info, count: count)
+					if seenIDs.insert(item.id).inserted {
+						items.append(item)
+					}
+				} else if let totemID = offer.totem,
+						  wishlistManager.contains(kind: .flex, itemID: totemID.rawID),
+						  let info = assets.flex[totemID] {
+					let count = shopHistoryStore.appearanceStats(
+						for: WishlistEntry(kind: .flex, itemID: totemID.rawID),
+						accountID: accountID,
+						assets: assets
+					).count
+					let item = MatchedWishlistOffer.flex(flex: info, count: count)
+					if seenIDs.insert(item.id).inserted {
+						items.append(item)
+					}
+				} else if let titleID = offer.title,
+						  wishlistManager.contains(kind: .title, itemID: titleID.rawID),
+						  let info = assets.playerTitles[titleID] {
+					let count = shopHistoryStore.appearanceStats(
+						for: WishlistEntry(kind: .title, itemID: titleID.rawID),
+						accountID: accountID,
+						assets: assets
+					).count
+					let item = MatchedWishlistOffer.title(title: info, count: count)
+					if seenIDs.insert(item.id).inserted {
+						items.append(item)
+					}
+				}
+			}
+		}
+		
+		return items
+	}
+	
+	var body: some View {
+		let matches = matchedOffers
+		if !matches.isEmpty {
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("From Your Wishlist", systemImage: "heart.fill")
+				
+				VStack(spacing: 0) {
+					ForEach(Array(matches.enumerated()), id: \.element.id) { index, match in
+						matchedRow(for: match)
+						
+						if index < matches.count - 1 {
+							Divider()
+								.opacity(Double(0.25))
+								.padding(.leading, 82)
+						}
+					}
+				}
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			}
+			.sheet(item: $previewingCard) { card in
+				PlayerCardFormatsPreviewSheet(card: card)
+			}
+			.sheet(item: $inspectingBuddy) { level in
+				BuddyInspectorSheet(buddy: level.buddy, level: level)
+			}
+			.sheet(item: $previewingTitle) { title in
+				PlayerTitlePreviewSheet(title: title)
+			}
+		}
+	}
+	
+	@ViewBuilder
+	private func matchedRow(for match: MatchedWishlistOffer) -> some View {
+		switch match {
+		case .skin(let resolved, let count):
+			let image = resolved.skin.chromas.first?.fullRender ?? resolved.displayIcon
+			NavigationLink {
+				SkinDetailsView(skin: resolved.skin)
+			} label: {
+				rowBody(
+					title: resolved.skin.displayName,
+					count: count,
+					image: image,
+					fallbackSystemIcon: nil
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+		case .card(let card, let count):
+			Button {
+				previewingCard = card
+			} label: {
+				rowBody(
+					title: card.displayName,
+					count: count,
+					image: card.smallArt,
+					fallbackSystemIcon: nil
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+		case .buddy(let buddy, let levelID, let count):
+			Button {
+				inspectingBuddy = BuddyLevel(id: levelID, buddy: buddy)
+			} label: {
+				rowBody(
+					title: buddy.displayName,
+					count: count,
+					image: buddy.displayIcon,
+					fallbackSystemIcon: nil
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+		case .spray(let spray, let count):
+			NavigationLink {
+				ExpressionDetailsView(subject: .spray(spray))
+			} label: {
+				rowBody(
+					title: spray.displayName,
+					count: count,
+					image: spray.bestIcon,
+					fallbackSystemIcon: nil
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+		case .flex(let flex, let count):
+			NavigationLink {
+				ExpressionDetailsView(subject: .totem(flex))
+			} label: {
+				rowBody(
+					title: flex.displayName,
+					count: count,
+					image: flex.displayIcon,
+					fallbackSystemIcon: nil
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+		case .title(let title, let count):
+			Button {
+				previewingTitle = title
+			} label: {
+				rowBody(
+					title: title.titleText ?? title.displayName ?? "Title",
+					count: count,
+					image: nil,
+					fallbackSystemIcon: "textformat"
+				)
+			}
+			.buttonStyle(.reconCardPress)
+		}
+	}
+	
+	private func rowBody(
+		title: String,
+		count: Int,
+		image: AssetImage?,
+		fallbackSystemIcon: String?
+	) -> some View {
+		let statusPrefix = day.isCurrentlyActive ? "In your shop now" : "In last recorded shop"
+		let timesLabel = count == 1 ? "once" : "\(count) times"
+		
+		return HStack(spacing: 12) {
+			if let image {
+				image.view(bucket: .icon)
+					.frame(width: 54, height: 28)
+			} else if let fallbackSystemIcon {
+				Image(systemName: fallbackSystemIcon)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.frame(width: 54, height: 28)
+			}
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.subheadline.weight(.medium))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				
+				Text("\(statusPrefix) · \(timesLabel)")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			
+			Spacer(minLength: 8)
+			
+			Image(systemName: "heart.fill")
+				.font(.subheadline)
+				.foregroundStyle(Color.valorantRed)
+			
+			Image(systemName: "chevron.right")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.tertiary)
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 12)
+		.contentShape(Rectangle())
 	}
 }
