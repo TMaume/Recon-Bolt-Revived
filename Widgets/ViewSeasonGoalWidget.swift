@@ -25,21 +25,17 @@ struct SeasonGoalEntryView: TimelineEntryView {
 	var entry: SeasonGoalEntryProvider.Entry
 	
 	@Environment(\.widgetFamily) private var widgetFamily
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	private var isSmall: Bool { widgetFamily == .systemSmall }
 	private var showPaceDetails: Bool { configuration.showPaceDetails != 0 }
-	
-	func ambientColor(for value: SeasonGoalWidgetInfo) -> Color? {
-		guard let trajectory = value.trajectory else { return nil }
-		return statusColor(for: trajectory.status)
-	}
 	
 	@ViewBuilder
 	func contents(for info: SeasonGoalWidgetInfo) -> some View {
 		if let trajectory = info.trajectory {
 			let accent = statusColor(for: trajectory.status)
 			VStack(spacing: isSmall ? 7 : 8) {
-				WidgetHeaderBar(icon: "target", title: isSmall ? "Goal" : "Season Goal", iconColor: accent) {
+				WidgetHeaderBar(icon: "target", title: isSmall ? "Goal" : "Season Goal") {
 					HStack(spacing: 4) {
 						if !isSmall && trajectory.daysLeft > 0 {
 							WidgetBadgePill(text: "\(trajectory.daysLeft)d", color: .secondary)
@@ -71,7 +67,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 		accent: Color
 	) -> some View {
 		let pct = Int((trajectory.progress * Double(100)).rounded())
-		return WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: info.targetTierColor ?? accent) {
+		return WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: widgetAccent) {
 			VStack(alignment: .leading, spacing: 6) {
 				HStack(spacing: 7) {
 					tierBadge(image: info.targetTierIcon, fallbackTint: info.targetTierColor ?? accent, size: 30)
@@ -119,6 +115,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 						.overlay(alignment: .leading) {
 							HorizontalFillCapsuleShape(fraction: trajectory.progress, minWidth: 6)
 								.fill(trajectory.status == .reached ? Color.valorantPositive : widgetAccent)
+								.reconAccentable()
 						}
 				}
 			}
@@ -137,7 +134,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 		let wrText = "\(Int((trajectory.winRate * Double(100)).rounded()))%"
 		
 		return VStack(spacing: 6) {
-			WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: info.targetTierColor ?? accent) {
+			WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: widgetAccent) {
 				HStack(spacing: 10) {
 					tierBadge(image: info.currentTierIcon, fallbackTint: info.currentTierColor ?? .secondary, size: 34)
 					
@@ -204,16 +201,18 @@ struct SeasonGoalEntryView: TimelineEntryView {
 	private func tierBadge(image: Image?, fallbackTint: Color, size: CGFloat) -> some View {
 		ZStack {
 			Circle()
-				.fill(fallbackTint.opacity(0.18))
+				.fill(renderingMode == .accented ? Color.white.opacity(0.12) : fallbackTint.opacity(0.18))
 			if let image {
 				image
 					.resizable()
+					.widgetFullColorInAccented()
 					.aspectRatio(contentMode: .fit)
 					.padding(4)
 			} else {
 				Image(systemName: "shield.fill")
 					.font(.system(size: size * 0.42, weight: .bold))
 					.foregroundStyle(fallbackTint)
+					.reconAccentable()
 			}
 		}
 		.frame(width: size, height: size)
@@ -286,13 +285,18 @@ struct ViewSeasonGoalWidget_Previews: PreviewProvider {
 			avgRRPerMatch: Double(4.2),
 			avgGain: Double(21),
 			avgLoss: Double(17),
+			netRRThisAct: 142,
 			matchesPerDay: Double(2.4),
 			matchesLeft: 56,
 			requiredMatchesPerDay: Double(3.1),
 			requiredWinRate: Double(0.55),
+			requiredAvgRRPerMatch: Double(3.8),
 			momentumDelta: Double(2.1),
+			momentumAvgRR: Double(6.3),
 			currentStreak: 3,
+			bestWinStreak: 5,
 			recentChanges: [21, 18, -15, 24],
+			actRankedMatches: [],
 			status: .onTrack(projectedDate: .init(timeIntervalSinceNow: 12 * 86400)),
 			divisions: [],
 			startDivisionTier: 18,

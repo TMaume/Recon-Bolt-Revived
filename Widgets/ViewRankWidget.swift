@@ -34,10 +34,6 @@ struct RankEntryView: TimelineEntryView {
 	private var shouldShowRankName: Bool { configuration.showRankName != 0 }
 	private var shouldShowRankRating: Bool { configuration.showRankRating != 0 }
 	
-	func ambientColor(for value: RankInfo) -> Color? {
-		value.tierInfo?.backgroundColor?.opaque() ?? value.tierInfo?.color?.opaque()
-	}
-	
 	func contents(for info: RankInfo) -> some View {
 		let act = seasons?.currentAct()
 		let tierTint = info.tierInfo?.backgroundColor?.opaque() ?? info.tierInfo?.color?.opaque() ?? widgetAccent
@@ -45,8 +41,7 @@ struct RankEntryView: TimelineEntryView {
 		return VStack(spacing: 8) {
 			WidgetHeaderBar(
 				icon: "shield.lefthalf.filled",
-				title: isSmall ? "Rank" : "Competitive Rank",
-				iconColor: tierTint
+				title: isSmall ? "Rank" : "Competitive Rank"
 			) {
 				if shouldShowActName, let act {
 					Text(act.name)
@@ -69,7 +64,7 @@ struct RankEntryView: TimelineEntryView {
 	}
 	
 	private func smallRankCard(info: RankInfo, act: Act?, tierTint: Color) -> some View {
-		WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: tierTint) {
+		WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: widgetAccent) {
 			VStack(spacing: 6) {
 				RankInfoView(
 					summary: info.summary,
@@ -99,7 +94,7 @@ struct RankEntryView: TimelineEntryView {
 	}
 	
 	private func currentRankCard(info: RankInfo, act: Act?, tierTint: Color) -> some View {
-		WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: tierTint) {
+		WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: widgetAccent) {
 			VStack(spacing: 5) {
 				RankInfoView(
 					summary: info.summary,

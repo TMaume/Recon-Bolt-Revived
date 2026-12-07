@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import ValorantAPI
 import Collections
 import Charts
@@ -16,6 +17,8 @@ public struct RankRatingChart: View {
 	let expandButtonWidth: CGFloat = 32 // space for "show more" button
 	
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.widgetRenderingMode) private var widgetRenderingMode
 	
 	public init(
 		matches: [CompetitiveUpdate],
@@ -136,25 +139,37 @@ public struct RankRatingChart: View {
 	}
 	
 	private func chart(from data: ChartData, canExpand: Bool) -> some View {
-		Chart(data.entries) { entry in
+		let isAccentedWidget = isWidgetMode && widgetRenderingMode == .accented
+		let lineColor: Color = isWidgetMode
+			? (isAccentedWidget || colorScheme == .dark ? Color.white.opacity(Double(0.92)) : Color.primary)
+			: Color.white.opacity(Double(0.92))
+		let gridColor: Color = isWidgetMode
+			? (isAccentedWidget || colorScheme == .dark ? Color.white.opacity(Double(0.10)) : Color.black.opacity(Double(0.08)))
+			: Color.clear
+		return Chart(data.entries) { entry in
 			LineMark(
 				x: .value("Match", entry.index),
 				y: .value("ELO", entry.elo),
 				series: .value("Series", entry.series)
 			)
-			.foregroundStyle(Color.white.opacity(0.92))
+			.foregroundStyle(lineColor)
 			.lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
 			.symbol(.circle)
 			.symbolSize(26)
 		}
 		.chartPlotStyle {
-			$0.shadow(color: .black.opacity(0.38), radius: 2, y: 1)
+			$0.shadow(color: isAccentedWidget ? .clear : .black.opacity(Double(0.32)), radius: 2, y: 1)
 		}
 		.chartXAxis(.hidden)
 		.chartYAxis {
 			AxisMarks(values: .stride(by: 100)) {
-				AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-					.foregroundStyle(prettyDarkening.opacity(0.1))
+				if isWidgetMode {
+					AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
+						.foregroundStyle(gridColor)
+				} else {
+					AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
+						.foregroundStyle(prettyDarkening.opacity(0.1))
+				}
 			}
 		}
 		.chartXScale(range: .plotDimension(
@@ -171,7 +186,8 @@ public struct RankRatingChart: View {
 					chart: chart,
 					plotArea: geometry[chart.plotAreaFrame],
 					data: data,
-					labelHeight: chartPadding
+					labelHeight: chartPadding,
+					isWidgetMode: isWidgetMode
 				)
 			}
 		}
@@ -229,9 +245,14 @@ public struct RankRatingChart: View {
 		var tiers: [TierBackground] = []
 		var seasonSpans: [(act: Act, area: CGRect)] = []
 		var labelHeight: CGFloat
+		var isWidgetMode: Bool
 		
-		init(chart: ChartProxy, plotArea: CGRect, data: ChartData, labelHeight: CGFloat) {
+		@Environment(\.colorScheme) private var colorScheme
+		@Environment(\.widgetRenderingMode) private var widgetRenderingMode
+		
+		init(chart: ChartProxy, plotArea: CGRect, data: ChartData, labelHeight: CGFloat, isWidgetMode: Bool) {
 			self.labelHeight = labelHeight
+			self.isWidgetMode = isWidgetMode
 			
 			guard let y0 = chart.position(forY: 0),
 				  let y100 = chart.position(forY: 100) else { return }
@@ -271,7 +292,8 @@ public struct RankRatingChart: View {
 								width: width,
 								height: maxY - minY
 							),
-							tierSpacing: tierSpacing
+							tierSpacing: tierSpacing,
+							isWidgetMode: isWidgetMode
 						))
 					}
 					if representsImmortalPlus { break } // higher ranks already represented
@@ -280,6 +302,7 @@ public struct RankRatingChart: View {
 		}
 		
 		var body: some View {
+			let isAccentedWidget = isWidgetMode && widgetRenderingMode == .accented
 			ForEach(tiers.indexed(), id: \.index, content: \.element)
 			ForEach(seasonSpans.indexed(), id: \.index) { _, span in
 				Color.clear
@@ -291,7 +314,11 @@ public struct RankRatingChart: View {
 								.fixedSize()
 								.padding(.horizontal) // looks neater, and would otherwise intersect widget corners
 								.frame(height: labelHeight)
-								.foregroundStyle(prettyDarkening.opacity(0.3))
+								.foregroundStyle(
+									isWidgetMode
+										? (isAccentedWidget || colorScheme == .dark ? Color.white.opacity(Double(0.45)) : Color.secondary)
+										: Color.black.opacity(Double(0.3))
+								)
 							
 							Color.clear // else nothing
 						}
@@ -304,8 +331,13 @@ public struct RankRatingChart: View {
 			var tier: CompetitiveTier? // nil to represent immortal+ as one
 			var frame: CGRect
 			var tierSpacing: CGFloat // height for 100rr
+			var isWidgetMode: Bool
+			
+			@Environment(\.colorScheme) private var colorScheme
+			@Environment(\.widgetRenderingMode) private var widgetRenderingMode
 			
 			var body: some View {
+				let isAccentedWidget = isWidgetMode && widgetRenderingMode == .accented
 				fill
 					.overlay {
 						if frame.height >= tierSpacing - 1e-3 { // never show in the vertical margins (tolerance for FP imprecision)
@@ -325,7 +357,11 @@ public struct RankRatingChart: View {
 							.stroke(style: .init(lineWidth: 1, dash: [2, 1]))
 							.frame(width: 10) // zero width here would hide it
 							.frame(width: 0) // align as if zero width
-							.foregroundStyle(prettyDarkening.opacity(0.2))
+							.foregroundStyle(
+								isWidgetMode
+									? (isAccentedWidget || colorScheme == .dark ? Color.white.opacity(Double(0.16)) : Color.black.opacity(Double(0.14)))
+									: Color.black.opacity(Double(0.2))
+							)
 					}
 					.frame(width: frame.width, height: frame.height)
 					.offset(CGSize(frame.origin))
@@ -336,10 +372,17 @@ public struct RankRatingChart: View {
 			
 			@ViewBuilder
 			var fill: some View {
-				if let tier {
-					tier.backgroundColor
+				let bandOpacity: Double = isWidgetMode
+					? (widgetRenderingMode == .accented ? Double(0) : (colorScheme == .dark ? Double(0.26) : Double(0.22)))
+					: Double(1)
+				if isWidgetMode && widgetRenderingMode == .accented {
+					Color.clear
+				} else if let tier {
+					(tier.backgroundColor ?? Color.clear)
+						.opacity(bandOpacity)
 				} else {
 					LinearGradient(colors: [Self.immortal, Self.radiant], startPoint: .bottom, endPoint: .top)
+						.opacity(bandOpacity)
 						.frame(minHeight: 4.5 * tierSpacing) // around 450 rr is the threshold for radiant in most regions, no i'm not gonna make this region-dependent lol
 						.frame(height: frame.height, alignment: .bottom)
 				}

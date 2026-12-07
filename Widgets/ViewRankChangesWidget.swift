@@ -29,13 +29,6 @@ struct RankChangesEntryView: TimelineEntryView {
 	private var isSmall: Bool { widgetFamily == .systemSmall }
 	private var maxCount: Int { isSmall ? 10 : 20 }
 	
-	func ambientColor(for value: RankChangesInfo) -> Color? {
-		let delta = netDelta(for: value.matches.matches)
-		if delta > 0 { return .valorantPositive }
-		if delta < 0 { return .valorantRed }
-		return nil
-	}
-	
 	func contents(for info: RankChangesInfo) -> some View {
 		let ranked = Array(info.matches.matches.lazy.filter(\.isRanked).prefix(maxCount))
 		let delta = ranked.reduce(0) { $0 + $1.ratingEarned }
@@ -45,7 +38,7 @@ struct RankChangesEntryView: TimelineEntryView {
 		let deltaText = delta > 0 ? "+\(delta) RR" : "\(delta) RR"
 		
 		return VStack(spacing: 8) {
-			WidgetHeaderBar(icon: "chart.line.uptrend.xyaxis", title: "RR Trend", iconColor: deltaColor) {
+			WidgetHeaderBar(icon: "chart.line.uptrend.xyaxis", title: "RR Trend") {
 				HStack(spacing: 4) {
 					if !isSmall && (wins + losses) > 0 {
 						WidgetBadgePill(text: "\(wins)W-\(losses)L", color: .secondary)
@@ -54,7 +47,7 @@ struct RankChangesEntryView: TimelineEntryView {
 				}
 			}
 			
-			WidgetInnerCard(radius: WidgetLayout.cardRadius) {
+			WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: widgetAccent) {
 				RankRatingChart(
 					matches: info.matches.matches,
 					maxCount: maxCount,
@@ -64,10 +57,6 @@ struct RankChangesEntryView: TimelineEntryView {
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
 		.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
-	}
-	
-	private func netDelta(for matches: [CompetitiveUpdate]) -> Int {
-		matches.lazy.filter(\.isRanked).prefix(maxCount).reduce(0) { $0 + $1.ratingEarned }
 	}
 }
 
