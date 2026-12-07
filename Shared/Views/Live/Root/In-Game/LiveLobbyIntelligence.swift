@@ -66,13 +66,23 @@ final class LiveLobbyIntelligence: ObservableObject {
 		case failed(String)
 	}
 	
+	enum LoadoutsLoadState {
+		case idle
+		case loading
+		case loaded([Player.ID: LivePlayerLoadout])
+		case failed(String)
+	}
+	
 	@Published private(set) var partyByPlayer: [Player.ID: PartyGroup] = [:]
 	@Published private(set) var isDetectingParties = false
 	@Published private(set) var overviewStates: [Player.ID: OverviewLoadState] = [:]
+	@Published private(set) var loadoutsState: LoadoutsLoadState = .idle
 	
 	private var detectedMatchID: Match.ID?
 	private var detectedMatchKey: String?
 	private var inFlightOverviewPlayers: Set<Player.ID> = []
+	private var loadoutsCacheKey: String?
+	private var inFlightLoadoutsCacheKey: String?
 	
 	func partyGroup(for playerID: Player.ID) -> PartyGroup? {
 		partyByPlayer[playerID]
@@ -80,6 +90,13 @@ final class LiveLobbyIntelligence: ObservableObject {
 	
 	func overviewState(for playerID: Player.ID) -> OverviewLoadState {
 		overviewStates[playerID] ?? .idle
+	}
+	
+	func loadout(for playerID: Player.ID) -> LivePlayerLoadout? {
+		if case .loaded(let map) = loadoutsState {
+			return map[playerID]
+		}
+		return nil
 	}
 	
 	// MARK: - Guarded Live Lobby Party Detection
@@ -468,5 +485,64 @@ final class LiveLobbyIntelligence: ObservableObject {
 			peakRankTier: peakRankTier
 		)
 		overviewStates[playerID] = .loaded(overview)
+	}
+	
+	// MARK: - Cached Live Match Loadouts
+	
+	func loadMatchLoadouts(
+		matchID: Match.ID,
+		players: [(id: Player.ID, agentID: Agent.ID?)],
+		inPregame: Bool = false,
+		using client: ValorantClient,
+		force: Bool = false
+	) async {
+		let cacheKey = "\(inPregame ? "pregame" : "live"):\(matchID)"
+		if loadoutsCacheKey != cacheKey {
+			loadoutsCacheKey = cacheKey
+			loadoutsState = .idle
+		}
+		if !force {
+			if case .loaded = loadoutsState { return }
+		}
+		guard inFlightLoadoutsCacheKey != cacheKey else { return }
+		inFlightLoadoutsCacheKey = cacheKey
+		loadoutsState = .loading
+		defer {
+			if inFlightLoadoutsCacheKey == cacheKey {
+				inFlightLoadoutsCacheKey = nil
+			}
+		}
+		
+		do {
+			let rawLoadouts = inPregame
+				? try await client.getPregameLoadouts(matchID)
+				: try await client.getLiveGameLoadouts(matchID)
+			guard loadoutsCacheKey == cacheKey else { return }
+			var byPlayer: [Player.ID: LivePlayerLoadout] = [:]
+			byPlayer.reserveCapacity(rawLoadouts.count)
+			
+			// Index players by agent for fallback matching if Subject is ever omitted.
+			var playersByAgent: [Agent.ID: [Player.ID]] = [:]
+			for player in players {
+				if let agentID = player.agentID {
+					playersByAgent[agentID, default: []].append(player.id)
+				}
+			}
+			
+			for entry in rawLoadouts {
+				if let subject = entry.subject {
+					byPlayer[subject] = entry
+				} else if let agentID = entry.characterID,
+						  let candidates = playersByAgent[agentID],
+						  candidates.count == 1 {
+					byPlayer[candidates[0]] = entry
+				}
+			}
+			
+			loadoutsState = .loaded(byPlayer)
+		} catch {
+			guard loadoutsCacheKey == cacheKey else { return }
+			loadoutsState = .failed(error.localizedDescription)
+		}
 	}
 }

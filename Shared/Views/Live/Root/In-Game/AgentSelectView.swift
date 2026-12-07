@@ -6,8 +6,13 @@ struct AgentSelectView: View {
 	let inventory: Inventory
 	@State var pregameInfo: LivePregameInfo
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
+	private struct InspectedPlayerSelection: Identifiable {
+		let id: Player.ID
+	}
+	
 	@State var hasEnded = false
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
+	@State private var inspectedPlayer: InspectedPlayerSelection?
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
@@ -57,6 +62,9 @@ struct AgentSelectView: View {
 											await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
 										}
 									}
+								},
+								onInspectLoadout: {
+									inspectedPlayer = InspectedPlayerSelection(id: player.id)
 								}
 							)
 						}
@@ -101,6 +109,25 @@ struct AgentSelectView: View {
 		.overlay(alignment: .top) { infoBox }
 		.navigationTitle("Agent Select")
 		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			if pregameInfo.team.players.contains(where: { $0.id == userID }) {
+				ToolbarItem(placement: .topBarTrailing) {
+					Button {
+						inspectedPlayer = InspectedPlayerSelection(id: userID)
+					} label: {
+						Label("Loadouts", systemImage: "square.grid.2x2")
+					}
+				}
+			}
+		}
+		.sheet(item: $inspectedPlayer) { selection in
+			LiveLoadoutInspectorSheet(
+				pregameInfo: pregameInfo,
+				ownPlayerID: userID,
+				selectedPlayerID: selection.id,
+				lobbyIntel: lobbyIntel
+			)
+		}
 		.task(id: scenePhase) {
 			guard scenePhase == .active, !hasEnded, pregameInfo.state != .provisioned else { return }
 			while !Task.isCancelled, !hasEnded, pregameInfo.state != .provisioned {
@@ -210,6 +237,7 @@ struct AgentSelectView: View {
 		var isExpanded: Bool = false
 		var onToggleExpand: () -> Void = {}
 		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
+		var onInspectLoadout: () -> Void = {}
 		
 		@LocalData var playerUser: User?
 		@LocalData var summary: CareerSummary?
@@ -224,7 +252,8 @@ struct AgentSelectView: View {
 			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
 			isExpanded: Bool = false,
 			onToggleExpand: @escaping () -> Void = {},
-			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in }
+			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
+			onInspectLoadout: @escaping () -> Void = {}
 		) {
 			self.player = player
 			self.userID = userID
@@ -233,6 +262,7 @@ struct AgentSelectView: View {
 			self.isExpanded = isExpanded
 			self.onToggleExpand = onToggleExpand
 			self.onLoadOverview = onLoadOverview
+			self.onInspectLoadout = onInspectLoadout
 			self._playerUser = .init(id: player.id)
 			self._summary = .init(id: player.id)
 		}
@@ -292,11 +322,23 @@ struct AgentSelectView: View {
 							}
 						}
 						
+						Button {
+							onInspectLoadout()
+						} label: {
+							Image(systemName: "square.grid.2x2")
+								.font(.subheadline.weight(.medium))
+								.foregroundStyle(.secondary)
+								.padding(4)
+								.contentShape(Rectangle())
+						}
+						.buttonStyle(.plain)
+						
 						LiveLobbyPlayerMenuButton(
 							isDrawerExpanded: isExpanded,
 							overviewState: overviewState,
 							onToggleDrawer: onToggleExpand,
-							onLoadOverview: onLoadOverview
+							onLoadOverview: onLoadOverview,
+							onInspectLoadout: onInspectLoadout
 						)
 						
 						RankInfoView(summary: summary, size: iconSize)
