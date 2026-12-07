@@ -96,6 +96,15 @@ struct FriendsView: View {
 				
 				connectionBanner
 				
+				if !isSearching && client != nil {
+					NavigationLink {
+						makeFriendListChangesView()
+					} label: {
+						FriendListChangesEntryCard(feed: socialManager.changesFeed)
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				
 				if let ownUserID = accountManager.activeAccount?.id, !isSearching {
 					ownPartySection(userID: ownUserID, currentTiers: currentTiers)
 				}
@@ -138,9 +147,6 @@ struct FriendsView: View {
 		.navigationBarTitleDisplayMode(.inline)
 		.background(
 			HStack {
-				NavigationLink("", isActive: $showingChanges) {
-					FriendListChangesView()
-				}
 				NavigationLink("", isActive: Binding(
 					get: { contextChatFriend != nil },
 					set: { if !$0 { contextChatFriend = nil } }
@@ -161,6 +167,9 @@ struct FriendsView: View {
 			.frame(width: 0, height: 0)
 			.hidden()
 		)
+		.navigationDestination(isPresented: $showingChanges) {
+			makeFriendListChangesView()
+		}
 		.toolbar {
 			friendsToolbar
 		}
@@ -224,33 +233,20 @@ struct FriendsView: View {
 		}
 	}
 	
+	private func makeFriendListChangesView() -> FriendListChangesView {
+		let activeClient = client
+		return FriendListChangesView(
+			feed: socialManager.changesFeed,
+			onRefresh: activeClient.map { c in { await socialManager.refreshNow(using: c) } },
+			onClear: { socialManager.clearChangeEvents() }
+		)
+	}
+	
 	// MARK: - Toolbar
 	
 	@ToolbarContentBuilder
 	private var friendsToolbar: some ToolbarContent {
-		if #available(iOS 17.0, *) {
-			ToolbarItem(placement: .topBarLeading) {
-				NavigationLink {
-					FriendListChangesView()
-				} label: {
-					Image(systemName: "person.badge.clock")
-						.foregroundStyle(Color.accentColor)
-				}
-				.accessibilityLabel("Friend List Changes")
-			}
-		}
-		
 		ToolbarItemGroup(placement: .navigationBarTrailing) {
-			if #unavailable(iOS 17.0) {
-				NavigationLink {
-					FriendListChangesView()
-				} label: {
-					Image(systemName: "person.badge.clock")
-						.foregroundStyle(Color.accentColor)
-				}
-				.accessibilityLabel("Friend List Changes")
-			}
-			
 			Button {
 				friendName = ""
 				friendTag = ""
@@ -1846,278 +1842,6 @@ private struct ChatComposerView: View {
 		)
 		.padding(.horizontal, 14)
 		.padding(.vertical, 8)
-	}
-}
-
-// MARK: - Friend List Changes View
-
-struct FriendListChangesView: View {
-	@EnvironmentObject private var socialManager: SocialManager
-	@EnvironmentObject private var accountManager: AccountManager
-	
-	private static let thirtyDays: TimeInterval = 30 * 24 * 60 * 60
-	
-	@State private var cachedLeftCount = 0
-	@State private var cachedAcceptedCount = 0
-	@State private var cachedNoLongerPendingCount = 0
-	@State private var cachedGroupedSections: [EventGroup] = []
-	
-	var body: some View {
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 20) {
-				summaryCard(
-					left: cachedLeftCount,
-					accepted: cachedAcceptedCount,
-					noLongerPending: cachedNoLongerPendingCount
-				)
-				
-				if socialManager.changeEvents.isEmpty {
-					VStack(spacing: 8) {
-						Image(systemName: "person.badge.clock")
-							.font(.system(size: 36, weight: .light))
-							.foregroundStyle(.secondary)
-						Text("No Friend List Changes Yet")
-							.font(.headline.weight(.bold))
-						Text("When someone leaves your friend list or responds to your friend request, it will appear here automatically.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
-					}
-					.frame(maxWidth: .infinity)
-					.padding(24)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-				} else {
-					ForEach(cachedGroupedSections, id: \.title) { section in
-						VStack(alignment: .leading, spacing: 8) {
-							Text(section.title)
-								.font(.headline.weight(.bold))
-								.padding(.horizontal, 4)
-							
-							LazyVStack(spacing: 0) {
-								ForEach(Array(section.events.enumerated()), id: \.element.id) { index, event in
-									changeEventRow(event)
-									if index < section.events.count - 1 {
-										Divider().opacity(0.22).padding(.leading, 64)
-									}
-								}
-							}
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-						}
-					}
-				}
-			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
-		}
-		.background(Color.groupedBackground)
-		.navigationTitle("Friend List Changes")
-		.navigationBarTitleDisplayMode(.inline)
-		.toolbar {
-			if let client = accountManager.activeAccount?.client {
-				ToolbarItem(placement: .navigationBarTrailing) {
-					AsyncButton {
-						await socialManager.refreshNow(using: client)
-					} label: {
-						Image(systemName: "arrow.clockwise")
-					}
-				}
-			}
-		}
-		.task(id: socialManager.changeEvents) {
-			recomputeChanges()
-		}
-	}
-	
-	private func summaryCard(left: Int, accepted: Int, noLongerPending: Int) -> some View {
-		VStack(alignment: .leading, spacing: 14) {
-			VStack(alignment: .leading, spacing: 6) {
-				Text("Watching \(socialManager.confirmedFriendCount) friends")
-					.font(.title2.weight(.bold))
-				
-				let pendingCount = socialManager.outgoingRequestCount
-				let reqLabel = pendingCount == 1 ? "1 friend request" : "\(pendingCount) friend requests"
-				let checked = checkedRelativeString
-				Text("and \(reqLabel) you sent · Checked \(checked)")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-			}
-			
-			Divider().opacity(0.25)
-			
-			Text("Last 30 Days")
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(.secondary)
-			
-			HStack(alignment: .top, spacing: 12) {
-				summaryStat(value: left, label: "Left")
-				summaryStat(value: accepted, label: "Accepted")
-				summaryStat(value: noLongerPending, label: "No longer\npending")
-			}
-		}
-		.padding(18)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-	}
-	
-	private func summaryStat(value: Int, label: String) -> some View {
-		VStack(alignment: .leading, spacing: 4) {
-			Text("\(value)")
-				.font(.title3.weight(.bold).monospacedDigit())
-			Text(label)
-				.font(.caption)
-				.foregroundStyle(.secondary)
-				.fixedSize(horizontal: false, vertical: true)
-		}
-		.frame(maxWidth: .infinity, alignment: .leading)
-	}
-	
-	private static let relativeFormatter: RelativeDateTimeFormatter = {
-		let formatter = RelativeDateTimeFormatter()
-		formatter.unitsStyle = .full
-		return formatter
-	}()
-	
-	private var checkedRelativeString: String {
-		guard let date = socialManager.lastSyncedAt else { return "just now" }
-		return Self.relativeFormatter.localizedString(for: date, relativeTo: .now)
-	}
-	
-	private struct EventGroup {
-		var title: String
-		var events: [FriendListChangeEvent]
-	}
-	
-	private func recomputeChanges() {
-		let cal = Calendar.current
-		let now = Date()
-		let cutoff = now.addingTimeInterval(-Self.thirtyDays)
-		let weekAgo = now.addingTimeInterval(-7 * 24 * 60 * 60)
-		
-		var leftCount = 0
-		var acceptedCount = 0
-		var noLongerPendingCount = 0
-		var today: [FriendListChangeEvent] = []
-		var thisWeek: [FriendListChangeEvent] = []
-		var older: [FriendListChangeEvent] = []
-		
-		for event in socialManager.changeEvents.sorted(by: { $0.timestamp > $1.timestamp }) {
-			if event.timestamp >= cutoff {
-				switch event.kind {
-				case .removedFriend: leftCount += 1
-				case .acceptedRequest: acceptedCount += 1
-				case .requestNoLongerPending: noLongerPendingCount += 1
-				case .addedFriend: break
-				}
-			}
-			if cal.isDateInToday(event.timestamp) {
-				today.append(event)
-			} else if event.timestamp >= weekAgo {
-				thisWeek.append(event)
-			} else {
-				older.append(event)
-			}
-		}
-		
-		var groups: [EventGroup] = []
-		if !today.isEmpty { groups.append(EventGroup(title: "Today", events: today)) }
-		if !thisWeek.isEmpty { groups.append(EventGroup(title: "This Week", events: thisWeek)) }
-		if !older.isEmpty { groups.append(EventGroup(title: "Older", events: older)) }
-		
-		cachedLeftCount = leftCount
-		cachedAcceptedCount = acceptedCount
-		cachedNoLongerPendingCount = noLongerPendingCount
-		cachedGroupedSections = groups
-	}
-	
-	@ViewBuilder
-	private func changeEventRow(_ event: FriendListChangeEvent) -> some View {
-		if let puuid = event.puuid {
-			NavigationLink {
-				MatchListView(userID: puuid)
-			} label: {
-				eventRowContent(event, hasLink: true)
-			}
-			.buttonStyle(.plain)
-		} else {
-			eventRowContent(event, hasLink: false)
-		}
-	}
-	
-	private func eventRowContent(_ event: FriendListChangeEvent, hasLink: Bool) -> some View {
-		HStack(spacing: 12) {
-			ZStack {
-				Circle()
-					.fill(iconColor(for: event.kind).opacity(0.22))
-					.frame(width: 36, height: 36)
-				Image(systemName: iconName(for: event.kind))
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(iconColor(for: event.kind))
-			}
-			
-			VStack(alignment: .leading, spacing: 3) {
-				HStack(spacing: 0) {
-					Text(event.gameName.isEmpty ? event.jid : event.gameName)
-						.font(.subheadline.weight(.bold))
-						.foregroundStyle(.primary)
-						.lineLimit(1)
-					if !event.tagLine.isEmpty {
-						Text("#\(event.tagLine)")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.lineLimit(1)
-					}
-				}
-				
-				Text(subtitle(for: event.kind))
-					.font(.caption)
-					.foregroundStyle(.secondary)
-				
-				Text(eventRelativeString(event.timestamp))
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary.opacity(0.85))
-			}
-			
-			Spacer()
-			
-			if hasLink {
-				Image(systemName: "chevron.right")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-			}
-		}
-		.padding(14)
-		.contentShape(Rectangle())
-	}
-	
-	private func iconName(for kind: FriendChangeKind) -> String {
-		switch kind {
-		case .acceptedRequest: return "person.badge.checkmark"
-		case .removedFriend: return "person.fill.badge.minus"
-		case .requestNoLongerPending: return "person.fill.xmark"
-		case .addedFriend: return "person.fill.badge.plus"
-		}
-	}
-	
-	private func iconColor(for kind: FriendChangeKind) -> Color {
-		switch kind {
-		case .acceptedRequest: return .valorantPositive
-		case .removedFriend: return .valorantRed
-		case .requestNoLongerPending: return .secondary
-		case .addedFriend: return Color.accentColor
-		}
-	}
-	
-	private func subtitle(for kind: FriendChangeKind) -> String {
-		switch kind {
-		case .acceptedRequest: return "Accepted your friend request"
-		case .removedFriend: return "No longer on your friend list"
-		case .requestNoLongerPending: return "Friend request no longer pending"
-		case .addedFriend: return "Added to your friend list"
-		}
-	}
-	
-	private func eventRelativeString(_ date: Date) -> String {
-		Self.relativeFormatter.localizedString(for: date, relativeTo: .now)
 	}
 }
 
