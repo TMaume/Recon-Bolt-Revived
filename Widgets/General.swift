@@ -1,17 +1,17 @@
 import SwiftUI
 import WidgetKit
+import ReconBoltCore
 import HandyOperators
 
 enum Managers {
 	@AutoReloadedManager static var accounts = AccountManager()
 	@AutoReloadedManager static var assets = AssetManager() <- {
 		if let assets = $0.assets {
-			// autoclosure, not called until accessed, so no need to worry about initialization order
 			images.setVersion(assets.version)
 		}
 	}
 	@AutoReloadedManager static var store = InAppStore(isReadOnly: true)
-	@MainActor static let images = ImageManager()
+	@MainActor static let images = ImageManager.shared
 }
 
 /// keeps a manager around for a short time to function as a singleton within one operation,
@@ -38,86 +38,39 @@ final class AutoReloadedManager<Value> {
 	}
 }
 
-extension AssetImage {
-	@MainActor
-	func resolved() async -> Image? {
-		if let existing = AssetImage.preloaded[self] {
-			return existing
-		} else {
-			return await Managers.images.awaitImage(for: self).map(Image.init)
+enum WidgetImagePreloader {
+	private static let maxCachedPreloads = 24
+	
+	static func preload(_ requests: [(AssetImage?, ImageBucket)]) async {
+		var seen: Set<AssetImage> = []
+		var unique: [(AssetImage, ImageBucket)] = []
+		unique.reserveCapacity(requests.count)
+		for (asset, bucket) in requests {
+			guard let asset, seen.insert(asset).inserted else { continue }
+			unique.append((asset, bucket))
+		}
+		guard !unique.isEmpty else { return }
+		
+		let loaded: [(AssetImage, Image)] = await unique.concurrentMap { asset, bucket in
+			let uiImage = await Managers.images.awaitImage(for: asset, bucket: bucket)
+			return (asset, uiImage.map(Image.init(uiImage:)))
+		}.compactMap { asset, image in
+			image.map { (asset, $0) }
+		}
+		
+		await MainActor.run {
+			if AssetImage.preloaded.count + loaded.count > maxCachedPreloads {
+				AssetImage.preloaded.removeAll(keepingCapacity: true)
+			}
+			for (asset, image) in loaded {
+				AssetImage.preloaded[asset] = image
+			}
 		}
 	}
 	
-	@MainActor
-	func preload() async {
-		AssetImage.preloaded[self] = await resolved()
-	}
-}
-
-extension IntentConfiguration {
-	static func preloading<Provider: FetchingIntentTimelineProvider>(
-		kind: WidgetKind,
-		intent: Intent.Type = Intent.self,
-		provider: Provider,
-		content: @escaping (Provider.Entry) -> Content
-	) -> some WidgetConfiguration where Intent == Provider.Intent {
-		Self(
-			kind: kind.rawValue,
-			intent: Intent.self,
-			provider: PreloadingIntentTimelineProvider(
-				wrapped: provider,
-				content: content
-			),
-			content: content
-		)
-	}
-}
-
-struct PreloadingIntentTimelineProvider<
-	Wrapped: FetchingIntentTimelineProvider,
-	Content: View
->: FetchingIntentTimelineProvider {
-	typealias Intent = Wrapped.Intent
-	
-	let wrapped: Wrapped
-	let content: (Wrapped.Entry) -> Content
-	
-	func fetchValue(in context: inout Wrapped.FetchingContext) async throws -> Wrapped.Value {
-		let value = try await wrapped.fetchValue(in: &context)
-		let entry = Wrapped.Entry(
-			date: .now,
-			info: .success(value),
-			location: context.client.location,
-			configuration: context.configuration,
-			link: .init()
-		)
-		let family = context.context.family
-		await preloadImages {
-			content(entry).environment(\.adjustedWidgetFamily, family)
-		}
-		return value
-	}
-}
-
-extension EnvironmentValues {
-	var adjustedWidgetFamily: WidgetFamily {
-		get { self[FamilyKey.self] ?? widgetFamily }
-		set { self[FamilyKey.self] = newValue }
-	}
-	
-	enum FamilyKey: EnvironmentKey {
-		static let defaultValue: WidgetFamily? = nil
-	}
-}
-
-@MainActor
-func preloadImages<Content: View>(@ViewBuilder usedIn views: () -> Content) async {
-	AssetImage.used = []
-	ImageRenderer(content: ZStack(content: views)).render { _, _ in }
-	let used = AssetImage.used
-	
-	_ = await used.concurrentMap { image in
-		await image.preload()
+	static func loadImage(for asset: AssetImage?, bucket: ImageBucket = .icon) async -> Image? {
+		guard let asset else { return nil }
+		return await Managers.images.awaitImage(for: asset, bucket: bucket).map(Image.init(uiImage:))
 	}
 }
 

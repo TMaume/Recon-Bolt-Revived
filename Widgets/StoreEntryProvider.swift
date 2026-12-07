@@ -1,8 +1,7 @@
 import SwiftUI
-import WidgetKit
-import Intents
 import ValorantAPI
 import HandyOperators
+import ReconBoltCore
 
 struct StoreEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = StorefrontInfo
@@ -11,61 +10,98 @@ struct StoreEntryProvider: FetchingIntentTimelineProvider {
 	func fetchValue(in context: inout FetchingContext) async throws -> StorefrontInfo {
 		context.link.destination = .store
 		
-		let store = try await context.client.getStorefront()
-		let resolvedOffers = try store.dailySkinStore.offers.map { offer in
-			let reward = try offer.rewards.first ??? UpdateError.malformedOffer
-			return try context.assets.resolveSkin(.init(rawID: reward.itemID)) ??? UpdateError.unknownSkin
-		}
-		
-		func fetchStuff(for resolved: ResolvedLevel) async -> StorefrontInfo.Skin {
-			async let icon = resolved.displayIcon?.resolved()
-			let tier: ContentTier? = resolved.skin.contentTierID.flatMap { x -> ContentTier? in context.assets.contentTiers[x] }
-			async let tierIcon = tier?.displayIcon.resolved()
-			return await StorefrontInfo.Skin(
-				name: resolved.displayName,
-				icon: icon,
-				tierColor: tier?.color,
-				tierIcon: tierIcon
-			)
-		}
-		
-		return StorefrontInfo(
-			nextRefresh: Date(timeIntervalSinceNow: store.dailySkinStore.remainingDuration + 1),
-			skins: await resolvedOffers.concurrentMap(fetchStuff(for:))
+		let storefront = try await context.client.getStorefront()
+		let wishlistEntries = await LocalJSONStore.loadAsync([WishlistEntry].self, from: WishlistManager.storageFilename) ?? []
+		let snapshot = WidgetSnapshotStore.buildStoreSnapshot(
+			storefront: storefront,
+			accountID: context.client.userID,
+			assets: context.assets,
+			wishlistEntries: wishlistEntries,
+			fetchDate: .now
 		)
+		WidgetSnapshotStore.saveStore(snapshot)
+		return await resolveInfo(from: snapshot, assets: context.assets, isCachedFallback: false)
 	}
 	
-	enum UpdateError: Error, LocalizedError {
-		case noAssets
-		case unknownOffer
-		case malformedOffer
-		case unknownSkin
-		
-		var errorDescription: String? {
-			switch self {
-			case .noAssets:
-				return String(localized: "Missing Assets!", table: "Errors", comment: "store widget error")
-			case .unknownOffer:
-				return String(localized: "Unknown Offer", table: "Errors", comment: "store widget error")
-			case .malformedOffer:
-				return String(localized: "Malformed Offer", table: "Errors", comment: "store widget error")
-			case .unknownSkin:
-				return String(localized: "Unknown Skin", table: "Errors", comment: "store widget error")
+	func fallbackValue(in context: inout FetchingContext, error: Error) async -> StorefrontInfo? {
+		guard let snapshot = await WidgetSnapshotStore.loadStore(for: context.client.userID) else {
+			return nil
+		}
+		// Refresh wishlist matching against current local wishlist even if storefront API failed
+		let wishlistEntries = await LocalJSONStore.loadAsync([WishlistEntry].self, from: WishlistManager.storageFilename) ?? []
+		let wishlistedSkinIDs = Set(wishlistEntries.filter { $0.kind == .skin }.map(\.skinID))
+		var updated = snapshot
+		if !wishlistEntries.isEmpty || snapshot.skins.contains(where: \.isWishlisted) {
+			updated.skins = snapshot.skins.map { skin in
+				var copy = skin
+				if let skinID = skin.skinID {
+					copy.isWishlisted = wishlistedSkinIDs.contains(skinID)
+				}
+				return copy
 			}
 		}
+		return await resolveInfo(from: updated, assets: context.assets, isCachedFallback: true)
+	}
+	
+	private func resolveInfo(
+		from snapshot: WidgetSnapshotStore.StoreSnapshot,
+		assets: AssetCollection,
+		isCachedFallback: Bool
+	) async -> StorefrontInfo {
+		let skins = await snapshot.skins.concurrentMap { offer in
+			let tier = offer.tierID.flatMap { assets.contentTiers[$0] }
+			let iconAsset = offer.iconURL.map(AssetImage.init(url:))
+			let tierAsset = offer.tierIconURL.map(AssetImage.init(url:)) ?? tier?.displayIcon
+			async let icon = WidgetImagePreloader.loadImage(for: iconAsset, bucket: .widgetCard)
+			async let tierIcon = WidgetImagePreloader.loadImage(for: tierAsset, bucket: .icon)
+			return await StorefrontInfo.Skin(
+				name: offer.name,
+				priceVP: offer.priceVP,
+				icon: icon,
+				tierColor: tier?.color,
+				tierIcon: tierIcon,
+				isWishlisted: offer.isWishlisted
+			)
+		}
+		let effectiveRefresh: Date = {
+			if isCachedFallback && snapshot.nextRefresh <= .now {
+				return Date(timeIntervalSinceNow: 300)
+			}
+			return snapshot.nextRefresh
+		}()
+		return StorefrontInfo(
+			nextRefresh: effectiveRefresh,
+			skins: skins,
+			nightMarketWishlistCount: snapshot.nightMarketWishlistCount,
+			accessoryWishlistCount: snapshot.accessoryWishlistCount,
+			isStale: isCachedFallback && snapshot.nextRefresh <= .now
+		)
 	}
 }
 
 extension ViewStoreIntent: SelfFetchingIntent {}
 
 struct StorefrontInfo: FetchedTimelineValue {
-	let nextRefresh: Date
-	let skins: [Skin]
+	var nextRefresh: Date
+	var skins: [Skin]
+	var nightMarketWishlistCount: Int = 0
+	var accessoryWishlistCount: Int = 0
+	var isStale: Bool = false
+	
+	var dailyWishlistCount: Int {
+		skins.count(where: \.isWishlisted)
+	}
+	
+	var totalWishlistHits: Int {
+		dailyWishlistCount + nightMarketWishlistCount + accessoryWishlistCount
+	}
 	
 	struct Skin {
 		var name: String
+		var priceVP: Int? = nil
 		var icon: Image?
 		var tierColor: Color?
-		var tierIcon: Image?
+		var tierIcon: Image? = nil
+		var isWishlisted: Bool = false
 	}
 }

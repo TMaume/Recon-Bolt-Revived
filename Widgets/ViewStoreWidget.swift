@@ -3,7 +3,7 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
-import CGeometry
+import ReconBoltCore
 
 struct ViewStoreWidget: Widget {
 	var body: some WidgetConfiguration {
@@ -15,133 +15,381 @@ struct ViewStoreWidget: Widget {
 			StoreEntryView(entry: entry)
 				.reloadingOnTap(.viewStore)
 		}
+		.reconWidgetConfiguration()
 		.supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
 		.configurationDisplayName(Text("Store", comment: "Store Widget: title"))
-		.description(Text("Check your current Valorant storefront.", comment: "Store Widget: description"))
+		.description(Text("Check your current Valorant storefront and wishlist hits.", comment: "Store Widget: description"))
 	}
 }
 
 struct StoreEntryView: TimelineEntryView {
 	var entry: StoreEntryProvider.Entry
 	
-	@Environment(\.adjustedWidgetFamily) private var widgetFamily
-	
-	var isLarge: Bool { widgetFamily == .systemLarge }
-	
-	func contents(for info: StorefrontInfo) -> some View {
-		if widgetFamily == .systemSmall {
-			VStack(spacing: 0) {
-				if entry.configuration.showRefreshTime != 0 {
-					nextRefreshLabel(target: info.nextRefresh)
-						.font(.caption)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 3)
-				}
-				
-				StoreGrid(
-					configuration: entry.configuration, info: info,
-					spacing: 3, columnCount: 1, isCompact: true
-				)
-			}
-			.padding(3)
-		} else {
-			StoreGrid(
-				configuration: entry.configuration, info: info,
-				spacing: 6, columnCount: isLarge ? 1 : 2, isCompact: false
-			)
-			.padding(6)
-			.overlay(alignment: isLarge ? .leading : .top) {
-				if entry.configuration.showRefreshTime != 0 { // eww NSNumber
-					refreshLabelOverlay(for: info)
-				}
-			}
-		}
-	}
-	
-	func refreshLabelOverlay(for info: StorefrontInfo) -> some View {
-		ZStack {
-			ForEach(0..<3) { _ in // harder soft light lmao, this just looks best
-				nextRefreshLabel(target: info.nextRefresh)
-					.blendMode(.softLight)
-			}
-		}
-		.font(.caption.weight(.medium))
-		.padding(3)
-		.background {
-			Capsule().fill(.regularMaterial)
-			Capsule().strokeBorder(Color.white).opacity(0.1)
-		}
-		// rotate around the top, where it's attached to the edge (even when rotated)
-		.fixedSize()
-		.frame(width: 0, height: 0, alignment: .top)
-		.rotationEffect(isLarge ? .degrees(-90) : .zero)
-		.padding(4)
-		.foregroundColor(.primary)
-	}
-	
-	func nextRefreshLabel(target: Date) -> some View {
-		HStack(spacing: 4) {
-			Image(systemName: "clock")
-			
-			if target > .now {
-				Text("Refreshes at \(target, format: .dateTime.hour().minute())", comment: "Store Widget: next refresh time (hour & minute)")
-			} else {
-				Text("Storefront outdated!")
-					.foregroundColor(.red)
-			}
-		}
-		.padding(.trailing, 2)
-	}
-}
-
-struct StoreGrid: View {
-	let configuration: ViewStoreIntent
-	let info: StorefrontInfo
-	
-	var spacing: CGFloat
-	var columnCount: Int
-	var isCompact: Bool
-	
+	@Environment(\.widgetFamily) private var widgetFamily
 	@Environment(\.colorScheme) private var colorScheme
 	
-	var body: some View {
-		FixedColumnGrid(columns: columnCount) {
-			ForEach(info.skins.indexed(), id: \.index) { index, skin in
-				VStack(spacing: 0) {
-					let isShowingIcon = configuration.shouldShowIcon && !isCompact
-					if isShowingIcon {
-						skin.icon?.resizable().aspectRatio(contentMode: .fit)
+	private var showRefreshTime: Bool { entry.configuration.showRefreshTime != 0 }
+	private var showWishlistBadges: Bool { entry.configuration.showWishlistBadges != 0 }
+	
+	func ambientColor(for value: StorefrontInfo) -> Color? {
+		if showWishlistBadges && value.totalWishlistHits > 0 {
+			return .valorantGold
+		}
+		return nil
+	}
+	
+	func contents(for info: StorefrontInfo) -> some View {
+		VStack(spacing: widgetFamily == .systemSmall ? 6 : 8) {
+			headerBar(for: info)
+			
+			switch widgetFamily {
+			case .systemSmall:
+				smallContent(for: info)
+			case .systemMedium:
+				mediumGrid(for: info)
+			default:
+				largeList(for: info)
+			}
+		}
+		.padding(widgetFamily == .systemSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
+	}
+	
+	private func headerBar(for info: StorefrontInfo) -> some View {
+		WidgetHeaderBar(
+			icon: "bag.fill",
+			title: widgetFamily == .systemSmall ? "Shop" : "Daily Shop"
+		) {
+			HStack(spacing: 4) {
+				if showWishlistBadges && info.totalWishlistHits > 0 {
+					WidgetBadgePill(
+						text: widgetFamily == .systemSmall ? "\(info.totalWishlistHits)" : "\(info.totalWishlistHits) HIT",
+						icon: "heart.fill",
+						color: .valorantGold
+					)
+				}
+				
+				if showRefreshTime {
+					refreshPill(for: info)
+				}
+			}
+		}
+	}
+	
+	private func refreshPill(for info: StorefrontInfo) -> some View {
+		let isExpired = info.isStale || info.nextRefresh <= .now
+		return HStack(spacing: 3) {
+			Image(systemName: "clock")
+				.font(.system(size: 8.5, weight: .bold))
+			if isExpired {
+				Text("Outdated")
+					.font(.system(size: 9.5, weight: .bold))
+					.lineLimit(1)
+			} else {
+				Text(info.nextRefresh, format: .dateTime.hour().minute())
+					.font(.system(size: 9.5, weight: .bold, design: .rounded))
+					.monospacedDigit()
+					.lineLimit(1)
+			}
+		}
+		.foregroundStyle(isExpired ? Color.valorantRed : Color.secondary)
+		.padding(.horizontal, 6)
+		.padding(.vertical, 2.5)
+		.background(
+			(isExpired ? Color.valorantRed.opacity(0.14) : Color.tertiaryGroupedBackground),
+			in: Capsule()
+		)
+		.fixedSize(horizontal: true, vertical: false)
+	}
+	
+	@ViewBuilder
+	private func smallContent(for info: StorefrontInfo) -> some View {
+		if entry.configuration.displayMode == .iconOnly {
+			let columns = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
+			LazyVGrid(columns: columns, spacing: 6) {
+				ForEach(Array(info.skins.prefix(4).enumerated()), id: \.offset) { _, skin in
+					let tierTint = skin.tierColor?.opaque()
+					let isHit = showWishlistBadges && skin.isWishlisted
+					WidgetInnerCard(
+						radius: WidgetLayout.compactRadius,
+						ambientTint: isHit ? .valorantGold : tierTint,
+						borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+						borderWidth: isHit ? 1.2 : 0.75
+					) {
+						ZStack(alignment: .topTrailing) {
+							Group {
+								if let icon = skin.icon {
+									icon
+										.resizable()
+										.aspectRatio(contentMode: .fit)
+								} else {
+									Color.clear
+								}
+							}
 							.frame(maxWidth: .infinity, maxHeight: .infinity)
-							.padding(.vertical, 4)
+							.padding(5)
+							
+							if isHit {
+								Image(systemName: "heart.fill")
+									.font(.system(size: 8.5, weight: .bold))
+									.foregroundStyle(Color.valorantGold)
+									.padding(4)
+							}
+						}
 					}
-					
-					if configuration.shouldShowLabel {
-						let isUltraCompact = isCompact && configuration.showRefreshTime != 0
-						Text(skin.name)
-							.font(.caption2)
-							.foregroundColor(skin.tierColor?.opaque(), adjustedFor: colorScheme)
-							.fixedSize(horizontal: false, vertical: true)
-							.frame(height: isCompact ? 10 : nil) // fake smaller height to ensure all cells stay the same size
-							.lineLimit(isShowingIcon || isUltraCompact ? 1 : 2)
-							.multilineTextAlignment(.center)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+				}
+			}
+		} else {
+			VStack(spacing: 4.5) {
+				ForEach(Array(info.skins.prefix(4).enumerated()), id: \.offset) { _, skin in
+					let tierTint = skin.tierColor?.opaque() ?? widgetAccent
+					let isHit = showWishlistBadges && skin.isWishlisted
+					WidgetInnerCard(
+						radius: WidgetLayout.compactRadius,
+						ambientTint: isHit ? .valorantGold : tierTint,
+						borderTint: isHit ? Color.valorantGold.opacity(0.70) : nil,
+						borderWidth: isHit ? 1.1 : 0.75
+					) {
+						HStack(spacing: 6) {
+							Capsule()
+								.fill(isHit ? Color.valorantGold : tierTint)
+								.frame(width: 3)
+								.padding(.vertical, 4)
+							
+							Text(skin.name)
+								.font(.system(size: 10.5, weight: .semibold))
+								.foregroundStyle(.primary)
+								.lineLimit(1)
+								.minimumScaleFactor(0.65)
+								.allowsTightening(true)
+								.frame(maxWidth: .infinity, alignment: .leading)
+							
+							if isHit {
+								Image(systemName: "heart.fill")
+									.font(.system(size: 9, weight: .bold))
+									.foregroundStyle(Color.valorantGold)
+							} else if let tierIcon = skin.tierIcon {
+								tierIcon
+									.resizable()
+									.aspectRatio(contentMode: .fit)
+									.frame(width: 11, height: 11)
+							}
+						}
+						.padding(.horizontal, 7)
+						.frame(maxWidth: .infinity, maxHeight: .infinity)
+					}
+				}
+			}
+		}
+	}
+	
+	private func mediumGrid(for info: StorefrontInfo) -> some View {
+		let skins = Array(info.skins.prefix(4))
+		return VStack(spacing: 6) {
+			HStack(spacing: 6) {
+				ForEach(0..<min(2, skins.count), id: \.self) { idx in
+					mediumSkinTile(skins[idx])
+						.frame(maxWidth: .infinity, maxHeight: .infinity)
+				}
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			
+			if skins.count > 2 {
+				HStack(spacing: 6) {
+					ForEach(2..<min(4, skins.count), id: \.self) { idx in
+						mediumSkinTile(skins[idx])
+							.frame(maxWidth: .infinity, maxHeight: .infinity)
 					}
 				}
 				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.padding(.vertical, 4)
-				.padding(.horizontal, 8)
-				.background(alignment: .topTrailing) {
-					if !isCompact {
-						skin.tierIcon?
-							.resizable()
-							.aspectRatio(contentMode: .fit)
-							.frame(height: 16)
-							.padding(4)
+			}
+		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+	
+	private func mediumSkinTile(_ skin: StorefrontInfo.Skin) -> some View {
+		let tierTint = skin.tierColor?.opaque()
+		let isHit = showWishlistBadges && skin.isWishlisted
+		let showIcon = entry.configuration.shouldShowIcon
+		let showLabel = entry.configuration.shouldShowLabel
+		
+		return WidgetInnerCard(
+			radius: WidgetLayout.compactRadius,
+			ambientTint: isHit ? .valorantGold : tierTint,
+			borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+			borderWidth: isHit ? 1.25 : 0.75
+		) {
+			ZStack(alignment: .topTrailing) {
+				VStack(spacing: 2) {
+					if showIcon {
+						Group {
+							if let icon = skin.icon {
+								icon
+									.resizable()
+									.aspectRatio(contentMode: .fit)
+							} else {
+								Spacer(minLength: 0)
+							}
+						}
+						.frame(maxWidth: .infinity, maxHeight: .infinity)
+						.padding(.horizontal, 4)
+						.padding(.top, 2)
+					}
+					
+					if showLabel {
+						Text(skin.name)
+							.font(.system(size: showIcon ? 10 : 11.5, weight: .semibold))
+							.foregroundColor(tierTint, adjustedFor: colorScheme)
+							.lineLimit(showIcon ? 1 : 2)
+							.minimumScaleFactor(0.65)
+							.allowsTightening(true)
+							.multilineTextAlignment(.center)
+							.frame(maxWidth: .infinity)
 					}
 				}
-				.background(skin.tierColor?.opaque().opacity(0.2))
-				.mask(ContainerRelativeShape())
-				.padding(spacing)
+				.padding(.horizontal, 8)
+				.padding(.vertical, 5)
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+				
+				HStack(spacing: 3) {
+					if isHit {
+						Image(systemName: "heart.fill")
+							.font(.system(size: 9, weight: .bold))
+							.foregroundStyle(Color.valorantGold)
+							.padding(3.5)
+							.background(Color.valorantGold.opacity(0.18), in: Circle())
+					} else if let tierIcon = skin.tierIcon {
+						tierIcon
+							.resizable()
+							.aspectRatio(contentMode: .fit)
+							.frame(width: 12, height: 12)
+							.opacity(0.85)
+					}
+				}
+				.padding(5)
 			}
+		}
+	}
+	
+	private func largeList(for info: StorefrontInfo) -> some View {
+		VStack(spacing: 6) {
+			ForEach(Array(info.skins.prefix(4).enumerated()), id: \.offset) { _, skin in
+				largeSkinRow(skin)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+			}
+			
+			if showWishlistBadges && (info.nightMarketWishlistCount > 0 || info.accessoryWishlistCount > 0) {
+				bonusWishlistStrip(
+					nightMarket: info.nightMarketWishlistCount,
+					accessories: info.accessoryWishlistCount
+				)
+			}
+		}
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+	
+	private func largeSkinRow(_ skin: StorefrontInfo.Skin) -> some View {
+		let tierTint = skin.tierColor?.opaque()
+		let isHit = showWishlistBadges && skin.isWishlisted
+		let showIcon = entry.configuration.shouldShowIcon
+		let showLabel = entry.configuration.shouldShowLabel
+		
+		return WidgetInnerCard(
+			radius: WidgetLayout.compactRadius,
+			ambientTint: isHit ? .valorantGold : tierTint,
+			borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+			borderWidth: isHit ? 1.25 : 0.75
+		) {
+			HStack(spacing: 10) {
+				Capsule()
+					.fill(isHit ? Color.valorantGold : (tierTint ?? widgetAccent))
+					.frame(width: 3.5)
+					.padding(.vertical, 8)
+				
+				if showIcon {
+					Group {
+						if let icon = skin.icon {
+							icon
+								.resizable()
+								.aspectRatio(contentMode: .fit)
+						} else {
+							Color.clear
+						}
+					}
+					.frame(width: 96, height: 42)
+				}
+				
+				VStack(alignment: .leading, spacing: 3) {
+					if showLabel {
+						Text(skin.name)
+							.font(.caption.weight(.bold))
+							.foregroundColor(tierTint, adjustedFor: colorScheme)
+							.lineLimit(2)
+							.minimumScaleFactor(0.75)
+							.allowsTightening(true)
+					}
+					
+					HStack(spacing: 5) {
+						if let price = skin.priceVP {
+							Text("\(price.formatted()) VP")
+								.font(.system(size: 10, weight: .bold, design: .rounded))
+								.monospacedDigit()
+								.foregroundStyle(.secondary)
+						}
+						
+						if isHit {
+							WidgetBadgePill(text: "Wishlist", icon: "heart.fill", color: .valorantGold)
+						}
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+				
+				if let tierIcon = skin.tierIcon {
+					tierIcon
+						.resizable()
+						.aspectRatio(contentMode: .fit)
+						.frame(width: 16, height: 16)
+				}
+			}
+			.padding(.horizontal, 10)
+			.padding(.vertical, 6)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+		}
+	}
+	
+	private func bonusWishlistStrip(nightMarket: Int, accessories: Int) -> some View {
+		WidgetInnerCard(
+			radius: WidgetLayout.compactRadius,
+			ambientTint: .valorantGold,
+			borderTint: Color.valorantGold.opacity(0.55),
+			borderWidth: 1
+		) {
+			HStack(spacing: 8) {
+				Image(systemName: "heart.fill")
+					.font(.system(size: 10, weight: .bold))
+					.foregroundStyle(Color.valorantGold)
+				
+				if nightMarket > 0 {
+					Text("Night Market: \(nightMarket)")
+						.font(.system(size: 10.5, weight: .bold))
+						.foregroundStyle(.primary)
+				}
+				
+				if nightMarket > 0 && accessories > 0 {
+					Text("•")
+						.foregroundStyle(.secondary)
+				}
+				
+				if accessories > 0 {
+					Text("Accessories: \(accessories)")
+						.font(.system(size: 10.5, weight: .bold))
+						.foregroundStyle(.primary)
+				}
+				
+				Spacer(minLength: 0)
+			}
+			.padding(.horizontal, 10)
+			.padding(.vertical, 6)
 		}
 	}
 }
@@ -156,63 +404,48 @@ extension ViewStoreIntent {
 	}
 }
 
-struct FixedColumnGrid: Layout {
-	var columns: Int
-	
-	func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-		proposal.replacingUnspecifiedDimensions()
-	}
-	
-	func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-		let size = bounds.size / CGSize(
-			width: CGFloat(columns),
-			height: (CGFloat(subviews.count) / CGFloat(columns)).rounded(.up)
-		)
-		for (index, view) in subviews.enumerated() {
-			let position = CGPoint(x: index % columns, y: index / columns)
-			view.place(
-				at: bounds.origin + CGVector(size * position),
-				proposal: .init(size)
-			)
-		}
-	}
-}
-
+#if DEBUG
 struct ViewStoreWidget_Previews: PreviewProvider {
-	static let tiers = Managers.assets.assets?.contentTiers.values.sorted(on: \.rank)
 	static let skins: [StorefrontInfo.Skin] = [
 		.init(
-			name: "a long-ass testing name (yes)",
-			icon: Image("Example Skin"),
-			tierColor: tiers?[0].color,
-			tierIcon: Managers.images.image(for: tiers?[0].displayIcon).map(Image.init(uiImage:))
+			name: "Prime Vandal",
+			priceVP: 1775,
+			icon: Image(systemName: "scope"),
+			tierColor: Color.valorantGold,
+			isWishlisted: true
 		),
 		.init(
-			name: "much longer skin name",
-			icon: Image("Example Skin"),
-			tierColor: tiers?[2].color
+			name: "Reaver Phantom",
+			priceVP: 1775,
+			icon: Image(systemName: "scope"),
+			tierColor: Color.valorantRed,
+			isWishlisted: false
 		),
 		.init(
-			name: "test",
-			icon: Image("Example Skin"),
-			tierColor: tiers?[3].color
+			name: "Kuronami Sheriff",
+			priceVP: 2375,
+			icon: Image(systemName: "scope"),
+			tierColor: Color.valorantBlue,
+			isWishlisted: false
 		),
 		.init(
-			name: "BlastX Polymer KnifeTech Coated Knife",
-			icon: Image("Example Skin"),
-			tierColor: tiers?[4].color
+			name: "Oni Claw",
+			priceVP: 3550,
+			icon: Image(systemName: "scope"),
+			tierColor: Color.valorantGold,
+			isWishlisted: true
 		),
 	]
 	
 	static var previews: some View {
+		let view = StoreEntryView(entry: .mocked(
+			value: .init(
+				nextRefresh: .init(timeIntervalSinceNow: 12345),
+				skins: Self.skins
+			)
+		))
+		
 		Group {
-			let view = StoreEntryView(entry: .mocked(
-				value: .init(
-					nextRefresh: .init(timeIntervalSinceNow: 12345),
-					skins: Self.skins
-				)
-			))
-			
 			view.previewContext(WidgetPreviewContext(family: .systemSmall))
 				.previewDisplayName("Small")
 			view.previewContext(WidgetPreviewContext(family: .systemMedium))
@@ -220,6 +453,6 @@ struct ViewStoreWidget_Previews: PreviewProvider {
 			view.previewContext(WidgetPreviewContext(family: .systemLarge))
 				.previewDisplayName("Large")
 		}
-		.previewContext(WidgetPreviewContext(family: .systemMedium))
-    }
+	}
 }
+#endif

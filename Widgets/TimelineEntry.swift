@@ -2,6 +2,7 @@ import SwiftUI
 import WidgetKit
 import ValorantAPI
 import HandyOperators
+import ReconBoltCore
 
 protocol TimelineEntryView: View {
 	associatedtype Value: FetchedTimelineValue
@@ -14,30 +15,54 @@ protocol TimelineEntryView: View {
 	
 	@ViewBuilder
 	func contents(for value: Value) -> ValueView
+	
+	func ambientColor(for value: Value) -> Color?
 }
 
 extension TimelineEntryView {
 	var configuration: Intent { entry.configuration }
+	var widgetAccent: Color { AppSettings.resolvedWidgetAccentColor() }
+	
+	func ambientColor(for value: Value) -> Color? { nil }
 	
 	var body: some View {
-		Group {
+		let accent = AppSettings.resolvedWidgetAccentColor()
+		let resolvedAmbient: Color? = {
+			if case .success(let info) = entry.info {
+				return ambientColor(for: info)
+			}
+			return nil
+		}()
+		
+		return Group {
 			switch entry.info {
 			case .success(let info):
 				contents(for: info)
 			case .failure(let error):
-				VStack(spacing: 8) {
-					Text(error.localizedDescription)
-					
-					Text("\(Image(systemName: "arrow.clockwise")) \(entry.nextRefresh(), format: .dateTime.hour().minute())")
-						.imageScale(.small)
+				if error is FakeError {
+					WidgetEmptyStateView(
+						icon: "bolt.fill",
+						headerTitle: "Recon Bolt",
+						title: "Loading Widget…",
+						subtitle: "Open the app or refresh to sync your data."
+					)
+				} else {
+					WidgetErrorStateView(
+						message: error.localizedDescription,
+						nextRefresh: entry.nextRefresh()
+					)
 				}
-				.font(.caption)
-				.multilineTextAlignment(.center)
-				.foregroundColor(.secondary)
-				.padding()
 			}
 		}
-		.accentColor(Color("AccentColor"))
+		.environment(\.widgetAccentColor, accent)
+		.environment(\.assets, entry.assets)
+		.environment(\.configs, entry.configs)
+		.environment(\.location, entry.location)
+		.tint(accent)
+		.reconWidgetBackground {
+			WidgetCanvasBackground(ambientColor: resolvedAmbient)
+				.environment(\.widgetAccentColor, accent)
+		}
 		.modifier(WidgetLinkResolver(link: entry.link))
 	}
 }
@@ -77,6 +102,8 @@ struct FetchedTimelineEntry<Value: FetchedTimelineValue, Intent: FetchingIntent>
 	var date: Date
 	var info: Result<Value, Error>
 	let location: Location? // let: no default nil
+	var assets: AssetCollection? = nil
+	var configs: [Location: GameConfig]? = nil
 	var configuration: Intent
 	var link: WidgetLink
 	
@@ -108,7 +135,6 @@ struct FetchedTimelineEntry<Value: FetchedTimelineValue, Intent: FetchingIntent>
 		} catch is URLError {
 			return .init(timeIntervalSinceNow: 120) // likely connection failure; retry when connection is likely to be back
 		} catch is APIError {
-			// TODO: trigger refresh from the app when this fails? might be hard to detect, but it might also be fine to just refresh on launch?
 			return .init(timeIntervalSinceNow: 3600)
 		} catch {
 			return .init(timeIntervalSinceNow: 300) // decent default timeout
@@ -119,35 +145,3 @@ struct FetchedTimelineEntry<Value: FetchedTimelineValue, Intent: FetchingIntent>
 protocol FetchedTimelineValue {
 	var nextRefresh: Date { get }
 }
-
-#if DEBUG
-struct TimelineEntryView_Previews: PreviewProvider {
-	static var previews: some View {
-		Group {
-			MockEntryView(entry: .mocked(
-				error: StoreEntryProvider.UpdateError.unknownOffer
-			))
-			.previewDisplayName("No Account")
-			
-			MockEntryView(entry: .mocked(
-				error: APIError.rateLimited(retryAfter: 30)
-			))
-			.previewDisplayName("Rate Limited")
-			
-			MockEntryView(entry: .mocked(
-				error: APIError.sessionResumptionFailure(URLError(.notConnectedToInternet))
-			))
-			.previewDisplayName("Other Error")
-		}
-		.previewContext(WidgetPreviewContext(family: .systemSmall))
-	}
-	
-	struct MockEntryView: TimelineEntryView {
-		var entry: StoreEntryProvider.Entry
-		
-		func contents(for value: StorefrontInfo) -> some View {
-			Text("It works!" as String)
-		}
-	}
-}
-#endif

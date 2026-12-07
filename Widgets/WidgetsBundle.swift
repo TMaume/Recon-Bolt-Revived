@@ -5,8 +5,10 @@ import SwiftUI
 struct WidgetsBundle: WidgetBundle {
 	var body: some Widget {
 		ViewStoreWidget()
-		ViewMissionsWidget()
 		ViewRankWidget()
 		ViewRankChangesWidget()
+		ViewMissionsWidget()
+		ViewSeasonGoalWidget()
+		ViewBattlePassWidget()
 	}
 }

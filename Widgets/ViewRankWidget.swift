@@ -3,170 +3,193 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
+import ReconBoltCore
 
 struct ViewRankWidget: Widget {
 	var body: some WidgetConfiguration {
-		IntentConfiguration.preloading(
-			kind: .viewRank,
+		IntentConfiguration(
+			kind: WidgetKind.viewRank.rawValue,
 			intent: ViewRankIntent.self,
 			provider: RankEntryProvider()
 		) { entry in
 			RankEntryView(entry: entry)
 				.reloadingOnTap(.viewRank)
-				.environment(\.location, entry.location)
 		}
+		.reconWidgetConfiguration()
 		.supportedFamilies([.systemSmall, .systemMedium])
 		.configurationDisplayName(Text("Rank", comment: "Rank Widget: title"))
-		.description(Text("View your current rank.", comment: "Rank Widget: description"))
+		.description(Text("View your current and peak competitive rank.", comment: "Rank Widget: description"))
 	}
 }
 
 struct RankEntryView: TimelineEntryView {
 	var entry: RankEntryProvider.Entry
 	
-	@Environment(\.adjustedWidgetFamily) private var widgetFamily
-	@Environment(\.assets) private var assets
+	@Environment(\.widgetFamily) private var widgetFamily
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
-	var isSmall: Bool {
-		widgetFamily == .systemSmall
+	private var isSmall: Bool { widgetFamily == .systemSmall }
+	private var shouldShowActName: Bool { configuration.showActName != 0 }
+	private var shouldShowRankName: Bool { configuration.showRankName != 0 }
+	private var shouldShowRankRating: Bool { configuration.showRankRating != 0 }
+	
+	func ambientColor(for value: RankInfo) -> Color? {
+		value.tierInfo?.backgroundColor?.opaque() ?? value.tierInfo?.color?.opaque()
 	}
 	
 	func contents(for info: RankInfo) -> some View {
-		HStack {
-			currentRank(info: info)
+		let act = seasons?.currentAct()
+		let tierTint = info.tierInfo?.backgroundColor?.opaque() ?? info.tierInfo?.color?.opaque() ?? widgetAccent
+		
+		return VStack(spacing: 8) {
+			WidgetHeaderBar(
+				icon: "shield.lefthalf.filled",
+				title: isSmall ? "Rank" : "Competitive Rank",
+				iconColor: tierTint
+			) {
+				if shouldShowActName, let act {
+					Text(act.name)
+						.font(.system(size: 9.5, weight: .bold))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				}
+			}
 			
-			if !isSmall {
-				peakRank(summary: info.summary)
+			if isSmall {
+				smallRankCard(info: info, act: act, tierTint: tierTint)
+			} else {
+				HStack(spacing: 8) {
+					currentRankCard(info: info, act: act, tierTint: tierTint)
+					peakRankCard(summary: info.summary)
+				}
 			}
 		}
-		.padding()
-		.foregroundColor(.white)
-		.background {
-			RankInfoView.darkenedBackground(for: info.tierInfo)
+		.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
+	}
+	
+	private func smallRankCard(info: RankInfo, act: Act?, tierTint: Color) -> some View {
+		WidgetInnerCard(radius: WidgetLayout.cardRadius, ambientTint: tierTint) {
+			VStack(spacing: 6) {
+				RankInfoView(
+					summary: info.summary,
+					size: 62,
+					lineWidth: 4.5,
+					shouldFallBackOnPrevious: true
+				)
+				
+				VStack(spacing: 2) {
+					if shouldShowRankName, let rank = info.tierInfo {
+						Text(rank.name)
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+							.minimumScaleFactor(0.75)
+					}
+					
+					if shouldShowRankRating {
+						ratingBadge(info: info, act: act, tint: tierTint)
+					}
+				}
+			}
+			.padding(.horizontal, 8)
+			.padding(.vertical, 8)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
 	}
 	
-	func currentRank(info: RankInfo) -> some View {
-		VStack {
-			let act = seasons?.currentAct()
-			
-			column(
-				season: act?.id,
-				content: { size in
-					RankInfoView(
-						summary: info.summary,
-						size: size,
-						lineWidth: size / 16,
-						shouldFallBackOnPrevious: isSmall
-					)
-				},
-				rank: info.tierInfo,
-				footer: {
-					let current = info.summary.competitiveInfo?.inSeason(act?.id)
-					if let current, current.leaderboardRank > 0 {
-						Text("Rank \(current.leaderboardRank)")
-					} else {
-						Text("\(info.rankedRating) RR")
-					}
+	private func currentRankCard(info: RankInfo, act: Act?, tierTint: Color) -> some View {
+		WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: tierTint) {
+			VStack(spacing: 5) {
+				RankInfoView(
+					summary: info.summary,
+					size: 56,
+					lineWidth: 4.0,
+					shouldFallBackOnPrevious: false
+				)
+				
+				if shouldShowRankName, let rank = info.tierInfo {
+					Text(rank.name)
+						.font(.caption.weight(.bold))
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
 				}
-			)
+				
+				if shouldShowRankRating {
+					ratingBadge(info: info, act: act, tint: tierTint)
+				}
+			}
+			.padding(8)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
 	}
 	
 	@ViewBuilder
-	func peakRank(summary: CareerSummary) -> some View {
-		if
-			let seasons,
-			let peakRank = summary.peakRank(seasons: seasons),
-			let info = seasons.tierInfo(peakRank)
-		{
-			column(
-				season: peakRank.season,
-				content: { size in
+	private func peakRankCard(summary: CareerSummary) -> some View {
+		if let seasons,
+		   let peakRank = summary.peakRank(seasons: seasons),
+		   let peakInfo = seasons.tierInfo(peakRank) {
+			let peakTint = peakInfo.backgroundColor?.opaque() ?? peakInfo.color?.opaque() ?? .valorantGold
+			WidgetInnerCard(radius: WidgetLayout.compactRadius, ambientTint: peakTint) {
+				VStack(spacing: 5) {
 					PeakRankIcon(
-						peakRank: peakRank, tierInfo: info,
-						size: size,
-						borderOpacity: 0.7,
-						borderBlendMode: .plusLighter
+						peakRank: peakRank,
+						tierInfo: peakInfo,
+						size: 56,
+						borderOpacity: 0.75,
+						borderBlendMode: colorScheme == .dark ? .plusLighter : .normal
 					)
-				},
-				rank: info,
-				footer: {
-					Text("Lifetime Peak")
+					
+					if shouldShowRankName {
+						Text(peakInfo.name)
+							.font(.caption.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+							.minimumScaleFactor(0.75)
+					}
+					
+					if shouldShowRankRating {
+						HStack(spacing: 4) {
+							Text("Peak")
+								.font(.system(size: 9, weight: .bold))
+								.textCase(.uppercase)
+							SeasonLabel(season: peakRank.season)
+								.font(.system(size: 9.5, weight: .semibold))
+						}
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+					}
 				}
-			)
+				.padding(8)
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+			}
 		}
 	}
 	
-	func column<Content: View, Footer: View>(
-		season: Season.ID?,
-		@ViewBuilder content: @escaping (CGFloat) -> Content,
-		rank: CompetitiveTier?,
-		@ViewBuilder footer: () -> Footer
-	) -> some View {
-		VStack {
-			let shouldShowActName = configuration.showActName != 0
-			let shouldShowRankName = configuration.showRankName != 0
-			let shouldShowRankRating = configuration.showRankRating == 1
-			let hasTextBelow = shouldShowRankName || shouldShowRankRating
-			
-			if shouldShowActName, hasTextBelow { // looks stupid above with nothing below
-				SeasonLabel(season: season)
-					.font(.caption)
-					.blendMode(.plusLighter)
+	@ViewBuilder
+	private func ratingBadge(info: RankInfo, act: Act?, tint: Color) -> some View {
+		let current = info.summary.competitiveInfo?.inSeason(act?.id)
+		let label: String = {
+			if let current, current.leaderboardRank > 0 {
+				return "#\(current.leaderboardRank)"
 			}
-			
-			GeometryReader { geometry in
-				content(min(geometry.size.width, geometry.size.height))
-					.frame(maxWidth: .infinity)
-			}
-			
-			if shouldShowActName, !hasTextBelow {
-				SeasonLabel(season: season)
-					.font(.caption)
-					.blendMode(.plusLighter)
-			}
-			
-			if shouldShowRankName, let rank {
-				Text(rank.name)
-					.font(.callout.weight(.semibold))
-					.fixedSize()
-					.scaledToFit()
-					.opacity(0.8)
-					.blendMode(.plusLighter)
-			}
-			
-			if shouldShowRankRating {
-				footer()
-					.font(.caption)
-					.fixedSize()
-					.scaledToFit()
-					.foregroundStyle(.secondary)
-					.blendMode(.plusLighter)
-			}
-		}
+			return "\(info.rankedRating) RR"
+		}()
+		WidgetBadgePill(text: label, color: tint)
 	}
 }
 
 #if DEBUG
 struct ViewRankWidget_Previews: PreviewProvider {
-	static let seasons = Managers.assets.assets?.seasons
-	
 	static var previews: some View {
-		let view = RankEntryView(entry: .mocked(
-			value: .init(
-				summary: PreviewData.summary,
-				tierInfo: seasons?.with(PreviewData.gameConfig).currentTierInfo(number: 22),
-				rankedRating: 69
-			)
-		))
-		
-		view.previewContext(WidgetPreviewContext(family: .systemSmall))
-			.previewDisplayName("Small")
-		
-		view.previewContext(WidgetPreviewContext(family: .systemMedium))
-			.previewDisplayName("Medium")
+		let view = RankEntryView(entry: .mocked(error: FakeError.blankPreview))
+		Group {
+			view.previewContext(WidgetPreviewContext(family: .systemSmall))
+				.previewDisplayName("Small")
+			view.previewContext(WidgetPreviewContext(family: .systemMedium))
+				.previewDisplayName("Medium")
+		}
 	}
 }
 #endif

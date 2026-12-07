@@ -2,6 +2,7 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
+import ReconBoltCore
 
 protocol AsyncIntentTimelineProvider: IntentTimelineProvider {
 	func getSnapshot(for configuration: Intent, in context: Context) async -> Entry
@@ -37,9 +38,14 @@ where Entry == FetchedTimelineEntry<Value, Intent>, Intent: FetchingIntent {
 	typealias FetchingContext = FetchContext<Intent>
 	
 	func fetchValue(in context: inout FetchingContext) async throws -> Value
+	func preloadImages(for value: Value, in context: FetchingContext) async
+	func fallbackValue(in context: inout FetchingContext, error: Error) async -> Value?
 }
 
 extension FetchingIntentTimelineProvider {
+	func preloadImages(for value: Value, in context: FetchingContext) async {}
+	func fallbackValue(in context: inout FetchingContext, error: Error) async -> Value? { nil }
+	
 	func placeholder(in context: Context) -> Entry {
 		.mocked(error: FakeError.blankPreview)
 	}
@@ -56,6 +62,8 @@ extension FetchingIntentTimelineProvider {
 	func getCurrentEntry(for configuration: Intent, in timelineContext: Context) async -> Entry {
 		var link = WidgetLink()
 		var location: Location?
+		var assetsSnapshot: AssetCollection?
+		var configsSnapshot: [Location: GameConfig]?
 		let result: Result<Value, Error>
 		do {
 			guard await Managers.store.ownsProVersion else {
@@ -78,7 +86,13 @@ extension FetchingIntentTimelineProvider {
 			}
 			
 			let assets = try await Managers.assets.assets ??? FetchError.noAssets
-			let config = try await GameConfigManager().config(for: account.location)
+			assetsSnapshot = assets
+			let manager = await GameConfigManager()
+			if await manager.config(for: account.location) == nil {
+				await manager.autoUpdate(for: account.location, using: account.client)
+			}
+			configsSnapshot = await manager.configs()
+			let config = try await manager.config(for: account.location)
 			??? FetchError.noConfig(account.location)
 			var context = FetchingContext(
 				client: account.client,
@@ -88,15 +102,40 @@ extension FetchingIntentTimelineProvider {
 				seasons: assets.seasons.with(config),
 				link: link
 			)
-			let value = try await fetchValue(in: &context)
-			link = context.link
-			result = .success(value)
+			do {
+				let value = try await fetchValue(in: &context)
+				await preloadImages(for: value, in: context)
+				link = context.link
+				result = .success(value)
+			} catch {
+				if !Self.isAuthError(error),
+				   let cached = await fallbackValue(in: &context, error: error) {
+					await preloadImages(for: cached, in: context)
+					link = context.link
+					result = .success(cached)
+				} else {
+					throw error
+				}
+			}
 		} catch {
 			print(error)
 			result = .failure(error)
 		}
 		
-		return .init(date: .now, info: result, location: location, configuration: configuration, link: link)
+		return .init(
+			date: .now,
+			info: result,
+			location: location,
+			assets: assetsSnapshot,
+			configs: configsSnapshot,
+			configuration: configuration,
+			link: link
+		)
+	}
+	
+	private static func isAuthError(_ error: Error) -> Bool {
+		if case APIError.sessionExpired = error { return true }
+		return false
 	}
 }
 
