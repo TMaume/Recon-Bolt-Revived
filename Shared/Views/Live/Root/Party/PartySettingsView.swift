@@ -14,10 +14,12 @@ struct PartySettingsView: View {
 	@State private var showingCustomSettings = false
 	@State private var isTogglingCustomMode = false
 	@State private var showingInviteAlert = false
+	@State private var showingSelfInviteAlert = false
 	@State private var inviteName = ""
 	@State private var inviteTag = ""
 	@State private var isConfirmingLeave = false
 	@State private var isLeaving = false
+	@LocalData private var selfUser: User?
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
@@ -50,6 +52,34 @@ struct PartySettingsView: View {
 		(isOwner || party.accessibility == .open) && party.state != .inMatchmaking
 	}
 	
+	private var normalizedInviteName: String {
+		inviteName.trimmingCharacters(in: .whitespacesAndNewlines)
+	}
+	
+	private var normalizedInviteTag: String {
+		inviteTag
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+			.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+	}
+	
+	private var resolvedSelfUser: User? {
+		selfUser ?? LocalDataProvider.shared.userManager.loadedObject(for: userID)
+	}
+	
+	private var isInvitingSelf: Bool {
+		guard let user = resolvedSelfUser,
+			  !user.gameName.isEmpty,
+			  !user.tagLine.isEmpty else {
+			return false
+		}
+		return normalizedInviteName.caseInsensitiveCompare(user.gameName) == .orderedSame
+			&& normalizedInviteTag.caseInsensitiveCompare(user.tagLine) == .orderedSame
+	}
+	
+	private var canSendNameTagInvite: Bool {
+		!normalizedInviteName.isEmpty && !normalizedInviteTag.isEmpty && !isInvitingSelf
+	}
+	
 	private var serversSummaryText: String {
 		let total = selfMember?.pings.count ?? 0
 		let selected = party.matchmakingData.preferredGamePods.count
@@ -76,6 +106,11 @@ struct PartySettingsView: View {
 				.padding(.vertical, 14)
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
+			.alert("Cannot Invite Yourself", isPresented: $showingSelfInviteAlert) {
+				Button("OK", role: .cancel) {}
+			} message: {
+				Text("You cannot invite yourself to the party.")
+			}
 			.navigationTitle("Party Settings")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
@@ -110,6 +145,7 @@ struct PartySettingsView: View {
 			.onChange(of: party.eligibleQueues) { queues in
 				cacheEligibleQueuesIfNeeded(queues)
 			}
+			.withLocalData($selfUser, id: userID)
 			.alert("Invite Player", isPresented: $showingInviteAlert) {
 				TextField("Name", text: $inviteName)
 					.autocorrectionDisabled()
@@ -120,10 +156,7 @@ struct PartySettingsView: View {
 				Button("Invite") {
 					sendNameTagInvite()
 				}
-				.disabled(
-					inviteName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-					|| inviteTag.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-				)
+				.disabled(!canSendNameTagInvite)
 			} message: {
 				Text("Enter the Riot ID of the player you want to invite.")
 			}
@@ -527,11 +560,13 @@ struct PartySettingsView: View {
 	}
 	
 	private func sendNameTagInvite() {
-		let trimmedName = inviteName.trimmingCharacters(in: .whitespacesAndNewlines)
-		let trimmedTag = inviteTag
-			.trimmingCharacters(in: .whitespacesAndNewlines)
-			.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+		let trimmedName = normalizedInviteName
+		let trimmedTag = normalizedInviteTag
 		guard !trimmedName.isEmpty, !trimmedTag.isEmpty else { return }
+		if isInvitingSelf {
+			showingSelfInviteAlert = true
+			return
+		}
 		Task {
 			await load {
 				party = try await $0.inviteToParty(name: trimmedName, tag: trimmedTag, in: party.id)
