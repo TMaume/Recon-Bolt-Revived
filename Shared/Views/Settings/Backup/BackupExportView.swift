@@ -10,6 +10,8 @@ struct BackupExportView: View {
 	@State private var isLoadingInventory = true
 	@State private var selectedModules: Set<BackupModuleKind> = BackupModuleKind.defaultExportSelection
 	@State private var selectedPlayerIDs: Set<User.ID> = []
+	@State private var isUsingSavedSelection = false
+	@State private var playerSelectionRevision = 0
 	
 	@State private var encryptWithPassword = false
 	@State private var password = ""
@@ -21,13 +23,7 @@ struct BackupExportView: View {
 	@State private var documentExportURL: URL?
 	@State private var exportTask: Task<Void, Never>?
 	
-	private struct ModuleStats {
-		let count: Int
-		let bytes: Int64?
-	}
-	
-	@State private var cachedModuleStats: [BackupModuleKind: ModuleStats] = [:]
-	@State private var cachedStatsPlayerSelection: Set<User.ID> = []
+	@State private var cachedModuleStats: [BackupModuleKind: BackupModuleStats] = [:]
 	@State private var cachedEffectiveSelectedModulesCount = 0
 	@State private var cachedEstimatedSelectedDiskBytes: Int64 = 0
 	
@@ -43,32 +39,15 @@ struct BackupExportView: View {
 	}
 	
 	private func effectiveItemCount(for kind: BackupModuleKind) -> Int {
-		if let cached = cachedModuleStats[kind] {
-			return cached.count
-		}
-		return inventory?.itemCount(for: kind, selectedPlayers: selectedPlayerIDs) ?? 0
+		cachedModuleStats[kind]?.count ?? 0
 	}
 	
-	private func recomputeModuleStats(force: Bool = false) {
-		guard let inventory else {
-			cachedModuleStats.removeAll()
+	private func recomputeSelectionTotals() {
+		guard inventory != nil else {
 			cachedEffectiveSelectedModulesCount = 0
 			cachedEstimatedSelectedDiskBytes = 0
 			return
 		}
-		if force || cachedModuleStats.isEmpty || cachedStatsPlayerSelection != selectedPlayerIDs {
-			cachedStatsPlayerSelection = selectedPlayerIDs
-			var updated: [BackupModuleKind: ModuleStats] = [:]
-			updated.reserveCapacity(BackupModuleKind.allCases.count)
-			for kind in BackupModuleKind.allCases {
-				updated[kind] = ModuleStats(
-					count: inventory.itemCount(for: kind, selectedPlayers: selectedPlayerIDs),
-					bytes: inventory.estimatedBytes(for: kind, selectedPlayers: selectedPlayerIDs)
-				)
-			}
-			cachedModuleStats = updated
-		}
-		
 		var count = 0
 		var totalBytes: Int64 = 0
 		for kind in selectedModules {
@@ -116,7 +95,7 @@ struct BackupExportView: View {
 					presetsBar(inventory: inventory)
 					
 					ForEach(BackupModuleGroup.allCases) { group in
-						moduleGroupSection(group: group, inventory: inventory)
+						moduleGroupSection(group: group)
 					}
 					
 					securitySection
@@ -134,11 +113,18 @@ struct BackupExportView: View {
 		.task {
 			await loadInventory()
 		}
-		.onChange(of: selectedPlayerIDs) { _ in
-			recomputeModuleStats()
+		.task(id: playerSelectionRevision) {
+			guard let inventory, playerSelectionRevision > 0 else { return }
+			let selectedSnapshot = selectedPlayerIDs
+			let updated = await Task.detached(priority: .userInitiated) {
+				inventory.computeModuleStats(selectedPlayers: selectedSnapshot)
+			}.value
+			guard !Task.isCancelled else { return }
+			cachedModuleStats = updated
+			recomputeSelectionTotals()
 		}
 		.onChange(of: selectedModules) { _ in
-			recomputeModuleStats()
+			recomputeSelectionTotals()
 		}
 		.onDisappear {
 			exportTask?.cancel()
@@ -170,8 +156,16 @@ struct BackupExportView: View {
 				NavigationLink {
 					BackupPlayerPickerView(
 						players: inventory.players,
-						selectedPlayerIDs: $selectedPlayerIDs
-					)
+						initialSelectedPlayerIDs: selectedPlayerIDs,
+						allPlayerIDs: inventory.allPlayerIDs,
+						persistenceMode: .exportSaved
+					) { savedSelection in
+						selectedPlayerIDs = savedSelection
+						let isAll = savedSelection.count == inventory.allPlayerIDs.count && savedSelection == inventory.allPlayerIDs
+						BackupPlayerSelectionStore.save(isAll ? .all : .specific(savedSelection))
+						isUsingSavedSelection = !isAll
+						playerSelectionRevision &+= 1
+					}
 				} label: {
 					HStack(spacing: 14) {
 						Image(systemName: "person.2")
@@ -179,14 +173,22 @@ struct BackupExportView: View {
 							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
-						Text("Included Players")
-							.font(.body)
-							.foregroundStyle(.primary)
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Included Players")
+								.font(.body)
+								.foregroundStyle(.primary)
+							
+							if isUsingSavedSelection {
+								Text("Saved selection")
+									.font(.caption)
+									.foregroundStyle(.tint)
+							}
+						}
 						
 						Spacer()
 						
 						Text(playerSummaryLabel(inventory: inventory))
-							.font(.body)
+							.font(.body.monospacedDigit())
 							.foregroundStyle(.secondary)
 						
 						Image(systemName: "chevron.right")
@@ -249,14 +251,14 @@ struct BackupExportView: View {
 		.buttonStyle(.plain)
 	}
 	
-	private func moduleGroupSection(group: BackupModuleGroup, inventory: BackupInventory) -> some View {
-		let kinds = BackupModuleKind.allCases.filter { $0.group == group }
+	private func moduleGroupSection(group: BackupModuleGroup) -> some View {
+		let kinds = group.kinds
 		return VStack(alignment: .leading, spacing: 8) {
 			SettingsSectionHeader(LocalizedStringKey(group.title))
 			
 			SettingsCard {
 				ForEach(Array(kinds.enumerated()), id: \.element.id) { index, kind in
-					moduleRow(kind: kind, inventory: inventory)
+					moduleRow(kind: kind)
 					if index < kinds.count - 1 {
 						SettingsRowDivider()
 					}
@@ -265,10 +267,10 @@ struct BackupExportView: View {
 		}
 	}
 	
-	private func moduleRow(kind: BackupModuleKind, inventory: BackupInventory) -> some View {
+	private func moduleRow(kind: BackupModuleKind) -> some View {
 		let stat = cachedModuleStats[kind]
-		let count = stat?.count ?? inventory.itemCount(for: kind, selectedPlayers: selectedPlayerIDs)
-		let bytes = stat?.bytes ?? inventory.estimatedBytes(for: kind, selectedPlayers: selectedPlayerIDs)
+		let count = stat?.count ?? 0
+		let bytes = stat?.bytes
 		let isEmpty = count == 0
 		
 		return Toggle(isOn: Binding(
@@ -515,11 +517,32 @@ struct BackupExportView: View {
 	}
 	
 	private func loadInventory() async {
+		guard inventory == nil else { return }
 		isLoadingInventory = true
 		let built = await BackupService.buildInventory(stores: stores)
+		guard !Task.isCancelled else { return }
+		
+		let initialSelection: Set<User.ID>
+		let usingSaved: Bool
+		if case .specific = BackupPlayerSelectionStore.load(),
+		   let restored = BackupPlayerSelectionStore.resolvedSelection(within: built.allPlayerIDs) {
+			initialSelection = restored
+			usingSaved = restored.count != built.allPlayerIDs.count || restored != built.allPlayerIDs
+		} else {
+			initialSelection = built.allPlayerIDs
+			usingSaved = false
+		}
+		
+		let stats = await Task.detached(priority: .userInitiated) {
+			built.computeModuleStats(selectedPlayers: initialSelection)
+		}.value
+		guard !Task.isCancelled else { return }
+		
 		inventory = built
-		selectedPlayerIDs = built.allPlayerIDs
-		recomputeModuleStats(force: true)
+		selectedPlayerIDs = initialSelection
+		isUsingSavedSelection = usingSaved
+		cachedModuleStats = stats
+		recomputeSelectionTotals()
 		isLoadingInventory = false
 	}
 	
@@ -530,10 +553,12 @@ struct BackupExportView: View {
 		isExporting = true
 		
 		let activeModules = Set(selectedModules.filter { effectiveItemCount(for: $0) > 0 })
+		let allPlayersSelected = selectedPlayerIDs.count == inventory.allPlayerIDs.count
+			&& selectedPlayerIDs == inventory.allPlayerIDs
 		let options = BackupExportOptions(
 			selectedModules: activeModules,
 			selectedPlayerIDs: selectedPlayerIDs,
-			allPlayersSelected: selectedPlayerIDs == inventory.allPlayerIDs,
+			allPlayersSelected: allPlayersSelected,
 			password: encryptWithPassword ? password : nil
 		)
 		

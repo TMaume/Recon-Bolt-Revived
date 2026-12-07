@@ -23,6 +23,12 @@ struct FriendListChangeEvent: Identifiable, Codable, Equatable, Sendable {
 		}
 		return jid
 	}
+	
+	var resolvedUserID: User.ID? {
+		if let puuid { return puuid }
+		guard let atIndex = jid.firstIndex(of: "@") else { return nil }
+		return User.ID(String(jid[..<atIndex]).lowercased())
+	}
 }
 
 struct SocialFriendsBackup: Codable {
@@ -80,6 +86,60 @@ final class SocialOnlineCount: ObservableObject {
 }
 
 @MainActor
+final class FriendChangesFeedModel: ObservableObject {
+	@Published private(set) var events: [FriendListChangeEvent] = []
+	@Published private(set) var revision: Int = 0
+	@Published private(set) var confirmedFriendCount: Int = 0
+	@Published private(set) var outgoingRequestCount: Int = 0
+	@Published private(set) var lastSyncedAt: Date? = nil
+	@Published private(set) var isRefreshing: Bool = false
+	@Published private(set) var left30d: Int = 0
+	@Published private(set) var accepted30d: Int = 0
+	@Published private(set) var noLongerPending30d: Int = 0
+	@Published private(set) var added30d: Int = 0
+	
+	var total30d: Int {
+		left30d + accepted30d + noLongerPending30d
+	}
+	
+	private static let thirtyDays: TimeInterval = Double(30 * 24 * 60 * 60)
+	
+	func updateMetadata(
+		confirmed: Int,
+		outgoing: Int,
+		lastSyncedAt: Date?,
+		isRefreshing: Bool
+	) {
+		if confirmedFriendCount != confirmed { confirmedFriendCount = confirmed }
+		if outgoingRequestCount != outgoing { outgoingRequestCount = outgoing }
+		if self.lastSyncedAt != lastSyncedAt { self.lastSyncedAt = lastSyncedAt }
+		if self.isRefreshing != isRefreshing { self.isRefreshing = isRefreshing }
+	}
+	
+	func updateEvents(_ newEvents: [FriendListChangeEvent], now: Date = Date()) {
+		events = newEvents
+		let cutoff = now.addingTimeInterval(-Self.thirtyDays)
+		var left = 0
+		var accepted = 0
+		var pending = 0
+		var added = 0
+		for event in newEvents where event.timestamp >= cutoff {
+			switch event.kind {
+			case .removedFriend: left += 1
+			case .acceptedRequest: accepted += 1
+			case .requestNoLongerPending: pending += 1
+			case .addedFriend: added += 1
+			}
+		}
+		if left30d != left { left30d = left }
+		if accepted30d != accepted { accepted30d = accepted }
+		if noLongerPending30d != pending { noLongerPending30d = pending }
+		if added30d != added { added30d = added }
+		revision &+= 1
+	}
+}
+
+@MainActor
 final class SocialManager: ObservableObject {
 	enum ConnectionState: Equatable {
 		case disconnected
@@ -132,8 +192,12 @@ final class SocialManager: ObservableObject {
 	}
 	
 	private static let cacheFilename = "SocialCache.v2.json"
-	private static let backgroundRefreshInterval: TimeInterval = 300
-	private static let offlineDemoteInterval: TimeInterval = 1800
+	private static let backgroundRefreshInterval: TimeInterval = Double(300)
+	private static let offlineDemoteInterval: TimeInterval = Double(1800)
+	private static let manualRefreshCooldown: TimeInterval = Double(15)
+	private static let foregroundRefreshCooldown: TimeInterval = Double(60)
+	private static let duplicateEventWindow: TimeInterval = Double(30)
+	private static let maxChangeEvents = 200
 	private static let maxCachedMessagesPerConversation = 300
 	static let maxFriendNoteLength = 256
 	
@@ -151,6 +215,7 @@ final class SocialManager: ObservableObject {
 	@Published var isRefreshing = false
 	
 	let onlineCountModel = SocialOnlineCount()
+	let changesFeed = FriendChangesFeedModel()
 	
 	private let client = XMPPClient()
 	private var connectedUserID: User.ID?
@@ -172,6 +237,7 @@ final class SocialManager: ObservableObject {
 	private var cachedCardDateByPUUID: [String: Date] = [:]
 	private var pendingHistoryJIDs: Set<String> = []
 	private var lastPresenceAt: Date?
+	private var lastRosterRequestAt: Date?
 	private var deferredSaveTask: Task<Void, Never>?
 	private var refreshResetTask: Task<Void, Never>?
 	private var pendingPresenceUpdates: [XMPPPresenceUpdate] = []
@@ -264,6 +330,23 @@ final class SocialManager: ObservableObject {
 		if onlineCountModel.count != online {
 			onlineCountModel.count = online
 		}
+		syncChangesFeedMetadata()
+	}
+	
+	private func syncChangesFeedMetadata() {
+		changesFeed.updateMetadata(
+			confirmed: confirmedFriendCount,
+			outgoing: outgoingRequestCount,
+			lastSyncedAt: lastSyncedAt,
+			isRefreshing: isRefreshing
+		)
+	}
+	
+	func clearChangeEvents() {
+		guard !changeEvents.isEmpty else { return }
+		changeEvents = []
+		changesFeed.updateEvents([])
+		saveCacheNow()
 	}
 	
 	func connectIfNeeded(using apiClient: ValorantClient?) async {
@@ -449,20 +532,30 @@ final class SocialManager: ObservableObject {
 	func refreshNow(using apiClient: ValorantClient) async {
 		activeClient = apiClient
 		if connectionState == .connected {
+			guard !isRefreshing else { return }
+			if let lastRosterRequestAt, Date().timeIntervalSince(lastRosterRequestAt) < Self.manualRefreshCooldown {
+				return
+			}
+			lastRosterRequestAt = Date()
 			isRefreshing = true
+			syncChangesFeedMetadata()
 			refreshResetTask?.cancel()
 			refreshResetTask = Task { [weak self] in
 				try? await Task.sleep(for: .seconds(6))
 				guard !Task.isCancelled else { return }
 				self?.isRefreshing = false
+				self?.syncChangesFeedMetadata()
 			}
 			do {
 				try await client.requestRosterRefresh()
 			} catch {
 				refreshResetTask?.cancel()
 				isRefreshing = false
+				syncChangesFeedMetadata()
 				await reconnect(using: apiClient, clearExisting: false, isAutoRetry: false)
 			}
+		} else if connectionState == .connecting, let existingTask = connectTask {
+			await existingTask.value
 		} else {
 			await reconnect(using: apiClient, clearExisting: false, isAutoRetry: false)
 		}
@@ -474,7 +567,11 @@ final class SocialManager: ObservableObject {
 	}
 	
 	private func refreshRosterInBackground() async {
-		guard connectionState == .connected else { return }
+		guard connectionState == .connected, !isRefreshing else { return }
+		if let lastRosterRequestAt, Date().timeIntervalSince(lastRosterRequestAt) < Self.foregroundRefreshCooldown {
+			return
+		}
+		lastRosterRequestAt = Date()
 		try? await client.requestRosterRefresh()
 	}
 	
@@ -521,7 +618,10 @@ final class SocialManager: ObservableObject {
 		myPresence = nil
 		lastSyncedAt = nil
 		lastPresenceAt = nil
+		lastRosterRequestAt = nil
 		isRefreshing = false
+		changesFeed.updateEvents([])
+		syncChangesFeedMetadata()
 	}
 	
 	func messages(for jid: String) -> [XMPPChatMessage] {
@@ -684,7 +784,13 @@ final class SocialManager: ObservableObject {
 	func removeFriend(_ friend: XMPPFriend) async throws {
 		let targetJID = canonicalJID(for: friend.jid)
 		let current = friendsByJID[targetJID] ?? friend
-		let trackedKeys = Set([targetJID, friend.jid, current.jid])
+		let normTarget = Self.normalizedPinnedJID(targetJID)
+		let trackedKeys = Set([
+			targetJID, friend.jid, current.jid,
+			normTarget,
+			Self.normalizedPinnedJID(friend.jid),
+			Self.normalizedPinnedJID(current.jid)
+		])
 		locallyRemovedJIDs.formUnion(trackedKeys)
 		do {
 			try await client.removeFriend(jid: current.jid)
@@ -702,6 +808,9 @@ final class SocialManager: ObservableObject {
 			resourcesByJID.removeValue(forKey: key)
 			snapshotSubscriptions.removeValue(forKey: key)
 			pinnedFriendJIDs.remove(Self.normalizedPinnedJID(key))
+		}
+		for existingKey in Array(snapshotSubscriptions.keys) where Self.normalizedPinnedJID(existingKey) == normTarget {
+			snapshotSubscriptions.removeValue(forKey: existingKey)
 		}
 		saveCacheNow()
 	}
@@ -814,6 +923,7 @@ final class SocialManager: ObservableObject {
 		case .disconnected(let error):
 			PerfMonitor.log("XMPP", "disconnected error=\(error?.localizedDescription ?? "none")")
 			self.isRefreshing = false
+			self.syncChangesFeedMetadata()
 			self.loadingHistoryJIDs.removeAll()
 			if self.isInBackground {
 				self.connectionState = .disconnected
@@ -904,13 +1014,22 @@ final class SocialManager: ObservableObject {
 				lastSyncedAt = Date()
 				refreshResetTask?.cancel()
 				isRefreshing = false
+				syncChangesFeedMetadata()
 				saveCacheNow()
 				scheduleHydrateFriendCards()
 			} else {
+				let didRecord = diffIncrementalRosterPush(items: list, oldFriends: previousFriends, newFriends: updated)
 				if updated != previousFriends || friends.isEmpty {
 					commitFriends(updated)
 				}
-				scheduleCacheSave()
+				if didRecord {
+					lastSyncedAt = Date()
+					syncChangesFeedMetadata()
+					saveCacheNow()
+				} else {
+					syncChangesFeedMetadata()
+					scheduleCacheSave()
+				}
 			}
 			
 		case .presenceUpdated(let update):
@@ -1109,21 +1228,143 @@ final class SocialManager: ObservableObject {
 		return false
 	}
 	
+	private func isLocallyRemoved(jid: String) -> Bool {
+		locallyRemovedJIDs.contains(jid) || locallyRemovedJIDs.contains(Self.normalizedPinnedJID(jid))
+	}
+	
+	private struct EventDedupeKey: Hashable {
+		let normJID: String
+		let kind: FriendChangeKind
+	}
+	
+	private func recordChangeEvents(_ appended: [FriendListChangeEvent]) -> Bool {
+		guard !appended.isEmpty else { return false }
+		var recentByKey: [EventDedupeKey: Date] = [:]
+		for existing in changeEvents.prefix(20) {
+			let key = EventDedupeKey(normJID: Self.normalizedPinnedJID(existing.jid), kind: existing.kind)
+			if let current = recentByKey[key] {
+				if existing.timestamp > current { recentByKey[key] = existing.timestamp }
+			} else {
+				recentByKey[key] = existing.timestamp
+			}
+		}
+		var unique: [FriendListChangeEvent] = []
+		unique.reserveCapacity(appended.count)
+		for event in appended {
+			let key = EventDedupeKey(normJID: Self.normalizedPinnedJID(event.jid), kind: event.kind)
+			if let prevDate = recentByKey[key], abs(event.timestamp.timeIntervalSince(prevDate)) <= Self.duplicateEventWindow {
+				continue
+			}
+			recentByKey[key] = event.timestamp
+			unique.append(event)
+		}
+		guard !unique.isEmpty else { return false }
+		changeEvents.insert(contentsOf: unique, at: 0)
+		changeEvents.sort { $0.timestamp > $1.timestamp }
+		if changeEvents.count > Self.maxChangeEvents {
+			changeEvents = Array(changeEvents.prefix(Self.maxChangeEvents))
+		}
+		changesFeed.updateEvents(changeEvents)
+		return true
+	}
+	
+	@discardableResult
+	private func diffIncrementalRosterPush(
+		items: [XMPPFriend],
+		oldFriends: [String: XMPPFriend],
+		newFriends: [String: XMPPFriend]
+	) -> Bool {
+		guard !snapshotSubscriptions.isEmpty, !items.isEmpty else { return false }
+		var lowerToSnapshotKey: [String: String] = Dictionary(minimumCapacity: snapshotSubscriptions.count)
+		for key in snapshotSubscriptions.keys {
+			let norm = Self.normalizedPinnedJID(key)
+			if lowerToSnapshotKey[norm] == nil {
+				lowerToSnapshotKey[norm] = key
+			}
+		}
+		let now = Date()
+		var appended: [FriendListChangeEvent] = []
+		
+		for item in items {
+			let norm = Self.normalizedPinnedJID(item.jid)
+			let matchedKey = snapshotSubscriptions[item.jid] != nil ? item.jid : lowerToSnapshotKey[norm]
+			let oldSub = matchedKey.flatMap { snapshotSubscriptions[$0] }
+			let localRemove = isLocallyRemoved(jid: item.jid)
+			
+			if item.subscription == "remove" {
+				if let matchedKey {
+					snapshotSubscriptions.removeValue(forKey: matchedKey)
+					lowerToSnapshotKey.removeValue(forKey: norm)
+				}
+				if !localRemove {
+					let oldFriend = oldFriends[item.jid] ?? matchedKey.flatMap { oldFriends[$0] }
+					let puuid = oldFriend?.resolvedUserID ?? item.resolvedUserID
+					let name = (oldFriend?.gameName.isEmpty == false ? oldFriend?.gameName : nil) ?? item.gameName
+					let tag = (oldFriend?.tagLine.isEmpty == false ? oldFriend?.tagLine : nil) ?? item.tagLine
+					if oldSub == "both" {
+						appended.append(FriendListChangeEvent(
+							jid: item.jid, puuid: puuid, gameName: name, tagLine: tag,
+							kind: .removedFriend, timestamp: now
+						))
+					} else if oldSub == "pending_out" {
+						appended.append(FriendListChangeEvent(
+							jid: item.jid, puuid: puuid, gameName: name, tagLine: tag,
+							kind: .requestNoLongerPending, timestamp: now
+						))
+					}
+				}
+				locallyRemovedJIDs.remove(item.jid)
+				locallyRemovedJIDs.remove(norm)
+			} else {
+				let keyToStore = matchedKey ?? item.jid
+				snapshotSubscriptions[keyToStore] = item.subscription
+				lowerToSnapshotKey[norm] = keyToStore
+				if !localRemove {
+					if oldSub == "pending_out" && item.subscription == "both" {
+						let current = newFriends[item.jid] ?? oldFriends[item.jid] ?? item
+						let oldFriend = oldFriends[item.jid] ?? matchedKey.flatMap { oldFriends[$0] }
+						appended.append(FriendListChangeEvent(
+							jid: item.jid,
+							puuid: current.resolvedUserID ?? oldFriend?.resolvedUserID,
+							gameName: (current.gameName.isEmpty == false ? current.gameName : nil) ?? oldFriend?.gameName ?? "",
+							tagLine: (current.tagLine.isEmpty == false ? current.tagLine : nil) ?? oldFriend?.tagLine ?? "",
+							kind: .acceptedRequest,
+							timestamp: now
+						))
+					} else if oldSub == nil && item.subscription == "both" {
+						let current = newFriends[item.jid] ?? item
+						appended.append(FriendListChangeEvent(
+							jid: item.jid,
+							puuid: current.resolvedUserID,
+							gameName: current.gameName,
+							tagLine: current.tagLine,
+							kind: .addedFriend,
+							timestamp: now
+						))
+					}
+				}
+			}
+		}
+		
+		return recordChangeEvents(appended)
+	}
+	
+	@discardableResult
 	private func diffRosterForChanges(
 		oldSubs: [String: String],
 		oldFriends: [String: XMPPFriend],
 		newSubs: [String: String],
 		newFriends: [String: XMPPFriend]
-	) {
+	) -> Bool {
 		let now = Date()
 		var appended: [FriendListChangeEvent] = []
 		
 		for (jid, oldSub) in oldSubs {
-			if locallyRemovedJIDs.contains(jid) { continue }
+			if isLocallyRemoved(jid: jid) { continue }
 			let oldFriend = oldFriends[jid]
 			let name = oldFriend?.gameName ?? ""
 			let tag = oldFriend?.tagLine ?? ""
-			let puuid = oldFriend?.puuid
+			let puuid = oldFriend?.resolvedUserID
 			let newSub = newSubs[jid]
 			
 			if oldSub == "both" && newSub == nil {
@@ -1135,7 +1376,7 @@ final class SocialManager: ObservableObject {
 				let current = newFriends[jid]
 				appended.append(FriendListChangeEvent(
 					jid: jid,
-					puuid: current?.puuid ?? puuid,
+					puuid: current?.resolvedUserID ?? puuid,
 					gameName: (current?.gameName.isEmpty == false ? current?.gameName : nil) ?? name,
 					tagLine: (current?.tagLine.isEmpty == false ? current?.tagLine : nil) ?? tag,
 					kind: .acceptedRequest,
@@ -1153,7 +1394,7 @@ final class SocialManager: ObservableObject {
 			let current = newFriends[jid]
 			appended.append(FriendListChangeEvent(
 				jid: jid,
-				puuid: current?.puuid,
+				puuid: current?.resolvedUserID,
 				gameName: current?.gameName ?? "",
 				tagLine: current?.tagLine ?? "",
 				kind: .addedFriend,
@@ -1161,11 +1402,7 @@ final class SocialManager: ObservableObject {
 			))
 		}
 		
-		guard !appended.isEmpty else { return }
-		changeEvents.insert(contentsOf: appended, at: 0)
-		if changeEvents.count > 200 {
-			changeEvents = Array(changeEvents.prefix(200))
-		}
+		return recordChangeEvents(appended)
 	}
 	
 	private func cacheKey(for userID: User.ID) -> String {
@@ -1207,6 +1444,7 @@ final class SocialManager: ObservableObject {
 		locallyRemovedJIDs = []
 		resourcesByJID = [:]
 		ownResources = [:]
+		lastRosterRequestAt = nil
 		
 		let allCaches: [String: CachedSocialAccount]
 		if let cachedAccountsByKey {
@@ -1220,11 +1458,13 @@ final class SocialManager: ObservableObject {
 			commitFriends([:])
 			snapshotSubscriptions = [:]
 			changeEvents = []
+			changesFeed.updateEvents([])
 			messagesByJID = [:]
 			cachedCardByPUUID = [:]
 			pinnedFriendJIDs = []
 			lastSyncedAt = nil
 			lastPresenceAt = nil
+			syncChangesFeedMetadata()
 			return
 		}
 		
@@ -1259,11 +1499,13 @@ final class SocialManager: ObservableObject {
 			UsernameHistoryStore.shared.record(friends: Array(restoredFriends.values), asOf: syncedAt)
 		}
 		snapshotSubscriptions = cached.snapshotSubscriptions
-		changeEvents = cached.changeEvents
+		changeEvents = cached.changeEvents.sorted { $0.timestamp > $1.timestamp }
 		messagesByJID = cached.messagesByJID
 		pinnedFriendJIDs = Set(cached.pinnedFriendJIDs.map(Self.normalizedPinnedJID))
 		lastSyncedAt = cached.lastSyncedAt
 		lastPresenceAt = cached.lastPresenceAt
+		changesFeed.updateEvents(changeEvents)
+		syncChangesFeedMetadata()
 		scheduleHydrateFriendCards()
 	}
 	
@@ -1379,6 +1621,24 @@ final class SocialManager: ObservableObject {
 		allCaches[key] = snapshot
 		cachedAccountsByKey = allCaches
 		await LocalJSONStore.saveAndWait(allCaches, to: Self.cacheFilename)
+	}
+	
+	func allKnownFriendUserIDs() async -> Set<User.ID> {
+		var result: Set<User.ID> = []
+		for friend in friends where !friend.isIncomingRequest && !friend.isOutgoingRequest {
+			if let id = friend.resolvedUserID {
+				result.insert(id)
+			}
+		}
+		let allCaches = await ensureAllCachesLoaded()
+		for account in allCaches.values {
+			for friend in account.friendsByJID.values where !friend.isIncomingRequest && !friend.isOutgoingRequest {
+				if let id = friend.resolvedUserID {
+					result.insert(id)
+				}
+			}
+		}
+		return result
 	}
 	
 	func exportSocialData(
@@ -1525,11 +1785,13 @@ final class SocialManager: ObservableObject {
 				UsernameHistoryStore.shared.record(friends: Array(restored.values), asOf: syncedAt)
 			}
 			snapshotSubscriptions = updated?.snapshotSubscriptions ?? [:]
-			changeEvents = updated?.changeEvents ?? []
+			changeEvents = (updated?.changeEvents ?? []).sorted { $0.timestamp > $1.timestamp }
 			cachedCardByPUUID = updated?.cachedCardByPUUID ?? [:]
 			pinnedFriendJIDs = Set((updated?.pinnedFriendJIDs ?? []).map(Self.normalizedPinnedJID))
 			lastSyncedAt = updated?.lastSyncedAt
 			lastPresenceAt = updated?.lastPresenceAt
+			changesFeed.updateEvents(changeEvents)
+			syncChangesFeedMetadata()
 		}
 		
 		return changedAccounts

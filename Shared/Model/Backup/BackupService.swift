@@ -18,19 +18,172 @@ struct BackupStores {
 	let lineupsManager: LineupsManager
 }
 
+enum BackupPlayerDisplayGroup: Int, CaseIterable, Identifiable, Comparable, Hashable, Sendable {
+	case account = 0
+	case bookmark = 1
+	case friend = 2
+	case cached = 3
+	
+	var id: Int { rawValue }
+	
+	var sectionTitle: String {
+		switch self {
+		case .account: return "My Accounts"
+		case .bookmark: return "Bookmarked Players"
+		case .friend: return "Friends"
+		case .cached: return "Other Cached Players"
+		}
+	}
+	
+	var collapsedNoun: String {
+		switch self {
+		case .account: return "accounts"
+		case .bookmark: return "bookmarks"
+		case .friend: return "friends"
+		case .cached: return "other players"
+		}
+	}
+	
+	var icon: String {
+		switch self {
+		case .account: return "person.crop.circle"
+		case .bookmark: return "bookmark"
+		case .friend: return "person.2.fill"
+		case .cached: return "person.2"
+		}
+	}
+	
+	static func < (lhs: Self, rhs: Self) -> Bool {
+		lhs.rawValue < rhs.rawValue
+	}
+}
+
+enum BackupSavedPlayerSelection: Equatable {
+	case all
+	case specific(Set<User.ID>)
+}
+
+enum BackupPlayerSelectionStore {
+	private static let modeKey = "BackupExport.savedPlayerSelectionMode.v1"
+	private static let idsKey = "BackupExport.savedSelectedPlayerIDs.v1"
+	
+	static func load() -> BackupSavedPlayerSelection? {
+		let defaults = UserDefaults.standard
+		guard let mode = defaults.string(forKey: modeKey) else {
+			return nil
+		}
+		switch mode {
+		case "all":
+			return .all
+		case "specific":
+			let rawIDs = defaults.stringArray(forKey: idsKey) ?? []
+			let ids = Set(rawIDs.compactMap { User.ID($0) })
+			return .specific(ids)
+		default:
+			return nil
+		}
+	}
+	
+	static func save(_ selection: BackupSavedPlayerSelection) {
+		let defaults = UserDefaults.standard
+		switch selection {
+		case .all:
+			defaults.set("all", forKey: modeKey)
+			defaults.removeObject(forKey: idsKey)
+		case .specific(let ids):
+			defaults.set("specific", forKey: modeKey)
+			defaults.set(ids.map(\.description).sorted(), forKey: idsKey)
+		}
+	}
+	
+	static func clear() {
+		let defaults = UserDefaults.standard
+		defaults.removeObject(forKey: modeKey)
+		defaults.removeObject(forKey: idsKey)
+	}
+	
+	static func resolvedSelection(within availableIDs: Set<User.ID>) -> Set<User.ID>? {
+		guard let saved = load() else { return nil }
+		switch saved {
+		case .all:
+			return availableIDs
+		case .specific(let ids):
+			if ids.isEmpty {
+				return []
+			}
+			let matched = ids.intersection(availableIDs)
+			return matched.isEmpty ? nil : matched
+		}
+	}
+}
+
+struct BackupModuleStats: Equatable, Sendable {
+	let count: Int
+	let bytes: Int64?
+}
+
 struct BackupSelectablePlayer: Identifiable, Hashable {
 	var id: User.ID
 	var gameName: String
 	var tagLine: String
 	var role: BackupPlayerSummary.Role
+	var isFriend: Bool
 	var matchCount: Int
 	var estimatedBytes: Int64?
 	
-	var displayName: String {
-		if !gameName.isEmpty {
-			return tagLine.isEmpty ? gameName : "\(gameName) #\(tagLine)"
+	let displayName: String
+	let searchText: String
+	let formattedSubtitle: String
+	
+	var displayGroup: BackupPlayerDisplayGroup {
+		switch role {
+		case .account: return .account
+		case .bookmark: return .bookmark
+		case .cached: return isFriend ? .friend : .cached
 		}
-		return String(id.description.prefix(8)) + "…"
+	}
+	
+	init(
+		id: User.ID,
+		gameName: String,
+		tagLine: String,
+		role: BackupPlayerSummary.Role,
+		isFriend: Bool = false,
+		matchCount: Int,
+		estimatedBytes: Int64?,
+		byteFormatter: ByteCountFormatter? = nil
+	) {
+		self.id = id
+		self.gameName = gameName
+		self.tagLine = tagLine
+		self.role = role
+		self.isFriend = isFriend
+		self.matchCount = matchCount
+		self.estimatedBytes = estimatedBytes
+		
+		let resolvedDisplayName: String
+		if !gameName.isEmpty {
+			resolvedDisplayName = tagLine.isEmpty ? gameName : "\(gameName) #\(tagLine)"
+		} else {
+			resolvedDisplayName = String(id.description.prefix(8)) + "…"
+		}
+		self.displayName = resolvedDisplayName
+		self.searchText = "\(resolvedDisplayName)\n\(id.description)"
+			.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+		
+		let matchLabel = "\(matchCount) match\(matchCount == 1 ? "" : "es")"
+		if let estimatedBytes, estimatedBytes > 0 {
+			let formatter = byteFormatter ?? Self.makeByteFormatter()
+			self.formattedSubtitle = "\(matchLabel) • \(formatter.string(fromByteCount: estimatedBytes))"
+		} else {
+			self.formattedSubtitle = matchLabel
+		}
+	}
+	
+	static func makeByteFormatter() -> ByteCountFormatter {
+		let formatter = ByteCountFormatter()
+		formatter.countStyle = .file
+		return formatter
 	}
 	
 	func toSummary() -> BackupPlayerSummary {
@@ -70,70 +223,190 @@ struct BackupInventory {
 	var wishlistCount: Int = 0
 	var lineupsCount: Int = 0
 	var allPlayerIDs: Set<User.ID> = []
+	var allSelectedModuleStats: [BackupModuleKind: BackupModuleStats] = [:]
+	
+	func computeModuleStats(selectedPlayers: Set<User.ID>) -> [BackupModuleKind: BackupModuleStats] {
+		let allSelected = selectedPlayers.count == allPlayerIDs.count && selectedPlayers == allPlayerIDs
+		if allSelected && !allSelectedModuleStats.isEmpty {
+			return allSelectedModuleStats
+		}
+		
+		if !allSelected && selectedPlayers.isEmpty {
+			var emptyStats: [BackupModuleKind: BackupModuleStats] = Dictionary(minimumCapacity: BackupModuleKind.allCases.count)
+			for kind in BackupModuleKind.allCases {
+				switch kind {
+				case .matchLists, .matchDetails, .careerSummaries, .users, .playerIdentities:
+					emptyStats[kind] = BackupModuleStats(count: 0, bytes: 0)
+				case .wishlist:
+					emptyStats[kind] = BackupModuleStats(count: wishlistCount, bytes: nil)
+				case .lineupFavorites:
+					emptyStats[kind] = BackupModuleStats(count: lineupsCount, bytes: nil)
+				case .appSettings:
+					emptyStats[kind] = BackupModuleStats(count: 1, bytes: nil)
+				default:
+					emptyStats[kind] = BackupModuleStats(count: 0, bytes: nil)
+				}
+			}
+			return emptyStats
+		}
+		
+		var stats: [BackupModuleKind: BackupModuleStats] = Dictionary(minimumCapacity: BackupModuleKind.allCases.count)
+		
+		let matchListCount = countMatchingKeys(in: matchIDsByPlayer, selectedPlayers: selectedPlayers)
+		let matchListBytes = sumBytes(in: matchListSizes, for: selectedPlayers, includeAll: false)
+		stats[.matchLists] = BackupModuleStats(count: matchListCount, bytes: matchListBytes)
+		
+		if allSelected {
+			var totalMatchBytes: Int64 = 0
+			for matchID in allCachedMatchDetailIDs {
+				totalMatchBytes += matchDetailSizes[matchID] ?? 0
+			}
+			stats[.matchDetails] = BackupModuleStats(count: allCachedMatchDetailIDs.count, bytes: totalMatchBytes)
+		} else {
+			var referenced: Set<Match.ID> = []
+			if selectedPlayers.count < matchIDsByPlayer.count {
+				for id in selectedPlayers {
+					if let matches = matchIDsByPlayer[id] {
+						referenced.formUnion(matches)
+					}
+				}
+			} else {
+				for (id, matches) in matchIDsByPlayer where selectedPlayers.contains(id) {
+					referenced.formUnion(matches)
+				}
+			}
+			var detailCount = 0
+			var detailBytes: Int64 = 0
+			if referenced.count <= allCachedMatchDetailIDs.count {
+				for matchID in referenced where allCachedMatchDetailIDs.contains(matchID) {
+					detailCount += 1
+					detailBytes += matchDetailSizes[matchID] ?? 0
+				}
+			} else {
+				for matchID in allCachedMatchDetailIDs where referenced.contains(matchID) {
+					detailCount += 1
+					detailBytes += matchDetailSizes[matchID] ?? 0
+				}
+			}
+			stats[.matchDetails] = BackupModuleStats(count: detailCount, bytes: detailBytes)
+		}
+		
+		let careerCount = intersectionCount(careerIDs, with: selectedPlayers)
+		let careerBytes = sumBytes(in: careerSizes, for: selectedPlayers, includeAll: false)
+		stats[.careerSummaries] = BackupModuleStats(count: careerCount, bytes: careerBytes)
+		
+		let userCount = allSelected ? userIDs.count : intersectionCount(userIDs, with: selectedPlayers)
+		let userBytes = sumBytes(in: userSizes, for: selectedPlayers, includeAll: allSelected)
+		stats[.users] = BackupModuleStats(count: userCount, bytes: userBytes)
+		
+		let identityCount = allSelected ? identityIDs.count : intersectionCount(identityIDs, with: selectedPlayers)
+		let identityBytes = sumBytes(in: identitySizes, for: selectedPlayers, includeAll: allSelected)
+		stats[.playerIdentities] = BackupModuleStats(count: identityCount, bytes: identityBytes)
+		
+		stats[.usernameHistory] = BackupModuleStats(
+			count: intersectionCount(usernameHistoryPlayers, with: selectedPlayers),
+			bytes: nil
+		)
+		stats[.bookmarks] = BackupModuleStats(
+			count: intersectionCount(bookmarkedUserIDs, with: selectedPlayers),
+			bytes: nil
+		)
+		stats[.lookupHistory] = BackupModuleStats(
+			count: intersectionCount(lookupUserIDs, with: selectedPlayers),
+			bytes: nil
+		)
+		stats[.shopHistory] = BackupModuleStats(
+			count: sumCounts(in: shopDayCountsByPlayer, for: selectedPlayers),
+			bytes: nil
+		)
+		stats[.seasonGoals] = BackupModuleStats(
+			count: countOptionalAccountIDs(goalAccountIDs, selectedPlayers: selectedPlayers),
+			bytes: nil
+		)
+		stats[.progressTimeline] = BackupModuleStats(
+			count: sumCounts(in: progressPointCountsByPlayer, for: selectedPlayers),
+			bytes: nil
+		)
+		stats[.loadoutPresets] = BackupModuleStats(
+			count: countOptionalAccountIDs(presetAccountIDs, selectedPlayers: selectedPlayers),
+			bytes: nil
+		)
+		stats[.favoritesPresets] = BackupModuleStats(
+			count: countOptionalAccountIDs(favoritesPresetAccountIDs, selectedPlayers: selectedPlayers),
+			bytes: nil
+		)
+		stats[.settingsSnapshots] = BackupModuleStats(
+			count: countOptionalAccountIDs(snapshotAccountIDs, selectedPlayers: selectedPlayers),
+			bytes: nil
+		)
+		stats[.socialFriends] = BackupModuleStats(
+			count: intersectionCount(socialFriendPlayers, with: selectedPlayers),
+			bytes: nil
+		)
+		stats[.socialMessages] = BackupModuleStats(
+			count: sumCounts(in: socialMessageCountsByPlayer, for: selectedPlayers),
+			bytes: nil
+		)
+		stats[.wishlist] = BackupModuleStats(count: wishlistCount, bytes: nil)
+		stats[.lineupFavorites] = BackupModuleStats(count: lineupsCount, bytes: nil)
+		stats[.appSettings] = BackupModuleStats(count: 1, bytes: nil)
+		
+		return stats
+	}
 	
 	func itemCount(for kind: BackupModuleKind, selectedPlayers: Set<User.ID>) -> Int {
-		let allSelected = selectedPlayers == allPlayerIDs
+		let allSelected = selectedPlayers.count == allPlayerIDs.count && selectedPlayers == allPlayerIDs
+		if allSelected, let cached = allSelectedModuleStats[kind] {
+			return cached.count
+		}
 		switch kind {
 		case .matchLists:
-			return matchIDsByPlayer.keys.filter { selectedPlayers.contains($0) }.count
+			return countMatchingKeys(in: matchIDsByPlayer, selectedPlayers: selectedPlayers)
 		case .matchDetails:
 			if allSelected {
 				return allCachedMatchDetailIDs.count
 			}
-			let referenced = matchIDsByPlayer
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(into: Set<Match.ID>()) { $0.formUnion($1) }
+			var referenced: Set<Match.ID> = []
+			if selectedPlayers.count < matchIDsByPlayer.count {
+				for id in selectedPlayers {
+					if let matches = matchIDsByPlayer[id] {
+						referenced.formUnion(matches)
+					}
+				}
+			} else {
+				for (id, matches) in matchIDsByPlayer where selectedPlayers.contains(id) {
+					referenced.formUnion(matches)
+				}
+			}
 			return referenced.intersection(allCachedMatchDetailIDs).count
 		case .careerSummaries:
-			return careerIDs.intersection(selectedPlayers).count
+			return intersectionCount(careerIDs, with: selectedPlayers)
 		case .users:
-			return allSelected ? userIDs.count : userIDs.intersection(selectedPlayers).count
+			return allSelected ? userIDs.count : intersectionCount(userIDs, with: selectedPlayers)
 		case .playerIdentities:
-			return allSelected ? identityIDs.count : identityIDs.intersection(selectedPlayers).count
+			return allSelected ? identityIDs.count : intersectionCount(identityIDs, with: selectedPlayers)
 		case .usernameHistory:
-			return usernameHistoryPlayers.intersection(selectedPlayers).count
+			return intersectionCount(usernameHistoryPlayers, with: selectedPlayers)
 		case .bookmarks:
-			return bookmarkedUserIDs.intersection(selectedPlayers).count
+			return intersectionCount(bookmarkedUserIDs, with: selectedPlayers)
 		case .lookupHistory:
-			return lookupUserIDs.intersection(selectedPlayers).count
+			return intersectionCount(lookupUserIDs, with: selectedPlayers)
 		case .shopHistory:
-			return shopDayCountsByPlayer
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumCounts(in: shopDayCountsByPlayer, for: selectedPlayers)
 		case .seasonGoals:
-			return goalAccountIDs.count { id in
-				guard let id else { return !selectedPlayers.isEmpty }
-				return selectedPlayers.contains(id)
-			}
+			return countOptionalAccountIDs(goalAccountIDs, selectedPlayers: selectedPlayers)
 		case .progressTimeline:
-			return progressPointCountsByPlayer
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumCounts(in: progressPointCountsByPlayer, for: selectedPlayers)
 		case .loadoutPresets:
-			return presetAccountIDs.count { id in
-				guard let id else { return !selectedPlayers.isEmpty }
-				return selectedPlayers.contains(id)
-			}
+			return countOptionalAccountIDs(presetAccountIDs, selectedPlayers: selectedPlayers)
 		case .favoritesPresets:
-			return favoritesPresetAccountIDs.count { id in
-				guard let id else { return !selectedPlayers.isEmpty }
-				return selectedPlayers.contains(id)
-			}
+			return countOptionalAccountIDs(favoritesPresetAccountIDs, selectedPlayers: selectedPlayers)
 		case .settingsSnapshots:
-			return snapshotAccountIDs.count { id in
-				guard let id else { return !selectedPlayers.isEmpty }
-				return selectedPlayers.contains(id)
-			}
+			return countOptionalAccountIDs(snapshotAccountIDs, selectedPlayers: selectedPlayers)
 		case .socialFriends:
-			return socialFriendPlayers.intersection(selectedPlayers).count
+			return intersectionCount(socialFriendPlayers, with: selectedPlayers)
 		case .socialMessages:
-			return socialMessageCountsByPlayer
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumCounts(in: socialMessageCountsByPlayer, for: selectedPlayers)
 		case .wishlist:
 			return wishlistCount
 		case .lineupFavorites:
@@ -144,43 +417,130 @@ struct BackupInventory {
 	}
 	
 	func estimatedBytes(for kind: BackupModuleKind, selectedPlayers: Set<User.ID>) -> Int64? {
-		let allSelected = selectedPlayers == allPlayerIDs
+		let allSelected = selectedPlayers.count == allPlayerIDs.count && selectedPlayers == allPlayerIDs
+		if allSelected, let cached = allSelectedModuleStats[kind] {
+			return cached.bytes
+		}
 		switch kind {
 		case .matchLists:
-			return matchListSizes
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumBytes(in: matchListSizes, for: selectedPlayers, includeAll: false)
 		case .matchDetails:
-			let targetIDs: Set<Match.ID>
 			if allSelected {
-				targetIDs = allCachedMatchDetailIDs
-			} else {
-				let referenced = matchIDsByPlayer
-					.filter { selectedPlayers.contains($0.key) }
-					.values
-					.reduce(into: Set<Match.ID>()) { $0.formUnion($1) }
-				targetIDs = referenced.intersection(allCachedMatchDetailIDs)
+				var total: Int64 = 0
+				for matchID in allCachedMatchDetailIDs {
+					total += matchDetailSizes[matchID] ?? 0
+				}
+				return total
 			}
-			return targetIDs.reduce(0) { $0 + (matchDetailSizes[$1] ?? 0) }
+			var referenced: Set<Match.ID> = []
+			if selectedPlayers.count < matchIDsByPlayer.count {
+				for id in selectedPlayers {
+					if let matches = matchIDsByPlayer[id] {
+						referenced.formUnion(matches)
+					}
+				}
+			} else {
+				for (id, matches) in matchIDsByPlayer where selectedPlayers.contains(id) {
+					referenced.formUnion(matches)
+				}
+			}
+			var total: Int64 = 0
+			if referenced.count <= allCachedMatchDetailIDs.count {
+				for matchID in referenced where allCachedMatchDetailIDs.contains(matchID) {
+					total += matchDetailSizes[matchID] ?? 0
+				}
+			} else {
+				for matchID in allCachedMatchDetailIDs where referenced.contains(matchID) {
+					total += matchDetailSizes[matchID] ?? 0
+				}
+			}
+			return total
 		case .careerSummaries:
-			return careerSizes
-				.filter { selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumBytes(in: careerSizes, for: selectedPlayers, includeAll: false)
 		case .users:
-			return userSizes
-				.filter { allSelected || selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumBytes(in: userSizes, for: selectedPlayers, includeAll: allSelected)
 		case .playerIdentities:
-			return identitySizes
-				.filter { allSelected || selectedPlayers.contains($0.key) }
-				.values
-				.reduce(0, +)
+			return sumBytes(in: identitySizes, for: selectedPlayers, includeAll: allSelected)
 		default:
 			return nil
 		}
+	}
+	
+	private func countMatchingKeys<V>(in dictionary: [User.ID: V], selectedPlayers: Set<User.ID>) -> Int {
+		var count = 0
+		if selectedPlayers.count < dictionary.count {
+			for id in selectedPlayers where dictionary[id] != nil {
+				count += 1
+			}
+		} else {
+			for id in dictionary.keys where selectedPlayers.contains(id) {
+				count += 1
+			}
+		}
+		return count
+	}
+	
+	private func intersectionCount(_ set: Set<User.ID>, with selectedPlayers: Set<User.ID>) -> Int {
+		var count = 0
+		if selectedPlayers.count < set.count {
+			for id in selectedPlayers where set.contains(id) {
+				count += 1
+			}
+		} else {
+			for id in set where selectedPlayers.contains(id) {
+				count += 1
+			}
+		}
+		return count
+	}
+	
+	private func sumBytes(in sizes: [User.ID: Int64], for selectedPlayers: Set<User.ID>, includeAll: Bool) -> Int64 {
+		var total: Int64 = 0
+		if includeAll {
+			for value in sizes.values {
+				total += value
+			}
+			return total
+		}
+		if selectedPlayers.count < sizes.count {
+			for id in selectedPlayers {
+				total += sizes[id] ?? 0
+			}
+		} else {
+			for (id, value) in sizes where selectedPlayers.contains(id) {
+				total += value
+			}
+		}
+		return total
+	}
+	
+	private func sumCounts(in counts: [User.ID: Int], for selectedPlayers: Set<User.ID>) -> Int {
+		var total = 0
+		if selectedPlayers.count < counts.count {
+			for id in selectedPlayers {
+				total += counts[id] ?? 0
+			}
+		} else {
+			for (id, value) in counts where selectedPlayers.contains(id) {
+				total += value
+			}
+		}
+		return total
+	}
+	
+	private func countOptionalAccountIDs(_ ids: [User.ID?], selectedPlayers: Set<User.ID>) -> Int {
+		let hasAnyPlayer = !selectedPlayers.isEmpty
+		var count = 0
+		for id in ids {
+			if let id {
+				if selectedPlayers.contains(id) {
+					count += 1
+				}
+			} else if hasAnyPlayer {
+				count += 1
+			}
+		}
+		return count
 	}
 }
 
@@ -248,7 +608,22 @@ enum BackupService {
 	@MainActor
 	static func buildInventory(stores: BackupStores) async -> BackupInventory {
 		await waitUntilStoresLoaded(stores)
+		if Task.isCancelled { return BackupInventory() }
 		let provider = LocalDataProvider.shared
+		
+		let ownAccounts = Set(stores.accountManager.storedAccounts)
+		let bookmarkedIDs = Set(stores.bookmarkList.bookmarks.map(\.user))
+		let liveFriends = stores.socialManager.friends
+		let historyFriendIDs = stores.usernameHistoryStore.friendIDs
+		let lookupEntries = LookupHistory.exportEntries(for: nil)
+		let shopDays = stores.shopHistoryStore.exportDays(for: nil)
+		let goals = stores.seasonGoalStore.exportGoals(for: nil)
+		let progressPoints = stores.progressTimelineStore.exportPoints(for: nil)
+		let presets = stores.loadoutPresetManager.exportPresets(for: nil)
+		let favoritesPresets = stores.loadoutPresetManager.exportFavoritesPresets(for: nil)
+		let snapshots = stores.playerSettingsSnapshotStore.exportSnapshots(for: nil)
+		let wishlistCount = stores.wishlistManager.entries.count
+		let lineupsCount = stores.lineupsManager.favorites.count
 		
 		async let matchListSizesTask = provider.matchListManager.diskSizesByID()
 		async let matchDetailSizesTask = provider.matchDetailsManager.diskSizesByID()
@@ -259,152 +634,241 @@ enum BackupService {
 		async let socialTask = stores.socialManager.exportSocialData(for: nil)
 		
 		let matchListSizes = await matchListSizesTask
-		let matchListIDs = Array(matchListSizes.keys)
-		let matchLists = await provider.matchListManager.loadEntriesFromDiskOnly(for: matchListIDs)
+		if Task.isCancelled { return BackupInventory() }
+		let matchLists = await provider.matchListManager.loadEntriesFromDiskOnly(for: Array(matchListSizes.keys))
+		if Task.isCancelled { return BackupInventory() }
 		let matchDetailSizes = await matchDetailSizesTask
-		let matchDetailIDs = Set(matchDetailSizes.keys)
 		let careerSizes = await careerSizesTask
-		let careerIDs = Set(careerSizes.keys)
 		let userSizes = await userSizesTask
-		let userIDs = Set(userSizes.keys)
 		let identitySizes = await identitySizesTask
-		let identityIDs = Set(identitySizes.keys)
 		let usernameHistory = await usernameHistoryTask
 		let social = await socialTask
+		if Task.isCancelled { return BackupInventory() }
 		
-		let ownAccounts = Set(stores.accountManager.storedAccounts)
-		let bookmarkedIDs = Set(stores.bookmarkList.bookmarks.map(\.user))
-		let lookupEntries = LookupHistory.exportEntries(for: nil)
-		let lookupIDs = Set(lookupEntries.map(\.user))
-		let shopDays = stores.shopHistoryStore.exportDays(for: nil)
-		let goals = stores.seasonGoalStore.exportGoals(for: nil)
-		let progressPoints = stores.progressTimelineStore.exportPoints(for: nil)
-		let presets = stores.loadoutPresetManager.exportPresets(for: nil)
-		let favoritesPresets = stores.loadoutPresetManager.exportFavoritesPresets(for: nil)
-		let snapshots = stores.playerSettingsSnapshotStore.exportSnapshots(for: nil)
-		
-		var matchIDsByPlayer: [User.ID: Set<Match.ID>] = [:]
-		for entry in matchLists {
-			matchIDsByPlayer[entry.id] = Set(entry.object.matches.map(\.id))
-		}
-		
-		var shopDayCounts: [User.ID: Int] = [:]
-		for day in shopDays {
-			shopDayCounts[day.accountID, default: 0] += 1
-		}
-		
-		var progressPointCounts: [User.ID: Int] = [:]
-		for point in progressPoints {
-			progressPointCounts[point.accountID, default: 0] += 1
-		}
-		
-		var socialFriendPlayers: Set<User.ID> = []
-		for key in social.friends.keys {
-			if let id = User.ID(key.lowercased()) {
-				socialFriendPlayers.insert(id)
+		let intermediate = await Task.detached(priority: .userInitiated) {
+			let matchDetailIDs = Set(matchDetailSizes.keys)
+			let careerIDs = Set(careerSizes.keys)
+			let userIDs = Set(userSizes.keys)
+			let identityIDs = Set(identitySizes.keys)
+			let lookupIDs = Set(lookupEntries.map(\.user))
+			
+			var matchIDsByPlayer: [User.ID: Set<Match.ID>] = Dictionary(minimumCapacity: matchLists.count)
+			for entry in matchLists {
+				matchIDsByPlayer[entry.id] = Set(entry.object.matches.map(\.id))
 			}
-		}
-		
-		var socialMessageCounts: [User.ID: Int] = [:]
-		for (key, conversations) in social.messages {
-			if let id = User.ID(key.lowercased()) {
-				let msgCount = conversations.values.reduce(0) { $0 + $1.count }
-				if msgCount > 0 {
-					socialMessageCounts[id] = msgCount
+			
+			var shopDayCounts: [User.ID: Int] = [:]
+			for day in shopDays {
+				shopDayCounts[day.accountID, default: 0] += 1
+			}
+			
+			var progressPointCounts: [User.ID: Int] = [:]
+			for point in progressPoints {
+				progressPointCounts[point.accountID, default: 0] += 1
+			}
+			
+			var socialFriendPlayers: Set<User.ID> = []
+			var knownFriendIDs = historyFriendIDs
+			var friendNamesByID: [User.ID: (gameName: String, tagLine: String)] = [:]
+			
+			for friend in liveFriends where !friend.isIncomingRequest && !friend.isOutgoingRequest {
+				if let friendID = friend.resolvedUserID {
+					knownFriendIDs.insert(friendID)
+					if !friend.gameName.isEmpty {
+						friendNamesByID[friendID] = (friend.gameName, friend.tagLine)
+					}
 				}
 			}
-		}
-		
-		var discoveredIDs = Set<User.ID>()
-		discoveredIDs.formUnion(ownAccounts)
-		discoveredIDs.formUnion(bookmarkedIDs)
-		discoveredIDs.formUnion(lookupIDs)
-		discoveredIDs.formUnion(matchIDsByPlayer.keys)
-		discoveredIDs.formUnion(careerIDs)
-		discoveredIDs.formUnion(usernameHistory.keys)
-		discoveredIDs.formUnion(shopDayCounts.keys)
-		discoveredIDs.formUnion(goals.compactMap(\.accountID))
-		discoveredIDs.formUnion(progressPointCounts.keys)
-		discoveredIDs.formUnion(presets.compactMap(\.accountID))
-		discoveredIDs.formUnion(favoritesPresets.compactMap(\.accountID))
-		discoveredIDs.formUnion(snapshots.compactMap(\.accountID))
-		discoveredIDs.formUnion(socialFriendPlayers)
-		discoveredIDs.formUnion(socialMessageCounts.keys)
-		
-		let targetUserIDs = discoveredIDs.intersection(userIDs)
-		let userEntries = await provider.userManager.loadEntriesFromDiskOnly(for: targetUserIDs)
-		let usersByID = Dictionary(userEntries.map { ($0.id, $0.object) }, uniquingKeysWith: { first, _ in first })
-		
-		var players: [BackupSelectablePlayer] = discoveredIDs.map { id in
-			let role: BackupPlayerSummary.Role
-			if ownAccounts.contains(id) {
-				role = .account
-			} else if bookmarkedIDs.contains(id) {
-				role = .bookmark
-			} else {
-				role = .cached
+			
+			for (key, backup) in social.friends {
+				if let id = User.ID(key.lowercased()) {
+					socialFriendPlayers.insert(id)
+				}
+				for friend in backup.friendsByJID.values where !friend.isIncomingRequest && !friend.isOutgoingRequest {
+					if let friendID = friend.resolvedUserID {
+						knownFriendIDs.insert(friendID)
+						if friendNamesByID[friendID] == nil && !friend.gameName.isEmpty {
+							friendNamesByID[friendID] = (friend.gameName, friend.tagLine)
+						}
+					}
+				}
 			}
 			
-			let cachedUser = usersByID[id]
-			let latestName = usernameHistory[id]?.max { $0.lastSeen < $1.lastSeen }
-			let gameName = (cachedUser?.gameName.isEmpty == false ? cachedUser?.gameName : nil) ?? latestName?.gameName ?? ""
-			let tagLine = (cachedUser?.tagLine.isEmpty == false ? cachedUser?.tagLine : nil) ?? latestName?.tagLine ?? ""
+			var socialMessageCounts: [User.ID: Int] = [:]
+			for (key, conversations) in social.messages {
+				if let id = User.ID(key.lowercased()) {
+					let msgCount = conversations.values.reduce(0) { $0 + $1.count }
+					if msgCount > 0 {
+						socialMessageCounts[id] = msgCount
+					}
+				}
+			}
 			
-			let playerMatches = matchIDsByPlayer[id] ?? []
-			let cachedMatchesForPlayer = playerMatches.intersection(matchDetailIDs)
-			let estBytes = (matchListSizes[id] ?? 0)
-				+ (careerSizes[id] ?? 0)
-				+ (userSizes[id] ?? 0)
-				+ (identitySizes[id] ?? 0)
-				+ cachedMatchesForPlayer.reduce(0) { $0 + (matchDetailSizes[$1] ?? 0) }
+			var discoveredIDs = Set<User.ID>()
+			discoveredIDs.formUnion(ownAccounts)
+			discoveredIDs.formUnion(bookmarkedIDs)
+			discoveredIDs.formUnion(lookupIDs)
+			discoveredIDs.formUnion(matchIDsByPlayer.keys)
+			discoveredIDs.formUnion(careerIDs)
+			discoveredIDs.formUnion(usernameHistory.keys)
+			discoveredIDs.formUnion(shopDayCounts.keys)
+			discoveredIDs.formUnion(goals.compactMap(\.accountID))
+			discoveredIDs.formUnion(progressPointCounts.keys)
+			discoveredIDs.formUnion(presets.compactMap(\.accountID))
+			discoveredIDs.formUnion(favoritesPresets.compactMap(\.accountID))
+			discoveredIDs.formUnion(snapshots.compactMap(\.accountID))
+			discoveredIDs.formUnion(socialFriendPlayers)
+			discoveredIDs.formUnion(socialMessageCounts.keys)
 			
-			return BackupSelectablePlayer(
-				id: id,
-				gameName: gameName,
-				tagLine: tagLine,
-				role: role,
-				matchCount: playerMatches.count,
-				estimatedBytes: estBytes
+			let coreIDs = ownAccounts.union(bookmarkedIDs).union(knownFriendIDs)
+			var targetUserIDs: Set<User.ID> = []
+			targetUserIDs.reserveCapacity(discoveredIDs.count)
+			for id in discoveredIDs where userIDs.contains(id) {
+				if coreIDs.contains(id) {
+					targetUserIDs.insert(id)
+				} else if let records = usernameHistory[id], records.contains(where: { !$0.gameName.isEmpty }) {
+					continue
+				} else {
+					targetUserIDs.insert(id)
+				}
+			}
+			
+			return (
+				matchDetailIDs: matchDetailIDs,
+				careerIDs: careerIDs,
+				userIDs: userIDs,
+				identityIDs: identityIDs,
+				lookupIDs: lookupIDs,
+				matchIDsByPlayer: matchIDsByPlayer,
+				shopDayCounts: shopDayCounts,
+				progressPointCounts: progressPointCounts,
+				socialFriendPlayers: socialFriendPlayers,
+				socialMessageCounts: socialMessageCounts,
+				knownFriendIDs: knownFriendIDs,
+				friendNamesByID: friendNamesByID,
+				discoveredIDs: discoveredIDs,
+				targetUserIDs: targetUserIDs
 			)
-		}
+		}.value
 		
-		players.sort { lhs, rhs in
-			if lhs.role != rhs.role {
-				return lhs.role < rhs.role
-			}
-			if lhs.matchCount != rhs.matchCount {
-				return lhs.matchCount > rhs.matchCount
-			}
-			return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-		}
+		if Task.isCancelled { return BackupInventory() }
+		let userEntries = await provider.userManager.loadEntriesFromDiskOnly(for: intermediate.targetUserIDs)
+		if Task.isCancelled { return BackupInventory() }
 		
-		return BackupInventory(
-			players: players,
-			matchIDsByPlayer: matchIDsByPlayer,
-			matchListSizes: matchListSizes,
-			allCachedMatchDetailIDs: matchDetailIDs,
-			matchDetailSizes: matchDetailSizes,
-			careerIDs: careerIDs,
-			careerSizes: careerSizes,
-			userIDs: userIDs,
-			userSizes: userSizes,
-			identityIDs: identityIDs,
-			identitySizes: identitySizes,
-			usernameHistoryPlayers: Set(usernameHistory.keys),
-			bookmarkedUserIDs: bookmarkedIDs,
-			lookupUserIDs: lookupIDs,
-			shopDayCountsByPlayer: shopDayCounts,
-			goalAccountIDs: goals.map(\.accountID),
-			progressPointCountsByPlayer: progressPointCounts,
-			presetAccountIDs: presets.map(\.accountID),
-			favoritesPresetAccountIDs: favoritesPresets.map(\.accountID),
-			snapshotAccountIDs: snapshots.map(\.accountID),
-			socialFriendPlayers: socialFriendPlayers,
-			socialMessageCountsByPlayer: socialMessageCounts,
-			wishlistCount: stores.wishlistManager.entries.count,
-			lineupsCount: stores.lineupsManager.favorites.count,
-			allPlayerIDs: discoveredIDs
-		)
+		let goalAccountIDs = goals.map(\.accountID)
+		let presetAccountIDs = presets.map(\.accountID)
+		let favoritesPresetAccountIDs = favoritesPresets.map(\.accountID)
+		let snapshotAccountIDs = snapshots.map(\.accountID)
+		
+		return await Task.detached(priority: .userInitiated) {
+			var usersByID: [User.ID: User] = Dictionary(minimumCapacity: userEntries.count)
+			for entry in userEntries where usersByID[entry.id] == nil {
+				usersByID[entry.id] = entry.object
+			}
+			
+			let byteFormatter = BackupSelectablePlayer.makeByteFormatter()
+			let matchDetailIDs = intermediate.matchDetailIDs
+			let matchIDsByPlayer = intermediate.matchIDsByPlayer
+			let knownFriendIDs = intermediate.knownFriendIDs
+			let friendNamesByID = intermediate.friendNamesByID
+			
+			var sortablePlayers: [(player: BackupSelectablePlayer, sortKey: String)] = []
+			sortablePlayers.reserveCapacity(intermediate.discoveredIDs.count)
+			
+			for id in intermediate.discoveredIDs {
+				let role: BackupPlayerSummary.Role
+				if ownAccounts.contains(id) {
+					role = .account
+				} else if bookmarkedIDs.contains(id) {
+					role = .bookmark
+				} else {
+					role = .cached
+				}
+				let isFriend = (role == .cached) && knownFriendIDs.contains(id)
+				
+				let cachedUser = usersByID[id]
+				let latestName = usernameHistory[id]?.max { $0.lastSeen < $1.lastSeen }
+				let friendName = friendNamesByID[id]
+				let gameName = (cachedUser?.gameName.isEmpty == false ? cachedUser?.gameName : nil)
+					?? (latestName?.gameName.isEmpty == false ? latestName?.gameName : nil)
+					?? friendName?.gameName
+					?? ""
+				let tagLine = (cachedUser?.tagLine.isEmpty == false ? cachedUser?.tagLine : nil)
+					?? (latestName?.gameName.isEmpty == false ? latestName?.tagLine : nil)
+					?? friendName?.tagLine
+					?? ""
+				
+				let playerMatches = matchIDsByPlayer[id]
+				let matchCount = playerMatches?.count ?? 0
+				var cachedMatchBytes: Int64 = 0
+				if let playerMatches, !playerMatches.isEmpty {
+					for matchID in playerMatches where matchDetailIDs.contains(matchID) {
+						cachedMatchBytes += matchDetailSizes[matchID] ?? 0
+					}
+				}
+				let estBytes = (matchListSizes[id] ?? 0)
+					+ (careerSizes[id] ?? 0)
+					+ (userSizes[id] ?? 0)
+					+ (identitySizes[id] ?? 0)
+					+ cachedMatchBytes
+				
+				let selectable = BackupSelectablePlayer(
+					id: id,
+					gameName: gameName,
+					tagLine: tagLine,
+					role: role,
+					isFriend: isFriend,
+					matchCount: matchCount,
+					estimatedBytes: estBytes,
+					byteFormatter: byteFormatter
+				)
+				let sortKey = selectable.displayName.folding(
+					options: [.caseInsensitive, .diacriticInsensitive],
+					locale: .current
+				)
+				sortablePlayers.append((selectable, sortKey))
+			}
+			
+			sortablePlayers.sort { lhs, rhs in
+				if lhs.player.displayGroup != rhs.player.displayGroup {
+					return lhs.player.displayGroup < rhs.player.displayGroup
+				}
+				if lhs.player.matchCount != rhs.player.matchCount {
+					return lhs.player.matchCount > rhs.player.matchCount
+				}
+				return lhs.sortKey < rhs.sortKey
+			}
+			
+			var inventory = BackupInventory(
+				players: sortablePlayers.map(\.player),
+				matchIDsByPlayer: matchIDsByPlayer,
+				matchListSizes: matchListSizes,
+				allCachedMatchDetailIDs: matchDetailIDs,
+				matchDetailSizes: matchDetailSizes,
+				careerIDs: intermediate.careerIDs,
+				careerSizes: careerSizes,
+				userIDs: intermediate.userIDs,
+				userSizes: userSizes,
+				identityIDs: intermediate.identityIDs,
+				identitySizes: identitySizes,
+				usernameHistoryPlayers: Set(usernameHistory.keys),
+				bookmarkedUserIDs: bookmarkedIDs,
+				lookupUserIDs: intermediate.lookupIDs,
+				shopDayCountsByPlayer: intermediate.shopDayCounts,
+				goalAccountIDs: goalAccountIDs,
+				progressPointCountsByPlayer: intermediate.progressPointCounts,
+				presetAccountIDs: presetAccountIDs,
+				favoritesPresetAccountIDs: favoritesPresetAccountIDs,
+				snapshotAccountIDs: snapshotAccountIDs,
+				socialFriendPlayers: intermediate.socialFriendPlayers,
+				socialMessageCountsByPlayer: intermediate.socialMessageCounts,
+				wishlistCount: wishlistCount,
+				lineupsCount: lineupsCount,
+				allPlayerIDs: intermediate.discoveredIDs
+			)
+			inventory.allSelectedModuleStats = inventory.computeModuleStats(selectedPlayers: intermediate.discoveredIDs)
+			return inventory
+		}.value
 	}
 	
 	// MARK: - Export
@@ -705,6 +1169,8 @@ enum BackupService {
 		var careerSummaries: [LocalDataManager<CareerSummary>.Entry]?
 		var users: [LocalDataManager<User>.Entry]?
 		var playerIdentities: [LocalDataManager<Player.Identity>.Entry]?
+		var mergedIdentitiesToImport: [LocalDataManager<Player.Identity>.Entry]?
+		var explicitIdentityCount: Int?
 		var usernameHistory: [User.ID: [NameHistoryRecord]]?
 		var bookmarks: [BookmarkList.Entry]?
 		var lookupHistory: [LookupHistory.Entry]?
@@ -931,6 +1397,44 @@ enum BackupService {
 				}
 			}
 			
+			let derivedIdentities: [LocalDataManager<Player.Identity>.Entry]
+			if let matchDetails = payload.matchDetails, !matchDetails.isEmpty {
+				var list: [LocalDataManager<Player.Identity>.Entry] = []
+				list.reserveCapacity(matchDetails.count * 10)
+				for entry in matchDetails {
+					let gameStart = entry.object.matchInfo.gameStart
+					for player in entry.object.players {
+						list.append(LocalDataManager<Player.Identity>.Entry(
+							lastUpdate: gameStart,
+							object: player.identity
+						))
+					}
+				}
+				derivedIdentities = list
+			} else {
+				derivedIdentities = []
+			}
+			if payload.playerIdentities != nil || !derivedIdentities.isEmpty {
+				var mergedByID: [User.ID: LocalDataManager<Player.Identity>.Entry] = Dictionary(
+					minimumCapacity: (payload.playerIdentities?.count ?? 0) + derivedIdentities.count
+				)
+				for entry in derivedIdentities {
+					if let existing = mergedByID[entry.id], existing.lastUpdate >= entry.lastUpdate {
+						continue
+					}
+					mergedByID[entry.id] = entry
+				}
+				for entry in payload.playerIdentities ?? [] {
+					if let existing = mergedByID[entry.id], existing.lastUpdate > entry.lastUpdate {
+						continue
+					}
+					mergedByID[entry.id] = entry
+				}
+				payload.mergedIdentitiesToImport = Array(mergedByID.values)
+				payload.explicitIdentityCount = payload.playerIdentities?.count
+				payload.playerIdentities = nil
+			}
+			
 			return payload
 		}.value
 		
@@ -952,41 +1456,14 @@ enum BackupService {
 		if let users = validated.users {
 			counts[.users] = try await provider.userManager.importEntries(users, replaceAll: replaceAll)
 		}
-		let derivedIdentities: [LocalDataManager<Player.Identity>.Entry]
-		if let matchDetails = validated.matchDetails, !matchDetails.isEmpty {
-			derivedIdentities = matchDetails.flatMap { entry in
-				entry.object.players.map {
-					LocalDataManager<Player.Identity>.Entry(
-						lastUpdate: entry.object.matchInfo.gameStart,
-						object: $0.identity
-					)
-				}
-			}
-		} else {
-			derivedIdentities = []
-		}
-		if validated.playerIdentities != nil || !derivedIdentities.isEmpty {
-			var mergedByID: [User.ID: LocalDataManager<Player.Identity>.Entry] = Dictionary(
-				minimumCapacity: (validated.playerIdentities?.count ?? 0) + derivedIdentities.count
-			)
-			for entry in derivedIdentities {
-				if let existing = mergedByID[entry.id], existing.lastUpdate >= entry.lastUpdate {
-					continue
-				}
-				mergedByID[entry.id] = entry
-			}
-			for entry in validated.playerIdentities ?? [] {
-				if let existing = mergedByID[entry.id], existing.lastUpdate > entry.lastUpdate {
-					continue
-				}
-				mergedByID[entry.id] = entry
-			}
+		if let mergedIdentities = validated.mergedIdentitiesToImport {
+			let hasExplicitIdentities = validated.explicitIdentityCount != nil
 			let importedCount = try await provider.playerIdentityManager.importEntries(
-				Array(mergedByID.values),
-				replaceAll: replaceAll && validated.playerIdentities != nil
+				mergedIdentities,
+				replaceAll: replaceAll && hasExplicitIdentities
 			)
-			if let identities = validated.playerIdentities {
-				counts[.playerIdentities] = min(importedCount, identities.count)
+			if let explicitCount = validated.explicitIdentityCount {
+				counts[.playerIdentities] = min(importedCount, explicitCount)
 			}
 		}
 		if let usernames = validated.usernameHistory {

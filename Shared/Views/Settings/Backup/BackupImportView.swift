@@ -26,9 +26,11 @@ struct BackupImportView: View {
 		let allKnownModules: Set<BackupModuleKind>
 		let unknownModuleSummary: String?
 		let selectablePlayers: [BackupSelectablePlayer]
+		let allPlayerIDs: Set<User.ID>
 	}
 	
 	@State private var stage: Stage = .verifying
+	@State private var hasInitialized = false
 	@State private var isShowingFileImporter = false
 	@State private var passwordInput = ""
 	@State private var isUnlocking = false
@@ -109,6 +111,8 @@ struct BackupImportView: View {
 			}
 		}
 		.task {
+			guard !hasInitialized else { return }
+			hasInitialized = true
 			if let initialURL {
 				await inspect(url: initialURL)
 			} else {
@@ -281,7 +285,10 @@ struct BackupImportView: View {
 		}
 	}
 	
-	private func buildReadySummary(from archive: VerifiedBackupArchive) -> ReadySummary {
+	private nonisolated static func buildReadySummary(
+		from archive: VerifiedBackupArchive,
+		knownFriendIDs: Set<User.ID>
+	) -> ReadySummary {
 		let manifest = archive.manifest
 		let knownDescriptors = manifest.modules.compactMap { descriptor -> (BackupModuleDescriptor, BackupModuleKind)? in
 			guard let kind = descriptor.knownKind else { return nil }
@@ -290,30 +297,56 @@ struct BackupImportView: View {
 		let unknownModules = manifest.modules.filter { $0.knownKind == nil }
 		let unknownModuleSummary: String? = unknownModules.isEmpty ? nil :
 			"This archive contains \(unknownModules.count) newer module\(unknownModules.count == 1 ? "" : "s") (\(unknownModules.map(\.id).joined(separator: ", "))) not recognized by this version of Recon Bolt. They will be skipped."
-		let selectablePlayers = manifest.players.map {
-			BackupSelectablePlayer(
-				id: $0.id,
-				gameName: $0.gameName,
-				tagLine: $0.tagLine,
-				role: $0.role,
-				matchCount: $0.matchCount,
+		
+		var sortablePlayers: [(player: BackupSelectablePlayer, sortKey: String)] = []
+		sortablePlayers.reserveCapacity(manifest.players.count)
+		var allIDs: Set<User.ID> = []
+		allIDs.reserveCapacity(manifest.players.count)
+		
+		for summary in manifest.players {
+			let isFriend = (summary.role == .cached) && knownFriendIDs.contains(summary.id)
+			let selectable = BackupSelectablePlayer(
+				id: summary.id,
+				gameName: summary.gameName,
+				tagLine: summary.tagLine,
+				role: summary.role,
+				isFriend: isFriend,
+				matchCount: summary.matchCount,
 				estimatedBytes: nil
 			)
+			let sortKey = selectable.displayName.folding(
+				options: [.caseInsensitive, .diacriticInsensitive],
+				locale: .current
+			)
+			sortablePlayers.append((selectable, sortKey))
+			allIDs.insert(summary.id)
 		}
+		
+		sortablePlayers.sort { lhs, rhs in
+			if lhs.player.displayGroup != rhs.player.displayGroup {
+				return lhs.player.displayGroup < rhs.player.displayGroup
+			}
+			if lhs.player.matchCount != rhs.player.matchCount {
+				return lhs.player.matchCount > rhs.player.matchCount
+			}
+			return lhs.sortKey < rhs.sortKey
+		}
+		
 		return ReadySummary(
 			knownDescriptors: knownDescriptors,
 			allKnownModules: Set(knownDescriptors.map(\.1)),
 			unknownModuleSummary: unknownModuleSummary,
-			selectablePlayers: selectablePlayers
+			selectablePlayers: sortablePlayers.map(\.player),
+			allPlayerIDs: allIDs
 		)
 	}
 	
 	private func readyView(archive: VerifiedBackupArchive, encryptionKey: SymmetricKey?) -> some View {
-		let summary = cachedReadySummary ?? buildReadySummary(from: archive)
+		let summary = cachedReadySummary ?? Self.buildReadySummary(from: archive, knownFriendIDs: [])
 		let knownDescriptors = summary.knownDescriptors
 		let selectablePlayers = summary.selectablePlayers
 		let hasPlayerScopedModules = knownDescriptors.contains { $0.1.isPlayerScoped && selectedModules.contains($0.1) }
-		let canImport = !selectedModules.isEmpty && (!hasPlayerScopedModules || !selectedPlayerIDs.isEmpty || archive.manifest.players.isEmpty)
+		let canImport = !selectedModules.isEmpty && (!hasPlayerScopedModules || !selectedPlayerIDs.isEmpty || summary.allPlayerIDs.isEmpty)
 		
 		return VStack(spacing: 16) {
 			trustBanner(archive: archive)
@@ -377,8 +410,12 @@ struct BackupImportView: View {
 						NavigationLink {
 							BackupPlayerPickerView(
 								players: selectablePlayers,
-								selectedPlayerIDs: $selectedPlayerIDs
-							)
+								initialSelectedPlayerIDs: selectedPlayerIDs,
+								allPlayerIDs: summary.allPlayerIDs,
+								persistenceMode: .importSession
+							) { savedSelection in
+								selectedPlayerIDs = savedSelection
+							}
 						} label: {
 							HStack(spacing: 14) {
 								Image(systemName: "person.2")
@@ -584,12 +621,22 @@ struct BackupImportView: View {
 		importTask?.cancel()
 		stage = .verifying
 		do {
-			let archive = try await BackupService.inspectBackup(at: url)
+			async let archiveTask = BackupService.inspectBackup(at: url)
+			async let socialFriendIDsTask = stores.socialManager.allKnownFriendUserIDs()
+			let historyFriendIDs = stores.usernameHistoryStore.friendIDs
+			
+			let archive = try await archiveTask
+			let knownFriendIDs = historyFriendIDs.union(await socialFriendIDsTask)
 			guard !Task.isCancelled else { return }
-			let summary = buildReadySummary(from: archive)
+			
+			let summary = await Task.detached(priority: .userInitiated) {
+				Self.buildReadySummary(from: archive, knownFriendIDs: knownFriendIDs)
+			}.value
+			guard !Task.isCancelled else { return }
+			
 			cachedReadySummary = summary
 			selectedModules = summary.allKnownModules
-			selectedPlayerIDs = Set(archive.manifest.players.map(\.id))
+			selectedPlayerIDs = summary.allPlayerIDs
 			if archive.isPasswordEncrypted {
 				passwordInput = ""
 				stage = .needsPassword(archive, error: nil)
@@ -616,7 +663,14 @@ struct BackupImportView: View {
 				let key = try await BackupService.unlockBackup(archive, password: candidate)
 				guard !Task.isCancelled else { return }
 				if cachedReadySummary == nil {
-					cachedReadySummary = buildReadySummary(from: archive)
+					let historyFriendIDs = stores.usernameHistoryStore.friendIDs
+					let knownFriendIDs = historyFriendIDs.union(await stores.socialManager.allKnownFriendUserIDs())
+					guard !Task.isCancelled else { return }
+					let summary = await Task.detached(priority: .userInitiated) {
+						Self.buildReadySummary(from: archive, knownFriendIDs: knownFriendIDs)
+					}.value
+					guard !Task.isCancelled else { return }
+					cachedReadySummary = summary
 				}
 				stage = .ready(archive, key)
 			} catch is CancellationError {
@@ -629,10 +683,11 @@ struct BackupImportView: View {
 	
 	private func runImport(archive: VerifiedBackupArchive, encryptionKey: SymmetricKey?) {
 		importTask?.cancel()
+		let allIDs = cachedReadySummary?.allPlayerIDs ?? Set(archive.manifest.players.map(\.id))
 		let options = BackupImportOptions(
 			selectedModules: selectedModules,
 			selectedPlayerIDs: selectedPlayerIDs,
-			allManifestPlayersSelected: selectedPlayerIDs == Set(archive.manifest.players.map(\.id)),
+			allManifestPlayersSelected: selectedPlayerIDs.count == allIDs.count && selectedPlayerIDs == allIDs,
 			mode: importMode
 		)
 		stage = .importing

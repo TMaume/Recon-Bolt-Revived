@@ -15,6 +15,14 @@ enum BackupModuleGroup: String, CaseIterable, Identifiable, Sendable {
 	
 	var id: String { rawValue }
 	
+	private static let kindsByGroup: [BackupModuleGroup: [BackupModuleKind]] = {
+		Dictionary(grouping: BackupModuleKind.allCases, by: \.group)
+	}()
+	
+	var kinds: [BackupModuleKind] {
+		Self.kindsByGroup[self] ?? []
+	}
+	
 	var title: String {
 		switch self {
 		case .matches: return "Matches"

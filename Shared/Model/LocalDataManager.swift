@@ -267,6 +267,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		let uniqueIDs = Set(ids)
 		guard !uniqueIDs.isEmpty else { return [] }
 		var entries: [Entry] = []
+		entries.reserveCapacity(uniqueIDs.count)
 		var remaining: [Object.ID] = []
 		for id in uniqueIDs {
 			if let cached = cache[id] ?? nil {
@@ -276,7 +277,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			}
 		}
 		if !remaining.isEmpty {
-			entries.append(contentsOf: await storage.tryLoadEntries(with: remaining))
+			entries.append(contentsOf: await storage.loadEntriesFromDiskConcurrently(with: remaining))
 		}
 		return entries
 	}
@@ -311,7 +312,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 	}
 	
 	func existingEntriesByID(for ids: [Object.ID]) async -> [Object.ID: Entry] {
-		var result: [Object.ID: Entry] = [:]
+		var result: [Object.ID: Entry] = Dictionary(minimumCapacity: ids.count)
 		var missingIDs: [Object.ID] = []
 		for id in ids {
 			if let cached = cache[id] ?? nil {
@@ -321,7 +322,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			}
 		}
 		if !missingIDs.isEmpty {
-			for entry in await storage.tryLoadEntries(with: missingIDs) {
+			for entry in await storage.loadEntriesFromDiskConcurrently(with: missingIDs) {
 				result[entry.id] = entry
 			}
 		}
@@ -470,6 +471,51 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			ids.compactMap(tryLoadEntry(with:))
 		}
 		
+		/// Loads and decodes cached entries in bounded parallel chunks on GCD so Swift's cooperative pool stays unblocked.
+		nonisolated func loadEntriesFromDiskConcurrently(with ids: [Object.ID]) async -> [Entry] {
+			guard !ids.isEmpty else { return [] }
+			if ids.count < 64 {
+				return await tryLoadEntries(with: ids)
+			}
+			let urls = ids.map { fileURL(for: $0) }
+			let workerCount = min(6, max(2, ProcessInfo.processInfo.activeProcessorCount))
+			let actualWorkers = min(workerCount, urls.count)
+			let chunkSize = (urls.count + actualWorkers - 1) / actualWorkers
+			
+			return await withCheckedContinuation { continuation in
+				DispatchQueue.global(qos: .userInitiated).async {
+					let lock = NSLock()
+					var allEntries: [Entry] = []
+					allEntries.reserveCapacity(urls.count)
+					
+					DispatchQueue.concurrentPerform(iterations: actualWorkers) { workerIndex in
+						let start = workerIndex * chunkSize
+						guard start < urls.count else { return }
+						let end = min(start + chunkSize, urls.count)
+						
+						let workerDecoder = JSONDecoder()
+						var localEntries: [Entry] = []
+						localEntries.reserveCapacity(end - start)
+						
+						for url in urls[start..<end] {
+							guard let data = try? Data(contentsOf: url),
+							      let entry = try? workerDecoder.decode(Entry.self, from: data) else {
+								continue
+							}
+							localEntries.append(entry)
+						}
+						
+						guard !localEntries.isEmpty else { return }
+						lock.lock()
+						allEntries.append(contentsOf: localEntries)
+						lock.unlock()
+					}
+					
+					continuation.resume(returning: allEntries)
+				}
+			}
+		}
+		
 		func tryLoadEntry(with id: Object.ID) -> Entry? {
 			do {
 				return try loadEntry(with: id)
@@ -520,7 +566,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			) else {
 				return [:]
 			}
-			var sizes: [Object.ID: Int64] = [:]
+			var sizes: [Object.ID: Int64] = Dictionary(minimumCapacity: files.count)
 			for file in files where file.pathExtension.lowercased() == "json" {
 				guard let id = Object.ID(file.deletingPathExtension().lastPathComponent) else { continue }
 				let values = try? file.resourceValues(forKeys: [.fileSizeKey])
