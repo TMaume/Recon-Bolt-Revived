@@ -23,6 +23,14 @@ struct ProgressTimelinesView: View {
 		
 		var id: String { rawValue }
 		
+		var displayName: String {
+			switch self {
+			case .vp: return "Valorant Points"
+			case .rp: return "Radianite Points"
+			case .kc: return "Kingdom Credits"
+			}
+		}
+		
 		var currencyID: Currency.ID {
 			switch self {
 			case .vp: return .valorantPoints
@@ -62,9 +70,13 @@ struct ProgressTimelinesView: View {
 					
 					accountLevelCard(filtered: filteredPoints, all: allPoints)
 					
-					leaderboardRankCard(filtered: filteredPoints, all: allPoints)
+					collapsibleMetricsCard(filtered: filteredPoints, all: allPoints)
 					
-					WalletTimelineCard(filtered: filteredPoints, all: allPoints)
+					Text("Recon Bolt keeps one point a day for each figure, on this device only, when you open Live or a profile. Days without Recon Bolt have no point.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.padding(.horizontal, 4)
 				} else {
 					emptySignedOutCard
 				}
@@ -182,44 +194,78 @@ struct ProgressTimelinesView: View {
 		
 		let firstFiltered = filtered.first(where: { $0.accountLevel != nil })
 		let lastFiltered = filtered.last(where: { $0.accountLevel != nil })
-		let deltaText: String = {
+		let deltaInfo: (arrow: String?, highlight: String, detail: String) = {
 			guard let first = firstFiltered,
 				  let firstLevel = first.accountLevel,
 				  let lastLevel = lastFiltered?.accountLevel else {
-				return "Pull to refresh to record account level"
+				return (nil, "Pull to refresh", "to record account level")
 			}
 			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
 			if first.id == lastFiltered?.id {
-				return "Recorded on \(dateStr)"
+				return (nil, "Recorded", "on \(dateStr)")
 			}
 			let delta = lastLevel - firstLevel
 			if delta > 0 {
 				let unit = delta == 1 ? "level" : "levels"
-				return "+\(delta) \(unit) since \(dateStr)"
+				return ("arrow.up", "\(delta) \(unit)", "since \(dateStr)")
 			} else if delta == 0 {
-				return "Same level since \(dateStr)"
+				return (nil, "Same level", "since \(dateStr)")
 			} else {
-				return "\(delta) levels since \(dateStr)"
+				let absDelta = abs(delta)
+				let unit = absDelta == 1 ? "level" : "levels"
+				return ("arrow.down", "\(absDelta) \(unit)", "since \(dateStr)")
 			}
 		}()
 		
-		return VStack(alignment: .leading, spacing: 10) {
+		return VStack(alignment: .leading, spacing: 12) {
 			HStack(alignment: .firstTextBaseline) {
-				Text("Account Level")
-					.font(.headline)
-				Spacer()
 				Text(latestLevel.map(String.init) ?? "—")
-					.font(.title2.bold().monospacedDigit())
+					.font(.system(size: 36, weight: .heavy).monospacedDigit())
+					.foregroundStyle(Color.accentColor)
+				Spacer()
+				Text("Account Level")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
 			}
 			
-			Text(deltaText)
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
+			if let latestXP {
+				let clamped = max(0, min(5_000, latestXP))
+				let ratio = Double(clamped) / Double(5_000)
+				
+				VStack(alignment: .leading, spacing: 6) {
+					ZStack(alignment: .leading) {
+						Capsule()
+							.fill(Color.secondary.opacity(Double(0.2)))
+						if clamped > 0 {
+							HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
+								.fill(Color.accentColor)
+						}
+					}
+					.frame(height: 5)
+					
+					Text("\(clamped.formatted()) / \(5_000.formatted()) XP")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			HStack(spacing: 5) {
+				if let arrow = deltaInfo.arrow {
+					Image(systemName: arrow)
+						.font(.subheadline.weight(.bold))
+				}
+				Text(deltaInfo.highlight)
+					.font(.headline.weight(.bold).monospacedDigit())
+				Text(deltaInfo.detail)
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			}
+			.padding(.top, 2)
 			
 			if !levelSeries.isEmpty {
 				let values = levelSeries.map(\.value)
-				let minInt = Int(floor(values.min() ?? 0))
-				let maxInt = Int(ceil(values.max() ?? 1))
+				let minInt = Int(floor(values.min() ?? Double(0)))
+				let maxInt = Int(ceil(values.max() ?? Double(1)))
 				let domainLow = Double(max(0, minInt - 1))
 				let domainHigh = Double(max(minInt + 2, maxInt + 2))
 				
@@ -232,31 +278,9 @@ struct ProgressTimelinesView: View {
 						"\(Int(value.rounded()))"
 					}
 				)
-				.frame(height: 165)
+				.frame(height: 170)
 			} else {
 				TimelineChartEmptyPlaceholder(message: "No account level points in this range yet.")
-			}
-			
-			if let latestXP {
-				let clamped = max(0, min(5_000, latestXP))
-				let ratio = Double(clamped) / Double(5_000)
-				
-				VStack(alignment: .leading, spacing: 6) {
-					ZStack(alignment: .leading) {
-						Capsule()
-							.fill(Color.secondary.opacity(0.2))
-						if clamped > 0 {
-							HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-								.fill(Color.accentColor)
-						}
-					}
-					.frame(height: 5)
-					
-					Text("\(clamped.formatted()) / \(5_000.formatted()) XP")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.secondary)
-				}
-				.padding(.top, 2)
 			}
 		}
 		.padding(16)
@@ -264,95 +288,158 @@ struct ProgressTimelinesView: View {
 		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	// MARK: - Leaderboard Rank Card
+	// MARK: - Collapsible Metrics Card
 	
-	private func leaderboardRankCard(
+	private func collapsibleMetricsCard(
 		filtered: [ProgressTimelinePoint],
 		all: [ProgressTimelinePoint]
 	) -> some View {
+		let rankData = makeLeaderboardRankData(filtered: filtered, all: all)
+		
+		return VStack(spacing: 0) {
+			CollapsibleTimelineMetricRow(
+				title: "Leaderboard Rank",
+				deltaArrow: rankData.deltaArrow,
+				deltaText: rankData.deltaText,
+				valueText: rankData.valueText,
+				series: rankData.series,
+				yDomain: rankData.yDomain,
+				color: .valorantBlue,
+				emptyMessage: "No leaderboard rank points recorded in this range.",
+				yLabel: { value in "#\(max(1, Int(abs(value).rounded())))" },
+				icon: {
+					Image(systemName: "trophy")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+				}
+			)
+			
+			ForEach(WalletCurrency.allCases) { currency in
+				Divider().opacity(Double(0.35)).padding(.horizontal, 16)
+				let walletData = makeWalletCurrencyData(currency: currency, filtered: filtered, all: all)
+				CollapsibleTimelineMetricRow(
+					title: currency.displayName,
+					deltaArrow: walletData.deltaArrow,
+					deltaText: walletData.deltaText,
+					valueText: walletData.valueText,
+					series: walletData.series,
+					yDomain: walletData.yDomain,
+					color: currency.accentColor,
+					emptyMessage: "No \(currency.rawValue) snapshots recorded in this range yet.",
+					yLabel: { value in Self.compactBalance(Int(value.rounded())) },
+					icon: {
+						CurrencyIconView(currencyID: currency.currencyID)
+					}
+				)
+			}
+		}
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	private func makeLeaderboardRankData(
+		filtered: [ProgressTimelinePoint],
+		all: [ProgressTimelinePoint]
+	) -> (
+		deltaArrow: String?,
+		deltaText: String,
+		valueText: String,
+		series: [TimelineChartDatum],
+		yDomain: ClosedRange<Double>
+	) {
 		let rankPoints = filtered.compactMap { point -> (point: ProgressTimelinePoint, rank: Int)? in
 			guard let rank = point.leaderboardRank, rank > 0 else { return nil }
 			return (point, rank)
 		}
-		
 		let latestRank = all.last(where: { ($0.leaderboardRank ?? 0) > 0 })?.leaderboardRank
 		let currentRank = rankPoints.last?.rank ?? latestRank
+		let valueText = currentRank.map { "#\($0)" } ?? "Unranked"
 		
-		// Plot -rank so smaller leaderboard numbers (better ranks) sit near the top.
-		let rankSeries: [TimelineChartDatum] = rankPoints.map { item in
-			TimelineChartDatum(
-				id: item.point.id,
-				date: item.point.recordedAt,
-				value: Double(-item.rank)
-			)
+		let series: [TimelineChartDatum] = rankPoints.map { item in
+			TimelineChartDatum(id: item.point.id, date: item.point.recordedAt, value: Double(-item.rank))
 		}
 		
-		let deltaText: String = {
+		let delta: (String?, String) = {
 			guard let first = rankPoints.first, let last = rankPoints.last else {
-				return "Reach Immortal+ leaderboard to track rank changes"
+				return (nil, "Reach Immortal+ leaderboard")
 			}
 			let dateStr = first.point.recordedAt.formatted(.dateTime.day().month(.abbreviated))
 			if first.point.id == last.point.id {
-				return "Recorded on \(dateStr)"
+				return (nil, "Recorded on \(dateStr)")
 			}
 			let climbed = first.rank - last.rank
 			if climbed > 0 {
 				let unit = climbed == 1 ? "place" : "places"
-				return "\(climbed) \(unit) up since \(dateStr)"
+				return ("arrow.up", "\(climbed) \(unit) since \(dateStr)")
 			} else if climbed < 0 {
 				let lost = abs(climbed)
 				let unit = lost == 1 ? "place" : "places"
-				return "\(lost) \(unit) down since \(dateStr)"
+				return ("arrow.down", "\(lost) \(unit) since \(dateStr)")
 			} else {
-				return "Unchanged since \(dateStr)"
+				return (nil, "Unchanged since \(dateStr)")
 			}
 		}()
 		
-		return VStack(alignment: .leading, spacing: 10) {
-			HStack(alignment: .firstTextBaseline) {
-				Text("Leaderboard Rank")
-					.font(.headline)
-				Spacer()
-				if let currentRank {
-					Text("#\(currentRank)")
-						.font(.title2.bold().monospacedDigit())
-				} else {
-					Text("Unranked")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-				}
-			}
-			
-			Text(deltaText)
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-			
-			if !rankSeries.isEmpty {
-				let ranks = rankPoints.map(\.rank)
-				let minRank = ranks.min() ?? 1
-				let maxRank = ranks.max() ?? 100
-				let pad = max(25, (maxRank - minRank) / 5)
-				let lowY = Double(-(maxRank + pad))
-				let highY = Double(-max(1, minRank - pad))
-				let safeHighY = max(lowY + Double(10), highY)
-				
-				TimelineLineChartView(
-					data: rankSeries,
-					yDomain: lowY...safeHighY,
-					color: .valorantBlue,
-					desiredYAxisCount: 3,
-					yLabel: { value in
-						"#\(max(1, Int(abs(value).rounded())))"
-					}
-				)
-				.frame(height: 155)
-			} else {
-				TimelineChartEmptyPlaceholder(message: "No leaderboard rank points recorded in this range.")
-			}
+		let ranks = rankPoints.map(\.rank)
+		let minRank = ranks.min() ?? 1
+		let maxRank = ranks.max() ?? 100
+		let pad = max(25, (maxRank - minRank) / 5)
+		let lowY = Double(-(maxRank + pad))
+		let highY = Double(-max(1, minRank - pad))
+		let safeHighY = max(lowY + Double(10), highY)
+		
+		return (delta.0, delta.1, valueText, series, lowY...safeHighY)
+	}
+	
+	private func makeWalletCurrencyData(
+		currency: WalletCurrency,
+		filtered: [ProgressTimelinePoint],
+		all: [ProgressTimelinePoint]
+	) -> (
+		deltaArrow: String?,
+		deltaText: String,
+		valueText: String,
+		series: [TimelineChartDatum],
+		yDomain: ClosedRange<Double>
+	) {
+		let series: [TimelineChartDatum] = filtered.compactMap { point in
+			guard let amount = currency.value(in: point) else { return nil }
+			return TimelineChartDatum(id: point.id, date: point.recordedAt, value: Double(amount))
 		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		
+		let latestAmount = all.last(where: { currency.value(in: $0) != nil }).flatMap { currency.value(in: $0) }
+		let valueText = latestAmount.map { "\($0)" } ?? "—"
+		
+		let firstFiltered = filtered.first(where: { currency.value(in: $0) != nil })
+		let lastFiltered = filtered.last(where: { currency.value(in: $0) != nil })
+		let delta: (String?, String) = {
+			guard let first = firstFiltered,
+				  let firstVal = currency.value(in: first),
+				  let lastVal = lastFiltered.flatMap({ currency.value(in: $0) }) else {
+				return (nil, "Open Live Store or refresh")
+			}
+			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
+			if first.id == lastFiltered?.id {
+				return (nil, "Recorded on \(dateStr)")
+			}
+			let diff = lastVal - firstVal
+			if diff > 0 {
+				return ("arrow.up", "\(diff.formatted()) since \(dateStr)")
+			} else if diff < 0 {
+				return ("arrow.down", "\(abs(diff).formatted()) since \(dateStr)")
+			} else {
+				return (nil, "No change since \(dateStr)")
+			}
+		}()
+		
+		let values = series.map(\.value)
+		let minVal = values.min() ?? Double(0)
+		let maxVal = values.max() ?? Double(100)
+		let span = max(Double(50), maxVal - minVal)
+		let domainLow = max(Double(0), minVal - span * Double(0.15))
+		let domainHigh = max(domainLow + Double(50), maxVal + span * Double(0.15))
+		
+		return (delta.0, delta.1, valueText, series, domainLow...domainHigh)
 	}
 	
 	@MainActor
@@ -439,151 +526,151 @@ private struct TimelineChartDatum: Identifiable {
 	var value: Double
 }
 
-private struct WalletTimelineCard: View {
-	let filtered: [ProgressTimelinePoint]
-	let all: [ProgressTimelinePoint]
-	
-	@Environment(\.colorScheme) private var colorScheme
-	@State private var selectedCurrency: ProgressTimelinesView.WalletCurrency = .vp
+private struct CurrencyIconView: View {
+	let currencyID: Currency.ID
+	@Environment(\.assets) private var assets
 	
 	var body: some View {
-		let walletSeries: [TimelineChartDatum] = filtered.compactMap { point in
-			guard let amount = selectedCurrency.value(in: point) else { return nil }
-			return TimelineChartDatum(
-				id: point.id,
-				date: point.recordedAt,
-				value: Double(amount)
-			)
-		}
-		
-		let latestAll = all.last(where: { selectedCurrency.value(in: $0) != nil })
-		let latestAmount = latestAll.flatMap { selectedCurrency.value(in: $0) }
-		
-		let firstFiltered = filtered.first(where: { selectedCurrency.value(in: $0) != nil })
-		let lastFiltered = filtered.last(where: { selectedCurrency.value(in: $0) != nil })
-		let deltaText: String = {
-			guard let first = firstFiltered,
-				  let firstVal = selectedCurrency.value(in: first),
-				  let lastVal = lastFiltered.flatMap({ selectedCurrency.value(in: $0) }) else {
-				return "Open Live Store or refresh to record balances"
-			}
-			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
-			if first.id == lastFiltered?.id {
-				return "Recorded on \(dateStr)"
-			}
-			let delta = lastVal - firstVal
-			let prefix = delta >= 0 ? "+" : "-"
-			if delta == 0 {
-				return "No \(selectedCurrency.rawValue) change since \(dateStr)"
-			}
-			return "\(prefix)\(abs(delta).formatted()) \(selectedCurrency.rawValue) since \(dateStr)"
-		}()
-		
-		let latestBalances = all.last(where: { $0.vp != nil || $0.rp != nil || $0.kc != nil })
-		
-		VStack(alignment: .leading, spacing: 10) {
-			ViewThatFits(in: .horizontal) {
-				HStack(spacing: 10) {
-					Text("Wallet")
-						.font(.headline)
-					currencySelector
-					Spacer()
-					latestBalanceView(latestAmount)
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					HStack {
-						Text("Wallet")
-							.font(.headline)
-						Spacer()
-						latestBalanceView(latestAmount)
-					}
-					currencySelector
-				}
-			}
-			
-			Text(deltaText)
-				.font(.subheadline)
+		if let icon = assets?.currencies[currencyID]?.displayIcon {
+			icon.view(renderingMode: .template, bucket: .icon)
 				.foregroundStyle(.secondary)
-			
-			if !walletSeries.isEmpty {
-				let values = walletSeries.map(\.value)
-				let minVal = values.min() ?? 0
-				let maxVal = values.max() ?? 100
-				let span = max(Double(50), maxVal - minVal)
-				let domainLow = max(Double(0), minVal - span * Double(0.15))
-				let domainHigh = max(domainLow + Double(50), maxVal + span * Double(0.15))
-				
-				TimelineLineChartView(
-					data: walletSeries,
-					yDomain: domainLow...domainHigh,
-					color: selectedCurrency.accentColor,
-					desiredYAxisCount: 3,
-					yLabel: { value in
-						ProgressTimelinesView.compactBalance(Int(value.rounded()))
-					}
-				)
-				.frame(height: 155)
-			} else {
-				TimelineChartEmptyPlaceholder(message: "No wallet snapshots recorded in this range yet.")
-			}
-			
-			if let latestBalances {
-				Divider()
-					.opacity(0.35)
-				
-				HStack {
-					ForEach(ProgressTimelinesView.WalletCurrency.allCases) { currency in
-						let value = currency.value(in: latestBalances) ?? 0
-						CurrencyLabel(amount: value, currencyID: currency.currencyID)
-							.font(.subheadline.monospacedDigit())
-							.frame(maxWidth: .infinity)
-					}
-				}
-				.padding(.top, 2)
-			}
-		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-	}
-	
-	private var currencySelector: some View {
-		HStack(spacing: 2) {
-			ForEach(ProgressTimelinesView.WalletCurrency.allCases) { currency in
-				let selected = (currency == selectedCurrency)
-				Button {
-					withAnimation(.easeInOut(duration: 0.15)) {
-						selectedCurrency = currency
-					}
-				} label: {
-					Text(currency.rawValue)
-						.font(.caption.weight(selected ? .bold : .medium))
-						.foregroundStyle(selected ? .primary : .secondary)
-						.padding(.horizontal, 8)
-						.padding(.vertical, 4)
-						.background(
-							selected ? Color.elevatedSegmentThumb : Color.clear,
-							in: Capsule()
-						)
-				}
-				.buttonStyle(.plain)
-			}
-		}
-		.padding(2)
-		.background(Color.tertiaryGroupedBackground, in: Capsule())
-	}
-	
-	@ViewBuilder
-	private func latestBalanceView(_ amount: Int?) -> some View {
-		if let amount {
-			CurrencyLabel(amount: amount, currencyID: selectedCurrency.currencyID)
-				.font(.headline.weight(.bold).monospacedDigit())
+				.frame(width: 20, height: 20)
 		} else {
-			Text("—")
-				.font(.headline.bold())
+			Image(systemName: "circle.fill")
+				.font(.caption)
 				.foregroundStyle(.secondary)
+				.frame(width: 20, height: 20)
 		}
+	}
+}
+
+private struct CollapsibleTimelineMetricRow<Icon: View>: View {
+	let title: String
+	let deltaArrow: String?
+	let deltaText: String
+	let valueText: String
+	let series: [TimelineChartDatum]
+	let yDomain: ClosedRange<Double>
+	let color: Color
+	let emptyMessage: String
+	let yLabel: (Double) -> String
+	@ViewBuilder let icon: () -> Icon
+	
+	@State private var isExpanded = false
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.22))) {
+					isExpanded.toggle()
+				}
+			} label: {
+				HStack(spacing: 10) {
+					Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.frame(width: 12)
+					
+					icon()
+						.frame(width: 22, height: 22)
+					
+					VStack(alignment: .leading, spacing: 2) {
+						Text(title)
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+						
+						HStack(spacing: 4) {
+							if let deltaArrow {
+								Image(systemName: deltaArrow)
+									.font(.caption2.weight(.bold))
+							}
+							Text(deltaText)
+								.font(.caption.monospacedDigit())
+								.lineLimit(1)
+						}
+						.foregroundStyle(.secondary)
+					}
+					
+					Spacer(minLength: 8)
+					
+					Text(valueText)
+						.font(.title3.weight(.bold).monospacedDigit())
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+					
+					MiniSparklineView(values: series.map(\.value))
+						.frame(width: 54, height: 26)
+				}
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			
+			if isExpanded {
+				if !series.isEmpty {
+					TimelineLineChartView(
+						data: series,
+						yDomain: yDomain,
+						color: color,
+						desiredYAxisCount: 3,
+						yLabel: yLabel
+					)
+					.frame(height: 155)
+					.transition(.opacity.combined(with: .move(edge: .top)))
+				} else {
+					TimelineChartEmptyPlaceholder(message: emptyMessage)
+						.transition(.opacity)
+				}
+			}
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 14)
+	}
+}
+
+private struct MiniSparklineView: View {
+	let values: [Double]
+	
+	var body: some View {
+		MiniSparklineShape(values: values)
+			.stroke(
+				Color.secondary.opacity(Double(0.75)),
+				style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+			)
+	}
+}
+
+private struct MiniSparklineShape: Shape {
+	let values: [Double]
+	
+	func path(in rect: CGRect) -> Path {
+		var path = Path()
+		guard values.count >= 2 else {
+			if values.count == 1 {
+				let midY = rect.midY
+				path.move(to: CGPoint(x: rect.minX, y: midY))
+				path.addLine(to: CGPoint(x: rect.maxX, y: midY))
+			}
+			return path
+		}
+		let minVal = values.min() ?? Double(0)
+		let maxVal = values.max() ?? Double(0)
+		let span = maxVal - minVal
+		let insetRect = rect.insetBy(dx: 1, dy: 2)
+		
+		for (index, val) in values.enumerated() {
+			let x = insetRect.minX + insetRect.width * (CGFloat(index) / CGFloat(values.count - 1))
+			let normalized = span > Double(0) ? CGFloat((val - minVal) / span) : CGFloat(0.5)
+			let y = insetRect.maxY - insetRect.height * normalized
+			let pt = CGPoint(x: x, y: y)
+			if index == 0 {
+				path.move(to: pt)
+			} else {
+				path.addLine(to: pt)
+			}
+		}
+		return path
 	}
 }
 
@@ -595,7 +682,7 @@ private struct TimelineLineChartView: View {
 	let yLabel: (Double) -> String
 	
 	var body: some View {
-		let showPoints = data.count <= 25
+		let showPoints = data.count <= 45
 		
 		let baseChart = Chart(data) { entry in
 			AreaMark(
