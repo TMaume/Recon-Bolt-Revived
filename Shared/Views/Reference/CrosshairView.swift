@@ -2,30 +2,56 @@ import SwiftUI
 
 enum CrosshairPreviewBackground: String, CaseIterable, Identifiable {
 	case dark = "Dark"
-	case light = "Light"
 	case grid = "Grid"
-	case sky = "Sky"
-	case sand = "Sand"
+	case light = "Light"
+	case vcrdbDefault = "Ascent Wall"
+	case vcrdbGreen = "Radianite Crate"
+	case vcrdbYellow = "Bind Wood"
+	case vcrdbBlaugelb = "Haven Brick"
+	case vcrdbMetall = "Yellow Box"
+	case vcrdbOrange = "Kingdom Orange"
+	case vcrdbBlue = "Kingdom Blue"
+	case vcrdbGrass = "Breeze Grass"
+	case vcrdbSky = "Overcast Sky"
 	
 	var id: String { rawValue }
+	
+	var bundledImageName: String? {
+		switch self {
+		case .dark, .grid, .light: return nil
+		case .vcrdbDefault: return "default"
+		case .vcrdbGreen: return "green"
+		case .vcrdbYellow: return "yellow"
+		case .vcrdbBlaugelb: return "blaugelb"
+		case .vcrdbMetall: return "metall"
+		case .vcrdbOrange: return "orange"
+		case .vcrdbBlue: return "blue"
+		case .vcrdbGrass: return "grass"
+		case .vcrdbSky: return "sky"
+		}
+	}
 }
 
 struct CrosshairCanvasView: View {
 	let layer: CrosshairLayerSettings
 	var scale: CGFloat = 2.5
+	var autoFit: Bool = true
 	
 	var body: some View {
 		Canvas { context, size in
 			let center = CGPoint(x: size.width / 2, y: size.height / 2)
 			let color = layer.resolvedColor
+			let effectiveScale = computedScale(for: size)
 			
-			if layer.outerLines.isShown {
-				drawLines(
-					in: &context,
-					center: center,
-					lines: layer.outerLines,
-					color: color
+			if layer.centerDotEnabled {
+				let dotSize = CGFloat(layer.centerDotThickness) * effectiveScale
+				let rect = CGRect(
+					x: center.x - dotSize / 2,
+					y: center.y - dotSize / 2,
+					width: dotSize,
+					height: dotSize
 				)
+				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity), scale: effectiveScale)
 			}
 			
 			if layer.innerLines.isShown {
@@ -33,30 +59,56 @@ struct CrosshairCanvasView: View {
 					in: &context,
 					center: center,
 					lines: layer.innerLines,
-					color: color
+					color: color,
+					scale: effectiveScale
 				)
 			}
 			
-			if layer.centerDotEnabled, layer.centerDotOpacity > Double(0) {
-				let dotSize = CGFloat(layer.centerDotThickness) * scale
-				let rect = CGRect(
-					x: center.x - dotSize / 2,
-					y: center.y - dotSize / 2,
-					width: dotSize,
-					height: dotSize
+			if layer.outerLines.isShown {
+				drawLines(
+					in: &context,
+					center: center,
+					lines: layer.outerLines,
+					color: color,
+					scale: effectiveScale
 				)
-				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity))
 			}
 		}
+	}
+	
+	private func computedScale(for size: CGSize) -> CGFloat {
+		guard autoFit else { return scale }
+		var maxExtent: CGFloat = 1
+		if layer.innerLines.isShown {
+			let h = CGFloat(layer.innerLines.offset + layer.innerLines.length)
+			let v = CGFloat(layer.innerLines.offset + layer.innerLines.effectiveVerticalLength)
+			let t = CGFloat(layer.innerLines.thickness) / 2
+			maxExtent = max(maxExtent, h, v, t)
+		}
+		if layer.outerLines.isShown {
+			let h = CGFloat(layer.outerLines.offset + layer.outerLines.length)
+			let v = CGFloat(layer.outerLines.offset + layer.outerLines.effectiveVerticalLength)
+			let t = CGFloat(layer.outerLines.thickness) / 2
+			maxExtent = max(maxExtent, h, v, t)
+		}
+		if layer.centerDotEnabled {
+			maxExtent = max(maxExtent, CGFloat(layer.centerDotThickness) / 2)
+		}
+		if layer.outlinesEnabled {
+			maxExtent += CGFloat(layer.outlineThickness)
+		}
+		let availableRadius = min(size.width, size.height) * 0.44
+		let fitScale = availableRadius / max(1, maxExtent)
+		return min(scale, fitScale)
 	}
 	
 	private func drawLines(
 		in context: inout GraphicsContext,
 		center: CGPoint,
 		lines: CrosshairLineSettings,
-		color: Color
+		color: Color,
+		scale: CGFloat
 	) {
-		guard lines.opacity > Double(0) else { return }
 		let thickness = CGFloat(lines.thickness) * scale
 		let hLength = CGFloat(lines.length) * scale
 		let vLength = CGFloat(lines.effectiveVerticalLength) * scale
@@ -76,8 +128,8 @@ struct CrosshairCanvasView: View {
 				width: hLength,
 				height: thickness
 			)
-			drawBox(left, in: &context, color: fillColor)
-			drawBox(right, in: &context, color: fillColor)
+			drawBox(left, in: &context, color: fillColor, scale: scale)
+			drawBox(right, in: &context, color: fillColor, scale: scale)
 		}
 		
 		if vLength > 0, thickness > 0 {
@@ -93,21 +145,48 @@ struct CrosshairCanvasView: View {
 				width: thickness,
 				height: vLength
 			)
-			drawBox(top, in: &context, color: fillColor)
-			drawBox(bottom, in: &context, color: fillColor)
+			drawBox(top, in: &context, color: fillColor, scale: scale)
+			drawBox(bottom, in: &context, color: fillColor, scale: scale)
 		}
 	}
 	
-	private func drawBox(_ rect: CGRect, in context: inout GraphicsContext, color: Color) {
+	private func drawBox(_ rect: CGRect, in context: inout GraphicsContext, color: Color, scale: CGFloat) {
 		if layer.outlinesEnabled, layer.outlineOpacity > Double(0), layer.outlineThickness > Double(0) {
-			let outlineWidth = CGFloat(layer.outlineThickness) * max(1, scale * 0.45)
-			let outlineRect = rect.insetBy(dx: -outlineWidth, dy: -outlineWidth)
-			context.fill(
-				Path(outlineRect),
-				with: .color(Color.black.opacity(layer.outlineOpacity))
-			)
+			let w = CGFloat(layer.outlineThickness) * scale
+			let outlineColor = Color.black.opacity(layer.outlineOpacity)
+			// Draw 4 non-overlapping border strips so translucent crosshair fills are never darkened
+			let top = CGRect(x: rect.minX - w, y: rect.minY - w, width: rect.width + w * 2, height: w)
+			let bottom = CGRect(x: rect.minX - w, y: rect.maxY, width: rect.width + w * 2, height: w)
+			let left = CGRect(x: rect.minX - w, y: rect.minY, width: w, height: rect.height)
+			let right = CGRect(x: rect.maxX, y: rect.minY, width: w, height: rect.height)
+			context.fill(Path(top), with: .color(outlineColor))
+			context.fill(Path(bottom), with: .color(outlineColor))
+			context.fill(Path(left), with: .color(outlineColor))
+			context.fill(Path(right), with: .color(outlineColor))
 		}
 		context.fill(Path(rect), with: .color(color))
+	}
+}
+
+private enum CrosshairBackgroundImageCache {
+	private static var images: [String: UIImage] = [:]
+	
+	static func image(named name: String) -> UIImage? {
+		if let cached = images[name] {
+			return cached
+		}
+		guard let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) else {
+			return nil
+		}
+		let url = baseURL
+			.appendingPathComponent("crosshair_bgs", isDirectory: true)
+			.appendingPathComponent("\(name).webp", isDirectory: false)
+		guard let data = try? Data(contentsOf: url),
+			  let image = UIImage(data: data) else {
+			return nil
+		}
+		images[name] = image
+		return image
 	}
 }
 
@@ -115,40 +194,107 @@ struct CrosshairStageBackground: View {
 	let style: CrosshairPreviewBackground
 	
 	var body: some View {
-		switch style {
-		case .dark:
-			Color(white: 0.14)
-		case .light:
-			Color(white: 0.88)
-		case .grid:
-			ZStack {
-				Color(white: 0.16)
-				Canvas { context, size in
-					let step: CGFloat = 18
-					var path = Path()
-					for x in stride(from: CGFloat(0), through: size.width, by: step) {
-						path.move(to: CGPoint(x: x, y: 0))
-						path.addLine(to: CGPoint(x: x, y: size.height))
+		if let imageName = style.bundledImageName,
+		   let uiImage = CrosshairBackgroundImageCache.image(named: imageName) {
+			Image(uiImage: uiImage)
+				.resizable()
+				.scaledToFit()
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
+		} else {
+			switch style {
+			case .light:
+				Color(white: 0.90)
+			case .grid:
+				ZStack {
+					Color(white: 0.16)
+					Canvas { context, size in
+						let step: CGFloat = 18
+						var path = Path()
+						for x in stride(from: CGFloat(0), through: size.width, by: step) {
+							path.move(to: CGPoint(x: x, y: 0))
+							path.addLine(to: CGPoint(x: x, y: size.height))
+						}
+						for y in stride(from: CGFloat(0), through: size.height, by: step) {
+							path.move(to: CGPoint(x: 0, y: y))
+							path.addLine(to: CGPoint(x: size.width, y: y))
+						}
+						context.stroke(path, with: .color(Color.white.opacity(Double(0.06))), lineWidth: 1)
 					}
-					for y in stride(from: CGFloat(0), through: size.height, by: step) {
-						path.move(to: CGPoint(x: 0, y: y))
-						path.addLine(to: CGPoint(x: size.width, y: y))
+				}
+			default:
+				Color(white: 0.14)
+			}
+		}
+	}
+}
+
+struct CrosshairBackgroundPickerSheet: View {
+	@Binding var selectedBackground: CrosshairPreviewBackground
+	let previewLayer: CrosshairLayerSettings
+	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private let columns = [
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+	]
+	
+	var body: some View {
+		ScrollView {
+			LazyVGrid(columns: columns, spacing: 10) {
+				ForEach(CrosshairPreviewBackground.allCases) { bg in
+					let isSelected = bg == selectedBackground
+					Button {
+						selectedBackground = bg
+						dismiss()
+					} label: {
+						VStack(spacing: 6) {
+							ZStack(alignment: .topTrailing) {
+								CrosshairStageBackground(style: bg)
+									.zIndex(0)
+								CrosshairCanvasView(layer: previewLayer, scale: 1.5)
+									.frame(maxWidth: .infinity, maxHeight: .infinity)
+									.zIndex(1)
+								if isSelected {
+									Image(systemName: "checkmark.circle.fill")
+										.font(.caption)
+										.foregroundStyle(.white, Color.accentColor)
+										.padding(5)
+										.zIndex(2)
+								}
+							}
+							.aspectRatio(1, contentMode: .fit)
+							.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							
+							Text(bg.rawValue)
+								.font(.caption.weight(isSelected ? .semibold : .regular))
+								.foregroundStyle(isSelected ? Color.accentColor : .primary)
+								.lineLimit(1)
+						}
+						.padding(6)
+						.reconSurface(
+							radius: AppRadius.largeCard,
+							colorScheme: colorScheme,
+							accentTint: isSelected ? .accentColor : nil
+						)
+						.overlay(
+							RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+								.strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5)
+						)
 					}
-					context.stroke(path, with: .color(Color.white.opacity(Double(0.06))), lineWidth: 1)
+					.buttonStyle(.reconCardPress)
 				}
 			}
-		case .sky:
-			LinearGradient(
-				colors: [Color(red: 0.27, green: 0.52, blue: 0.82), Color(red: 0.56, green: 0.76, blue: 0.92)],
-				startPoint: .top,
-				endPoint: .bottom
-			)
-		case .sand:
-			LinearGradient(
-				colors: [Color(red: 0.68, green: 0.56, blue: 0.42), Color(red: 0.48, green: 0.38, blue: 0.28)],
-				startPoint: .top,
-				endPoint: .bottom
-			)
+			.padding(16)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationTitle("Preview Background")
+		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			ToolbarItem(placement: .cancellationAction) {
+				Button("Done") { dismiss() }
+			}
 		}
 	}
 }

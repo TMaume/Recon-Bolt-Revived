@@ -6,6 +6,8 @@ import ValorantAPI
 struct CrosshairStudioView: View {
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var savedStore: SavedCrosshairStore
+	@StateObject private var databaseStore = CrosshairDatabaseStore.shared
+	@StateObject private var cloudCache = CloudCrosshairCacheStore.shared
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var cloudSettings: PlayerSettings?
@@ -14,9 +16,15 @@ struct CrosshairStudioView: View {
 	@State private var cloudError: String?
 	
 	@State private var selectedCrosshair: CrosshairProfile = CrosshairProfile.presets.first ?? CrosshairProfile(name: "Default")
+	@State private var previewBackground: CrosshairPreviewBackground = .dark
+	@State private var isShowingBackgroundPicker = false
 	@State private var copiedCode = false
 	@State private var statusBanner: String?
 	@State private var errorBanner: String?
+	
+	@State private var isCloudExpanded = true
+	@State private var isSavedExpanded = true
+	@State private var isDatabaseExpanded = true
 	
 	@State private var creatorProfile: CrosshairProfile?
 	@State private var isShowingImportAlert = false
@@ -24,9 +32,15 @@ struct CrosshairStudioView: View {
 	@State private var slotPickerTarget: CrosshairProfile?
 	@State private var isUploadingToCloud = false
 	
+	@State private var searchQuery = ""
+	@State private var databaseFilter: CrosshairDatabaseFilter = .all
+	@State private var filteredDatabaseEntries: [CrosshairDatabaseEntry] = []
+	@State private var displayLimit = 60
+	
 	private let gridColumns = [
-		GridItem(.flexible(), spacing: 10),
-		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 8),
+		GridItem(.flexible(), spacing: 8),
+		GridItem(.flexible(), spacing: 8),
 	]
 	
 	var body: some View {
@@ -60,12 +74,34 @@ struct CrosshairStudioView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Crosshairs")
 		.navigationBarTitleDisplayMode(.inline)
+		.toolbar {
+			ToolbarItem(placement: .navigationBarTrailing) {
+				Button {
+					isShowingBackgroundPicker = true
+				} label: {
+					Image(systemName: "photo.on.rectangle")
+						.font(.subheadline.weight(.semibold))
+				}
+				.accessibilityLabel("Change Preview Background")
+			}
+		}
 		.refreshable {
-			await fetchCloudCrosshairs()
+			await fetchCloudCrosshairs(force: true)
 		}
 		.task {
-			if cloudSettings == nil {
-				await fetchCloudCrosshairs()
+			await databaseStore.loadIfNeeded()
+			loadCachedCloudOrFetch()
+		}
+		.task(id: "\(searchQuery)|\(databaseFilter.rawValue)|\(databaseStore.isLoaded)") {
+			guard databaseStore.isLoaded else { return }
+			if !searchQuery.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				if Task.isCancelled { return }
+			}
+			let results = await databaseStore.filterAsync(query: searchQuery, filter: databaseFilter)
+			if !Task.isCancelled {
+				filteredDatabaseEntries = results
+				displayLimit = 60
 			}
 		}
 		.sheet(item: $creatorProfile) { profile in
@@ -79,8 +115,17 @@ struct CrosshairStudioView: View {
 					onAddedToGame: { updatedSettings, message in
 						cloudSettings = updatedSettings
 						parsedCloud = try? PlayerSettingsPayloadCodec.parse(updatedSettings.data)
+						cloudCache.save(updatedSettings, for: accountManager.activeAccount?.id)
 						statusBanner = message
 					}
+				)
+			}
+		}
+		.sheet(isPresented: $isShowingBackgroundPicker) {
+			NavigationStack {
+				CrosshairBackgroundPickerSheet(
+					selectedBackground: $previewBackground,
+					previewLayer: selectedCrosshair.primary
 				)
 			}
 		}
@@ -93,6 +138,7 @@ struct CrosshairStudioView: View {
 				) { updatedSettings, message in
 					cloudSettings = updatedSettings
 					parsedCloud = try? PlayerSettingsPayloadCodec.parse(updatedSettings.data)
+					cloudCache.save(updatedSettings, for: accountManager.activeAccount?.id)
 					statusBanner = message
 				}
 			}
@@ -124,12 +170,31 @@ struct CrosshairStudioView: View {
 	private var selectedCrosshairHero: some View {
 		let code = selectedCrosshair.shareCode
 		return VStack(spacing: 14) {
-			ZStack {
-				RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
-					.fill(Color(white: 0.14))
+			ZStack(alignment: .topTrailing) {
+				CrosshairStageBackground(style: previewBackground)
+					.zIndex(0)
 				CrosshairCanvasView(layer: selectedCrosshair.primary, scale: 3.2)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.zIndex(1)
+				
+				Button {
+					isShowingBackgroundPicker = true
+				} label: {
+					HStack(spacing: 5) {
+						Image(systemName: "photo.fill")
+						Text(previewBackground.rawValue)
+					}
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 6)
+					.background(.black.opacity(Double(0.5)), in: Capsule())
+				}
+				.padding(10)
+				.zIndex(2)
 			}
-			.frame(height: 170)
+			.frame(width: 220, height: 220)
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
 			.overlay(
 				RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 					.strokeBorder(Color.white.opacity(Double(0.08)), lineWidth: 1)
@@ -154,11 +219,14 @@ struct CrosshairStudioView: View {
 				} label: {
 					Label(copiedCode ? "Copied" : "Copy Code", systemImage: copiedCode ? "checkmark" : "doc.on.doc")
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(copiedCode ? Color.valorantPositive : Color.valorantRed)
-						.padding(.horizontal, 12)
-						.padding(.vertical, 8)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+						.foregroundStyle(copiedCode ? Color.valorantPositive : Color.accentColor)
+						.frame(maxWidth: .infinity)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 9)
 						.background(
-							(copiedCode ? Color.valorantPositive : Color.valorantRed).opacity(Double(0.14)),
+							(copiedCode ? Color.valorantPositive : Color.accentColor).opacity(Double(0.15)),
 							in: Capsule()
 						)
 				}
@@ -169,14 +237,15 @@ struct CrosshairStudioView: View {
 				} label: {
 					Label("Customize", systemImage: "slider.horizontal.3")
 						.font(.caption.weight(.semibold))
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
 						.foregroundStyle(Color.accentColor)
-						.padding(.horizontal, 12)
-						.padding(.vertical, 8)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.frame(maxWidth: .infinity)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 9)
+						.background(Color.accentColor.opacity(Double(0.15)), in: Capsule())
 				}
 				.buttonStyle(.reconCardPress)
-				
-				Spacer()
 				
 				if accountManager.activeAccount != nil {
 					Button {
@@ -184,10 +253,13 @@ struct CrosshairStudioView: View {
 					} label: {
 						Label("Add to Game", systemImage: "icloud.and.arrow.up")
 							.font(.caption.weight(.semibold))
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
 							.foregroundStyle(.white)
-							.padding(.horizontal, 12)
-							.padding(.vertical, 8)
-							.background(Color.valorantBlue, in: Capsule())
+							.frame(maxWidth: .infinity)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 9)
+							.background(Color.accentColor, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -209,11 +281,12 @@ struct CrosshairStudioView: View {
 						.font(.subheadline.weight(.bold))
 					Text("Create Crosshair")
 						.font(.subheadline.weight(.semibold))
+						.lineLimit(1)
 				}
 				.foregroundStyle(.white)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 12)
-				.background(Color.valorantRed, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			}
 			.buttonStyle(.reconCardPress)
 			
@@ -225,11 +298,12 @@ struct CrosshairStudioView: View {
 						.font(.subheadline.weight(.bold))
 					Text("Import Code")
 						.font(.subheadline.weight(.semibold))
+						.lineLimit(1)
 				}
-				.foregroundStyle(.primary)
+				.foregroundStyle(Color.accentColor)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 12)
-				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			}
 			.buttonStyle(.reconCardPress)
 		}
@@ -239,49 +313,50 @@ struct CrosshairStudioView: View {
 	
 	private var cloudCrosshairsSection: some View {
 		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("In-Game Crosshairs", systemImage: "icloud.fill") {
-				if let parsedCloud {
-					Text("\(parsedCloud.crosshairProfiles.count)/\(parsedCloud.maxCrosshairSlots) slots")
-						.font(.caption.weight(.semibold).monospacedDigit())
-						.foregroundStyle(.secondary)
-				}
-			}
+			collapsibleHeader(
+				title: "In-Game Crosshairs",
+				systemImage: "icloud.fill",
+				isExpanded: $isCloudExpanded,
+				trailing: parsedCloud.map { "\($0.crosshairProfiles.count)/\($0.maxCrosshairSlots) slots" }
+			)
 			
-			if isLoadingCloud {
-				HStack(spacing: 10) {
-					ProgressView()
-					Text("Loading in-game crosshair slots...")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(14)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			} else if let parsedCloud {
-				LazyVGrid(columns: gridColumns, spacing: 10) {
-					ForEach(Array(parsedCloud.crosshairProfiles.enumerated()), id: \.offset) { index, profile in
-						crosshairTile(
-							profile: profile,
-							badge: index == parsedCloud.activeCrosshairIndex ? "Active" : "Slot \(index + 1)",
-							isSelected: selectedCrosshair.shareCode == profile.shareCode
-						)
+			if isCloudExpanded {
+				if isLoadingCloud {
+					HStack(spacing: 10) {
+						ProgressView()
+						Text("Loading in-game crosshair slots...")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
 					}
-				}
-			} else if let cloudError {
-				VStack(alignment: .leading, spacing: 8) {
-					Text(cloudError)
-						.font(.caption)
-						.foregroundStyle(.secondary)
-					Button {
-						Task { await fetchCloudCrosshairs() }
-					} label: {
-						Label("Retry", systemImage: "arrow.clockwise")
-							.font(.caption.weight(.semibold))
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(14)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				} else if let parsedCloud {
+					LazyVGrid(columns: gridColumns, spacing: 8) {
+						ForEach(Array(parsedCloud.crosshairProfiles.enumerated()), id: \.offset) { index, profile in
+							crosshairTile(
+								profile: profile,
+								badge: index == parsedCloud.activeCrosshairIndex ? "Active" : "Slot \(index + 1)",
+								isSelected: selectedCrosshair.shareCode == profile.shareCode
+							)
+						}
 					}
+				} else if let cloudError {
+					VStack(alignment: .leading, spacing: 8) {
+						Text(cloudError)
+							.font(.caption)
+							.foregroundStyle(.secondary)
+						Button {
+							Task { await fetchCloudCrosshairs(force: true) }
+						} label: {
+							Label("Retry", systemImage: "arrow.clockwise")
+								.font(.caption.weight(.semibold))
+						}
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(14)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(14)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -290,29 +365,32 @@ struct CrosshairStudioView: View {
 	
 	private var savedCrosshairsSection: some View {
 		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Your Custom Crosshairs", systemImage: "bookmark.fill") {
-				Text("\(savedStore.savedCrosshairs.count)")
-					.font(.caption.weight(.semibold).monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
+			collapsibleHeader(
+				title: "Your Custom Crosshairs",
+				systemImage: "bookmark.fill",
+				isExpanded: $isSavedExpanded,
+				trailing: "\(savedStore.savedCrosshairs.count)"
+			)
 			
-			LazyVGrid(columns: gridColumns, spacing: 10) {
-				ForEach(savedStore.savedCrosshairs) { profile in
-					crosshairTile(
-						profile: profile,
-						badge: "Saved",
-						isSelected: selectedCrosshair.id == profile.id
-					)
-					.contextMenu {
-						Button {
-							creatorProfile = profile
-						} label: {
-							Label("Edit", systemImage: "slider.horizontal.3")
-						}
-						Button(role: .destructive) {
-							savedStore.delete(id: profile.id)
-						} label: {
-							Label("Delete", systemImage: "trash")
+			if isSavedExpanded {
+				LazyVGrid(columns: gridColumns, spacing: 8) {
+					ForEach(savedStore.savedCrosshairs) { profile in
+						crosshairTile(
+							profile: profile,
+							badge: "Saved",
+							isSelected: selectedCrosshair.id == profile.id
+						)
+						.contextMenu {
+							Button {
+								creatorProfile = profile
+							} label: {
+								Label("Edit", systemImage: "slider.horizontal.3")
+							}
+							Button(role: .destructive) {
+								savedStore.delete(id: profile.id)
+							} label: {
+								Label("Delete", systemImage: "trash")
+							}
 						}
 					}
 				}
@@ -320,22 +398,145 @@ struct CrosshairStudioView: View {
 		}
 	}
 	
-	// MARK: - Presets
+	// MARK: - Presets & VCRDB Database
 	
 	private var presetsSection: some View {
-		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Pro & Classic Presets", systemImage: "sparkles")
+		let filtered = filteredDatabaseEntries
+		let visibleSlice = Array(filtered.prefix(displayLimit))
+		let selectedCode = selectedCrosshair.shareCode
+		
+		return VStack(alignment: .leading, spacing: 12) {
+			collapsibleHeader(
+				title: "Top All Time Crosshairs",
+				systemImage: "flame.fill",
+				isExpanded: $isDatabaseExpanded,
+				trailing: databaseStore.isLoaded ? "\(filtered.count)" : nil
+			)
 			
-			LazyVGrid(columns: gridColumns, spacing: 10) {
-				ForEach(CrosshairProfile.presets) { preset in
-					crosshairTile(
-						profile: preset,
-						badge: preset.primary.resolvedColorName,
-						isSelected: selectedCrosshair.shareCode == preset.shareCode
-					)
+			if isDatabaseExpanded {
+			
+			// Search Bar
+			HStack(spacing: 8) {
+				Image(systemName: "magnifyingglass")
+					.foregroundStyle(.secondary)
+				TextField("Search \(databaseStore.entries.count) crosshairs...", text: $searchQuery)
+					.textFieldStyle(.plain)
+					.autocorrectionDisabled()
+				if !searchQuery.isEmpty {
+					Button {
+						searchQuery = ""
+					} label: {
+						Image(systemName: "xmark.circle.fill")
+							.foregroundStyle(.secondary)
+					}
+					.buttonStyle(.plain)
+				}
+			}
+			.padding(.horizontal, 12)
+			.padding(.vertical, 10)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			
+			// Category Filter Pills
+			HStack(spacing: 8) {
+				ForEach(CrosshairDatabaseFilter.allCases) { filter in
+					let isActive = databaseFilter == filter
+					Button {
+						withAnimation(.easeInOut(duration: Double(0.15))) {
+							databaseFilter = filter
+						}
+					} label: {
+						Text(filter.rawValue)
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(isActive ? .white : Color.accentColor)
+							.padding(.horizontal, 12)
+							.padding(.vertical, 7)
+							.background(
+								isActive ? Color.accentColor : Color.accentColor.opacity(Double(0.14)),
+								in: Capsule()
+							)
+					}
+					.buttonStyle(.reconCardPress)
+				}
+			}
+			
+			if !databaseStore.isLoaded {
+				HStack(spacing: 10) {
+					ProgressView()
+					Text("Loading crosshair database...")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(14)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			} else if visibleSlice.isEmpty {
+				Text("No crosshairs match \"\(searchQuery)\".")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(14)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			} else {
+				LazyVGrid(columns: gridColumns, spacing: 8) {
+					ForEach(Array(visibleSlice.enumerated()), id: \.element.id) { index, entry in
+						if let profile = databaseStore.profile(for: entry) {
+							crosshairTile(
+								profile: profile,
+								badge: "\(entry.formattedCopies) copies",
+								isSelected: selectedCode == entry.code
+							)
+							.onAppear {
+								if index >= visibleSlice.count - 6, displayLimit < filtered.count {
+									displayLimit += 60
+								}
+							}
+						}
+					}
+				}
+				
+				if displayLimit < filtered.count {
+					Button {
+						displayLimit += 60
+					} label: {
+						Text("Load More (\(filtered.count - displayLimit) remaining)")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(Color.accentColor)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 11)
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					}
+					.buttonStyle(.reconCardPress)
+				}
+			}
+			}
+		}
+	}
+	
+	private func collapsibleHeader(
+		title: LocalizedStringKey,
+		systemImage: String,
+		isExpanded: Binding<Bool>,
+		trailing: String?
+	) -> some View {
+		Button {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				isExpanded.wrappedValue.toggle()
+			}
+		} label: {
+			ReconSectionHeader(title, systemImage: systemImage) {
+				HStack(spacing: 6) {
+					if let trailing {
+						Text(trailing)
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					Image(systemName: isExpanded.wrappedValue ? "chevron.up" : "chevron.down")
+						.font(.caption.weight(.bold))
+						.foregroundStyle(.secondary)
 				}
 			}
 		}
+		.buttonStyle(.plain)
 	}
 	
 	private func crosshairTile(profile: CrosshairProfile, badge: String, isSelected: Bool) -> some View {
@@ -345,27 +546,27 @@ struct CrosshairStudioView: View {
 				copiedCode = false
 			}
 		} label: {
-			VStack(spacing: 8) {
+			VStack(alignment: .leading, spacing: 6) {
 				ZStack {
 					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 						.fill(Color(white: 0.14))
-					CrosshairCanvasView(layer: profile.primary, scale: 1.55)
+					CrosshairCanvasView(layer: profile.primary, scale: 1.15)
 				}
-				.frame(height: 82)
+				.frame(height: 66)
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 				
-				HStack(spacing: 4) {
+				VStack(alignment: .leading, spacing: 1) {
 					Text(profile.name)
-						.font(.subheadline.weight(.semibold))
+						.font(.caption.weight(.semibold))
 						.foregroundStyle(.primary)
 						.lineLimit(1)
-					Spacer(minLength: 4)
 					Text(badge)
-						.font(.caption2.weight(.medium))
-						.foregroundStyle(.secondary)
+						.font(.caption2.weight(badge == "Active" ? .semibold : .regular))
+						.foregroundStyle(badge == "Active" ? Color.accentColor : .secondary)
 						.lineLimit(1)
 				}
 			}
-			.padding(10)
+			.padding(8)
 			.reconSurface(
 				radius: AppRadius.largeCard,
 				colorScheme: colorScheme,
@@ -396,9 +597,26 @@ struct CrosshairStudioView: View {
 		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: tint)
 	}
 	
-	private func fetchCloudCrosshairs() async {
-		guard let client = accountManager.activeAccount?.client else {
+	private func loadCachedCloudOrFetch() {
+		let accountID = accountManager.activeAccount?.id
+		if let cached = cloudCache.cachedSettings(for: accountID) {
+			cloudSettings = cached
+			parsedCloud = try? PlayerSettingsPayloadCodec.parse(cached.data)
+			return
+		}
+		Task {
+			await fetchCloudCrosshairs(force: false)
+		}
+	}
+	
+	private func fetchCloudCrosshairs(force: Bool) async {
+		guard let account = accountManager.activeAccount else {
 			cloudError = "Sign in to load your in-game crosshair slots."
+			return
+		}
+		if !force, let cached = cloudCache.cachedSettings(for: account.id) {
+			cloudSettings = cached
+			parsedCloud = try? PlayerSettingsPayloadCodec.parse(cached.data)
 			return
 		}
 		isLoadingCloud = true
@@ -406,11 +624,14 @@ struct CrosshairStudioView: View {
 		defer { isLoadingCloud = false }
 		
 		do {
-			let settings = try await client.getPlayerSettings()
+			let settings = try await account.client.getPlayerSettings()
 			cloudSettings = settings
 			parsedCloud = try PlayerSettingsPayloadCodec.parse(settings.data)
+			cloudCache.save(settings, for: account.id)
 		} catch {
-			cloudError = error.localizedDescription
+			if cloudSettings == nil {
+				cloudError = error.localizedDescription
+			}
 		}
 	}
 }
@@ -430,6 +651,7 @@ struct CrosshairCreatorView: View {
 	@State private var isShowingImportAlert = false
 	@State private var importCodeText = ""
 	@State private var isShowingAddToGame = false
+	@State private var isShowingBackgroundPicker = false
 	@State private var cloudSettings: PlayerSettings?
 	@State private var parsedCloud: ParsedPlayerSettings?
 	@State private var statusMessage: String?
@@ -580,6 +802,14 @@ struct CrosshairCreatorView: View {
 				importCodeText = ""
 			}
 		}
+		.sheet(isPresented: $isShowingBackgroundPicker) {
+			NavigationStack {
+				CrosshairBackgroundPickerSheet(
+					selectedBackground: $previewBackground,
+					previewLayer: profile.primary
+				)
+			}
+		}
 		.sheet(isPresented: $isShowingAddToGame) {
 			NavigationStack {
 				AddCrosshairToGameSheet(
@@ -606,26 +836,34 @@ struct CrosshairCreatorView: View {
 	
 	private var previewStage: some View {
 		VStack(spacing: 8) {
-			ZStack(alignment: .bottomTrailing) {
+			ZStack(alignment: .topTrailing) {
 				CrosshairStageBackground(style: previewBackground)
+					.zIndex(0)
 				CrosshairCanvasView(layer: profile.primary, scale: 3.0)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.zIndex(1)
 				
-				Picker("Stage", selection: $previewBackground) {
-					ForEach(CrosshairPreviewBackground.allCases) { bg in
-						Text(bg.rawValue).tag(bg)
+				Button {
+					isShowingBackgroundPicker = true
+				} label: {
+					HStack(spacing: 5) {
+						Image(systemName: "photo.fill")
+						Text(previewBackground.rawValue)
 					}
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 6)
+					.background(.black.opacity(Double(0.5)), in: Capsule())
 				}
-				.pickerStyle(.menu)
-				.padding(6)
-				.background(.ultraThinMaterial, in: Capsule())
 				.padding(10)
+				.zIndex(2)
 			}
-			.frame(height: 170)
+			.frame(width: 190, height: 190)
 			.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.padding(.horizontal, 16)
 			.padding(.vertical, 10)
 		}
+		.frame(maxWidth: .infinity)
 		.background(Color.groupedBackground)
 	}
 	

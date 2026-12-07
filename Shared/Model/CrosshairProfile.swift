@@ -1,4 +1,5 @@
 import SwiftUI
+import ValorantAPI
 
 // MARK: - Crosshair Color Preset
 
@@ -319,9 +320,6 @@ enum CrosshairCodeCodec {
 		case "0v":
 			if let d = Double(value) {
 				layer.innerLines.verticalLength = d
-				if abs(d - layer.innerLines.length) > Double(0.001) {
-					layer.innerLines.independentLength = true
-				}
 			}
 		case "0g":
 			layer.innerLines.independentLength = (value == "1")
@@ -346,9 +344,6 @@ enum CrosshairCodeCodec {
 		case "1v":
 			if let d = Double(value) {
 				layer.outerLines.verticalLength = d
-				if abs(d - layer.outerLines.length) > Double(0.001) {
-					layer.outerLines.independentLength = true
-				}
 			}
 		case "1g":
 			layer.outerLines.independentLength = (value == "1")
@@ -576,5 +571,157 @@ final class SavedCrosshairStore: ObservableObject {
 	
 	private func persist() {
 		LocalJSONStore.save(savedCrosshairs, to: Self.filename)
+	}
+}
+
+// MARK: - Per-Account Cloud Crosshair Cache
+
+struct CachedCloudCrosshairs: Codable {
+	var rawSettingsData: String
+	var updatedAt: Date
+}
+
+@MainActor
+final class CloudCrosshairCacheStore: ObservableObject {
+	static let shared = CloudCrosshairCacheStore()
+	
+	private static let filename = "cloud_crosshairs_cache.json"
+	private var cacheByAccount: [String: CachedCloudCrosshairs] = [:]
+	
+	init() {
+		cacheByAccount = LocalJSONStore.load([String: CachedCloudCrosshairs].self, from: Self.filename) ?? [:]
+	}
+	
+	func cachedSettings(for userID: User.ID?) -> PlayerSettings? {
+		guard let key = userID?.description.lowercased(),
+			  let entry = cacheByAccount[key] else {
+			return nil
+		}
+		return PlayerSettings(data: entry.rawSettingsData)
+	}
+	
+	func save(_ settings: PlayerSettings, for userID: User.ID?) {
+		guard let key = userID?.description.lowercased() else { return }
+		cacheByAccount[key] = CachedCloudCrosshairs(rawSettingsData: settings.data, updatedAt: Date())
+		LocalJSONStore.save(cacheByAccount, to: Self.filename)
+	}
+}
+
+// MARK: - Bundled VCRDB Crosshair Database
+
+struct CrosshairDatabaseEntry: Codable, Identifiable, Hashable, Sendable {
+	let id: Int
+	let name: String
+	let code: String
+	let tags: [String]
+	let copied: Int
+	
+	let searchableText: String
+	let formattedCopies: String
+	
+	private enum CodingKeys: String, CodingKey {
+		case id, name, code, tags, copied
+	}
+	
+	init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		id = try container.decode(Int.self, forKey: .id)
+		name = try container.decode(String.self, forKey: .name)
+		code = try container.decode(String.self, forKey: .code)
+		tags = try container.decode([String].self, forKey: .tags)
+		copied = try container.decode(Int.self, forKey: .copied)
+		
+		let tagString = tags.joined(separator: " ")
+		searchableText = "\(name) \(tagString) \(code)".lowercased()
+		if copied >= 1_000_000 {
+			formattedCopies = String(format: "%.1fM", Double(copied) / Double(1_000_000))
+		} else if copied >= 1_000 {
+			formattedCopies = "\(copied / 1_000)K"
+		} else {
+			formattedCopies = "\(copied)"
+		}
+	}
+	
+	func toProfile() -> CrosshairProfile? {
+		guard var profile = CrosshairCodeCodec.parse(code) else { return nil }
+		profile.name = name
+		return profile
+	}
+}
+
+enum CrosshairDatabaseFilter: String, CaseIterable, Identifiable {
+	case all = "All Time"
+	case team = "Pro / Team"
+	case fun = "Fun"
+	
+	var id: String { rawValue }
+}
+
+@MainActor
+final class CrosshairDatabaseStore: ObservableObject {
+	static let shared = CrosshairDatabaseStore()
+	
+	@Published private(set) var entries: [CrosshairDatabaseEntry] = []
+	@Published private(set) var teamEntries: [CrosshairDatabaseEntry] = []
+	@Published private(set) var funEntries: [CrosshairDatabaseEntry] = []
+	@Published private(set) var isLoaded = false
+	
+	private var profileCache: [Int: CrosshairProfile] = [:]
+	private var loadTask: Task<Void, Never>?
+	
+	func loadIfNeeded() async {
+		guard !isLoaded else { return }
+		if let loadTask {
+			await loadTask.value
+			return
+		}
+		let task = Task {
+			let result: ([CrosshairDatabaseEntry], [CrosshairDatabaseEntry], [CrosshairDatabaseEntry]) = await Task.detached(priority: .userInitiated) {
+				guard let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) else {
+					return ([], [], [])
+				}
+				let fileURL = baseURL.appendingPathComponent("vcrdb_crosshairs.json")
+				guard let data = try? Data(contentsOf: fileURL),
+					  let decoded = try? JSONDecoder().decode([CrosshairDatabaseEntry].self, from: data) else {
+					return ([], [], [])
+				}
+				let team = decoded.filter { $0.tags.contains("team") }
+				let fun = decoded.filter { $0.tags.contains("fun") }
+				return (decoded, team, fun)
+			}.value
+			self.entries = result.0
+			self.teamEntries = result.1
+			self.funEntries = result.2
+			self.isLoaded = true
+			self.loadTask = nil
+		}
+		loadTask = task
+		await task.value
+	}
+	
+	func profile(for entry: CrosshairDatabaseEntry) -> CrosshairProfile? {
+		if let cached = profileCache[entry.id] {
+			return cached
+		}
+		guard let parsed = entry.toProfile() else { return nil }
+		if profileCache.count > 1_000 {
+			profileCache.removeAll(keepingCapacity: true)
+		}
+		profileCache[entry.id] = parsed
+		return parsed
+	}
+	
+	func filterAsync(query: String, filter: CrosshairDatabaseFilter) async -> [CrosshairDatabaseEntry] {
+		let source: [CrosshairDatabaseEntry]
+		switch filter {
+		case .all: source = entries
+		case .team: source = teamEntries
+		case .fun: source = funEntries
+		}
+		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+		guard !trimmed.isEmpty else { return source }
+		return await Task.detached(priority: .userInitiated) {
+			source.filter { $0.searchableText.contains(trimmed) }
+		}.value
 	}
 }

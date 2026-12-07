@@ -360,8 +360,21 @@ enum PlayerSettingsPayloadCodec {
 		if let b = dict["bShowLines"] as? Bool { lines.isShown = b }
 		if let n = dict["lineThickness"] as? NSNumber { lines.thickness = n.doubleValue }
 		if let n = dict["lineLength"] as? NSNumber { lines.length = n.doubleValue }
-		if let n = dict["lineLengthVertical"] as? NSNumber { lines.verticalLength = n.doubleValue }
-		if let b = dict["bAllowVertLength"] as? Bool { lines.independentLength = b }
+		if let n = dict["lineLengthVertical"] as? NSNumber {
+			lines.verticalLength = n.doubleValue
+			if abs(lines.verticalLength - lines.length) > Double(0.001) {
+				lines.independentLength = true
+			}
+		} else {
+			lines.verticalLength = lines.length
+		}
+		if let b = (dict["bAllowVertLength"] as? Bool)
+			?? (dict["bAllowVerticalLength"] as? Bool)
+			?? (dict["bUseIndependentVerticalLength"] as? Bool) {
+			if b {
+				lines.independentLength = true
+			}
+		}
 		if let n = dict["lineOffset"] as? NSNumber { lines.offset = n.doubleValue }
 		if let n = dict["opacity"] as? NSNumber { lines.opacity = n.doubleValue }
 		if let b = dict["bShowMovementError"] as? Bool { lines.movementError = b }
