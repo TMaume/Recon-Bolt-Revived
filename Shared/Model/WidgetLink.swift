@@ -1,8 +1,8 @@
 import Foundation
 import HandyOperators
-import ValorantAPI
+@preconcurrency import ValorantAPI
 
-public struct WidgetLink: Codable {
+public struct WidgetLink: Codable, Sendable {
 	/// if non-nil, this becomes the active account
 	public var account: User.ID?
 	public var destination: Destination?
@@ -23,12 +23,17 @@ public struct WidgetLink: Codable {
 		return URL(string: "//widget#\(data.base64EncodedString())")!
 	}
 	
-	public enum Destination: Codable {
+	public enum Destination: Codable, Sendable {
 		case career(User.ID?)
 		case store
 		case missions
 		case battlePass
 		case seasonGoal
+		case lastMatch(Match.ID?, User.ID?)
+		case sessionRecap(User.ID?)
+		case topAgents(User.ID?)
+		case groupStats(User.ID?)
+		case friends
 	}
 }
 
@@ -46,11 +51,17 @@ public extension WidgetLink {
 	}
 }
 
-public enum WidgetKind: String, Codable, CaseIterable {
+public enum WidgetKind: String, Codable, CaseIterable, Sendable {
 	case viewRank = "view rank"
 	case viewRankChanges = "view rank changes"
 	case viewStore = "view store"
 	case viewMissions = "view missions"
 	case viewSeasonGoal = "view season goal"
 	case viewBattlePass = "view battle pass"
+	case viewLastMatch = "view last match"
+	case viewSessionRecap = "view session recap"
+	case viewTopAgent = "view top agent"
+	case viewSquadSynergy = "view squad synergy"
+	case viewWallet = "view wallet"
+	case viewFriends = "view friends"
 }

@@ -25,6 +25,8 @@ struct MatchListView: View {
 	@State private var lastSyncedAccoladesKey: AccoladesSyncKey? = nil
 	@State private var lastMasteryFetchDate: Date? = nil
 	@State private var deepLinkedPlayerID: User.ID? = nil
+	@State private var deepLinkedMatchID: Match.ID? = nil
+	@State private var isShowingSessionRecapDeepLink = false
 	@State private var didCopyName = false
 	@State private var copyResetTask: Task<Void, Never>?
 	@ObservedObject private var filterStore = MatchListFilterStore.shared
@@ -213,14 +215,46 @@ struct MatchListView: View {
 					}
 				}
 				.hidden()
+				
+				TransparentNavigationLink(
+					isActive: Binding(
+						get: { deepLinkedMatchID != nil },
+						set: { if !$0 { deepLinkedMatchID = nil } }
+					)
+				) {
+					if let deepLinkedMatchID {
+						MatchDetailsContainer(matchID: deepLinkedMatchID, userID: userID)
+					}
+				} label: {
+					EmptyView()
+				}
+				.hidden()
+				
+				TransparentNavigationLink(isActive: $isShowingSessionRecapDeepLink) {
+					HubSessionRecapLoaderView(userID: userID)
+				} label: {
+					EmptyView()
+				}
+				.hidden()
 			}
 		}
 		.deepLinkHandler { link in
-			guard isRootCareerTab,
-				  case .widget(let widgetLink) = link,
-				  case .career(let targetID) = widgetLink.destination,
-				  targetID != userID else { return }
-			deepLinkedPlayerID = targetID
+			guard isRootCareerTab, case .widget(let widgetLink) = link else { return }
+			switch widgetLink.destination {
+			case .career(let targetID):
+				guard targetID != userID else { return }
+				deepLinkedPlayerID = targetID
+			case .lastMatch(let matchID, _):
+				if let resolved = matchID
+					?? matchList?.matches.first(where: { !$0.isDodge })?.id
+					?? matchList?.matches.first?.id {
+					deepLinkedMatchID = resolved
+				}
+			case .sessionRecap:
+				isShowingSessionRecapDeepLink = true
+			default:
+				break
+			}
 		}
 		.toolbar {
 			if isRootCareerTab {

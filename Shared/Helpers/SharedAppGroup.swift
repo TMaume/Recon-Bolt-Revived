@@ -66,13 +66,13 @@ public enum SharedAppGroup {
 		return .standard
 	}()
 	
-	public static func reloadAllWidgets() {
-		guard !RuntimeEnvironment.isWidgetExtension else { return }
+	public static func reloadAllWidgets(allowFromExtension: Bool = false) {
+		guard allowFromExtension || !RuntimeEnvironment.isWidgetExtension else { return }
 		WidgetCenter.shared.reloadAllTimelines()
 	}
 	
-	public static func reloadWidget(_ kind: WidgetKind) {
-		guard !RuntimeEnvironment.isWidgetExtension else { return }
+	public static func reloadWidget(_ kind: WidgetKind, allowFromExtension: Bool = false) {
+		guard allowFromExtension || !RuntimeEnvironment.isWidgetExtension else { return }
 		WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue)
 	}
 	

@@ -211,8 +211,8 @@ public final class AssetManager: ObservableObject {
 			?? UserDefaults.shared.data(forKey: legacyStoredDefaultsKey)
 	}
 	
-	nonisolated static func loadCachedAssetsFromDisk() -> AssetCollection? {
-		loadStoredAssetsFromDiskOrMigrate()
+	public nonisolated static func loadCachedAssetsFromDisk() -> AssetCollection? {
+		cachedWidgetAssets ?? loadStoredAssetsFromDiskOrMigrate()
 	}
 	
 	private nonisolated static func loadStoredAssetsFromDiskOrMigrate() -> AssetCollection? {

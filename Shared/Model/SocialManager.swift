@@ -244,6 +244,7 @@ final class SocialManager: ObservableObject {
 	private var presenceFlushTask: Task<Void, Never>?
 	private var hydrateCardsTask: Task<Void, Never>?
 	private var historyTimeoutTasks: [String: Task<Void, Never>] = [:]
+	private var friendsWidgetSaveTask: Task<Void, Never>?
 	
 	private(set) var friends: [XMPPFriend] = []
 	private(set) var friendsRevision: Int = 0
@@ -331,6 +332,32 @@ final class SocialManager: ObservableObject {
 			onlineCountModel.count = online
 		}
 		syncChangesFeedMetadata()
+		scheduleFriendsWidgetSnapshotSave()
+	}
+	
+	private func scheduleFriendsWidgetSnapshotSave() {
+		guard connectedUserID != nil else { return }
+		friendsWidgetSaveTask?.cancel()
+		friendsWidgetSaveTask = Task { @MainActor [weak self] in
+			do {
+				try await Task.sleep(nanoseconds: 2_500_000_000)
+			} catch {
+				return
+			}
+			self?.saveFriendsWidgetSnapshotNow()
+		}
+	}
+	
+	private func saveFriendsWidgetSnapshotNow() {
+		guard let accountID = connectedUserID else { return }
+		let assets = AssetManager.loadCachedAssetsFromDisk()
+		let snapshot = WidgetSnapshotStore.buildFriendsSnapshot(
+			friends: friends,
+			accountID: accountID,
+			assets: assets,
+			syncedAt: lastSyncedAt ?? lastPresenceAt ?? .now
+		)
+		WidgetSnapshotStore.saveFriends(snapshot, reloadWidget: true)
 	}
 	
 	private func syncChangesFeedMetadata() {
@@ -503,6 +530,9 @@ final class SocialManager: ObservableObject {
 		didBackgroundWhileConnected = (connectionState == .connected)
 		autoReconnectTask?.cancel()
 		autoReconnectTask = nil
+		friendsWidgetSaveTask?.cancel()
+		friendsWidgetSaveTask = nil
+		saveFriendsWidgetSnapshotNow()
 	}
 	
 	func handleSceneActivation(using apiClient: ValorantClient?) async {
@@ -597,6 +627,8 @@ final class SocialManager: ObservableObject {
 		refreshResetTask = nil
 		deferredSaveTask?.cancel()
 		deferredSaveTask = nil
+		friendsWidgetSaveTask?.cancel()
+		friendsWidgetSaveTask = nil
 		await client.disconnect()
 		connectedUserID = nil
 		loadedCacheUserID = nil
@@ -1614,6 +1646,8 @@ final class SocialManager: ObservableObject {
 	private func flushCurrentAccountCacheIfNeeded() async {
 		deferredSaveTask?.cancel()
 		deferredSaveTask = nil
+		friendsWidgetSaveTask?.cancel()
+		friendsWidgetSaveTask = nil
 		guard let userID = connectedUserID ?? loadedCacheUserID else { return }
 		let key = cacheKey(for: userID)
 		let snapshot = currentAccountSnapshot()

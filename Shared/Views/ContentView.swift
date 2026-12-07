@@ -148,13 +148,13 @@ struct ContentView: View {
 		}
 		
 		switch link.destination {
-		case .career:
+		case .career, .lastMatch, .sessionRecap:
 			tab = .career
 		case .store:
 			tab = .store
 		case .missions, .battlePass:
 			tab = .live
-		case .seasonGoal:
+		case .seasonGoal, .topAgents, .groupStats, .friends:
 			tab = .reference
 		case nil:
 			break

@@ -205,6 +205,12 @@ struct StoreTabView: View {
 				)
 				WidgetSnapshotStore.saveStore(storeSnapshot, reloadWidget: true)
 			}
+			let walletSnapshot = WidgetSnapshotStore.buildWalletSnapshot(
+				wallet: resolvedWallet,
+				accountID: accountID,
+				fetchDate: now
+			)
+			WidgetSnapshotStore.saveWallet(walletSnapshot, reloadWidget: true)
 			Task(priority: .utility) {
 				await StoreNotificationManager.shared.processObservedStorefront(
 					resolvedStorefront,

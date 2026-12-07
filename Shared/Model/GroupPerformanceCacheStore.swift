@@ -240,6 +240,11 @@ final class GroupPerformanceCacheStore: ObservableObject {
 		Array((byUser[userID] ?? [:]).values)
 	}
 	
+	nonisolated static func loadPersistedEntries(for userID: User.ID) async -> [CachedGroupMatchSummary] {
+		let persisted = await LocalJSONStore.loadAsync([PersistedUserCache].self, from: Self.filename) ?? []
+		return persisted.first { $0.userID == userID }?.entries ?? []
+	}
+	
 	func cachedMatchIDs(for userID: User.ID) -> Set<Match.ID> {
 		Set((byUser[userID] ?? [:]).keys)
 	}

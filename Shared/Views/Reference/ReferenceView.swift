@@ -6,6 +6,9 @@ struct ReferenceView: View {
 	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var isShowingSeasonGoalsDeepLink = false
+	@State private var isShowingTopAgentsDeepLink = false
+	@State private var isShowingGroupStatsDeepLink = false
+	@State private var isShowingFriendsDeepLink = false
 	
 	private let quickColumns = [
 		GridItem(.flexible(), spacing: 10),
@@ -39,18 +42,49 @@ struct ReferenceView: View {
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
 			.background {
-				TransparentNavigationLink(isActive: $isShowingSeasonGoalsDeepLink) {
-					SeasonGoalsView()
-				} label: {
-					EmptyView()
+				Group {
+					TransparentNavigationLink(isActive: $isShowingSeasonGoalsDeepLink) {
+						SeasonGoalsView()
+					} label: {
+						EmptyView()
+					}
+					
+					TransparentNavigationLink(isActive: $isShowingTopAgentsDeepLink) {
+						AgentListView()
+					} label: {
+						EmptyView()
+					}
+					
+					TransparentNavigationLink(isActive: $isShowingGroupStatsDeepLink) {
+						if let userID {
+							GroupPerformanceView(userID: userID)
+						}
+					} label: {
+						EmptyView()
+					}
+					
+					TransparentNavigationLink(isActive: $isShowingFriendsDeepLink) {
+						FriendsView()
+					} label: {
+						EmptyView()
+					}
 				}
 				.hidden()
 			}
 		}
 		.deepLinkHandler { link in
-			if case .widget(let widgetLink) = link,
-			   case .seasonGoal = widgetLink.destination {
+			guard case .widget(let widgetLink) = link else { return }
+			switch widgetLink.destination {
+			case .seasonGoal:
 				isShowingSeasonGoalsDeepLink = true
+			case .topAgents:
+				isShowingTopAgentsDeepLink = true
+			case .groupStats:
+				isShowingGroupStatsDeepLink = true
+			case .friends:
+				isShowingFriendsDeepLink = true
+			default:
+				break
 			}
 		}
 		.navigationTitle("Hub")
@@ -562,7 +596,7 @@ private struct HubStatisticsLoaderView: View {
 	}
 }
 
-private struct HubSessionRecapLoaderView: View {
+struct HubSessionRecapLoaderView: View {
 	let userID: User.ID
 	
 	@LocalData var matchList: MatchList?
