@@ -81,6 +81,7 @@ struct ContractDetailsView: View {
 						.padding(.bottom, 14)
 				}
 			}
+			.transaction { $0.animation = nil }
 		}
 		.padding(.top, 8)
 		.task(id: MasteryCacheKey(

@@ -22,6 +22,9 @@ struct ContractArchiveView: View {
 	@State private var contractDetails: ContractDetails?
 	@State private var computedMasteries: [AgentMasterySummary] = []
 	@State private var sortedContracts: [ContractInfo] = []
+	@State private var contractsByCategory: [Category: [ContractInfo]] = [:]
+	@State private var contractsByID: [Contract.ID: Contract] = [:]
+	@State private var levelCountByContractID: [Contract.ID: Int] = [:]
 	@State private var dataRevision = 0
 	@State private var masteriesExpanded = true
 	@State private var legacyContractsExpanded = false
@@ -45,62 +48,60 @@ struct ContractArchiveView: View {
 	var body: some View {
 		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
 		
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
-				ReconSegmentedBar(
-					options: Category.allCases,
-					selection: $category,
-					isScrollable: true,
-					label: \.rawValue
-				)
-				
-				if assets != nil {
-					if category == .agents {
-						agentsDualDropdownSections(query: query)
-					} else {
-						let contracts = sortedContracts
-							.filter { contract in
-								switch category {
-								case .battlePasses: return contract.content.relationType == .season
-								case .agents: return contract.content.relationType == .agent
-								case .events: return contract.content.relationType == .event
-								case .all: return true
-								}
-							}
-							.filter {
-								query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query)
-							}
-						
-						VStack(alignment: .leading, spacing: 8) {
-							ReconSectionHeader("Contracts", systemImage: "archivebox.fill") {
-								Text("\(contracts.count)")
-									.font(.caption.weight(.bold).monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
+		VStack(spacing: 0) {
+			ReconSegmentedBar(
+				options: Category.allCases,
+				selection: $category,
+				isScrollable: true,
+				label: \.rawValue
+			)
+			.padding(.horizontal, 16)
+			.padding(.top, 8)
+			.padding(.bottom, 6)
+			
+			ScrollView {
+				LazyVStack(alignment: .leading, spacing: 18) {
+					if assets != nil {
+						if category == .agents {
+							agentsDualDropdownSections(query: query)
+						} else {
+							let baseContracts = contractsByCategory[category] ?? []
+							let contracts = query.isEmpty
+								? baseContracts
+								: baseContracts.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
 							
-							if contracts.isEmpty {
-								VStack(spacing: 6) {
-									Text("No matching contracts")
-										.font(.headline)
-									Text("Try adjusting your search or category filter.")
-										.font(.subheadline)
+							VStack(alignment: .leading, spacing: 8) {
+								ReconSectionHeader("Contracts", systemImage: "archivebox.fill") {
+									Text("\(contracts.count)")
+										.font(.caption.weight(.bold).monospacedDigit())
 										.foregroundStyle(.secondary)
 								}
-								.frame(maxWidth: .infinity)
-								.padding(.vertical, 28)
-								.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-							} else {
-								LazyVStack(spacing: 10) {
-									ForEach(contracts) { contract in
-										contractNavigationRow(contract)
+								
+								if contracts.isEmpty {
+									VStack(spacing: 6) {
+										Text("No matching contracts")
+											.font(.headline)
+										Text("Try adjusting your search or category filter.")
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+									}
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 28)
+									.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+								} else {
+									LazyVStack(spacing: 10) {
+										ForEach(contracts) { contract in
+											contractNavigationRow(contract)
+										}
 									}
 								}
 							}
 						}
 					}
 				}
+				.padding(16)
+				.transaction { $0.animation = nil }
 			}
-			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search agents or contracts"))
@@ -123,9 +124,10 @@ struct ContractArchiveView: View {
 		let summaries = computedMasteries
 			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
 		
-		let legacyContracts = sortedContracts
-			.filter { $0.content.relationType == .agent }
-			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
+		let baseLegacy = contractsByCategory[.agents] ?? []
+		let legacyContracts = query.isEmpty
+			? baseLegacy
+			: baseLegacy.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
 		
 		VStack(alignment: .leading, spacing: 10) {
 			collapsibleHeader(
@@ -253,8 +255,8 @@ struct ContractArchiveView: View {
 	}
 	
 	private func contractNavigationRow(_ contract: ContractInfo) -> some View {
-		let progress = contractDetails?.contracts.first { $0.id == contract.id }
-		let levelCount = contract.content.chapters.reduce(0) { $0 + $1.levels.count }
+		let progress = contractsByID[contract.id]
+		let levelCount = levelCountByContractID[contract.id] ?? 0
 		return NavigationLink {
 			ContractPassDetailsView(contractInfo: contract, progress: progress)
 		} label: {
@@ -319,6 +321,9 @@ struct ContractArchiveView: View {
 		guard let assets else {
 			computedMasteries = []
 			sortedContracts = []
+			contractsByCategory = [:]
+			contractsByID = [:]
+			levelCountByContractID = [:]
 			return
 		}
 		let uid = accountManager.activeAccount?.id
@@ -340,8 +345,23 @@ struct ContractArchiveView: View {
 			currentAct: currentAct,
 			previousAct: prevAct
 		)
-		sortedContracts = assets.contracts.values
+		let sorted = assets.contracts.values
 			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+		sortedContracts = sorted
+		contractsByCategory = [
+			.battlePasses: sorted.filter { $0.content.relationType == .season },
+			.agents: sorted.filter { $0.content.relationType == .agent },
+			.events: sorted.filter { $0.content.relationType == .event },
+			.all: sorted,
+		]
+		contractsByID = Dictionary(
+			(contractDetails?.contracts ?? []).map { ($0.id, $0) },
+			uniquingKeysWith: { first, _ in first }
+		)
+		levelCountByContractID = Dictionary(
+			sorted.map { ($0.id, $0.content.chapters.reduce(0) { $0 + $1.levels.count }) },
+			uniquingKeysWith: { first, _ in first }
+		)
 	}
 	
 	private func loadLiveAgentData() async {
