@@ -13,12 +13,12 @@ private struct PlayerTitleInfoRequest: AssetDataRequest {
 	typealias Response = [PlayerTitleInfo]
 }
 
-struct PlayerTitleInfo: AssetItem, Codable, Identifiable {
+public struct PlayerTitleInfo: AssetItem, Codable, Identifiable {
 	private var uuid: ID
-	var id: PlayerTitle.ID { uuid }
+	public var id: PlayerTitle.ID { uuid }
 	/// This is `nil` for the default title.
-	var displayName: String?
+	public var displayName: String?
 	/// This is `nil` for the default title.
-	var titleText: String?
-	var isHiddenIfNotOwned: Bool
+	public var titleText: String?
+	public var isHiddenIfNotOwned: Bool
 }

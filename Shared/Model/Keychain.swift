@@ -1,31 +1,94 @@
 import Foundation
 import HandyOperators
 
-protocol Keychain {
+public protocol Keychain {
 	func store(_ data: Data, forKey key: String) throws
 	func loadData(forKey key: String) throws -> Data
 	func deleteEntry(forKey key: String) throws
 }
 
-extension Keychain where Self == OSKeychain {
+public extension Keychain where Self == OSKeychain {
 	static var standard: Self { .instance }
 }
 
-final class OSKeychain: Keychain {
-	static let instance = OSKeychain()
+public final class OSKeychain: Keychain {
+	public static let instance = OSKeychain()
 	
 	private init() {}
 	
-	func store(_ data: Data, forKey key: String) throws {
+	public func store(_ data: Data, forKey key: String) throws {
 		try Context(key: key).store(data)
+		if !RuntimeEnvironment.isWidgetExtension {
+			Self.writeWidgetMirror(data, forKey: key)
+		}
 	}
 	
-	func loadData(forKey key: String) throws -> Data {
-		try Context(key: key).loadData()
+	public func loadData(forKey key: String) throws -> Data {
+		do {
+			let data = try Context(key: key).loadData()
+			if !RuntimeEnvironment.isWidgetExtension {
+				Self.writeWidgetMirrorIfMissing(data, forKey: key)
+			}
+			return data
+		} catch {
+			if RuntimeEnvironment.isWidgetExtension,
+			   let mirrored = Self.readWidgetMirror(forKey: key) {
+				return mirrored
+			}
+			throw error
+		}
 	}
 	
-	func deleteEntry(forKey key: String) throws {
+	public func deleteEntry(forKey key: String) throws {
 		try Context(key: key).deleteEntry()
+		if !RuntimeEnvironment.isWidgetExtension {
+			Self.deleteWidgetMirror(forKey: key)
+		}
+	}
+	
+	public static func mirrorExistingEntriesIfNeeded(keys: [String]) {
+		guard !RuntimeEnvironment.isWidgetExtension, mirrorDirectoryURL != nil else { return }
+		for key in keys {
+			guard mirrorFileURL(forKey: key).map({ !FileManager.default.fileExists(atPath: $0.path) }) == true,
+				  let data = try? Context(key: key).loadData() else { continue }
+			writeWidgetMirror(data, forKey: key)
+		}
+	}
+	
+	private static var mirrorDirectoryURL: URL? {
+		SharedAppGroup.containerURL?
+			.appendingPathComponent("Library/Application Support/widget-sessions", isDirectory: true)
+	}
+	
+	private static func mirrorFileURL(forKey key: String) -> URL? {
+		let sanitized = key.replacingOccurrences(of: "/", with: "_")
+		return mirrorDirectoryURL?.appendingPathComponent("\(sanitized).bin", isDirectory: false)
+	}
+	
+	private static func writeWidgetMirrorIfMissing(_ data: Data, forKey key: String) {
+		guard let url = mirrorFileURL(forKey: key),
+			  !FileManager.default.fileExists(atPath: url.path) else { return }
+		writeWidgetMirror(data, forKey: key)
+	}
+	
+	private static func writeWidgetMirror(_ data: Data, forKey key: String) {
+		guard let url = mirrorFileURL(forKey: key) else { return }
+		do {
+			try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+			try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+		} catch {
+			print("failed writing widget session mirror:", error)
+		}
+	}
+	
+	private static func readWidgetMirror(forKey key: String) -> Data? {
+		guard let url = mirrorFileURL(forKey: key) else { return nil }
+		return try? Data(contentsOf: url)
+	}
+	
+	private static func deleteWidgetMirror(forKey key: String) {
+		guard let url = mirrorFileURL(forKey: key) else { return }
+		try? FileManager.default.removeItem(at: url)
 	}
 	
 	private struct Context {

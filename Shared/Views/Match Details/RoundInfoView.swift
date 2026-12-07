@@ -200,7 +200,7 @@ extension String {
 
 extension RoundEvent {
 	func formattedTime() -> AnyView {
-		AnyView(Recon_Bolt.formattedTime(millis: roundTimeMillis))
+		AnyView(ReconBoltCore.formattedTime(millis: roundTimeMillis))
 	}
 }
 

@@ -1,13 +1,13 @@
 import Foundation
 import ValorantAPI
 
-protocol NamespacedID: _RawWrapper, Hashable, Codable where RawValue == String {
+public protocol NamespacedID: _RawWrapper, Hashable, Codable where RawValue == String {
 	static var namespace: String { get }
 	
 	init(rawValue: String)
 }
 
-extension NamespacedID {
+public extension NamespacedID {
 	init(_ rawValue: RawValue) {
 		self.init(rawValue: rawValue)
 	}

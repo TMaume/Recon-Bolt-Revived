@@ -14,17 +14,17 @@ private struct WeaponInfoRequest: AssetDataRequest {
 	typealias Response = [WeaponInfo]
 }
 
-struct WeaponInfo: AssetItem, Codable, Identifiable {
-	var id: Weapon.ID
-	var displayName: String
-	var category: Category
-	var defaultSkinID: WeaponSkin.ID
-	var displayIcon: AssetImage
-	var killStreamIcon: AssetImage
+public struct WeaponInfo: AssetItem, Codable, Identifiable {
+	public var id: Weapon.ID
+	public var displayName: String
+	public var category: Category
+	public var defaultSkinID: WeaponSkin.ID
+	public var displayIcon: AssetImage
+	public var killStreamIcon: AssetImage
 	var stats: WeaponStats?
-	var shopData: ShopData?
+	public var shopData: ShopData?
 	// this also has info on skins but I don't care about those for now.
-	var skins: [WeaponSkin]
+	public var skins: [WeaponSkin]
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"
@@ -38,24 +38,28 @@ struct WeaponInfo: AssetItem, Codable, Identifiable {
 		case skins
 	}
 	
-	struct Category: NamespacedID {
-		static let melee = Self("Melee")
-		static let sidearm = Self("Sidearm")
-		static let smg = Self("SMG")
-		static let shotgun = Self("Shotgun")
-		static let rifle = Self("Rifle")
-		static let heavy = Self("Heavy")
-		static let sniper = Self("Sniper")
+	public struct Category: NamespacedID {
+		public static let melee = Self("Melee")
+		public static let sidearm = Self("Sidearm")
+		public static let smg = Self("SMG")
+		public static let shotgun = Self("Shotgun")
+		public static let rifle = Self("Rifle")
+		public static let heavy = Self("Heavy")
+		public static let sniper = Self("Sniper")
 		
-		static let namespace = "EEquippableCategory"
-		var rawValue: String
+		public static let namespace = "EEquippableCategory"
+		public var rawValue: String
+		
+		public init(rawValue: String) {
+			self.rawValue = rawValue
+		}
 	}
 	
-	struct ShopData: Codable {
-		var price: Int
-		var category: String
-		var canBeTrashed: Bool // this always seems to be true
-		var image: AssetImage
+	public struct ShopData: Codable {
+		public var price: Int
+		public var category: String
+		public var canBeTrashed: Bool // this always seems to be true
+		public var image: AssetImage
 		
 		private enum CodingKeys: String, CodingKey {
 			case price = "cost"
@@ -66,15 +70,15 @@ struct WeaponInfo: AssetItem, Codable, Identifiable {
 	}
 }
 
-struct WeaponSkin: AssetItem, Codable, Identifiable {
-	var id: Weapon.Skin.ID
-	var displayName: String
-	var themeID: Theme.ID
-	var contentTierID: ContentTier.ID?
-	var displayIcon: AssetImage?
-	var wallpaper: AssetImage?
-	var chromas: [Chroma]
-	var levels: [Level]
+public struct WeaponSkin: AssetItem, Codable, Identifiable {
+	public var id: Weapon.Skin.ID
+	public var displayName: String
+	public var themeID: Theme.ID
+	public var contentTierID: ContentTier.ID?
+	public var displayIcon: AssetImage?
+	public var wallpaper: AssetImage?
+	public var chromas: [Chroma]
+	public var levels: [Level]
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"
@@ -87,17 +91,17 @@ struct WeaponSkin: AssetItem, Codable, Identifiable {
 		case levels
 	}
 	
-	enum Theme {
-		typealias ID = ObjectID<Self, LowercaseUUID>
+	public enum Theme {
+		public typealias ID = ObjectID<Self, LowercaseUUID>
 	}
 	
-	struct Chroma: AssetItem, Codable, Identifiable {
-		var id: Weapon.Skin.Chroma.ID
-		var displayName: String
-		var displayIcon: AssetImage?
-		var fullRender: AssetImage
-		var swatch: AssetImage?
-		var streamedVideo: URL?
+	public struct Chroma: AssetItem, Codable, Identifiable {
+		public var id: Weapon.Skin.Chroma.ID
+		public var displayName: String
+		public var displayIcon: AssetImage?
+		public var fullRender: AssetImage
+		public var swatch: AssetImage?
+		public var streamedVideo: URL?
 		
 		private enum CodingKeys: String, CodingKey {
 			case id = "uuid"
@@ -109,12 +113,12 @@ struct WeaponSkin: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	struct Level: AssetItem, Codable, Identifiable {
-		var id: Weapon.Skin.Level.ID
-		var displayName: String?
-		var levelItem: Item?
-		var displayIcon: AssetImage?
-		var streamedVideo: URL?
+	public struct Level: AssetItem, Codable, Identifiable {
+		public var id: Weapon.Skin.Level.ID
+		public var displayName: String?
+		public var levelItem: Item?
+		public var displayIcon: AssetImage?
+		public var streamedVideo: URL?
 		
 		private enum CodingKeys: String, CodingKey {
 			case id = "uuid"
@@ -124,24 +128,28 @@ struct WeaponSkin: AssetItem, Codable, Identifiable {
 			case streamedVideo
 		}
 		
-		struct Item: NamespacedID {
-			static let animation = Self("Animation")
-			static let attackerDefenderSwap = Self("AttackerDefenderSwap")
-			static let finisher = Self("Finisher")
-			static let fishAnimation = Self("FishAnimation")
-			static let heartbeatAndMapSensor = Self("HeartbeatAndMapSensor")
-			static let inspectAndKill = Self("InspectAndKill")
-			static let killBanner = Self("KillBanner")
-			static let killCounter = Self("KillCounter")
-			static let killEffect = Self("KillEffect")
-			static let randomizer = Self("Randomizer")
-			static let soundEffects = Self("SoundEffects")
-			static let topFrag = Self("TopFrag")
-			static let vfx = Self("VFX")
-			static let voiceover = Self("Voiceover")
+		public struct Item: NamespacedID {
+			public static let animation = Self("Animation")
+			public static let attackerDefenderSwap = Self("AttackerDefenderSwap")
+			public static let finisher = Self("Finisher")
+			public static let fishAnimation = Self("FishAnimation")
+			public static let heartbeatAndMapSensor = Self("HeartbeatAndMapSensor")
+			public static let inspectAndKill = Self("InspectAndKill")
+			public static let killBanner = Self("KillBanner")
+			public static let killCounter = Self("KillCounter")
+			public static let killEffect = Self("KillEffect")
+			public static let randomizer = Self("Randomizer")
+			public static let soundEffects = Self("SoundEffects")
+			public static let topFrag = Self("TopFrag")
+			public static let vfx = Self("VFX")
+			public static let voiceover = Self("Voiceover")
 			
-			static let namespace = "EEquippableSkinLevelItem"
-			var rawValue: String
+			public static let namespace = "EEquippableSkinLevelItem"
+			public var rawValue: String
+			
+			public init(rawValue: String) {
+				self.rawValue = rawValue
+			}
 			
 			private static let descriptionOverrides: [Self: Text] = [
 				.animation: Text("Animation", tableName: "Skin Level Effects"),
@@ -170,10 +178,10 @@ struct WeaponSkin: AssetItem, Codable, Identifiable {
 			}
 		}
 		
-		struct Path: Hashable, Codable {
-			var weapon: Weapon.ID
-			var skinIndex: Int
-			var levelIndex: Int
+		public struct Path: Hashable, Codable {
+			public var weapon: Weapon.ID
+			public var skinIndex: Int
+			public var levelIndex: Int
 		}
 	}
 }
@@ -187,7 +195,7 @@ extension WeaponSkin.Theme.ID {
 	}
 }
 
-extension AssetCollection {
+public extension AssetCollection {
 	func resolveSkin(_ level: WeaponSkin.Level.ID) -> ResolvedLevel? {
 		self[skinsByLevelID[level]]
 	}
@@ -207,23 +215,23 @@ extension AssetCollection {
 	}
 }
 
-struct ResolvedLevel: Identifiable {
-	var weapon: WeaponInfo
-	var skin: WeaponSkin
-	var level: WeaponSkin.Level
-	var levelIndex: Int
+public struct ResolvedLevel: Identifiable {
+	public var weapon: WeaponInfo
+	public var skin: WeaponSkin
+	public var level: WeaponSkin.Level
+	public var levelIndex: Int
 	
-	var id: WeaponSkin.Level.ID { level.id }
+	public var id: WeaponSkin.Level.ID { level.id }
 	
-	var displayIcon: AssetImage? {
+	public var displayIcon: AssetImage? {
 		skin.chromas.first?.fullRender ?? level.displayIcon ?? skin.displayIcon
 	}
 	
-	var displayName: String {
+	public var displayName: String {
 		level.displayName ?? skin.displayName
 	}
 	
-	func chroma(_ id: WeaponSkin.Chroma.ID?) -> WeaponSkin.Chroma? {
+	public func chroma(_ id: WeaponSkin.Chroma.ID?) -> WeaponSkin.Chroma? {
 		id.flatMap(skin.chromas.firstElement(withID:)) ?? skin.chromas.first
 	}
 }

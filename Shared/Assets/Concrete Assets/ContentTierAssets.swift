@@ -13,12 +13,12 @@ private struct ContentTierRequest: AssetDataRequest {
 	typealias Response = [ContentTier]
 }
 
-struct ContentTier: AssetItem, Codable, Identifiable {
-	var id: ObjectID<Self, LowercaseUUID>
-	var name: String
-	var rank: Int
-	@HexEncodedColor var color: Color?
-	var displayIcon: AssetImage
+public struct ContentTier: AssetItem, Codable, Identifiable {
+	public var id: ObjectID<Self, LowercaseUUID>
+	public var name: String
+	public var rank: Int
+	@HexEncodedColor public var color: Color?
+	public var displayIcon: AssetImage
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"

@@ -13,12 +13,12 @@ private struct FlexInfoRequest: AssetDataRequest {
 	typealias Response = [FlexInfo]
 }
 
-struct FlexInfo: AssetItem, Codable, Identifiable {
-	typealias ID = Totem.ID
+public struct FlexInfo: AssetItem, Codable, Identifiable {
+	public typealias ID = Totem.ID
 	
-	var id: ID
-	var displayName: String
-	var displayIcon: AssetImage?
+	public var id: ID
+	public var displayName: String
+	public var displayIcon: AssetImage?
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"

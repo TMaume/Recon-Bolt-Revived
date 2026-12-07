@@ -2,17 +2,27 @@ import Foundation
 import HandyOperators
 import ValorantAPI
 
-struct MatchList: Codable, Identifiable {
-	let userID: User.ID
+public struct MatchList: Codable, Identifiable {
+	public let userID: User.ID
 	
-	var matches: [CompetitiveUpdate] = []
-	var highestLoadedIndex = 0
+	public var matches: [CompetitiveUpdate] = []
+	public var highestLoadedIndex = 0
+	
+	public init(
+		userID: User.ID,
+		matches: [CompetitiveUpdate] = [],
+		highestLoadedIndex: Int = 0
+	) {
+		self.userID = userID
+		self.matches = matches
+		self.highestLoadedIndex = highestLoadedIndex
+	}
 	
 	var canLoadOlderMatches: Bool {
 		highestLoadedIndex < requestMaxIndex
 	}
 	
-	var id: User.ID { userID }
+	public var id: User.ID { userID }
 	
 	func prepending(new: [CompetitiveUpdate]) -> Self {
 		if let oldestNew = new.last, let newestExisting = matches.first {
@@ -23,7 +33,7 @@ struct MatchList: Codable, Identifiable {
 }
 
 extension MatchList: CustomStringConvertible {
-	var description: String {
+	public var description: String {
 		"MatchList(user: \(userID), matches: \(matches.map(\.id))"
 	}
 }

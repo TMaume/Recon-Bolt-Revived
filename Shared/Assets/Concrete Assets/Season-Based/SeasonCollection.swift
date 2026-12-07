@@ -3,14 +3,14 @@ import ValorantAPI
 import Algorithms
 import HandyOperators
 
-struct SeasonCollection: AssetItem, Codable {
-	var episodes: [Episode.ID: Episode]
-	var episodesInOrder: [Episode]
+public struct SeasonCollection: AssetItem, Codable {
+	public var episodes: [Episode.ID: Episode]
+	public var episodesInOrder: [Episode]
 	
-	var acts: [Act.ID: Act]
-	var actsInOrder: [Act]
+	public var acts: [Act.ID: Act]
+	public var actsInOrder: [Act]
 	
-	var competitiveTiers: [CompetitiveTier.Collection.ID: CompetitiveTier.Collection]
+	public var competitiveTiers: [CompetitiveTier.Collection.ID: CompetitiveTier.Collection]
 	
 	private func currentAct(at time: Date) -> Act? {
 		// not requiring the time to be greater than the start date avoids possible undefined periods between acts (like the 3 days between closed beta and act 1) and lets us use binary search for quicker searching
@@ -19,52 +19,52 @@ struct SeasonCollection: AssetItem, Codable {
 		return actsInOrder.elementIfValid(at: firstExceedingIndex)
 	}
 	
-	func actBefore(_ current: Act?) -> Act? {
+	public func actBefore(_ current: Act?) -> Act? {
 		guard let current else { return nil }
 		guard let currentIndex = actsInOrder.firstIndex(withID: current.id) else { return nil }
 		return actsInOrder.elementIfValid(at: currentIndex - 1)
 	}
 	
-	func tierCollections(relevantTo range: ClosedRange<Date>) -> [Act.WithTiers] {
+	public func tierCollections(relevantTo range: ClosedRange<Date>) -> [Act.WithTiers] {
 		actsInOrder
 			.drop { $0.timeSpan.end < range.lowerBound }
 			.prefix { $0.timeSpan.start < range.upperBound }
 			.map { ($0, competitiveTiers[$0.competitiveTiers]!) }
 	}
 	
-	func tierInfo(number: Int, in actID: Act.ID) -> CompetitiveTier? {
+	public func tierInfo(number: Int, in actID: Act.ID) -> CompetitiveTier? {
 		guard let act = acts[actID] else { return nil }
 		return tiers(in: act).tier(number)
 	}
 	
-	func tierInfo(_ snapshot: RankSnapshot) -> CompetitiveTier? {
+	public func tierInfo(_ snapshot: RankSnapshot) -> CompetitiveTier? {
 		tierInfo(number: snapshot.rank, in: snapshot.season)
 	}
 	
-	func tiers(in act: Act) -> CompetitiveTier.Collection {
+	public func tiers(in act: Act) -> CompetitiveTier.Collection {
 		competitiveTiers[act.competitiveTiers]!
 	}
 	
-	func with(_ config: GameConfig) -> Accessor {
+	public func with(_ config: GameConfig) -> Accessor {
 		.init(collection: self, offset: config.seasonOffset)
 	}
 	
-	func lowestImmortalPlusTier(in actID: Act.ID) -> Int? {
+	public func lowestImmortalPlusTier(in actID: Act.ID) -> Int? {
 		guard let act = acts[actID] else { return nil }
 		return tiers(in: act).lowestImmortalPlusTier()
 	}
 	
-	struct Accessor {
-		var collection: SeasonCollection
-		var offset: TimeInterval
+	public struct Accessor {
+		public var collection: SeasonCollection
+		public var offset: TimeInterval
 		
 		/// adjusts acts forwards for matching against unadjusted times
-		func adjust(_ act: Act) -> Act {
+		public func adjust(_ act: Act) -> Act {
 			act <- adjust(_:)
 		}
 		
 		/// adjusts acts forwards for matching against unadjusted times
-		func adjust(_ act: inout Act) {
+		public func adjust(_ act: inout Act) {
 			act.timeSpan.offset(by: offset)
 		}
 		
@@ -73,54 +73,54 @@ struct SeasonCollection: AssetItem, Codable {
 			(time ?? .now) - offset
 		}
 		
-		func act(_ id: Act.ID?) -> Act? {
+		public func act(_ id: Act.ID?) -> Act? {
 			id.flatMap { collection.acts[$0] }.map(adjust(_:))
 		}
 		
-		func tierInfo(number: Int, in actID: Act.ID? = nil) -> CompetitiveTier? {
+		public func tierInfo(number: Int, in actID: Act.ID? = nil) -> CompetitiveTier? {
 			tierInfo(number: number, in: actID.flatMap { collection.acts[$0] })
 		}
 		
-		func tierInfo(_ snapshot: RankSnapshot) -> CompetitiveTier? {
+		public func tierInfo(_ snapshot: RankSnapshot) -> CompetitiveTier? {
 			collection.tierInfo(snapshot)
 		}
 		
-		func currentAct(at time: Date? = nil) -> Act? {
+		public func currentAct(at time: Date? = nil) -> Act? {
 			collection.currentAct(at: adjust(time)).map(adjust(_:))
 		}
 		
-		func currentTiers(at time: Date? = nil) -> CompetitiveTier.Collection? {
+		public func currentTiers(at time: Date? = nil) -> CompetitiveTier.Collection? {
 			currentAct(at: time).map(collection.tiers(in:))
 		}
 		
-		func currentTierInfo(number: Int, at time: Date? = nil) -> CompetitiveTier? {
+		public func currentTierInfo(number: Int, at time: Date? = nil) -> CompetitiveTier? {
 			currentTiers(at: time)?.tier(number)
 		}
 		
-		func tierInfo(number: Int?, in act: Act? = nil) -> CompetitiveTier? {
+		public func tierInfo(number: Int?, in act: Act? = nil) -> CompetitiveTier? {
 			act.flatMap(collection.tiers(in:))?.tier(number)
 		}
 		
-		func tierCollections(relevantTo range: ClosedRange<Date>) -> [Act.WithTiers] {
+		public func tierCollections(relevantTo range: ClosedRange<Date>) -> [Act.WithTiers] {
 			collection.tierCollections(relevantTo: adjust(range.lowerBound)...adjust(range.upperBound))
 				.map { $0 <- { adjust(&$0.act) } }
 		}
 	}
 }
 
-struct Act: AssetItem, Identifiable, Codable {
-	typealias WithTiers = (act: Act, tiers: CompetitiveTier.Collection)
+public struct Act: AssetItem, Identifiable, Codable {
+	public typealias WithTiers = (act: Act, tiers: CompetitiveTier.Collection)
 	
-	var id: Season.ID
-	var name: String
-	var timeSpan: SeasonTimeSpan
+	public var id: Season.ID
+	public var name: String
+	public var timeSpan: SeasonTimeSpan
 	/// - Note: Closed Beta (the first "act") did not have an associated episode.
-	var episode: Episode?
+	public var episode: Episode?
 	
-	var borders: [ActRankBorder]
-	var competitiveTiers: CompetitiveTier.Collection.ID
+	public var borders: [ActRankBorder]
+	public var competitiveTiers: CompetitiveTier.Collection.ID
 	
-	var nameWithEpisode: String {
+	public var nameWithEpisode: String {
 		if let episode {
 			return "\(episode.name) – \(name)"
 		} else {
@@ -129,44 +129,44 @@ struct Act: AssetItem, Identifiable, Codable {
 	}
 	
 	private static let absoluteRRStartTime = Date(timeIntervalSince1970: 1611014400) // start of ep2 act1, where they merged immortals
-	var usesAbsoluteRRForImmortalPlus: Bool {
+	public var usesAbsoluteRRForImmortalPlus: Bool {
 		timeSpan.start >= Self.absoluteRRStartTime // >= to cover this and future acts, plus it still works if timeSpan was shifted with a season offset since those are positive
 	}
 }
 
-struct Episode: Identifiable, Codable {
-	var id: Season.ID
-	var name: String
-	var timeSpan: SeasonTimeSpan
+public struct Episode: Identifiable, Codable {
+	public var id: Season.ID
+	public var name: String
+	public var timeSpan: SeasonTimeSpan
 }
 
-struct SeasonTimeSpan: Codable {
-	var start, end: Date
+public struct SeasonTimeSpan: Codable {
+	public var start, end: Date
 	
-	func contains(_ date: Date) -> Bool {
+	public func contains(_ date: Date) -> Bool {
 		// inclusive-exclusive avoids overlap between consecutive time spans
 		start <= date && date < end
 	}
 	
-	func merging(_ other: Self) -> Self {
+	public func merging(_ other: Self) -> Self {
 		.init(start: min(start, other.start), end: max(end, other.end))
 	}
 	
-	mutating func offset(by offset: TimeInterval) {
+	public mutating func offset(by offset: TimeInterval) {
 		start += offset
 		end += offset
 	}
 }
 
-struct ActRankBorder: AssetItem, Codable {
-	var id: ObjectID<Self, LowercaseUUID>
+public struct ActRankBorder: AssetItem, Codable {
+	public var id: ObjectID<Self, LowercaseUUID>
 	
-	var level: Int
-	var winsRequired: Int
+	public var level: Int
+	public var winsRequired: Int
 	/// The full triangle used to display your act rank progress in your career tab.
-	var fullImage: AssetImage
+	public var fullImage: AssetImage
 	/// The icon used to show the top 9 wins in player lists.
-	var icon: AssetImage?
+	public var icon: AssetImage?
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"

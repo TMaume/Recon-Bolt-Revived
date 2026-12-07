@@ -4,22 +4,20 @@ import UserDefault
 import WidgetKit
 
 @MainActor
-final class InAppStore: ObservableObject {
+public final class InAppStore: ObservableObject {
 	@UserDefault("ownedProducts", migratingTo: .shared)
 	private var storedProducts: Set<Product.ID> = [] {
 		didSet {
-			#if !WIDGETS
-			if ownedProducts != oldValue {
-				WidgetCenter.shared.reloadAllTimelines()
+			if !RuntimeEnvironment.isWidgetExtension, ownedProducts != oldValue {
+				SharedAppGroup.reloadAllWidgets()
 			}
-			#endif
 		}
 	}
 	
 	@Published
 	private(set) var proVersion = ResolvableProduct(id: "ReconBolt.Pro")
 	
-	var ownsProVersion: Bool { true }
+	public var ownsProVersion: Bool { true }
 	
 	private var updateListenerTask: Task<Void, Never>? = nil
 	
@@ -28,7 +26,7 @@ final class InAppStore: ObservableObject {
 		didSet { storedProducts = ownedProducts }
 	}
 	
-	init(isReadOnly: Bool = false) {
+	public init(isReadOnly: Bool = false) {
 		ownedProducts = _storedProducts.wrappedValue
 		
 		if !isReadOnly {

@@ -13,12 +13,12 @@ private struct BuddyInfoRequest: AssetDataRequest {
 	typealias Response = [BuddyInfo]
 }
 
-struct BuddyInfo: AssetItem, Codable, Identifiable {
-	var id: Weapon.Buddy.ID
-	var displayName: String
-	var displayIcon: AssetImage
-	var isHiddenIfNotOwned: Bool
-	var levels: [Level]
+public struct BuddyInfo: AssetItem, Codable, Identifiable {
+	public var id: Weapon.Buddy.ID
+	public var displayName: String
+	public var displayIcon: AssetImage
+	public var isHiddenIfNotOwned: Bool
+	public var levels: [Level]
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"
@@ -28,8 +28,8 @@ struct BuddyInfo: AssetItem, Codable, Identifiable {
 		case levels
 	}
 	
-	struct Level: Codable, Identifiable {
-		var id: Weapon.Buddy.Level.ID
+	public struct Level: Codable, Identifiable {
+		public var id: Weapon.Buddy.Level.ID
 		// ignoring the rest because they don't seem to be used yet or useful lol
 		
 		enum CodingKeys: String, CodingKey {

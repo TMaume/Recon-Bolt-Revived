@@ -13,11 +13,11 @@ private struct GameModeInfoRequest: AssetDataRequest {
 	typealias Response = [GameModeInfo]
 }
 
-struct GameModeInfo: AssetItem, Codable, Identifiable {
+public struct GameModeInfo: AssetItem, Codable, Identifiable {
 	private var uuid: ID
-	var id: ObjectID<Self, LowercaseUUID> { uuid }
-	var displayName: String
-	var duration: String?
+	public var id: ObjectID<Self, LowercaseUUID> { uuid }
+	public var displayName: String
+	public var duration: String?
 	var allowsMatchTimeouts: Bool
 	var isTeamVoiceAllowed: Bool
 	var isMinimapHidden: Bool
@@ -26,8 +26,8 @@ struct GameModeInfo: AssetItem, Codable, Identifiable {
 	var teamRoles: [String]?
 	var gameFeatureOverrides: [GameFeatureToggle.Override]?
 	var gameRuleBoolOverrides: [GameRuleBool.Override]?
-	var displayIcon: AssetImage?
-	var assetPath: String
+	public var displayIcon: AssetImage?
+	public var assetPath: String
 	
 	/// Of course they don't do what would make sense and use the UUID; instead we need to figure out the commonalities between the asset path and the client API game mode ID (which is also trimmed down)
 	func gameID() -> GameMode.ID {

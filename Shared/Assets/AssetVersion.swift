@@ -12,10 +12,10 @@ private struct VersionRequest: AssetDataRequest {
 	typealias Response = AssetVersion
 }
 
-struct AssetVersion: Codable, Hashable {
-	var branch: String
-	var version: String
-	var buildVersion: String
-	var buildDate: Date
-	var riotClientVersion: String
+public struct AssetVersion: Codable, Hashable {
+	public var branch: String
+	public var version: String
+	public var buildVersion: String
+	public var buildDate: Date
+	public var riotClientVersion: String
 }

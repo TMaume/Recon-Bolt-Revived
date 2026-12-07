@@ -5,10 +5,11 @@ import Charts
 import HandyOperators
 
 @available(iOS 16.0, *)
-struct RankRatingChart: View {
-	var matches: [CompetitiveUpdate]
+public struct RankRatingChart: View {
+	public var matches: [CompetitiveUpdate]
 	
-	@State var maxCount = 20
+	@State public var maxCount = 20
+	public var isWidgetMode: Bool
 	
 	@ScaledMetric(relativeTo: .caption2)
 	private var chartPadding = 20
@@ -16,34 +17,43 @@ struct RankRatingChart: View {
 	
 	@Environment(\.seasons) private var seasons
 	
-    var body: some View {
+	public init(
+		matches: [CompetitiveUpdate],
+		maxCount: Int = 20,
+		isWidgetMode: Bool = RuntimeEnvironment.isWidgetExtension
+	) {
+		self.matches = matches
+		self._maxCount = State(initialValue: maxCount)
+		self.isWidgetMode = isWidgetMode
+	}
+	
+	public var body: some View {
 		let totalRankedCount = matches.count(where: \.isRanked)
 		let ranked = matches.lazy.filter(\.isRanked)
 		let changes = ranked.prefix(maxCount).reversed() as Array
 		let span = changes.lazy.map(\.tierAfterUpdate).minAndMax().map { $0.max - $0.min } ?? 0
-#if WIDGETS
-		scrollableContent(changes: changes)
-#else
-		VStack(spacing: 0) {
-			GeometryReader { geometry in
-				ScrollView(.horizontal) {
-					scrollableContent(changes: changes)
-						.frame(width: max(12 * CGFloat(changes.count), geometry.size.width))
-						.scaleEffect(x: -1, y: 1, anchor: .center) // unflip from below
+		if isWidgetMode {
+			scrollableContent(changes: changes)
+		} else {
+			VStack(spacing: 0) {
+				GeometryReader { geometry in
+					ScrollView(.horizontal) {
+						scrollableContent(changes: changes)
+							.frame(width: max(12 * CGFloat(changes.count), geometry.size.width))
+							.scaleEffect(x: -1, y: 1, anchor: .center) // unflip from below
+					}
+					.scaleEffect(x: -1, y: 1, anchor: .center) // flip to start at trailing edge
+					.scrollBounceBasedOnSize()
 				}
-				.scaleEffect(x: -1, y: 1, anchor: .center) // flip to start at trailing edge
-				.scrollBounceBasedOnSize()
-			}
-			.frame(height: (CGFloat(span) * 150).clamped(to: 150...300))
-			
-			if totalRankedCount > 20 {
-				paginationBar(totalRankedCount: totalRankedCount)
+				.frame(height: (CGFloat(span) * 150).clamped(to: 150...300))
+				
+				if totalRankedCount > 20 {
+					paginationBar(totalRankedCount: totalRankedCount)
+				}
 			}
 		}
-#endif
-    }
+	}
 	
-#if !WIDGETS
 	private func paginationBar(totalRankedCount: Int) -> some View {
 		let options: [(title: String, count: Int)] = [
 			("20", 20),
@@ -85,40 +95,39 @@ struct RankRatingChart: View {
 		.padding(.vertical, 8)
 		.background(Color.secondaryGroupedBackground)
 	}
-#endif
 	
 	@ViewBuilder
 	func scrollableContent(changes: [CompetitiveUpdate]) -> some View {
 		if let seasons = seasons {
 			let data = ChartData(matches: changes, seasons: seasons)
-#if WIDGETS
-			chart(from: data, canExpand: false)
-#else
-			ZStack(alignment: .leading) {
-				let hiddenCount = matches.count(where: \.isRanked) - changes.count
-				
-				chart(from: data, canExpand: hiddenCount > 0)
-				
-				if hiddenCount > 0 {
-					Button {
-						maxCount = .max
-					} label: {
-						Label("Show all matches", systemImage: "ellipsis")
+			if isWidgetMode {
+				chart(from: data, canExpand: false)
+			} else {
+				ZStack(alignment: .leading) {
+					let hiddenCount = matches.count(where: \.isRanked) - changes.count
+					
+					chart(from: data, canExpand: hiddenCount > 0)
+					
+					if hiddenCount > 0 {
+						Button {
+							maxCount = .max
+						} label: {
+							Label("Show all matches", systemImage: "ellipsis")
+						}
+						.labelStyle(.iconOnly)
+						.padding(4)
+						.background {
+							Circle()
+								.fill(prettyDarkening.opacity(0.22))
+								.aspectRatio(1, contentMode: .fill)
+						}
+						.foregroundColor(.white)
+						.padding(8)
+						.fixedSize()
+						.frame(width: chartPadding + expandButtonWidth)
 					}
-					.labelStyle(.iconOnly)
-					.padding(4)
-					.background {
-						Circle()
-							.fill(prettyDarkening.opacity(0.22))
-							.aspectRatio(1, contentMode: .fill)
-					}
-					.foregroundColor(.white)
-					.padding(8)
-					.fixedSize()
-					.frame(width: chartPadding + expandButtonWidth)
 				}
 			}
-#endif
 		} else {
 			Text("Missing season data!")
 				.foregroundStyle(.secondary)

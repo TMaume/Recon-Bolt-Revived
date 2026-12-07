@@ -8,7 +8,7 @@ typealias LocalDataPublisher<Value> = AnyPublisher<(value: Value, wasCached: Boo
 /// - "no honey we have a database at home"
 /// - database at home:
 @MainActor
-final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: LosslessStringConvertible {
+public final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: LosslessStringConvertible {
 	private typealias Subject = PassthroughSubject<Object, Never>
 	
 	// not @Published so we have manual control, avoiding many publishes when working in bulk
@@ -112,7 +112,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 		}
 	}
 	
-	func store(_ object: Object, asOf updateTime: Date) {
+	public func store(_ object: Object, asOf updateTime: Date) {
 		let existing = cache[object.id] ?? nil
 		if let existing {
 			if existing.lastUpdate > updateTime { return }
@@ -234,7 +234,7 @@ final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: Lo
 		return resolved
 	}
 	
-	func cachedObject(for id: Object.ID) async -> Object? {
+	public func cachedObject(for id: Object.ID) async -> Object? {
 		await cachedEntry(for: id)?.object
 	}
 	

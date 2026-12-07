@@ -24,16 +24,16 @@ private struct SingleBundleInfoRequest: AssetDataRequest {
 	typealias Response = StoreBundleInfo
 }
 
-struct StoreBundleInfo: AssetItem, Codable, Identifiable {
+public struct StoreBundleInfo: AssetItem, Codable, Identifiable {
 	private var uuid: ID
-	var id: StoreBundle.Asset.ID { uuid }
-	var displayName: String
-	var displayNameSubtext: String?
-	var description: String
-	var extraDescription: String?
-	var promoDescription: String?
-	var useAdditionalContext: Bool
-	var displayIcon: AssetImage
-	var displayIcon2: AssetImage
-	var verticalPromoImage: AssetImage?
+	public var id: StoreBundle.Asset.ID { uuid }
+	public var displayName: String
+	public var displayNameSubtext: String?
+	public var description: String
+	public var extraDescription: String?
+	public var promoDescription: String?
+	public var useAdditionalContext: Bool
+	public var displayIcon: AssetImage
+	public var displayIcon2: AssetImage
+	public var verticalPromoImage: AssetImage?
 }

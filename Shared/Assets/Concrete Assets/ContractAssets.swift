@@ -14,30 +14,30 @@ private struct ContractInfoRequest: AssetDataRequest {
 	typealias Response = [ContractInfo]
 }
 
-struct ContractInfo: AssetItem, Codable, Identifiable {
-	typealias ID = Contract.ID
+public struct ContractInfo: AssetItem, Codable, Identifiable {
+	public typealias ID = Contract.ID
 	
 	private var uuid: ID
-	var id: ID { uuid }
+	public var id: ID { uuid }
 	
-	var displayName: String
-	var displayIcon: AssetImage?
-	var content: Content
+	public var displayName: String
+	public var displayIcon: AssetImage?
+	public var content: Content
 	
-	struct Content: Codable {
-		var relationType: RelationType?
-		var relationID: String?
-		var chapters: [Chapter]
+	public struct Content: Codable {
+		public var relationType: RelationType?
+		public var relationID: String?
+		public var chapters: [Chapter]
 		@SpecialOptional(.negativeOne)
-		var premiumVPCost: Int?
+		public var premiumVPCost: Int?
 		// TODO: premiumRewardScheduleUuid
 		
-		var agentID: Agent.ID? {
+		public var agentID: Agent.ID? {
 			guard relationType == .agent else { return nil }
 			return relationID.flatMap(Agent.ID.init)
 		}
 		
-		var seasonID: Season.ID? {
+		public var seasonID: Season.ID? {
 			guard relationType == .season else { return nil }
 			return relationID.flatMap(Season.ID.init)
 		}
@@ -50,10 +50,10 @@ struct ContractInfo: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	struct RelationType: SimpleRawWrapper {
-		static let agent = Self("Agent")
-		static let event = Self("Event")
-		static let season = Self("Season")
+	public struct RelationType: SimpleRawWrapper {
+		public static let agent = Self("Agent")
+		public static let event = Self("Event")
+		public static let season = Self("Season")
 		
 		public var rawValue: String
 		
@@ -62,27 +62,27 @@ struct ContractInfo: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	struct Chapter: Codable {
-		var isEpilogue: Bool
-		var levels: [Level]
-		var freeRewards: [Reward]?
+	public struct Chapter: Codable {
+		public var isEpilogue: Bool
+		public var levels: [Level]
+		public var freeRewards: [Reward]?
 	}
 	
-	struct Level: Codable {
-		var xp: Int
-		var vpCost: Int
-		var isPurchasableWithVP: Bool
-		var doughCost: Int?
-		var isPurchasableWithDough: Bool?
-		var reward: Reward
+	public struct Level: Codable {
+		public var xp: Int
+		public var vpCost: Int
+		public var isPurchasableWithVP: Bool
+		public var doughCost: Int?
+		public var isPurchasableWithDough: Bool?
+		public var reward: Reward
 	}
 	
-	struct Reward: Codable {
-		var type: RewardType
+	public struct Reward: Codable {
+		public var type: RewardType
 		/// id of the reward whose type we grant
-		var id: String
-		var amount: Int
-		var isHighlighted: Bool
+		public var id: String
+		public var amount: Int
+		public var isHighlighted: Bool
 		
 		private enum CodingKeys: String, CodingKey {
 			case type
@@ -92,15 +92,15 @@ struct ContractInfo: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	struct RewardType: SimpleRawWrapper {
-		static let title = Self("Title")
-		static let spray = Self("Spray")
-		static let playerCard = Self("PlayerCard")
-		static let gunBuddy = Self("EquippableCharmLevel")
-		static let skin = Self("EquippableSkinLevel")
-		static let currency = Self("Currency")
-		static let agent = Self("Character")
-		static let flex = Self("Totem")
+	public struct RewardType: SimpleRawWrapper {
+		public static let title = Self("Title")
+		public static let spray = Self("Spray")
+		public static let playerCard = Self("PlayerCard")
+		public static let gunBuddy = Self("EquippableCharmLevel")
+		public static let skin = Self("EquippableSkinLevel")
+		public static let currency = Self("Currency")
+		public static let agent = Self("Character")
+		public static let flex = Self("Totem")
 		
 		public var rawValue: String
 		

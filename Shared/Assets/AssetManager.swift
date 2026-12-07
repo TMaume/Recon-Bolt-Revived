@@ -5,9 +5,16 @@ import HandyOperators
 import WidgetKit
 
 @MainActor
-final class AssetManager: ObservableObject {
-	@Published private(set) var assets: AssetCollection?
+public final class AssetManager: ObservableObject {
+	@Published public private(set) var assets: AssetCollection? {
+		didSet {
+			if RuntimeEnvironment.isWidgetExtension {
+				Self.cachedWidgetAssets = assets
+			}
+		}
+	}
 	@Published private(set) var error: Error?
+	nonisolated(unsafe) fileprivate static var cachedWidgetAssets: AssetCollection?
 	private var isDownloading = false
 	private var initialDiskLoadTask: Task<Void, Never>?
 	private var missingBundleAttemptDates: [StoreBundle.Asset.ID: Date] = [:]
@@ -38,23 +45,18 @@ final class AssetManager: ObservableObject {
 		FolderLocations.localData.appendingPathComponent("AssetBackup.bin", isDirectory: false)
 	}
 	
-	init() {
+	public init() {
 		let storage = PerfMonitor.measure("AssetManager.init", warnOverMs: 0) {
 			Storage()
 		}
 		self.storage = storage
 		
-#if WIDGETS
-		let loaded = Self.loadStoredAssetsFromDiskOrMigrate()
-		self.assets = loaded
-		if loaded != nil, storage.installedAt == nil {
-			self.storage.installedAt = Date()
-		}
-		Task { await tryLoadAssets() }
-#else
-		if isInSwiftUIPreview {
+		if RuntimeEnvironment.isWidgetExtension || isInSwiftUIPreview {
 			let loaded = Self.loadStoredAssetsFromDiskOrMigrate()
 			self.assets = loaded
+			if RuntimeEnvironment.isWidgetExtension {
+				Self.cachedWidgetAssets = loaded
+			}
 			if loaded != nil, storage.installedAt == nil {
 				self.storage.installedAt = Date()
 			}
@@ -78,7 +80,6 @@ final class AssetManager: ObservableObject {
 				await self?.tryLoadAssets()
 			}
 		}
-#endif
 	}
 	
 	private init(assets: AssetCollection?) {
@@ -91,10 +92,10 @@ final class AssetManager: ObservableObject {
 	func setLanguageOverride(to language: String?) async {
 		storage.languageOverride = language
 		await tryLoadAssets()
-		WidgetCenter.shared.reloadAllTimelines()
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
-	func tryLoadAssets() async {
+	public func tryLoadAssets() async {
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return }
 		isDownloading = true
@@ -257,7 +258,7 @@ final class AssetManager: ObservableObject {
 	}
 	
 	private nonisolated static func computeWidgetBytes() -> Int64 {
-		guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.juliand665.Recon-Bolt.shared") else {
+		guard let groupURL = SharedAppGroup.containerURL else {
 			return 0
 		}
 		let cachesURL = groupURL.appendingPathComponent("Library/Caches", isDirectory: true)
@@ -396,14 +397,25 @@ final class AssetManager: ObservableObject {
 	}
 }
 
-extension EnvironmentValues {
+public extension EnvironmentValues {
 	var assetManager: AssetManager? {
 		get { self[ManagerKey.self] }
 		set { self[ManagerKey.self] = newValue }
 	}
 	
 	var assets: AssetCollection? {
-		get { self[Key.self] }
+		get {
+			if let explicit = self[Key.self] { return explicit }
+			if RuntimeEnvironment.isWidgetExtension {
+				return AssetManager.cachedWidgetAssets
+			}
+			#if DEBUG
+			if isInSwiftUIPreview {
+				return MainActor.assumeIsolated { AssetManager.forPreviews.assets }
+			}
+			#endif
+			return nil
+		}
 		set { self[Key.self] = newValue }
 	}
 	
@@ -412,12 +424,6 @@ extension EnvironmentValues {
 	}
 	
 	private enum Key: EnvironmentKey {
-		#if WIDGETS
-		@MainActor static let defaultValue: AssetCollection? = Managers.assets.assets
-		#elseif DEBUG
-		@MainActor static let defaultValue = isInSwiftUIPreview ? AssetManager.forPreviews.assets : nil
-		#else
-		@MainActor static let defaultValue: AssetCollection? = nil
-		#endif
+		static let defaultValue: AssetCollection? = nil
 	}
 }

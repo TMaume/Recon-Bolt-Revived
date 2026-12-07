@@ -1,32 +1,27 @@
 import SwiftUI
 import SwiftUIMissingPieces
 
+// TODO: remove this when FB9309847 (using implicit CGFloat–Double conversion breaks preview bounds display) is addressed
+typealias FloatLiteralType = CGFloat
+
 #if DEBUG
-var isInSwiftUIPreview: Bool {
-	#if WIDGETS
-	// i'm so sorry
-	ProcessInfo.processInfo.environment["HOME"]?.contains("Previews") == true
-	#else
-	ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-	#endif
+public var isInSwiftUIPreview: Bool {
+	if RuntimeEnvironment.isWidgetExtension {
+		return ProcessInfo.processInfo.environment["HOME"]?.contains("Previews") == true
+	} else {
+		return ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+	}
 }
 #else
-let isInSwiftUIPreview = false
+public let isInSwiftUIPreview = false
 #endif
 
-extension Color {
+public extension Color {
 	static let separator = Color(.separator)
-	#if !WIDGETS
 	static let groupedBackground = adaptive(light: (0xF3, 0xF5, 0xF9), dark: (0x0A, 0x0D, 0x12))
 	static let secondaryGroupedBackground = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x13, 0x18, 0x22))
 	static let tertiaryGroupedBackground = adaptive(light: (0xEA, 0xF0, 0xF6), dark: (0x1B, 0x22, 0x30))
 	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x24, 0x2D, 0x3F))
-	#else
-	static let groupedBackground = Self(.systemGroupedBackground)
-	static let secondaryGroupedBackground = Self(.secondarySystemGroupedBackground)
-	static let tertiaryGroupedBackground = Self(.tertiarySystemGroupedBackground)
-	static let elevatedSegmentThumb = adaptive(light: (0xFF, 0xFF, 0xFF), dark: (0x3A, 0x3A, 0x3C))
-	#endif
 	static let valorantBlue = adaptive(light: (0x12, 0xA0, 0x9F), dark: (0x66, 0xC2, 0xA9))
 	static let valorantRed = adaptive(light: (0xDA, 0x2A, 0x58), dark: (0xF0, 0x5C, 0x57))
 	static let valorantSelf = adaptive(light: (0x00, 0x2A, 0xA3), dark: (0xEA, 0xEE, 0xB2))
@@ -58,16 +53,16 @@ extension Color {
 	}
 }
 
-enum AppRadius {
-	static let hero: CGFloat = 20
-	static let largeCard: CGFloat = 18
-	static let card: CGFloat = 16
-	static let compactCard: CGFloat = 14
-	static let nested: CGFloat = 12
-	static let thumb: CGFloat = 8
+public enum AppRadius {
+	public static let hero: CGFloat = 20
+	public static let largeCard: CGFloat = 18
+	public static let card: CGFloat = 16
+	public static let compactCard: CGFloat = 14
+	public static let nested: CGFloat = 12
+	public static let thumb: CGFloat = 8
 }
 
-extension View {
+public extension View {
 	func frame(size: CGFloat, alignment: Alignment = .center) -> some View {
 		frame(width: size, height: size, alignment: alignment)
 	}
@@ -200,7 +195,7 @@ extension Image {
 	}
 }
 
-extension ShapeStyle where Self == Color {
+public extension ShapeStyle where Self == Color {
 	// not sure why apple missed this tbh
 	static var accentColor: Self { Color.accentColor }
 }
@@ -337,16 +332,21 @@ struct NavigationButton<Label: View>: View {
 	}
 }
 
-struct HorizontalFillCapsuleShape: Shape {
-	var fraction: Double
-	var minWidth: CGFloat = 6
+public struct HorizontalFillCapsuleShape: Shape {
+	public var fraction: Double
+	public var minWidth: CGFloat = 6
 	
-	var animatableData: Double {
+	public init(fraction: Double, minWidth: CGFloat = 6) {
+		self.fraction = fraction
+		self.minWidth = minWidth
+	}
+	
+	public var animatableData: Double {
 		get { fraction }
 		set { fraction = newValue }
 	}
 	
-	func path(in rect: CGRect) -> Path {
+	public func path(in rect: CGRect) -> Path {
 		guard rect.width > 0, rect.height > 0 else { return Path() }
 		let clamped = max(0, min(1, fraction))
 		let fillWidth = max(min(rect.width, minWidth), rect.width * CGFloat(clamped))

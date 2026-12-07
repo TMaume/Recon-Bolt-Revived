@@ -13,12 +13,12 @@ private struct ObjectiveInfoRequest: AssetDataRequest {
 	typealias Response = [ObjectiveInfo]
 }
 
-struct ObjectiveInfo: AssetItem, Codable, Identifiable {
-	typealias ID = Objective.ID
+public struct ObjectiveInfo: AssetItem, Codable, Identifiable {
+	public typealias ID = Objective.ID
 	
 	private var uuid: ID
-	var id: ID { uuid }
+	public var id: ID { uuid }
 	
-	var directive: String?
-	var assetPath: String
+	public var directive: String?
+	public var assetPath: String
 }

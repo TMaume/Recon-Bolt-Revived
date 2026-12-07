@@ -333,8 +333,8 @@ struct SkinPicker: View {
 }
 
 extension WeaponSkin: Hashable {
-	static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
-	func hash(into hasher: inout Hasher) { hasher.combine(id) }
+	public static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+	public func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 extension ResolvedLevel: SearchableAsset {

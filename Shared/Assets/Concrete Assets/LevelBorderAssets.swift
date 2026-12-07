@@ -13,11 +13,11 @@ private struct LevelBorderInfoRequest: AssetDataRequest {
 	typealias Response = [LevelBorderInfo]
 }
 
-struct LevelBorderInfo: AssetItem, Codable, Identifiable, Hashable {
+public struct LevelBorderInfo: AssetItem, Codable, Identifiable, Hashable {
 	private var uuid: LevelBorder.ID
-	var id: LevelBorder.ID { uuid }
-	var displayName: String
-	var startingLevel: Int
-	var levelNumberAppearance: AssetImage
-	var smallPlayerCardAppearance: AssetImage
+	public var id: LevelBorder.ID { uuid }
+	public var displayName: String
+	public var startingLevel: Int
+	public var levelNumberAppearance: AssetImage
+	public var smallPlayerCardAppearance: AssetImage
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-enum LocalJSONStore {
+public enum LocalJSONStore {
 	private struct UncheckedBox<T>: @unchecked Sendable {
 		let value: T
 	}
@@ -19,20 +19,20 @@ enum LocalJSONStore {
 		return encoder
 	}()
 	
-	private static var didEnsureDirectory = false
+	private static var ensuredDirectories: Set<URL> = []
 	
-	static func url(for filename: String) -> URL {
+	public static func url(for filename: String) -> URL {
 		FolderLocations.localData.appendingPathComponent(filename, isDirectory: false)
 	}
 	
-	static func load<T: Decodable>(_ type: T.Type, from filename: String) -> T? {
+	public static func load<T: Decodable>(_ type: T.Type, from filename: String) -> T? {
 		let fileURL = url(for: filename)
 		return ioQueue.sync {
 			decodeOnQueue(T.self, from: fileURL)
 		}
 	}
 	
-	static func loadAsync<T: Decodable>(_ type: T.Type, from filename: String) async -> T? {
+	public static func loadAsync<T: Decodable>(_ type: T.Type, from filename: String) async -> T? {
 		let fileURL = url(for: filename)
 		let box = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<T?>, Never>) in
 			ioQueue.async {
@@ -43,15 +43,20 @@ enum LocalJSONStore {
 		return box.value
 	}
 	
-	static func save<T: Encodable>(_ value: T, to filename: String) {
+	public static func save<T: Encodable>(
+		_ value: T,
+		to filename: String,
+		completion: (@Sendable () -> Void)? = nil
+	) {
 		let fileURL = url(for: filename)
 		let boxed = UncheckedBox(value: value)
 		ioQueue.async {
 			writeOnQueue(boxed.value, to: fileURL, filename: filename)
+			completion?()
 		}
 	}
 	
-	static func saveAndWait<T: Encodable>(_ value: T, to filename: String) async {
+	public static func saveAndWait<T: Encodable>(_ value: T, to filename: String) async {
 		let fileURL = url(for: filename)
 		let boxed = UncheckedBox(value: value)
 		await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -64,12 +69,13 @@ enum LocalJSONStore {
 	
 	private static func writeOnQueue<T: Encodable>(_ value: T, to fileURL: URL, filename: String) {
 		do {
-			if !didEnsureDirectory {
+			let directory = fileURL.deletingLastPathComponent()
+			if !ensuredDirectories.contains(directory) {
 				try FileManager.default.createDirectory(
-					at: fileURL.deletingLastPathComponent(),
+					at: directory,
 					withIntermediateDirectories: true
 				)
-				didEnsureDirectory = true
+				ensuredDirectories.insert(directory)
 			}
 			let data = try sharedEncoder.encode(value)
 			try data.write(to: fileURL, options: .atomic)

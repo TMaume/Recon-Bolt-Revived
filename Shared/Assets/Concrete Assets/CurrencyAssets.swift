@@ -13,11 +13,11 @@ private struct CurrencyInfoRequest: AssetDataRequest {
 	typealias Response = [CurrencyInfo]
 }
 
-struct CurrencyInfo: AssetItem, Codable, Identifiable {
-	var id: Currency.ID
-	var displayNamePlural: String
-	var displayNameSingular: String
-	var displayIcon: AssetImage
+public struct CurrencyInfo: AssetItem, Codable, Identifiable {
+	public var id: Currency.ID
+	public var displayNamePlural: String
+	public var displayNameSingular: String
+	public var displayIcon: AssetImage
 	//var largeIcon: AssetImage
 	
 	private enum CodingKeys: String, CodingKey {

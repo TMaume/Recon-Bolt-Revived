@@ -1,12 +1,16 @@
 import SwiftUI
 import ValorantAPI
 
-struct SeasonLabel: View {
-	let season: Act.ID?
+public struct SeasonLabel: View {
+	public let season: Act.ID?
 	
 	@Environment(\.assets) private var assets
 	
-	var body: some View {
+	public init(season: Act.ID?) {
+		self.season = season
+	}
+	
+	public var body: some View {
 		if let season, let act = assets?.seasons.acts[season] {
 			HStack(spacing: 4) {
 				if let episode = act.episode {
@@ -28,16 +32,30 @@ struct SeasonLabel: View {
 	}
 }
 
-struct PeakRankIcon: View {
-	var peakRank: RankSnapshot
-	var tierInfo: CompetitiveTier
-	var size: CGFloat
-	var borderOpacity: CGFloat = 1
-	var borderBlendMode: BlendMode = .normal
+public struct PeakRankIcon: View {
+	public var peakRank: RankSnapshot
+	public var tierInfo: CompetitiveTier
+	public var size: CGFloat
+	public var borderOpacity: CGFloat = 1
+	public var borderBlendMode: BlendMode = .normal
 	
 	@Environment(\.assets) private var assets
 	
-	var body: some View {
+	public init(
+		peakRank: RankSnapshot,
+		tierInfo: CompetitiveTier,
+		size: CGFloat,
+		borderOpacity: CGFloat = 1,
+		borderBlendMode: BlendMode = .normal
+	) {
+		self.peakRank = peakRank
+		self.tierInfo = tierInfo
+		self.size = size
+		self.borderOpacity = borderOpacity
+		self.borderBlendMode = borderBlendMode
+	}
+	
+	public var body: some View {
 		ZStack {
 			// this border helps add some padding to the rank triangle to justify showing it at a smaller size, hiding the low resolution
 			assets?.seasons.acts[peakRank.season]?

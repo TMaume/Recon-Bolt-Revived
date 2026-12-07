@@ -6,11 +6,11 @@ import HandyOperators
 import WidgetKit
 
 @MainActor
-final class AccountManager: ObservableObject {
+public final class AccountManager: ObservableObject {
 	let keychain: any Keychain
 	@Published var multifactorPrompt: MultifactorPrompt?
 	
-	@Published var activeAccount: StoredAccount? = nil {
+	@Published public var activeAccount: StoredAccount? = nil {
 		didSet {
 			if oldValue !== activeAccount {
 				oldValue?.invalidate()
@@ -22,7 +22,7 @@ final class AccountManager: ObservableObject {
 		}
 	}
 	
-	var storedAccounts: [User.ID] {
+	public var storedAccounts: [User.ID] {
 		get { storage.storedAccounts }
 		set {
 			storage.storedAccounts = newValue
@@ -52,15 +52,19 @@ final class AccountManager: ObservableObject {
 	}
 	
 	// only set initially, for widget diagnostics
-	private(set) var accountLoadError: String?
+	public private(set) var accountLoadError: String?
 	
 	@Published private var storage: Storage
 	
-	init() {
+	public init() {
 		self.keychain = .standard
 		
 		let storage = Storage()
 		self.storage = storage // can't use @Published's value before self is initialized, so we'll go this way instead
+		
+		if !RuntimeEnvironment.isWidgetExtension {
+			OSKeychain.mirrorExistingEntriesIfNeeded(keys: storage.storedAccounts.map(\.rawID.description))
+		}
 		
 		if let accountID = storage.activeAccount {
 			do {
@@ -106,13 +110,13 @@ final class AccountManager: ObservableObject {
 		UsernameHistoryStore.shared.updateOwnAccountIDs(ids)
 	}
 	
-	func loadAccount(for id: User.ID) throws -> StoredAccount {
+	public func loadAccount(for id: User.ID) throws -> StoredAccount {
 		try .init(loadingFor: id, using: context)
 	}
 	
 	private static let sharedDecoder = JSONDecoder()
 
-	func makeReadOnlyClient(for id: User.ID) -> ValorantClient? {
+	public func makeReadOnlyClient(for id: User.ID) -> ValorantClient? {
 		if id == activeAccount?.id, let client = activeAccount?.client {
 			return client
 		}
@@ -138,6 +142,7 @@ final class AccountManager: ObservableObject {
 			storedAccounts.append(session.userID)
 		}
 		activeAccount = try StoredAccount(session: session, context: context)
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	func addAccount(redirectURL: URL, cookies: [HTTPCookie]) async throws {
@@ -146,6 +151,7 @@ final class AccountManager: ObservableObject {
 			storedAccounts.append(session.userID)
 		}
 		activeAccount = try StoredAccount(session: session, context: context)
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	func removeAccounts(at offsets: IndexSet) {
@@ -154,6 +160,7 @@ final class AccountManager: ObservableObject {
 			activeAccount = nil
 		}
 		storedAccounts.remove(atOffsets: offsets)
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	func toggleActive(_ id: User.ID) throws {
@@ -164,15 +171,16 @@ final class AccountManager: ObservableObject {
 		}
 	}
 	
-	func setActive(_ id: User.ID) throws {
+	public func setActive(_ id: User.ID) throws {
 		guard activeAccount?.id != id else { return }
 		activeAccount = try loadAccount(for: id)
-		WidgetCenter.shared.reloadAllTimelines() // some widgets might be based on the active user
+		SharedAppGroup.reloadAllWidgets() // some widgets might be based on the active user
 	}
 	
 	func clear() {
 		activeAccount = nil
 		storedAccounts = []
+		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	private var context: StoredAccount.Context {
@@ -230,10 +238,10 @@ struct MultifactorPrompt: Identifiable {
 	let completion: (Result<String, Error>) -> Void
 }
 
-final class StoredAccount: ObservableObject, Identifiable {
+public final class StoredAccount: ObservableObject, Identifiable {
 	let context: Context
 	
-	@Published private(set) var session: APISession {
+	@Published public private(set) var session: APISession {
 		didSet { trySave() }
 	}
 	
@@ -245,7 +253,7 @@ final class StoredAccount: ObservableObject, Identifiable {
 		$0.timeoutIntervalForResource = 60
 	})
 
-	private(set) lazy var client = ValorantClient(
+	public private(set) lazy var client = ValorantClient(
 		session: session,
 		urlSessionOverride: Self.sharedURLSession
 	) <- {
@@ -258,8 +266,8 @@ final class StoredAccount: ObservableObject, Identifiable {
 	private var sessionUpdateListener: AnyCancellable?
 	private var isActive = true
 	
-	var id: User.ID { session.userID }
-	var location: Location { session.location }
+	public var id: User.ID { session.userID }
+	public var location: Location { session.location }
 	
 	fileprivate init(session: APISession, context: Context) throws {
 		self.context = context
@@ -289,13 +297,13 @@ final class StoredAccount: ObservableObject, Identifiable {
 	}
 	
 	private func save() throws {
-#if !WIDGETS // don't override from widgets to avoid overwriting new app data with old widgets data
+		// don't override from widgets to avoid overwriting new app data with old widgets data
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
 		guard isActive else { throw SavingError.replaced }
 		try context.keychain.store(
 			try Self.sharedEncoder.encode(session),
 			forKey: id.rawID.description
 		)
-#endif
 	}
 	
 	/// invalidates an account object when it's no longer active, so it doesn't save old data to the keychain
@@ -303,7 +311,7 @@ final class StoredAccount: ObservableObject, Identifiable {
 		isActive = false
 	}
 	
-	func setClientVersion(_ version: String) {
+	public func setClientVersion(_ version: String) {
 		guard client.clientVersion != version else { return }
 		client.clientVersion = version
 	}

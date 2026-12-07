@@ -13,16 +13,16 @@ private struct PlayerCardInfoRequest: AssetDataRequest {
 	typealias Response = [PlayerCardInfo]
 }
 
-struct PlayerCardInfo: AssetItem, Codable, Identifiable {
+public struct PlayerCardInfo: AssetItem, Codable, Identifiable {
 	private var uuid: ID
-	var id: PlayerCard.ID { uuid }
-	var displayName: String
-	var isHiddenIfNotOwned: Bool
+	public var id: PlayerCard.ID { uuid }
+	public var displayName: String
+	public var isHiddenIfNotOwned: Bool
 	
 	/// Small square icon.
-	var smallArt: AssetImage
+	public var smallArt: AssetImage
 	/// Wide artwork used in the loading screen.
-	var wideArt: AssetImage
+	public var wideArt: AssetImage
 	/// Tall artwork used in the lobby (optional for newer/special cards on valorant-api.com).
-	var largeArt: AssetImage?
+	public var largeArt: AssetImage?
 }

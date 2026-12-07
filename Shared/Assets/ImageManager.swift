@@ -3,17 +3,18 @@ import UIKit
 import ImageIO
 import Combine
 
-enum ImageBucket: Int, Hashable, CaseIterable, Sendable {
+public enum ImageBucket: Int, Hashable, CaseIterable, Sendable {
 	case icon = 256
+	case widgetCard = 384
 	case banner = 960
 	case medium = 1024
 	case full = 2048
 	
-	var maxPixelSize: Int { rawValue }
+	public var maxPixelSize: Int { rawValue }
 }
 
-final class ImageManager: @unchecked Sendable {
-	static let shared = ImageManager()
+public final class ImageManager: @unchecked Sendable {
+	public static let shared = ImageManager()
 	
 	private let memoryCache = ImageMemoryCache()
 	private let pipeline: Pipeline
@@ -26,7 +27,7 @@ final class ImageManager: @unchecked Sendable {
 		didUpdateSubject.eraseToAnyPublisher()
 	}
 	
-	init() {
+	public init() {
 		let subject = didUpdateSubject
 		self.pipeline = Pipeline(memoryCache: memoryCache) { replacedImage in
 			Task { @MainActor in
@@ -35,7 +36,7 @@ final class ImageManager: @unchecked Sendable {
 		}
 	}
 	
-	func setVersion(_ version: AssetVersion) {
+	public func setVersion(_ version: AssetVersion) {
 		let versionString = version.riotClientVersion
 		revalidationLock.withLock {
 			if versionString != knownVersionString {
@@ -48,12 +49,27 @@ final class ImageManager: @unchecked Sendable {
 		}
 	}
 	
-	func cachedImage(
+	public func cachedImage(
 		for image: AssetImage,
 		bucket: ImageBucket,
 		outlineRadius: CGFloat? = nil
 	) -> UIImage? {
 		memoryCache.image(for: image, bucket: bucket, outlineRadius: outlineRadius)
+	}
+	
+	public func syncWidgetImage(
+		for image: AssetImage,
+		bucket: ImageBucket = .icon
+	) -> UIImage? {
+		if let cached = memoryCache.image(for: image, bucket: bucket, outlineRadius: nil) {
+			return cached
+		}
+		guard FileManager.default.fileExists(atPath: image.localURL.path),
+			  let decoded = ImageDecoder.decode(at: image.localURL, bucket: bucket) else {
+			return nil
+		}
+		memoryCache.store(decoded, for: image, bucket: bucket)
+		return decoded
 	}
 	
 	/// Synchronous helper restricted to Xcode/SwiftUI Previews.
@@ -104,7 +120,7 @@ final class ImageManager: @unchecked Sendable {
 		}
 	}
 	
-	func awaitImage(for image: AssetImage?, bucket: ImageBucket = .full) async -> UIImage? {
+	public func awaitImage(for image: AssetImage?, bucket: ImageBucket = .full) async -> UIImage? {
 		guard let image else { return nil }
 		return try? await loadImage(for: image, bucket: bucket)
 	}
@@ -165,37 +181,52 @@ extension EnvironmentValues {
 private final class ImageMemoryCache: @unchecked Sendable {
 	private let hotCache: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		cache.countLimit = 400
-		cache.totalCostLimit = 48 * 1024 * 1024
+		if RuntimeEnvironment.isWidgetExtension {
+			cache.countLimit = 24
+			cache.totalCostLimit = 6 * 1024 * 1024
+		} else {
+			cache.countLimit = 400
+			cache.totalCostLimit = 48 * 1024 * 1024
+		}
 		return cache
 	}()
 	
 	private let largeCache: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		cache.countLimit = 24
-		cache.totalCostLimit = 64 * 1024 * 1024
+		if RuntimeEnvironment.isWidgetExtension {
+			cache.countLimit = 4
+			cache.totalCostLimit = 4 * 1024 * 1024
+		} else {
+			cache.countLimit = 24
+			cache.totalCostLimit = 64 * 1024 * 1024
+		}
 		return cache
 	}()
 	
 	private let outlinedCache: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		cache.countLimit = 100
-		cache.totalCostLimit = 12 * 1024 * 1024
+		if RuntimeEnvironment.isWidgetExtension {
+			cache.countLimit = 8
+			cache.totalCostLimit = 2 * 1024 * 1024
+		} else {
+			cache.countLimit = 100
+			cache.totalCostLimit = 12 * 1024 * 1024
+		}
 		return cache
 	}()
 	
 	private nonisolated(unsafe) var memoryWarningObserver: NSObjectProtocol?
 	
 	init() {
-#if canImport(UIKit) && !WIDGETS
-		memoryWarningObserver = NotificationCenter.default.addObserver(
-			forName: UIApplication.didReceiveMemoryWarningNotification,
-			object: nil,
-			queue: nil
-		) { [weak self] _ in
-			self?.handleMemoryWarning()
+		if !RuntimeEnvironment.isWidgetExtension {
+			memoryWarningObserver = NotificationCenter.default.addObserver(
+				forName: UIApplication.didReceiveMemoryWarningNotification,
+				object: nil,
+				queue: nil
+			) { [weak self] _ in
+				self?.handleMemoryWarning()
+			}
 		}
-#endif
 	}
 	
 	deinit {

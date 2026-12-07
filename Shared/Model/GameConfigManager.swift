@@ -3,7 +3,7 @@ import ValorantAPI
 import UserDefault
 
 @MainActor
-final class GameConfigManager: ObservableObject {
+public final class GameConfigManager: ObservableObject {
 	@Published
 	// got intractable errors when trying to compose these naively
 	private var _stored = UserDefault(wrappedValue: StoredConfigs(), "GameConfigManager.stored", defaults: .shared)
@@ -16,15 +16,17 @@ final class GameConfigManager: ObservableObject {
 	private var inProgress: Set<Location> = []
 	private let updateInterval: TimeInterval = 24 * 3600
 	
-	func config(for location: Location) -> GameConfig? {
+	public init() {}
+	
+	public func config(for location: Location) -> GameConfig? {
 		stored.configs[location]?.config
 	}
 	
-	func configs() -> [Location: GameConfig] {
+	public func configs() -> [Location: GameConfig] {
 		stored.configs.mapValues(\.config)
 	}
 	
-	func autoUpdate(for location: Location, using client: ValorantClient) async {
+	public func autoUpdate(for location: Location, using client: ValorantClient) async {
 		if let entry = stored.configs[location], -entry.lastUpdate.timeIntervalSinceNow < updateInterval { return }
 		guard inProgress.insert(location).inserted else { return }
 		defer { inProgress.remove(location) }
@@ -46,7 +48,6 @@ final class GameConfigManager: ObservableObject {
 	}
 }
 
-#if !WIDGETS
 private struct GameConfigUpdater: ViewModifier {
 	@EnvironmentObject private var manager: GameConfigManager
 	@Environment(\.location) private var location
@@ -66,9 +67,8 @@ extension View {
 		modifier(GameConfigUpdater())
 	}
 }
-#endif
 
-extension EnvironmentValues {
+public extension EnvironmentValues {
 	var location: Location? {
 		get { self[LocationKey.self] ?? (isInSwiftUIPreview ? .europe : nil) }
 		set { self[LocationKey.self] = newValue }
@@ -84,7 +84,7 @@ extension EnvironmentValues {
 	
 	var config: GameConfig? {
 		guard let location else { return nil }
-		let config = self[ConfigsKey.self]?[location]
+		let config = configs?[location]
 #if DEBUG
 		return config ?? (isInSwiftUIPreview ? PreviewData.gameConfig : nil)
 #else
@@ -93,16 +93,17 @@ extension EnvironmentValues {
 	}
 	
 	var configs: [Location: GameConfig]? {
-		get { self[ConfigsKey.self] }
+		get {
+			if let explicit = self[ConfigsKey.self] { return explicit }
+			if RuntimeEnvironment.isWidgetExtension {
+				return MainActor.assumeIsolated { GameConfigManager().configs() }
+			}
+			return nil
+		}
 		set { self[ConfigsKey.self] = newValue }
 	}
 	
 	private enum ConfigsKey: EnvironmentKey {
-		#if WIDGETS
-		@MainActor // this is safe right?
-		static let defaultValue: [Location: GameConfig]? = GameConfigManager().configs()
-		#else
 		static let defaultValue: [Location: GameConfig]? = nil
-		#endif
 	}
 }

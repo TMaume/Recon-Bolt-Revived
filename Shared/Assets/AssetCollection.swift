@@ -2,31 +2,31 @@ import Foundation
 import ArrayBuilder
 import ValorantAPI
 
-struct AssetCollection: Codable {
-	let version: AssetVersion
-	let language: String
+public struct AssetCollection: Codable {
+	public let version: AssetVersion
+	public let language: String
 	
-	let maps: [MapID: MapInfo]
-	let agents: [Agent.ID: AgentInfo]
-	let missions: [Mission.ID: MissionInfo]
-	let contracts: [Contract.ID: ContractInfo]
-	let gameModes: [GameMode.ID: GameModeInfo]
-	let queues: [QueueID: QueueInfo]
-	let objectives: [Objective.ID: ObjectiveInfo]
-	let playerCards: [PlayerCard.ID: PlayerCardInfo]
-	let playerTitles: [PlayerTitle.ID: PlayerTitleInfo]
-	let weapons: [Weapon.ID: WeaponInfo]
-	let seasons: SeasonCollection
-	let skinsByLevelID: [WeaponSkin.Level.ID: WeaponSkin.Level.Path]
-	let sprays: [Spray.ID: SprayInfo]
-	let buddies: [Weapon.Buddy.ID: BuddyInfo]
-	let buddiesByLevelID: [Weapon.Buddy.Level.ID: Weapon.Buddy.ID]
-	let currencies: [Currency.ID: CurrencyInfo]
-	private(set) var bundles: [StoreBundle.Asset.ID: StoreBundleInfo]
-	let contentTiers: [ContentTier.ID: ContentTier]
-	let flex: [Totem.ID: FlexInfo]
-	let levelBorders: [LevelBorder.ID: LevelBorderInfo]
-	let gamePods: [String: String]
+	public let maps: [MapID: MapInfo]
+	public let agents: [Agent.ID: AgentInfo]
+	public let missions: [Mission.ID: MissionInfo]
+	public let contracts: [Contract.ID: ContractInfo]
+	public let gameModes: [GameMode.ID: GameModeInfo]
+	public let queues: [QueueID: QueueInfo]
+	public let objectives: [Objective.ID: ObjectiveInfo]
+	public let playerCards: [PlayerCard.ID: PlayerCardInfo]
+	public let playerTitles: [PlayerTitle.ID: PlayerTitleInfo]
+	public let weapons: [Weapon.ID: WeaponInfo]
+	public let seasons: SeasonCollection
+	public let skinsByLevelID: [WeaponSkin.Level.ID: WeaponSkin.Level.Path]
+	public let sprays: [Spray.ID: SprayInfo]
+	public let buddies: [Weapon.Buddy.ID: BuddyInfo]
+	public let buddiesByLevelID: [Weapon.Buddy.Level.ID: Weapon.Buddy.ID]
+	public let currencies: [Currency.ID: CurrencyInfo]
+	public private(set) var bundles: [StoreBundle.Asset.ID: StoreBundleInfo]
+	public let contentTiers: [ContentTier.ID: ContentTier]
+	public let flex: [Totem.ID: FlexInfo]
+	public let levelBorders: [LevelBorder.ID: LevelBorderInfo]
+	public let gamePods: [String: String]
 	
 	private let mapsLowercased: [String: MapInfo]
 	private let mapsByShortNameLowercased: [String: MapInfo]
@@ -101,7 +101,7 @@ struct AssetCollection: Codable {
 	}
 }
 
-extension AssetCollection {
+public extension AssetCollection {
 	private enum CodingKeys: String, CodingKey {
 		case version, language
 		case maps, agents, missions, contracts, gameModes, queues, objectives
@@ -291,7 +291,7 @@ extension AssetCollection {
 }
 
 /// just a marker at this point, but still handy for expressivity
-protocol AssetItem {}
+public protocol AssetItem {}
 
 extension Locale {
 	static let valorantLanguages: [String] = [

@@ -5,13 +5,17 @@ import HandyOperators
 
 private let fileManager = FileManager.default
 
-struct AssetImage: Hashable, Identifiable, Sendable {
-	var url: URL
+public struct AssetImage: Hashable, Identifiable, Sendable {
+	public var url: URL
 	
-	var id: Self { self }
+	public init(url: URL) {
+		self.url = url
+	}
+	
+	public var id: Self { self }
 	
 	@ViewBuilder
-	func view(
+	public func view(
 		renderingMode: Image.TemplateRenderingMode? = nil,
 		aspectRatio: CGFloat? = nil,
 		maxScale: CGFloat? = nil,
@@ -43,13 +47,16 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 		.id(self)
 	}
 	
-#if WIDGETS
-	static var used: Set<Self> = []
 	@MainActor
-	static var preloaded: [Self: Image] = [:]
-#endif
+	public static var preloaded: [Self: Image] = [:]
 	
-	var localURL: URL {
+	public static func resetPreloadedCache() {
+		Task { @MainActor in
+			preloaded.removeAll(keepingCapacity: false)
+		}
+	}
+	
+	public var localURL: URL {
 		Self.localFolder.appendingPathComponent(url.path, isDirectory: false)
 	}
 	
@@ -69,7 +76,7 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 	static var cacheFolderURL: URL { localFolder }
 	
 	private static let localFolder: URL = {
-		if let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: "group.juliand665.Recon-Bolt.shared") {
+		if let groupURL = SharedAppGroup.containerURL {
 			return groupURL
 				.appendingPathComponent("Library", isDirectory: true)
 				.appendingPathComponent("Caches", isDirectory: true)
@@ -80,10 +87,14 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 	<- migrate(to:)
 	
 	private static func migrate(to localFolder: URL) {
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
 		guard localFolder.standardizedFileURL != oldLocalFolder.standardizedFileURL else { return }
 		guard fileManager.fileExists(atPath: oldLocalFolder.path) else { return }
 		do {
-			try fileManager.moveItem(at: oldLocalFolder, to: localFolder)
+			if !fileManager.fileExists(atPath: localFolder.path) {
+				try fileManager.createDirectory(at: localFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
+				try fileManager.moveItem(at: oldLocalFolder, to: localFolder)
+			}
 			print("migration succeeded!")
 		} catch {
 			print("migration failed!", error)
@@ -104,7 +115,6 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 		var maxScale: CGFloat?
 		var outlineRadius: CGFloat?
 		
-#if !WIDGETS
 		@Environment(\.imageManager) private var manager
 		
 		@State private var loadedImage: UIImage?
@@ -133,21 +143,27 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 				reloadToken: reloadToken
 			)
 		}
-#endif
 		
 		var body: some View {
-#if WIDGETS
-			let _ = used.insert(image)
-			if let loaded = preloaded[image] {
-				loaded
-					.renderingMode(renderingMode)
-					.resizable()
-					.scaledToFit()
+			if RuntimeEnvironment.isWidgetExtension {
+				let widgetBucket: ImageBucket = bucket == .full ? .widgetCard : bucket
+				if let loaded = AssetImage.preloaded[image]
+					?? manager.syncWidgetImage(for: image, bucket: widgetBucket).map(Image.init(uiImage:)) {
+					loaded
+						.renderingMode(renderingMode)
+						.resizable()
+						.scaledToFit()
+				} else {
+					Color.primary.opacity(0.08)
+						.aspectRatio(aspectRatio, contentMode: .fit)
+				}
 			} else {
-				Color.primary.opacity(0.1)
-					.aspectRatio(aspectRatio, contentMode: .fit)
+				appImageView
 			}
-#else
+		}
+		
+		@ViewBuilder
+		private var appImageView: some View {
 			let cachedExact = manager.cachedImage(for: image, bucket: bucket, outlineRadius: outlineRadius)
 			let cachedBase = (outlineRadius != nil && cachedExact == nil)
 				? manager.cachedImage(for: image, bucket: bucket, outlineRadius: nil)
@@ -237,12 +253,11 @@ struct AssetImage: Hashable, Identifiable, Sendable {
 				forceRetry = false
 				reloadToken &+= 1
 			}
-#endif
 		}
 	}
 }
 
-extension Optional where Wrapped == AssetImage {
+public extension Optional where Wrapped == AssetImage {
 	@ViewBuilder
 	func view(
 		renderingMode: Image.TemplateRenderingMode? = nil,
@@ -256,7 +271,7 @@ extension Optional where Wrapped == AssetImage {
 	}
 }
 
-extension AssetImage {
+public extension AssetImage {
 	func downloadToDisk() async throws {
 		let client = AssetImageClient.shared
 		let imageData = try await client.imageData(at: url)
@@ -333,12 +348,12 @@ struct AssetImageClient {
 }
 
 extension AssetImage: Codable {
-	init(from decoder: Decoder) throws {
+	public init(from decoder: Decoder) throws {
 		let container = try decoder.singleValueContainer()
 		url = try container.decode(URL.self)
 	}
 	
-	func encode(to encoder: Encoder) throws {
+	public func encode(to encoder: Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(url)
 	}

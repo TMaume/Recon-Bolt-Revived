@@ -2,21 +2,39 @@ import SwiftUI
 import ValorantAPI
 import HandyOperators
 
-struct RankInfoView: View {
-	let summary: CareerSummary?
-	var dataOverride: CareerSummary.SeasonInfo?
+public struct RankInfoView: View {
+	public let summary: CareerSummary?
+	public var dataOverride: CareerSummary.SeasonInfo?
 	
-	var size = 64.0
-	var lineWidth = 4.0
-	var shouldShowProgress = true
-	var shouldFadeUnranked = false
-	var shouldFallBackOnPrevious = true
+	public var size = 64.0
+	public var lineWidth = 4.0
+	public var shouldShowProgress = true
+	public var shouldFadeUnranked = false
+	public var shouldFallBackOnPrevious = true
+	
+	public init(
+		summary: CareerSummary?,
+		dataOverride: CareerSummary.SeasonInfo? = nil,
+		size: Double = 64.0,
+		lineWidth: Double = 4.0,
+		shouldShowProgress: Bool = true,
+		shouldFadeUnranked: Bool = false,
+		shouldFallBackOnPrevious: Bool = true
+	) {
+		self.summary = summary
+		self.dataOverride = dataOverride
+		self.size = size
+		self.lineWidth = lineWidth
+		self.shouldShowProgress = shouldShowProgress
+		self.shouldFadeUnranked = shouldFadeUnranked
+		self.shouldFallBackOnPrevious = shouldFallBackOnPrevious
+	}
 	
 	var unit: CGFloat { size / 32 }
 	
 	@Environment(\.seasons) private var seasons
 	
-	var body: some View {
+	public var body: some View {
 		ZStack {
 			if let summary {
 				let act = seasons?.currentAct()
@@ -93,7 +111,7 @@ struct RankInfoView: View {
 		}
 	}
 	
-	static func darkenedBackground(for tierInfo: CompetitiveTier?) -> some View {
+	public static func darkenedBackground(for tierInfo: CompetitiveTier?) -> some View {
 		ZStack {
 			tierInfo?.backgroundColor
 			Color.black.opacity(darkening).blendMode(.plusDarker)

@@ -1,14 +1,8 @@
 import Foundation
 import UserDefault
 
-extension UserDefaults {
-	static let shared: UserDefaults = {
-		if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.juliand665.Recon-Bolt.shared") != nil,
-		   let suite = UserDefaults(suiteName: "group.juliand665.Recon-Bolt.shared") {
-			return suite
-		}
-		return .standard
-	}()
+public extension UserDefaults {
+	static let shared: UserDefaults = SharedAppGroup.userDefaults
 }
 
 extension UserDefault {

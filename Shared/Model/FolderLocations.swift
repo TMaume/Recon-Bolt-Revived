@@ -1,7 +1,7 @@
 import Foundation
 import HandyOperators
 
-enum FolderLocations {
+public enum FolderLocations {
 	private static let fileManager = FileManager.default
 	
 	private static let oldLocalData = try! fileManager.url(
@@ -11,32 +11,60 @@ enum FolderLocations {
 		create: true
 	).appendingPathComponent("local")
 	
+	private static let appSupportLocalData = try! fileManager.url(
+		for: .applicationSupportDirectory,
+		in: .userDomainMask,
+		appropriateFor: nil,
+		create: true
+	).appendingPathComponent("local", isDirectory: true)
+	
 	private static let newLocalData: URL = {
-		if let groupURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: "group.juliand665.Recon-Bolt.shared") {
+		if let groupURL = SharedAppGroup.containerURL {
 			return groupURL.appendingPathComponent("Library/Application Support/local", isDirectory: true)
 		}
-		return try! fileManager.url(
-			for: .applicationSupportDirectory,
-			in: .userDomainMask,
-			appropriateFor: nil,
-			create: true
-		).appendingPathComponent("local", isDirectory: true)
+		return appSupportLocalData
 	}()
 	<- { newFolder in
-#if !WIDGETS
-		guard fileManager.fileExists(atPath: oldLocalData.path) else { return }
-		// migrate
-		do {
-			try fileManager.createDirectory(at: newFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
-			try fileManager.moveItem(at: oldLocalData, to: newFolder)
-		} catch {
-			print("could not migrate from \(oldLocalData) to \(newFolder):", error)
-			dump(error)
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
+		migrateDirectoryIfNeeded(from: oldLocalData, to: newFolder)
+		if newFolder.standardizedFileURL != appSupportLocalData.standardizedFileURL {
+			migrateDirectoryIfNeeded(from: appSupportLocalData, to: newFolder)
 		}
-#endif
 	}
 	
-	static let localData = isInSwiftUIPreview
+	private static func migrateDirectoryIfNeeded(from source: URL, to destination: URL) {
+		guard source.standardizedFileURL != destination.standardizedFileURL,
+			  fileManager.fileExists(atPath: source.path) else { return }
+		do {
+			if !fileManager.fileExists(atPath: destination.path) {
+				try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+				try fileManager.moveItem(at: source, to: destination)
+			} else {
+				try copyMissingContents(from: source, to: destination)
+			}
+		} catch {
+			print("could not migrate from \(source) to \(destination):", error)
+		}
+	}
+	
+	private static func copyMissingContents(from source: URL, to destination: URL) throws {
+		let items = try fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: [.isDirectoryKey])
+		for item in items {
+			let target = destination.appendingPathComponent(item.lastPathComponent, isDirectory: false)
+			let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+			if isDir {
+				if !fileManager.fileExists(atPath: target.path) {
+					try fileManager.copyItem(at: item, to: target)
+				} else {
+					try copyMissingContents(from: item, to: target)
+				}
+			} else if !fileManager.fileExists(atPath: target.path) {
+				try fileManager.copyItem(at: item, to: target)
+			}
+		}
+	}
+	
+	public static let localData = isInSwiftUIPreview
 	? Bundle.main.resourceURL!.appendingPathComponent("Local", isDirectory: true)
 	: newLocalData
 }

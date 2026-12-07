@@ -13,14 +13,14 @@ private struct SprayInfoRequest: AssetDataRequest {
 	typealias Response = [SprayInfo]
 }
 
-struct SprayInfo: AssetItem, Codable, Identifiable {
-	var id: Spray.ID
-	var displayName: String
-	var displayIcon: AssetImage
-	var fullIcon: AssetImage?
-	var category: Category?
+public struct SprayInfo: AssetItem, Codable, Identifiable {
+	public var id: Spray.ID
+	public var displayName: String
+	public var displayIcon: AssetImage
+	public var fullIcon: AssetImage?
+	public var category: Category?
 	
-	var bestIcon: AssetImage { fullIcon ?? displayIcon }
+	public var bestIcon: AssetImage { fullIcon ?? displayIcon }
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "uuid"
@@ -30,11 +30,15 @@ struct SprayInfo: AssetItem, Codable, Identifiable {
 		case fullIcon = "fullTransparentIcon"
 	}
 	
-	struct Category: NamespacedID {
+	public struct Category: NamespacedID {
 		/// this seems to mean the spray cannot be used mid-round because it's too distracting
-		static let contextual = Self("Contextual")
+		public static let contextual = Self("Contextual")
 		
-		static let namespace = "EAresSprayCategory"
-		var rawValue: String
+		public static let namespace = "EAresSprayCategory"
+		public var rawValue: String
+		
+		public init(rawValue: String) {
+			self.rawValue = rawValue
+		}
 	}
 }

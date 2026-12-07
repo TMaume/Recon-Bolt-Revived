@@ -1,22 +1,22 @@
 import SwiftUI
 import ValorantAPI
 
-struct CompetitiveTier: AssetItem, Codable {
-	var number: Int
-	var name: String
-	var division: String
-	var divisionID: DivisionID // doesn't depend on language
+public struct CompetitiveTier: AssetItem, Codable {
+	public var number: Int
+	public var name: String
+	public var division: String
+	public var divisionID: DivisionID // doesn't depend on language
 	
 	/// The tier's primary color.
-	@HexEncodedColor var color: Color?
+	@HexEncodedColor public var color: Color?
 	/// The tier's background color.
-	@HexEncodedColor var backgroundColor: Color?
+	@HexEncodedColor public var backgroundColor: Color?
 	
-	var icon: AssetImage?
-	var rankTriangleDownwards: AssetImage?
-	var rankTriangleUpwards: AssetImage?
+	public var icon: AssetImage?
+	public var rankTriangleDownwards: AssetImage?
+	public var rankTriangleUpwards: AssetImage?
 	
-	var isImmortalPlus: Bool {
+	public var isImmortalPlus: Bool {
 		divisionID == .immortal || divisionID == .radiant
 	}
 	
@@ -33,30 +33,34 @@ struct CompetitiveTier: AssetItem, Codable {
 		case rankTriangleUpwards = "rankTriangleUpIcon"
 	}
 	
-	struct DivisionID: NamespacedID {
-		static let immortal = Self("IMMORTAL")
-		static let radiant = Self("RADIANT")
+	public struct DivisionID: NamespacedID {
+		public static let immortal = Self("IMMORTAL")
+		public static let radiant = Self("RADIANT")
 		
-		static let namespace = "ECompetitiveDivision"
-		var rawValue: String
+		public static let namespace = "ECompetitiveDivision"
+		public var rawValue: String
+		
+		public init(rawValue: String) {
+			self.rawValue = rawValue
+		}
 	}
 	
-	struct Collection: AssetItem, Codable, Identifiable {
-		var id: ObjectID<Self, LowercaseUUID>
-		var tiers: [Int: CompetitiveTier] // tiers aren't necessarily contiguous! e.g. the second set of tiers skips 22 and 23.
+	public struct Collection: AssetItem, Codable, Identifiable {
+		public var id: ObjectID<Self, LowercaseUUID>
+		public var tiers: [Int: CompetitiveTier] // tiers aren't necessarily contiguous! e.g. the second set of tiers skips 22 and 23.
 		
-		func tier(_ number: Int?) -> CompetitiveTier? {
+		public func tier(_ number: Int?) -> CompetitiveTier? {
 			tiers[number ?? 0]
 		}
 		
-		func lowestImmortalPlusTier() -> Int? {
+		public func lowestImmortalPlusTier() -> Int? {
 			tiers.values
 				.filter { $0.divisionID == .immortal }
 				.map(\.number)
 				.min()
 		}
 		
-		init(from decoder: Decoder) throws {
+		public init(from decoder: Decoder) throws {
 			let container = try decoder.container(keyedBy: CodingKeys.self)
 			self.id = try container.decode(ID.self, forKey: .id)
 			
@@ -76,18 +80,18 @@ struct CompetitiveTier: AssetItem, Codable {
 }
 
 @propertyWrapper
-struct HexEncodedColor: Codable {
-	let wrappedValue: Color?
+public struct HexEncodedColor: Codable {
+	public let wrappedValue: Color?
 	
-	let hex: String
+	public let hex: String
 	
-	init(from decoder: Decoder) throws {
+	public init(from decoder: Decoder) throws {
 		let container = try decoder.singleValueContainer()
 		hex = try container.decode(String.self)
 		wrappedValue = .init(hex: hex)
 	}
 	
-	func encode(to encoder: Encoder) throws {
+	public func encode(to encoder: Encoder) throws {
 		var container = encoder.singleValueContainer()
 		try container.encode(hex)
 	}
@@ -104,7 +108,7 @@ private extension Color {
 	}
 }
 
-extension CareerSummary {
+public extension CareerSummary {
 	func peakRank(seasons: SeasonCollection.Accessor?) -> RankSnapshot? {
 		guard let seasons, let bySeason = competitiveInfo?.bySeason else { return nil }
 		return seasons.collection.actsInOrder

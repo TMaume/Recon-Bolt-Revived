@@ -1,6 +1,6 @@
 import SwiftUI
 
-extension View {
+public extension View {
 	func foregroundColor(_ color: Color?, adjustedFor colorScheme: ColorScheme) -> some View {
 		self
 			.foregroundColor(
@@ -15,7 +15,7 @@ extension CGColorSpace {
 	static let sRGBSpace = CGColorSpace(name: sRGB)!
 }
 
-extension Color {
+public extension Color {
 	func adjustingSRGBComponents(_ adjust: (inout [CGFloat]) -> Void) -> Self {
 		let resolvedCGColor = cgColor ?? UIColor(self).cgColor
 		guard let converted = resolvedCGColor.converted(to: .sRGBSpace, intent: .defaultIntent, options: nil),
@@ -67,16 +67,16 @@ extension ShapeStyle where Self == _BlendModeShapeStyle<Color> {
 	static var negative: Self { .init(style: .white, blendMode: .destinationOut) }
 }
 
-extension ShapeStyle where Self == _AccentedOrFadedForegroundStyle {
+public extension ShapeStyle where Self == _AccentedOrFadedForegroundStyle {
 	static var accented: Self { .init(isAccented: true) }
 	static var faded: Self { .init(isAccented: false) }
 }
 
 // same type so they can be combined via ternary
-struct _AccentedOrFadedForegroundStyle: ShapeStyle {
-	var isAccented: Bool
+public struct _AccentedOrFadedForegroundStyle: ShapeStyle {
+	public var isAccented: Bool
 	
-	func _apply(to shape: inout _ShapeStyle_Shape) {
+	public func _apply(to shape: inout _ShapeStyle_Shape) {
 		if isAccented {
 			TintShapeStyle.tint._apply(to: &shape)
 		} else {

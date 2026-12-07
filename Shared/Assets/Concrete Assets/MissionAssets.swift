@@ -14,26 +14,26 @@ private struct MissionInfoRequest: AssetDataRequest {
 	typealias Response = [MissionInfo]
 }
 
-struct MissionInfo: AssetItem, Codable, Identifiable {
-	typealias ID = Mission.ID
+public struct MissionInfo: AssetItem, Codable, Identifiable {
+	public typealias ID = Mission.ID
 	
 	private var uuid: ID
-	var id: ID { uuid }
+	public var id: ID { uuid }
 	
-	var displayName: String?
-	var title: String?
-	var assetPath: String
-	var type: MissionType?
-	var xpGrant: Int
+	public var displayName: String?
+	public var title: String?
+	public var assetPath: String
+	public var type: MissionType?
+	public var xpGrant: Int
 	@SpecialOptional(.distantPast)
-	var activationDate: Date?
+	public var activationDate: Date?
 	@SpecialOptional(.distantPast)
-	var expirationDate: Date?
-	var tags: [Tag]?
-	var progressToComplete: Int
-	var objectives: [ObjectiveValue]?
+	public var expirationDate: Date?
+	public var tags: [Tag]?
+	public var progressToComplete: Int
+	public var objectives: [ObjectiveValue]?
 	
-	func objective(id: Objective.ID?) -> ObjectiveValue? {
+	public func objective(id: Objective.ID?) -> ObjectiveValue? {
 		if let id {
 			return objectives?.onlyElement { $0.objectiveID == id }
 		} else {
@@ -41,27 +41,35 @@ struct MissionInfo: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	struct MissionType: NamespacedID {
-		static let weekly = Self("Weekly")
-		static let daily = Self("Daily")
-		static let tutorial = Self("Tutorial")
-		static let newPlayerExperience = Self("NPE")
+	public struct MissionType: NamespacedID {
+		public static let weekly = Self("Weekly")
+		public static let daily = Self("Daily")
+		public static let tutorial = Self("Tutorial")
+		public static let newPlayerExperience = Self("NPE")
 		
-		static let namespace = "EAresMissionType"
-		var rawValue: String
+		public static let namespace = "EAresMissionType"
+		public var rawValue: String
+		
+		public init(rawValue: String) {
+			self.rawValue = rawValue
+		}
 	}
 	
-	struct Tag: NamespacedID {
-		static let combat = Self("Combat")
-		static let economy = Self("Econ")
+	public struct Tag: NamespacedID {
+		public static let combat = Self("Combat")
+		public static let economy = Self("Econ")
 		
-		static let namespace = "EAresMissionTag"
-		var rawValue: String
+		public static let namespace = "EAresMissionTag"
+		public var rawValue: String
+		
+		public init(rawValue: String) {
+			self.rawValue = rawValue
+		}
 	}
 	
-	struct ObjectiveValue: Codable {
-		var objectiveID: Objective.ID
-		var value: Int
+	public struct ObjectiveValue: Codable {
+		public var objectiveID: Objective.ID
+		public var value: Int
 		
 		private enum CodingKeys: String, CodingKey {
 			case objectiveID = "objectiveUuid"

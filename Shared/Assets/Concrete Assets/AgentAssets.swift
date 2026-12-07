@@ -14,21 +14,21 @@ private struct AgentInfoRequest: AssetDataRequest {
 	typealias Response = [AgentInfo]
 }
 
-struct AgentInfo: AssetItem, Codable, Identifiable {
-	typealias ID = Agent.ID
+public struct AgentInfo: AssetItem, Codable, Identifiable {
+	public typealias ID = Agent.ID
 	
 	private var uuid: ID
-	var id: ID { uuid } // lazy rename
-	var displayName: String
-	var developerName: String
+	public var id: ID { uuid } // lazy rename
+	public var displayName: String
+	public var developerName: String
 	
-	var description: String?
-	var characterTags: [String]?
-	var role: Role?
-	var abilities: [Ability]?
-	var recruitmentData: RecruitmentData?
+	public var description: String?
+	public var characterTags: [String]?
+	public var role: Role?
+	public var abilities: [Ability]?
+	public var recruitmentData: RecruitmentData?
 	
-	struct RecruitmentData: Codable, Hashable {
+	public struct RecruitmentData: Codable, Hashable {
 		var counterID: LowercaseUUID?
 		var milestoneID: LowercaseUUID?
 		var milestoneThreshold: Int
@@ -48,14 +48,14 @@ struct AgentInfo: AssetItem, Codable, Identifiable {
 		}
 	}
 	
-	var displayIcon: AssetImage
-	var fullPortrait: AssetImage?
-	var killfeedPortrait: AssetImage
-	var background: AssetImage?
-	var isFullPortraitRightFacing: Bool
-	var isPlayableCharacter: Bool
-	var assetPath: String
-	var backgroundGradientColors: [HexEncodedColor]?
+	public var displayIcon: AssetImage
+	public var fullPortrait: AssetImage?
+	public var killfeedPortrait: AssetImage
+	public var background: AssetImage?
+	public var isFullPortraitRightFacing: Bool
+	public var isPlayableCharacter: Bool
+	public var assetPath: String
+	public var backgroundGradientColors: [HexEncodedColor]?
 	
 	/// abilities are given in the wrong order; this reorders them appropriately
 	func ability(_ slot: Ability.Slot) -> Ability? {
@@ -66,24 +66,24 @@ struct AgentInfo: AssetItem, Codable, Identifiable {
 		Ability.Slot.allCases.compactMap(ability)
 	}
 	
-	struct Role: Codable, Hashable {
-		typealias ID = ObjectID<Self, LowercaseUUID>
+	public struct Role: Codable, Hashable {
+		public typealias ID = ObjectID<Self, LowercaseUUID>
 		
 		private var uuid: ID
-		var id: ID { uuid } // lazy rename
-		var displayName: String
-		var description: String
-		var displayIcon: AssetImage
-		var assetPath: String
+		public var id: ID { uuid } // lazy rename
+		public var displayName: String
+		public var description: String
+		public var displayIcon: AssetImage
+		public var assetPath: String
 	}
 	
-	struct Ability: Codable {
-		var displayName: String
-		var description: String
-		var slot: Slot
-		var displayIcon: AssetImage?
+	public struct Ability: Codable {
+		public var displayName: String
+		public var description: String
+		public var slot: Slot
+		public var displayIcon: AssetImage?
 		
-		enum Slot: String, Codable, CaseIterable {
+		public enum Slot: String, Codable, CaseIterable {
 			case passive = "Passive"
 			case grenade = "Grenade"
 			case ability1 = "Ability1"

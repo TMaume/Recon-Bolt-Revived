@@ -3,11 +3,17 @@ import Collections
 import ValorantAPI
 import HandyOperators
 
-struct DailyTicketView: View {
-	var milestones: [DailyTicketProgress.Milestone]
+public struct DailyTicketView: View {
+	public var milestones: [DailyTicketProgress.Milestone]
+	public var markerSize: CGFloat
 	
-	var body: some View {
-		HStack {
+	public init(milestones: [DailyTicketProgress.Milestone], markerSize: CGFloat = 32) {
+		self.milestones = milestones
+		self.markerSize = markerSize
+	}
+	
+	public var body: some View {
+		HStack(spacing: markerSize < 28 ? 3 : nil) {
 			ForEach(milestones.indexed(), id: \.index) { index, milestone in // evil
 				marker(for: milestone)
 				if index < milestones.count - 1 {
@@ -21,7 +27,7 @@ struct DailyTicketView: View {
 	}
 	
 	func marker(for milestone: DailyTicketProgress.Milestone) -> some View {
-		let maxSize = 32.0
+		let maxSize = markerSize
 		let layerThickness = maxSize / 4 / 2
 		func size(for index: Int) -> CGFloat {
 			2 * CGFloat(index) * layerThickness
@@ -41,6 +47,7 @@ struct DailyTicketView: View {
 			
 			if milestone.isComplete {
 				Image(systemName: "checkmark")
+					.font(markerSize < 26 ? .system(size: 9, weight: .bold) : .body)
 					.foregroundColor(.white)
 			}
 		}

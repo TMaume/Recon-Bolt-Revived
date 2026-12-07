@@ -1,15 +1,29 @@
 import SwiftUI
 
-struct CompetitiveTierImage: View {
+public struct CompetitiveTierImage: View {
 	@Environment(\.seasons) private var seasons
 	
-	var tier: Int
-	var tierInfo: CompetitiveTier?
-	var act: Act?
-	var actID: Act.ID?
-	var time: Date?
+	public var tier: Int
+	public var tierInfo: CompetitiveTier?
+	public var act: Act?
+	public var actID: Act.ID?
+	public var time: Date?
 	
-	var body: some View {
+	public init(
+		tier: Int = 0,
+		tierInfo: CompetitiveTier? = nil,
+		act: Act? = nil,
+		actID: Act.ID? = nil,
+		time: Date? = nil
+	) {
+		self.tier = tier
+		self.tierInfo = tierInfo
+		self.act = act
+		self.actID = actID
+		self.time = time
+	}
+	
+	public var body: some View {
 		if
 			let tierInfo = tierInfo
 				?? seasons?.tierInfo(number: tier, in: act)
@@ -26,7 +40,7 @@ struct CompetitiveTierImage: View {
 	}
 }
 
-extension CompetitiveTierImage {
+public extension CompetitiveTierImage {
 	init(tierInfo: CompetitiveTier?) {
 		self.tier = tierInfo?.number ?? 0
 		self.tierInfo = tierInfo

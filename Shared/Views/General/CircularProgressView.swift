@@ -2,15 +2,15 @@ import SwiftUI
 import ArrayBuilder
 import HandyOperators
 
-struct CircularProgressView<Base: View, Background: View>: View {
-	typealias Layer = CircularProgressLayer
+public struct CircularProgressView<Base: View, Background: View>: View {
+	public typealias Layer = CircularProgressLayer
 	
-	var lineWidth = 4.0
+	public var lineWidth = 4.0
 	@ArrayBuilder<Layer> let layers: () -> [Layer]
 	@ViewBuilder let base: () -> Base
 	@ViewBuilder let background: () -> Background
 	
-	var body: some View {
+	public var body: some View {
 		ZStack {
 			let thickerWidth = lineWidth * 1.5
 			let thickPadding = thickerWidth * 0.5
@@ -57,7 +57,7 @@ struct CircularProgressView<Base: View, Background: View>: View {
 		}
 	}
 	
-	init(
+	public init(
 		lineWidth: CGFloat = 4.0,
 		@ArrayBuilder<Layer> layers: @escaping () -> [Layer],
 		@ViewBuilder base: @escaping () -> Base,
@@ -70,7 +70,7 @@ struct CircularProgressView<Base: View, Background: View>: View {
 	}
 }
 
-extension CircularProgressView where Background == EmptyView {
+public extension CircularProgressView where Background == EmptyView {
 	init(
 		lineWidth: CGFloat = 4.0,
 		@ArrayBuilder<Layer> layers: @escaping () -> [Layer],
@@ -83,15 +83,31 @@ extension CircularProgressView where Background == EmptyView {
 	}
 }
 
-struct CircularProgressLayer {
-	var start: CGFloat = 0
-	var end: CGFloat
+public struct CircularProgressLayer {
+	public var start: CGFloat = 0
+	public var end: CGFloat
 	
-	var shouldKnockOutSurroundings = false
+	public var shouldKnockOutSurroundings = false
 	
-	var color: Color = .primary
-	var opacity: CGFloat = 1
-	var blendMode: BlendMode = .normal
+	public var color: Color = .primary
+	public var opacity: CGFloat = 1
+	public var blendMode: BlendMode = .normal
+	
+	public init(
+		start: CGFloat = 0,
+		end: CGFloat,
+		shouldKnockOutSurroundings: Bool = false,
+		color: Color = .primary,
+		opacity: CGFloat = 1,
+		blendMode: BlendMode = .normal
+	) {
+		self.start = start
+		self.end = end
+		self.shouldKnockOutSurroundings = shouldKnockOutSurroundings
+		self.color = color
+		self.opacity = opacity
+		self.blendMode = blendMode
+	}
 	
 	var arc: some Shape {
 		let crossesZero = start > end

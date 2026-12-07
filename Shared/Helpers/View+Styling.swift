@@ -43,13 +43,25 @@ extension ButtonStyle where Self == ReconCardPressStyle {
 	static var reconCardPress: ReconCardPressStyle { .init() }
 }
 
-struct ReconAmbientWash: View {
-	var color: Color
-	var opacity: Double = Double(0.16)
-	var center: UnitPoint = .topLeading
-	var radius: CGFloat = 160
+public struct ReconAmbientWash: View {
+	public var color: Color
+	public var opacity: Double = Double(0.16)
+	public var center: UnitPoint = .topLeading
+	public var radius: CGFloat = 160
 	
-	var body: some View {
+	public init(
+		color: Color,
+		opacity: Double = Double(0.16),
+		center: UnitPoint = .topLeading,
+		radius: CGFloat = 160
+	) {
+		self.color = color
+		self.opacity = opacity
+		self.center = center
+		self.radius = radius
+	}
+	
+	public var body: some View {
 		RadialGradient(
 			colors: [color.opacity(opacity), .clear],
 			center: center,
@@ -270,7 +282,7 @@ struct ReconMetricTile: View {
 	}
 }
 
-extension View {
+public extension View {
 	func reconSurface(
 		radius: CGFloat = AppRadius.card,
 		colorScheme: ColorScheme,

@@ -3,63 +3,63 @@ import Combine
 import ValorantAPI
 import HandyOperators
 
-protocol LocalDataStored: Identifiable, Codable where ID: LosslessStringConvertible {
+public protocol LocalDataStored: Identifiable, Codable where ID: LosslessStringConvertible {
 	static var managerPath: KeyPath<LocalDataProvider, LocalDataManager<Self>> { get }
 }
 
-protocol LocalDataAutoUpdatable: LocalDataStored {
+public protocol LocalDataAutoUpdatable: LocalDataStored {
 	static func autoUpdate(for id: ID, using client: ValorantClient) async throws
 }
 
 extension MatchList: LocalDataAutoUpdatable {
-	static let managerPath = \LocalDataProvider.matchListManager as KeyPath
+	public static let managerPath = \LocalDataProvider.matchListManager as KeyPath
 	
-	static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
+	public static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
 		try await client.autoUpdateMatchList(for: id)
 	}
 }
 
 extension CareerSummary: LocalDataAutoUpdatable {
-	static let managerPath = \LocalDataProvider.careerSummaryManager as KeyPath
+	public static let managerPath = \LocalDataProvider.careerSummaryManager as KeyPath
 	
-	static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
+	public static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
 		try await client.fetchCareerSummary(for: id)
 	}
 }
 
 extension User: LocalDataAutoUpdatable {
-	static let managerPath = \LocalDataProvider.userManager as KeyPath
+	public static let managerPath = \LocalDataProvider.userManager as KeyPath
 	
-	static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
+	public static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
 		try await client.fetchUsers(for: [id])
 	}
 }
 
 extension MatchDetails: LocalDataAutoUpdatable {
-	static let managerPath = \LocalDataProvider.matchDetailsManager as KeyPath
+	public static let managerPath = \LocalDataProvider.matchDetailsManager as KeyPath
 	
-	static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
+	public static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
 		try await client.fetchMatchDetails(for: id)
 	}
 }
 
 extension Player.Identity: LocalDataAutoUpdatable {
-	static let managerPath = \LocalDataProvider.playerIdentityManager as KeyPath
+	public static let managerPath = \LocalDataProvider.playerIdentityManager as KeyPath
 	
-	static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
+	public static func autoUpdate(for id: ID, using client: ValorantClient) async throws {
 		try await client.fetchIdentity(for: id)
 	}
 }
 
-final class LocalDataProvider {
-	static let shared = LocalDataProvider()
+public final class LocalDataProvider {
+	public static let shared = LocalDataProvider()
 	
 	static var onIdentitiesStored: (@Sendable ([Player.Identity], Date) -> Void)?
 	static var onIdentityAndTierResolved: (@Sendable (Player.Identity, Int?, Date) -> Void)?
 	
-	var matchListManager = LocalDataManager<MatchList>(ageCausingAutoUpdate: .minutes(5))
-	var careerSummaryManager = LocalDataManager<CareerSummary>(ageCausingAutoUpdate: .minutes(5))
-	var userManager = LocalDataManager<User>(
+	public var matchListManager = LocalDataManager<MatchList>(ageCausingAutoUpdate: .minutes(5))
+	public var careerSummaryManager = LocalDataManager<CareerSummary>(ageCausingAutoUpdate: .minutes(5))
+	public var userManager = LocalDataManager<User>(
 		ageCausingAutoUpdate: .hours(1),
 		onObjectsStored: { users, updateTime in
 			UsernameHistoryStore.shared.record(users: users, asOf: updateTime)
@@ -225,7 +225,7 @@ extension LocalDataManager where Object == MatchList {
 	}
 }
 
-extension ValorantClient {
+public extension ValorantClient {
 	func autoUpdateMatchList(for userID: User.ID) async throws {
 		let manager = LocalDataProvider.shared.matchListManager
 		try await manager.autoUpdateObject(for: userID) { existing in

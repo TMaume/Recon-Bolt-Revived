@@ -162,7 +162,7 @@ extension Location: Identifiable {
 	public var id: String { "\(shard):\(region)" }
 }
 
-extension Location {
+public extension Location {
 	var name: String {
 		switch self {
 		case .europe:

@@ -15,18 +15,18 @@ private struct MapInfoRequest: AssetDataRequest {
 	typealias Response = [MapInfo]
 }
 
-struct MapInfo: AssetItem, Codable, Identifiable {
+public struct MapInfo: AssetItem, Codable, Identifiable {
 	private var mapUrl: MapID
-	var id: MapID { mapUrl } // lazy rename
-	var displayName: String
-	var tacticalDescription: String?
-	var coordinates: String?
+	public var id: MapID { mapUrl } // lazy rename
+	public var displayName: String
+	public var tacticalDescription: String?
+	public var coordinates: String?
 	/// the minimap (also used for game event visualization)
-	var displayIcon: AssetImage?
+	public var displayIcon: AssetImage?
 	/// a smaller icon used in-game for lists
-	var listViewIcon: AssetImage
-	var splash: AssetImage
-	var assetPath: String
+	public var listViewIcon: AssetImage
+	public var splash: AssetImage
+	public var assetPath: String
 	var xMultiplier, yMultiplier: Double
 	var xScalarToAdd, yScalarToAdd: Double
 	var callouts: [Callout]?

@@ -13,11 +13,11 @@ private struct QueueInfoRequest: AssetDataRequest {
 	typealias Response = [QueueInfo]
 }
 
-struct QueueInfo: AssetItem, Codable, Identifiable {
-	var id: QueueID
-	var name: String
-	var capsName: String
-	var description: String?
+public struct QueueInfo: AssetItem, Codable, Identifiable {
+	public var id: QueueID
+	public var name: String
+	public var capsName: String
+	public var description: String?
 	
 	private enum CodingKeys: String, CodingKey {
 		case id = "queueId"
