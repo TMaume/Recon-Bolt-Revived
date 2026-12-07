@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Latest Release](https://img.shields.io/github/v/release/TMaume/Recon-Bolt-Revived?style=for-the-badge&color=F0054F&label=Release)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v2.5-1D8BFF?style=for-the-badge&logo=github&logoColor=white)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2016.0%2B-0A0D12?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/TMaume/Recon-Bolt-Revived)
 [![Swift](https://img.shields.io/badge/Swift-5.9%20%E2%80%A2%20SwiftUI-F05138?style=for-the-badge&logo=swift&logoColor=white)](https://swift.org)
 [![Build Tool](https://img.shields.io/badge/Build-xtool%20%2F%20SwiftPM-1F2937?style=for-the-badge)](https://github.com/xtool-org/xtool)
