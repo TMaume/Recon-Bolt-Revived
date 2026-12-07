@@ -13,6 +13,8 @@ struct HitDistributionView: View {
 	var statistics: Statistics
 	
 	@State var smoothing = 0.0
+	@State private var expandedCategories: Set<WeaponInfo.Category> = []
+	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var distribution: Statistics.HitDistribution {
@@ -170,8 +172,28 @@ struct HitDistributionView: View {
 		}
 	}
 	
+	private struct WeaponCategoryGroup: Identifiable {
+		let category: WeaponInfo.Category
+		let weapons: [(key: Weapon.ID, value: Tally)]
+		let totalTally: Tally
+		var id: WeaponInfo.Category { category }
+	}
+	
+	private var weaponCategoryGroups: [WeaponCategoryGroup] {
+		let fallbackCategory = WeaponInfo.Category(rawValue: "Other")
+		let grouped = Dictionary(grouping: distribution.byWeapon) { element in
+			assets?.weapons[element.key]?.category ?? fallbackCategory
+		}
+		return grouped.map { category, items in
+			let sortedWeapons = items.sorted { $0.value.total > $1.value.total }
+			let totalTally = sortedWeapons.reduce(into: Tally()) { $0 += $1.value }
+			return WeaponCategoryGroup(category: category, weapons: sortedWeapons, totalTally: totalTally)
+		}
+		.sorted { $0.totalTally.total > $1.totalTally.total }
+	}
+	
 	private var byWeaponSection: some View {
-		let sortedWeapons = distribution.byWeapon.sorted(on: \.value.total).reversed()
+		let groups = weaponCategoryGroups
 		return VStack(alignment: .leading, spacing: 8) {
 			Text("By Weapon", comment: "Hit Distribution Stats: section")
 				.font(.caption.weight(.semibold))
@@ -180,11 +202,8 @@ struct HitDistributionView: View {
 				.padding(.horizontal, 4)
 			
 			LazyVStack(spacing: 12) {
-				ForEach(sortedWeapons, id: \.key) { weapon, tally in
-					weaponRow(for: weapon, tally: tally)
-						.padding(14)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				ForEach(groups) { group in
+					weaponCategoryCard(for: group)
 				}
 			}
 			
@@ -194,6 +213,66 @@ struct HitDistributionView: View {
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.padding(.horizontal, 4)
 		}
+	}
+	
+	private func weaponCategoryCard(for group: WeaponCategoryGroup) -> some View {
+		let isExpanded = expandedCategories.contains(group.category)
+		let hsFraction = Double(group.totalTally.headshots) / Double(max(1, group.totalTally.total))
+		
+		return VStack(spacing: 0) {
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					if isExpanded {
+						expandedCategories.remove(group.category)
+					} else {
+						expandedCategories.insert(group.category)
+					}
+				}
+			} label: {
+				HStack(spacing: 10) {
+					VStack(alignment: .leading, spacing: 2) {
+						Text(group.category.localizedTitle)
+							.font(.headline.weight(.bold))
+							.foregroundStyle(.primary)
+						Text("\(group.weapons.count) weapons", comment: "Hit Distribution Stats: weapon count in category")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					
+					Spacer()
+					
+					VStack(alignment: .trailing, spacing: 2) {
+						Text("\(group.totalTally.total) hits", comment: "Hit Distribution Stats: hit count")
+							.font(.subheadline.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.primary)
+						Text("\(hsFraction, format: .precisePercent) HS", comment: "Hit Distribution Stats: category headshot rate")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					Image(systemName: "chevron.down")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+						.rotationEffect(.degrees(Double(isExpanded ? 180 : 0)))
+				}
+				.padding(14)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			
+			if isExpanded {
+				ForEach(group.weapons, id: \.key) { weapon, tally in
+					Divider()
+						.opacity(0.25)
+						.padding(.horizontal, 14)
+					
+					weaponRow(for: weapon, tally: tally)
+						.padding(14)
+				}
+			}
+		}
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	@ScaledMetric(relativeTo: .headline) private var weaponIconHeight = 28

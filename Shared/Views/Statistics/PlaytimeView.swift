@@ -7,9 +7,16 @@ private typealias Playtime = Statistics.Playtime
 
 @available(iOS 16.0, *)
 struct PlaytimeView: View {
+	private enum CollapsibleSection: Hashable {
+		case queue
+		case map
+		case agent
+	}
+	
 	var statistics: Statistics
 	
 	@State var timeGrouping = DateBinSize.day
+	@State private var expandedSections: Set<CollapsibleSection> = []
 	@Environment(\.colorScheme) private var colorScheme
 	
 	private var playtime: Playtime { statistics.playtime }
@@ -51,7 +58,11 @@ struct PlaytimeView: View {
 				
 				let byQueue = playtime.byQueue.sorted()
 				if !byQueue.isEmpty {
-					cardSection(title: String(localized: "By Queue", comment: "Playtime Stats: section")) {
+					collapsibleCardSection(
+						section: .queue,
+						title: String(localized: "By Queue", comment: "Playtime Stats: section"),
+						count: byQueue.count
+					) {
 						ForEach(byQueue.indexed(), id: \.element.key) { index, item in
 							Row(entry: item.value) {
 								HStack(spacing: 12) {
@@ -74,7 +85,11 @@ struct PlaytimeView: View {
 				
 				let byMap = playtime.byMap.sorted()
 				if !byMap.isEmpty {
-					cardSection(title: String(localized: "By Map", comment: "Playtime Stats: section")) {
+					collapsibleCardSection(
+						section: .map,
+						title: String(localized: "By Map", comment: "Playtime Stats: section"),
+						count: byMap.count
+					) {
 						ForEach(byMap.indexed(), id: \.element.key) { index, item in
 							Row(entry: item.value) {
 								HStack(spacing: 10) {
@@ -96,7 +111,11 @@ struct PlaytimeView: View {
 				
 				let byAgent = playtime.byAgent.sorted()
 				if !byAgent.isEmpty {
-					cardSection(title: String(localized: "By Agent", comment: "Playtime Stats: section")) {
+					collapsibleCardSection(
+						section: .agent,
+						title: String(localized: "By Agent", comment: "Playtime Stats: section"),
+						count: byAgent.count
+					) {
 						ForEach(byAgent.indexed(), id: \.element.key) { index, item in
 							Row(entry: item.value) {
 								HStack(spacing: 10) {
@@ -186,6 +205,56 @@ struct PlaytimeView: View {
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
+	}
+	
+	private func collapsibleCardSection<Content: View>(
+		section: CollapsibleSection,
+		title: String,
+		count: Int,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		let isExpanded = expandedSections.contains(section)
+		return VStack(spacing: 0) {
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					if isExpanded {
+						expandedSections.remove(section)
+					} else {
+						expandedSections.insert(section)
+					}
+				}
+			} label: {
+				HStack(spacing: 10) {
+					Text(title)
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.primary)
+					
+					Spacer()
+					
+					Text("\(count)")
+						.font(.caption.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background(Color.tertiaryGroupedBackground, in: Capsule())
+					
+					Image(systemName: "chevron.down")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+						.rotationEffect(.degrees(Double(isExpanded ? 180 : 0)))
+				}
+				.padding(14)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			
+			if isExpanded {
+				Divider().opacity(0.25)
+				content()
+			}
+		}
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private struct ExpandableCard<Key: Hashable, RowContent: View>: View {

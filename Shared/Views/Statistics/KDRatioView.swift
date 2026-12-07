@@ -7,6 +7,15 @@ import ValorantAPI
 struct KDRatioView: View {
 	var statistics: Statistics
 	
+	private enum Tab: String, CaseIterable, Identifiable {
+		case agents = "Agents"
+		case maps = "Maps"
+		case weapons = "Weapons"
+		case teammates = "Teammates"
+		case bestMatches = "Best Matches"
+		var id: String { rawValue }
+	}
+	
 	private enum TimelineMetric: String, CaseIterable, Identifiable {
 		case kd = "K/D"
 		case kad = "KAD"
@@ -21,6 +30,7 @@ struct KDRatioView: View {
 		var topMatches: [Statistics.KDRatio.MatchEntry] = []
 	}
 	
+	@State private var activeTab: Tab = .agents
 	@State private var timelineMetric: TimelineMetric = .kd
 	@State private var showAllBestMatches = false
 	@State private var cached = CachedBreakdowns()
@@ -29,22 +39,45 @@ struct KDRatioView: View {
 	
 	private var kdStats: Statistics.KDRatio { statistics.kdRatio }
 	
+	private var availableTabs: [Tab] {
+		var tabs: [Tab] = []
+		if !cached.byAgent.isEmpty { tabs.append(.agents) }
+		if !cached.byMap.isEmpty { tabs.append(.maps) }
+		if !cached.byWeapon.isEmpty { tabs.append(.weapons) }
+		if !cached.byPremade.isEmpty { tabs.append(.teammates) }
+		tabs.append(.bestMatches)
+		return tabs
+	}
+	
 	var body: some View {
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 18) {
 				timelineSection
 				
-				byAgentSection
+				ReconSegmentedBar(
+					options: availableTabs,
+					selection: $activeTab,
+					isScrollable: true,
+					label: { $0.rawValue }
+				)
 				
-				byMapSection
-				
-				if !cached.byWeapon.isEmpty {
-					byWeaponSection
+				Group {
+					switch activeTab {
+					case .agents:
+						byAgentSection
+					case .maps:
+						byMapSection
+					case .weapons:
+						if !cached.byWeapon.isEmpty {
+							byWeaponSection
+						}
+					case .teammates:
+						byPremadeSection
+					case .bestMatches:
+						bestMatchesSection
+					}
 				}
-				
-				byPremadeSection
-				
-				bestMatchesSection
+				.transaction { $0.animation = nil }
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -71,6 +104,9 @@ struct KDRatioView: View {
 				return lhs.kills > rhs.kills
 			}
 		)
+		if !availableTabs.contains(activeTab), let first = availableTabs.first {
+			activeTab = first
+		}
 	}
 	
 	// MARK: - Sections

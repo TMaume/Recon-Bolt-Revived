@@ -53,6 +53,27 @@ public struct WeaponInfo: AssetItem, Codable, Identifiable {
 		public init(rawValue: String) {
 			self.rawValue = rawValue
 		}
+		
+		public var localizedTitle: String {
+			switch self {
+			case .sidearm:
+				return String(localized: "Sidearms", comment: "Weapon Reference: category")
+			case .smg:
+				return String(localized: "SMGs", comment: "Weapon Reference: category")
+			case .shotgun:
+				return String(localized: "Shotguns", comment: "Weapon Reference: category")
+			case .rifle:
+				return String(localized: "Rifles", comment: "Weapon Reference: category")
+			case .sniper:
+				return String(localized: "Sniper Rifles", comment: "Weapon Reference: category")
+			case .heavy:
+				return String(localized: "Heavy", comment: "Weapon Reference: category")
+			case .melee:
+				return String(localized: "Melee", comment: "Weapon Reference: category")
+			default:
+				return rawValue
+			}
+		}
 	}
 	
 	public struct ShopData: Codable {

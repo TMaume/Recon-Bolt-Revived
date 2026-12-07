@@ -116,29 +116,6 @@ struct WeaponListView: View {
 	}
 }
 
-private extension WeaponInfo.Category {
-	var localizedTitle: String {
-		switch self {
-		case .sidearm:
-			return String(localized: "Sidearms", comment: "Weapon Reference: category")
-		case .smg:
-			return String(localized: "SMGs", comment: "Weapon Reference: category")
-		case .shotgun:
-			return String(localized: "Shotguns", comment: "Weapon Reference: category")
-		case .rifle:
-			return String(localized: "Rifles", comment: "Weapon Reference: category")
-		case .sniper:
-			return String(localized: "Sniper Rifles", comment: "Weapon Reference: category")
-		case .heavy:
-			return String(localized: "Heavy", comment: "Weapon Reference: category")
-		case .melee:
-			return String(localized: "Melee", comment: "Weapon Reference: category")
-		default:
-			return rawValue
-		}
-	}
-}
-
 #if DEBUG
 struct WeaponListView_Previews: PreviewProvider {
 	static var previews: some View {

@@ -10,6 +10,16 @@ private typealias Side = WinRate.Side
 
 @available(iOS 16.0, *)
 struct WinRateView: View {
+	private enum Tab: String, CaseIterable, Identifiable {
+		case overTime = "Over Time"
+		case map = "Map"
+		case side = "Side"
+		case loadoutDelta = "Loadout Delta"
+		case agent = "Agent"
+		case teammate = "Teammate"
+		var id: String { rawValue }
+	}
+	
 	private enum AgentSort: String, CaseIterable, Identifiable {
 		case matches = "Matches"
 		case winRate = "Win Rate"
@@ -21,6 +31,7 @@ struct WinRateView: View {
 	
 	@AppStorage("WinRateView.shouldNormalize")
 	var shouldNormalize = false
+	@State private var activeTab: Tab = .overTime
 	@State private var agentSort: AgentSort = .matches
 	@State var timeGrouping = DateBinSize.day
 	@State private var startingSideFilter: Side?
@@ -38,37 +49,61 @@ struct WinRateView: View {
 		shouldNormalize ? .normalized : .standard
 	}
 	
+	private var availableTabs: [Tab] {
+		var tabs: [Tab] = [.overTime, .map, .side, .loadoutDelta]
+		if !winRate.byAgent.isEmpty {
+			tabs.append(.agent)
+		}
+		if !winRate.byPremade.isEmpty {
+			tabs.append(.teammate)
+		}
+		return tabs
+	}
+	
     var body: some View {
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
-				normalizePill
-				
-				cardSection(title: String(localized: "Over Time", comment: "Win Rate Stats: section")) {
-					chartOverTime()
-				}
-				
-				cardSection(title: String(localized: "By Map", comment: "Win Rate Stats: section")) {
-					byMap()
-				}
-				
-				cardSection(title: String(localized: "Rounds by Side", comment: "Win Rate Stats: section")) {
-					roundsBySide()
-				}
-				
-				cardSection(title: String(localized: "Rounds by Loadout Delta", comment: "Win Rate Stats: section")) {
-					roundsByLoadoutDelta()
-				}
-				
-				if !winRate.byAgent.isEmpty {
-					byAgentSection
-				}
-				
-				if !winRate.byPremade.isEmpty {
-					byPremadeSection
-				}
-			}
+		VStack(spacing: 0) {
+			ReconSegmentedBar(
+				options: availableTabs,
+				selection: $activeTab,
+				isScrollable: true,
+				label: { $0.rawValue }
+			)
 			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
+			.padding(.top, 8)
+			.padding(.bottom, 6)
+			
+			ScrollView {
+				LazyVStack(alignment: .leading, spacing: 18) {
+					switch activeTab {
+					case .overTime:
+						cardSection(title: String(localized: "Over Time", comment: "Win Rate Stats: section")) {
+							chartOverTime()
+						}
+					case .map:
+						cardSection(title: String(localized: "By Map", comment: "Win Rate Stats: section")) {
+							byMap()
+						}
+					case .side:
+						cardSection(title: String(localized: "Rounds by Side", comment: "Win Rate Stats: section")) {
+							roundsBySide()
+						}
+					case .loadoutDelta:
+						cardSection(title: String(localized: "Rounds by Loadout Delta", comment: "Win Rate Stats: section")) {
+							roundsByLoadoutDelta()
+						}
+					case .agent:
+						if !winRate.byAgent.isEmpty {
+							byAgentSection
+						}
+					case .teammate:
+						if !winRate.byPremade.isEmpty {
+							byPremadeSection
+						}
+					}
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
+			}
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.toolbar {
@@ -88,26 +123,6 @@ struct WinRateView: View {
 		.navigationTitle("Win Rate")
 		.navigationBarTitleDisplayMode(.inline)
     }
-	
-	private var normalizePill: some View {
-		HStack {
-			Label {
-				Text("Normalize Charts")
-					.font(.subheadline.weight(.medium))
-			} icon: {
-				Image(systemName: "percent")
-					.foregroundStyle(Color.accentColor)
-			}
-			Spacer()
-			Toggle("Normalize Charts", isOn: $shouldNormalize.animation(.easeInOut))
-				.labelsHidden()
-				.tint(Color.accentColor)
-		}
-		.padding(.horizontal, 14)
-		.padding(.vertical, 10)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
 	
 	private func cardSection<Content: View>(
 		title: String,
