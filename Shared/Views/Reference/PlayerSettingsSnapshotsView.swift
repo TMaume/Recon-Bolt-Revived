@@ -23,79 +23,7 @@ struct PlayerSettingsSnapshotsView: View {
 		
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 18) {
-				VStack(alignment: .leading, spacing: 8) {
-					ReconSectionHeader("Riot Cloud Preferences", systemImage: "icloud.fill")
-					
-					VStack(alignment: .leading, spacing: 14) {
-						if isLoadingCloud {
-							HStack(spacing: 10) {
-								ProgressView()
-								Text("Checking Riot cloud settings...")
-									.font(.subheadline)
-									.foregroundStyle(.secondary)
-							}
-							.frame(maxWidth: .infinity, alignment: .leading)
-							.padding(.vertical, 8)
-						} else if let currentSettings {
-							HStack(spacing: 12) {
-								Image(systemName: "checkmark.icloud.fill")
-									.font(.system(size: 18, weight: .bold))
-									.foregroundStyle(Color.accentColor)
-									.frame(width: 40, height: 40)
-									.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-								
-								VStack(alignment: .leading, spacing: 2) {
-									Text("Cloud Settings Ready")
-										.font(.headline.weight(.bold))
-									Text("Size: \(ByteCountFormatter.string(fromByteCount: Int64(currentSettings.data.utf8.count), countStyle: .file)) • Type: \(currentSettings.type)")
-										.font(.caption.monospacedDigit())
-										.foregroundStyle(.secondary)
-								}
-							}
-							
-							Button {
-								newSnapshotTitle = "Backup \(Date().formatted(date: .abbreviated, time: .shortened))"
-								showingSavePrompt = true
-							} label: {
-								HStack(spacing: 8) {
-									Image(systemName: "square.and.arrow.down")
-									Text("Save Current Cloud Settings Snapshot")
-										.font(.subheadline.weight(.semibold))
-								}
-								.foregroundStyle(.white)
-								.frame(maxWidth: .infinity)
-								.padding(.vertical, 12)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-							}
-							.buttonStyle(.reconCardPress)
-						} else if let cloudError {
-							VStack(alignment: .leading, spacing: 10) {
-								Text("Unavailable")
-									.font(.headline)
-									.foregroundStyle(.orange)
-								Text(cloudError)
-									.font(.caption)
-									.foregroundStyle(.secondary)
-								Button {
-									Task { await fetchCloudSettings() }
-								} label: {
-									Label("Retry", systemImage: "arrow.clockwise")
-										.font(.subheadline.weight(.semibold))
-										.foregroundStyle(.white)
-										.padding(.horizontal, 14)
-										.padding(.vertical, 8)
-										.background(Color.accentColor, in: Capsule())
-								}
-								.buttonStyle(.reconCardPress)
-							}
-						}
-					}
-					.padding(16)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
-					
-					SettingsFooter("Back up your VALORANT PC keybinds, sensitivity, crosshair profiles, and video preferences stored on Riot's servers, or restore a previous snapshot.")
-				}
+				cloudPreferencesSection
 				
 				if let statusBanner {
 					HStack(spacing: 10) {
@@ -148,43 +76,70 @@ struct PlayerSettingsSnapshotsView: View {
 										.buttonStyle(.reconCardPress)
 									}
 									
-									NavigationLink {
-										PlayerSettingsSnapshotDetailView(
-											snapshot: snapshot,
-											accountID: accountID,
-											onRestored: { title in
-												currentSettings = PlayerSettings(data: snapshot.rawData)
-												statusBanner = "Restored \"\(title)\" to Riot Cloud."
+									VStack(spacing: 10) {
+										NavigationLink {
+											PlayerSettingsSnapshotDetailView(
+												snapshot: snapshot,
+												accountID: accountID,
+												onRestored: { title in
+													currentSettings = PlayerSettings(data: snapshot.rawData)
+													statusBanner = "Restored \"\(title)\" to Riot Cloud."
+												}
+											)
+										} label: {
+											HStack(spacing: 12) {
+												Image(systemName: "doc.text.fill")
+													.font(.system(size: 14, weight: .bold))
+													.foregroundStyle(Color.accentColor)
+													.frame(width: 34, height: 34)
+													.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+												
+												VStack(alignment: .leading, spacing: 3) {
+													Text(snapshot.title)
+														.font(.headline.weight(.bold))
+														.foregroundStyle(.primary)
+														.lineLimit(1)
+													Text("\(snapshot.createdAt.formatted(date: .abbreviated, time: .shortened)) • \(ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))")
+														.font(.caption.monospacedDigit())
+														.foregroundStyle(.secondary)
+												}
+												
+												Spacer()
+												
+												Image(systemName: "chevron.right")
+													.font(.caption.weight(.semibold))
+													.foregroundStyle(.tertiary)
 											}
-										)
-									} label: {
-										HStack(spacing: 12) {
-											Image(systemName: "doc.text.fill")
-												.font(.system(size: 14, weight: .bold))
-												.foregroundStyle(Color.accentColor)
-												.frame(width: 34, height: 34)
-												.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-											
-											VStack(alignment: .leading, spacing: 3) {
-												Text(snapshot.title)
-													.font(.headline.weight(.bold))
-													.foregroundStyle(.primary)
-													.lineLimit(1)
-												Text("\(snapshot.createdAt.formatted(date: .abbreviated, time: .shortened)) • \(ByteCountFormatter.string(fromByteCount: Int64(snapshot.rawData.utf8.count), countStyle: .file))")
-													.font(.caption.monospacedDigit())
-													.foregroundStyle(.secondary)
-											}
-											
-											Spacer()
-											
-											Image(systemName: "chevron.right")
-												.font(.caption.weight(.semibold))
-												.foregroundStyle(.tertiary)
+											.contentShape(Rectangle())
 										}
-										.padding(14)
-										.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+										.buttonStyle(.plain)
+										
+										NavigationLink {
+											if let parsed = try? PlayerSettingsPayloadCodec.parse(snapshot.rawData) {
+												PlayerSettingsInspectorView(
+													parsed: parsed,
+													subtitleNote: "Snapshot • \(snapshot.title)"
+												)
+											} else {
+												Text("Could not parse snapshot payload.")
+													.foregroundStyle(.secondary)
+													.padding()
+											}
+										} label: {
+											HStack(spacing: 8) {
+												Image(systemName: "magnifyingglass")
+												Text("Inspect Snapshot Settings")
+													.font(.subheadline.weight(.semibold))
+											}
+											.foregroundStyle(Color.accentColor)
+											.frame(maxWidth: .infinity)
+											.padding(.vertical, 10)
+											.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+										}
+										.buttonStyle(.reconCardPress)
 									}
-									.buttonStyle(.reconCardPress)
+									.padding(14)
+									.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 									.contextMenu {
 										Button(role: .destructive) {
 											withAnimation {
@@ -237,6 +192,114 @@ struct PlayerSettingsSnapshotsView: View {
 			}
 			Button("Cancel", role: .cancel) {}
 		}
+	}
+	
+	@ViewBuilder
+	private var cloudPreferencesSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Riot Cloud Preferences", systemImage: "icloud.fill")
+			
+			VStack(alignment: .leading, spacing: 14) {
+				if isLoadingCloud {
+					HStack(spacing: 10) {
+						ProgressView()
+						Text("Checking Riot cloud settings...")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(.vertical, 8)
+				} else if let currentSettings {
+					cloudReadyContent(for: currentSettings)
+				} else if let cloudError {
+					VStack(alignment: .leading, spacing: 10) {
+						Text("Unavailable")
+							.font(.headline)
+							.foregroundStyle(.orange)
+						Text(cloudError)
+							.font(.caption)
+							.foregroundStyle(.secondary)
+						Button {
+							Task { await fetchCloudSettings() }
+						} label: {
+							Label("Retry", systemImage: "arrow.clockwise")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.white)
+								.padding(.horizontal, 14)
+								.padding(.vertical, 8)
+								.background(Color.accentColor, in: Capsule())
+						}
+						.buttonStyle(.reconCardPress)
+					}
+				}
+			}
+			.padding(16)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+			
+			SettingsFooter("Back up your VALORANT PC keybinds, sensitivity, crosshair profiles, and video preferences stored on Riot's servers, or restore a previous snapshot.")
+		}
+	}
+	
+	@ViewBuilder
+	private func cloudReadyContent(for settings: PlayerSettings) -> some View {
+		let sizeText = ByteCountFormatter.string(fromByteCount: Int64(settings.data.utf8.count), countStyle: .file)
+		
+		HStack(spacing: 12) {
+			Image(systemName: "checkmark.icloud.fill")
+				.font(.system(size: 18, weight: .bold))
+				.foregroundStyle(Color.accentColor)
+				.frame(width: 40, height: 40)
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text("Cloud Settings Ready")
+					.font(.headline.weight(.bold))
+				Text("Size: \(sizeText) • Type: \(settings.type)")
+					.font(.caption.monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+		}
+		
+		NavigationLink {
+			if let parsed = try? PlayerSettingsPayloadCodec.parse(settings.data) {
+				PlayerSettingsInspectorView(
+					parsed: parsed,
+					subtitleNote: "PC Settings"
+				)
+			} else {
+				Text("Could not parse cloud settings payload.")
+					.foregroundStyle(.secondary)
+					.padding()
+			}
+		} label: {
+			HStack(spacing: 8) {
+				Image(systemName: "magnifyingglass")
+				Text("Inspect Cloud Settings")
+					.font(.subheadline.weight(.semibold))
+			}
+			.foregroundStyle(Color.accentColor)
+			.frame(maxWidth: .infinity)
+			.padding(.vertical, 12)
+			.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		}
+		.buttonStyle(.reconCardPress)
+		
+		Button {
+			newSnapshotTitle = "Backup \(Date().formatted(date: .abbreviated, time: .shortened))"
+			showingSavePrompt = true
+		} label: {
+			HStack(spacing: 8) {
+				Image(systemName: "square.and.arrow.down")
+				Text("Save Current Cloud Settings Snapshot")
+					.font(.subheadline.weight(.semibold))
+			}
+			.foregroundStyle(.white)
+			.frame(maxWidth: .infinity)
+			.padding(.vertical, 12)
+			.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		}
+		.buttonStyle(.reconCardPress)
 	}
 	
 	private func fetchCloudSettings() async {
