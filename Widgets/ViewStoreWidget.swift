@@ -27,6 +27,7 @@ struct StoreEntryView: TimelineEntryView {
 	
 	@Environment(\.widgetFamily) private var widgetFamily
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	private var showRefreshTime: Bool { entry.configuration.showRefreshTime != 0 }
 	private var showWishlistBadges: Bool { entry.configuration.showWishlistBadges != 0 }
@@ -77,6 +78,7 @@ struct StoreEntryView: TimelineEntryView {
 	
 	private func refreshPill(for info: StorefrontInfo) -> some View {
 		let isExpired = info.isStale || info.nextRefresh <= .now
+		let isAccented = renderingMode == .accented
 		return HStack(spacing: 3) {
 			Image(systemName: "clock")
 				.font(.system(size: 8.5, weight: .bold))
@@ -91,11 +93,14 @@ struct StoreEntryView: TimelineEntryView {
 					.lineLimit(1)
 			}
 		}
-		.foregroundStyle(isExpired ? Color.valorantRed : Color.secondary)
+		.foregroundStyle(isExpired && !isAccented ? Color.valorantRed : Color.secondary)
+		.reconAccentable(isAccented && isExpired)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 2.5)
 		.background(
-			(isExpired ? Color.valorantRed.opacity(0.14) : Color.tertiaryGroupedBackground),
+			isAccented
+				? Color.white.opacity(0.12)
+				: (isExpired ? Color.valorantRed.opacity(0.14) : Color.tertiaryGroupedBackground),
 			in: Capsule()
 		)
 		.fixedSize(horizontal: true, vertical: false)
@@ -120,6 +125,7 @@ struct StoreEntryView: TimelineEntryView {
 								if let icon = skin.icon {
 									icon
 										.resizable()
+										.widgetFullColorInAccented()
 										.aspectRatio(contentMode: .fit)
 								} else {
 									Color.clear
@@ -132,6 +138,7 @@ struct StoreEntryView: TimelineEntryView {
 								Image(systemName: "heart.fill")
 									.font(.system(size: 8.5, weight: .bold))
 									.foregroundStyle(Color.valorantGold)
+									.reconAccentable()
 									.padding(4)
 							}
 						}
@@ -151,9 +158,9 @@ struct StoreEntryView: TimelineEntryView {
 						borderWidth: isHit ? 1.1 : 0.75
 					) {
 						HStack(spacing: 6) {
-							Capsule()
-								.fill(isHit ? Color.valorantGold : tierTint)
+							WidgetFullColorSwatch(color: isHit ? Color.valorantGold : tierTint)
 								.frame(width: 3)
+								.clipShape(Capsule())
 								.padding(.vertical, 4)
 							
 							Text(skin.name)
@@ -168,9 +175,11 @@ struct StoreEntryView: TimelineEntryView {
 								Image(systemName: "heart.fill")
 									.font(.system(size: 9, weight: .bold))
 									.foregroundStyle(Color.valorantGold)
+									.reconAccentable()
 							} else if let tierIcon = skin.tierIcon {
 								tierIcon
 									.resizable()
+									.widgetFullColorInAccented()
 									.aspectRatio(contentMode: .fit)
 									.frame(width: 11, height: 11)
 							}
@@ -226,6 +235,7 @@ struct StoreEntryView: TimelineEntryView {
 							if let icon = skin.icon {
 								icon
 									.resizable()
+									.widgetFullColorInAccented()
 									.aspectRatio(contentMode: .fit)
 							} else {
 								Spacer(minLength: 0)
@@ -239,7 +249,7 @@ struct StoreEntryView: TimelineEntryView {
 					if showLabel {
 						Text(skin.name)
 							.font(.system(size: showIcon ? 10 : 11.5, weight: .semibold))
-							.foregroundColor(tierTint, adjustedFor: colorScheme)
+							.foregroundColor(renderingMode == .accented ? nil : tierTint, adjustedFor: colorScheme)
 							.lineLimit(showIcon ? 1 : 2)
 							.minimumScaleFactor(0.65)
 							.allowsTightening(true)
@@ -256,14 +266,16 @@ struct StoreEntryView: TimelineEntryView {
 						Image(systemName: "heart.fill")
 							.font(.system(size: 9, weight: .bold))
 							.foregroundStyle(Color.valorantGold)
+							.reconAccentable()
 							.padding(3.5)
-							.background(Color.valorantGold.opacity(0.18), in: Circle())
+							.background((renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.18)), in: Circle())
 					} else if let tierIcon = skin.tierIcon {
 						tierIcon
 							.resizable()
+							.widgetFullColorInAccented()
 							.aspectRatio(contentMode: .fit)
 							.frame(width: 12, height: 12)
-							.opacity(0.85)
+							.opacity(0.92)
 					}
 				}
 				.padding(5)
@@ -301,9 +313,9 @@ struct StoreEntryView: TimelineEntryView {
 			borderWidth: isHit ? 1.25 : 0.75
 		) {
 			HStack(spacing: 10) {
-				Capsule()
-					.fill(isHit ? Color.valorantGold : (tierTint ?? widgetAccent))
+				WidgetFullColorSwatch(color: isHit ? Color.valorantGold : (tierTint ?? widgetAccent))
 					.frame(width: 3.5)
+					.clipShape(Capsule())
 					.padding(.vertical, 8)
 				
 				if showIcon {
@@ -311,6 +323,7 @@ struct StoreEntryView: TimelineEntryView {
 						if let icon = skin.icon {
 							icon
 								.resizable()
+								.widgetFullColorInAccented()
 								.aspectRatio(contentMode: .fit)
 						} else {
 							Color.clear
@@ -323,7 +336,7 @@ struct StoreEntryView: TimelineEntryView {
 					if showLabel {
 						Text(skin.name)
 							.font(.caption.weight(.bold))
-							.foregroundColor(tierTint, adjustedFor: colorScheme)
+							.foregroundColor(renderingMode == .accented ? nil : tierTint, adjustedFor: colorScheme)
 							.lineLimit(2)
 							.minimumScaleFactor(0.75)
 							.allowsTightening(true)
@@ -347,6 +360,7 @@ struct StoreEntryView: TimelineEntryView {
 				if let tierIcon = skin.tierIcon {
 					tierIcon
 						.resizable()
+						.widgetFullColorInAccented()
 						.aspectRatio(contentMode: .fit)
 						.frame(width: 16, height: 16)
 				}

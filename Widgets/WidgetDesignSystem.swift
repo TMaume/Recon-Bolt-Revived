@@ -50,6 +50,67 @@ enum WidgetLayout {
 	static let compactRadius: CGFloat = 13
 }
 
+extension Image {
+	@ViewBuilder
+	func widgetFullColorInAccented() -> some View {
+		if #available(iOS 18.0, *) {
+			self.widgetAccentedRenderingMode(.fullColor)
+		} else {
+			self
+		}
+	}
+}
+
+extension View {
+	func reconAccentable(_ isAccentable: Bool = true) -> some View {
+		widgetAccentable(isAccentable)
+	}
+}
+
+struct WidgetFullColorSwatch: View {
+	let color: Color
+	
+	@Environment(\.widgetRenderingMode) private var renderingMode
+	
+	var body: some View {
+		if renderingMode == .accented, let image = Self.swatchImage(for: color) {
+			Image(uiImage: image)
+				.resizable()
+				.widgetFullColorInAccented()
+		} else {
+			Rectangle().fill(color)
+		}
+	}
+	
+	private static let cache: NSCache<NSString, UIImage> = {
+		let cache = NSCache<NSString, UIImage>()
+		cache.countLimit = 32
+		return cache
+	}()
+	
+	private static func swatchImage(for color: Color) -> UIImage? {
+		let uiColor = UIColor(color)
+		var r: CGFloat = 0
+		var g: CGFloat = 0
+		var b: CGFloat = 0
+		var a: CGFloat = 0
+		guard uiColor.getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
+		let key = "\(Int((r * 255).rounded()))_\(Int((g * 255).rounded()))_\(Int((b * 255).rounded()))_\(Int((a * 255).rounded()))" as NSString
+		if let cached = cache.object(forKey: key) {
+			return cached
+		}
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		format.opaque = false
+		let rendered = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { ctx in
+			uiColor.setFill()
+			ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+		}
+		cache.setObject(rendered, forKey: key)
+		return rendered
+	}
+}
+
 // MARK: - Surface & Chrome Primitives
 
 struct WidgetCanvasBackground: View {
@@ -60,17 +121,22 @@ struct WidgetCanvasBackground: View {
 	
 	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.widgetAccentColor) private var widgetAccent
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	var body: some View {
-		let tint = ambientColor ?? widgetAccent
-		ZStack {
-			Color.groupedBackground
-			ReconAmbientWash(
-				color: tint,
-				opacity: colorScheme == .dark ? ambientOpacity : ambientOpacity * Double(0.6),
-				center: center,
-				radius: radius
-			)
+		if renderingMode == .accented {
+			Color.clear
+		} else {
+			let tint = ambientColor ?? widgetAccent
+			ZStack {
+				Color.groupedBackground
+				ReconAmbientWash(
+					color: tint,
+					opacity: colorScheme == .dark ? ambientOpacity : ambientOpacity * Double(0.6),
+					center: center,
+					radius: radius
+				)
+			}
 		}
 	}
 }
@@ -84,31 +150,46 @@ struct WidgetInnerCard<Content: View>: View {
 	@ViewBuilder var content: () -> Content
 	
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	var body: some View {
 		let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+		let isAccented = renderingMode == .accented
 		content()
 			.background {
-				shape
-					.fill(isElevated ? Color.tertiaryGroupedBackground : Color.secondaryGroupedBackground)
-					.overlay {
-						if let ambientTint {
-							ReconAmbientWash(
-								color: ambientTint,
-								opacity: colorScheme == .dark ? Double(0.18) : Double(0.10),
-								center: .topLeading,
-								radius: 130
-							)
-							.clipShape(shape)
+				if isAccented {
+					shape.fill(Color.white.opacity(isElevated ? 0.14 : 0.08))
+				} else {
+					shape
+						.fill(isElevated ? Color.tertiaryGroupedBackground : Color.secondaryGroupedBackground)
+						.overlay {
+							if let ambientTint {
+								ReconAmbientWash(
+									color: ambientTint,
+									opacity: colorScheme == .dark ? Double(0.18) : Double(0.10),
+									center: .topLeading,
+									radius: 130
+								)
+								.clipShape(shape)
+							}
 						}
-					}
-					.shadow(
-						color: colorScheme == .light ? .black.opacity(0.04) : .clear,
-						radius: 6, x: 0, y: 2
-					)
+						.shadow(
+							color: colorScheme == .light ? .black.opacity(0.04) : .clear,
+							radius: 6, x: 0, y: 2
+						)
+				}
 			}
 			.overlay {
-				if let borderTint {
+				if isAccented {
+					if let borderTint {
+						WidgetFullColorSwatch(color: borderTint)
+							.mask {
+								shape.strokeBorder(lineWidth: borderWidth)
+							}
+					} else {
+						shape.strokeBorder(Color.white.opacity(0.18), lineWidth: borderWidth)
+					}
+				} else if let borderTint {
 					shape.strokeBorder(borderTint, lineWidth: borderWidth)
 				} else {
 					shape.strokeBorder(
@@ -135,6 +216,7 @@ struct WidgetHeaderBar<Trailing: View>: View {
 	
 	@Environment(\.widgetAccentColor) private var widgetAccent
 	@Environment(\.widgetFamily) private var widgetFamily
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	init(
 		icon: String,
@@ -151,12 +233,14 @@ struct WidgetHeaderBar<Trailing: View>: View {
 	var body: some View {
 		let resolvedColor = iconColor ?? widgetAccent
 		let isSmall = widgetFamily == .systemSmall
+		let isAccented = renderingMode == .accented
 		HStack(spacing: isSmall ? 5 : 6) {
 			Image(systemName: icon)
 				.font(.system(size: 10, weight: .bold))
-				.foregroundStyle(resolvedColor)
+				.foregroundStyle(isAccented ? Color.primary : resolvedColor)
+				.reconAccentable(isAccented)
 				.frame(width: 18, height: 18)
-				.background(resolvedColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+				.background((isAccented ? Color.white.opacity(0.14) : resolvedColor.opacity(0.16)), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 			
 			Text(title)
 				.font(.system(size: 10, weight: .bold))
@@ -188,7 +272,10 @@ struct WidgetBadgePill: View {
 	var icon: String? = nil
 	var color: Color
 	
+	@Environment(\.widgetRenderingMode) private var renderingMode
+	
 	var body: some View {
+		let isAccented = renderingMode == .accented
 		HStack(spacing: 3) {
 			if let icon {
 				Image(systemName: icon)
@@ -199,10 +286,11 @@ struct WidgetBadgePill: View {
 				.monospacedDigit()
 				.lineLimit(1)
 		}
-		.foregroundStyle(color)
+		.foregroundStyle(isAccented ? Color.primary : color)
+		.reconAccentable(isAccented && color != .secondary)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 2.5)
-		.background(color.opacity(0.15), in: Capsule())
+		.background((isAccented ? Color.white.opacity(0.12) : color.opacity(0.15)), in: Capsule())
 		.fixedSize(horizontal: true, vertical: false)
 	}
 }
@@ -212,7 +300,10 @@ struct WidgetKPIBox: View {
 	let value: String
 	let color: Color
 	
+	@Environment(\.widgetRenderingMode) private var renderingMode
+	
 	var body: some View {
+		let isAccented = renderingMode == .accented
 		WidgetInnerCard(radius: WidgetLayout.compactRadius) {
 			VStack(alignment: .leading, spacing: 1) {
 				Text(label)
@@ -224,7 +315,8 @@ struct WidgetKPIBox: View {
 				Text(value)
 					.font(.system(size: 11.5, weight: .heavy, design: .rounded))
 					.monospacedDigit()
-					.foregroundStyle(color)
+					.foregroundStyle(isAccented ? Color.primary : color)
+					.reconAccentable(isAccented && color != .primary && color != .secondary)
 					.lineLimit(1)
 					.minimumScaleFactor(0.7)
 					.allowsTightening(true)
@@ -241,14 +333,17 @@ struct WidgetErrorStateView: View {
 	let nextRefresh: Date
 	
 	@Environment(\.widgetAccentColor) private var widgetAccent
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	var body: some View {
+		let isAccented = renderingMode == .accented
 		VStack(spacing: 8) {
 			Image(systemName: "exclamationmark.triangle.fill")
 				.font(.system(size: 16, weight: .bold))
 				.foregroundStyle(widgetAccent)
+				.reconAccentable()
 				.frame(width: 32, height: 32)
-				.background(widgetAccent.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+				.background((isAccented ? Color.white.opacity(0.12) : widgetAccent.opacity(0.16)), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 			
 			Text(message)
 				.font(.caption2.weight(.medium))
@@ -265,7 +360,7 @@ struct WidgetErrorStateView: View {
 			.foregroundStyle(.secondary)
 			.padding(.horizontal, 7)
 			.padding(.vertical, 3)
-			.background(Color.tertiaryGroupedBackground, in: Capsule())
+			.background(isAccented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.padding(12)

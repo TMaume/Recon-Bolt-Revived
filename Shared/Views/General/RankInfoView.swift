@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import ValorantAPI
 import HandyOperators
 
@@ -33,6 +34,7 @@ public struct RankInfoView: View {
 	var unit: CGFloat { size / 32 }
 	
 	@Environment(\.seasons) private var seasons
+	@Environment(\.widgetRenderingMode) private var widgetRenderingMode
 	
 	public var body: some View {
 		ZStack {
@@ -107,7 +109,11 @@ public struct RankInfoView: View {
 		} base: {
 			Color.white.opacity(Self.darkening).blendMode(.plusLighter)
 		} background: {
-			Self.darkenedBackground(for: tierInfo)
+			if RuntimeEnvironment.isWidgetExtension && widgetRenderingMode == .accented {
+				Color.white.opacity(0.10)
+			} else {
+				Self.darkenedBackground(for: tierInfo)
+			}
 		}
 	}
 	

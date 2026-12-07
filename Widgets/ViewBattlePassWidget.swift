@@ -25,6 +25,7 @@ struct BattlePassEntryView: TimelineEntryView {
 	var entry: BattlePassEntryProvider.Entry
 	
 	@Environment(\.widgetFamily) private var widgetFamily
+	@Environment(\.widgetRenderingMode) private var renderingMode
 	
 	private var isSmall: Bool { widgetFamily == .systemSmall }
 	private var showDailyGoal: Bool { configuration.showDailyGoal != 0 }
@@ -120,6 +121,7 @@ struct BattlePassEntryView: TimelineEntryView {
 						.overlay(alignment: .leading) {
 							HorizontalFillCapsuleShape(fraction: levelFraction, minWidth: 6)
 								.fill(isComplete ? Color.valorantPositive : widgetAccent)
+								.reconAccentable()
 						}
 				}
 			}
@@ -143,16 +145,18 @@ struct BattlePassEntryView: TimelineEntryView {
 				HStack(spacing: 10) {
 					ZStack {
 						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-							.fill(Color.tertiaryGroupedBackground)
+							.fill(renderingMode == .accented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground)
 						if let icon {
 							icon
 								.resizable()
+								.widgetFullColorInAccented()
 								.aspectRatio(contentMode: .fit)
 								.padding(4)
 						} else {
 							Image(systemName: isComplete ? "checkmark.seal.fill" : "gift.fill")
 								.font(.system(size: 18, weight: .bold))
 								.foregroundStyle(isComplete ? Color.valorantPositive : widgetAccent)
+								.reconAccentable()
 						}
 					}
 					.frame(width: 42, height: 42)

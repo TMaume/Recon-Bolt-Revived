@@ -86,6 +86,7 @@ struct MissionListView: TimelineEntryView {
 									if fraction > 0 {
 										HorizontalFillCapsuleShape(fraction: fraction, minWidth: 5)
 											.fill(milestone.isComplete ? Color.valorantPositive : widgetAccent)
+											.reconAccentable()
 									}
 								}
 						}
@@ -305,6 +306,8 @@ private struct MissionProgressRing: View {
 private struct HourlyCountdownBadge: View {
 	var target: Date
 	
+	@Environment(\.widgetRenderingMode) private var renderingMode
+	
 	var body: some View {
 		HStack(spacing: 3) {
 			Image(systemName: "clock")
@@ -317,7 +320,7 @@ private struct HourlyCountdownBadge: View {
 		.foregroundStyle(.secondary)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 2.5)
-		.background(Color.tertiaryGroupedBackground, in: Capsule())
+		.background(renderingMode == .accented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
 		.fixedSize(horizontal: true, vertical: false)
 	}
 }

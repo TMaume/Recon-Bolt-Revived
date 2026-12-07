@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WidgetKit
 import Protoquest
 import HandyOperators
 
@@ -149,10 +150,17 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 				let widgetBucket: ImageBucket = bucket == .full ? .widgetCard : bucket
 				if let loaded = AssetImage.preloaded[image]
 					?? manager.syncWidgetImage(for: image, bucket: widgetBucket).map(Image.init(uiImage:)) {
-					loaded
+					let base = loaded
 						.renderingMode(renderingMode)
 						.resizable()
-						.scaledToFit()
+					if #available(iOS 18.0, *), renderingMode != .template {
+						base
+							.widgetAccentedRenderingMode(.fullColor)
+							.scaledToFit()
+					} else {
+						base
+							.scaledToFit()
+					}
 				} else {
 					Color.primary.opacity(0.08)
 						.aspectRatio(aspectRatio, contentMode: .fit)
