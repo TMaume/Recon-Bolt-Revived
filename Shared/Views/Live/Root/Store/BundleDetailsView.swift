@@ -2,7 +2,12 @@ import SwiftUI
 import ValorantAPI
 
 struct BundleDetailsView: View {
-	var bundle: StoreBundle
+	let assetID: StoreBundle.Asset.ID
+	let currencyID: Currency.ID
+	let items: [RecordedBundleItem]
+	let fallbackTotalCost: Int?
+	let fallbackBaseTotal: Int?
+	var historyContextText: String? = nil
 	
 	@State var fullscreenImages: AssetImageCollection?
 	@State private var isRefreshingAssets = false
@@ -11,13 +16,28 @@ struct BundleDetailsView: View {
 	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	
+	init(bundle: StoreBundle) {
+		self.init(recordedBundle: RecordedBundle(from: bundle))
+	}
+	
+	init(recordedBundle: RecordedBundle, historyContextText: String? = nil) {
+		self.assetID = recordedBundle.assetID
+		self.currencyID = recordedBundle.currencyID
+		self.items = recordedBundle.items
+		self.fallbackTotalCost = recordedBundle.totalPrice
+		self.fallbackBaseTotal = recordedBundle.baseTotalPrice
+		self.historyContextText = historyContextText
+	}
+	
 	var body: some View {
 		Group {
-			if let info = assets?.bundles[bundle.assetID] {
+			if let info = assets?.bundles[assetID] {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 18) {
 						heroBanner(for: info)
-						includedItemsSection
+						if !items.isEmpty {
+							includedItemsSection
+						}
 					}
 					.padding(16)
 				}
@@ -29,7 +49,7 @@ struct BundleDetailsView: View {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 18) {
 						unknownBundleCard
-						if !bundle.items.isEmpty {
+						if !items.isEmpty {
 							includedItemsSection
 						}
 					}
@@ -41,9 +61,9 @@ struct BundleDetailsView: View {
 				.lightbox(for: $fullscreenImages)
 			}
 		}
-		.task(id: bundle.assetID) {
-			if assets?.bundles[bundle.assetID] == nil {
-				await assetManager?.fetchMissingBundleIfNeeded(id: bundle.assetID)
+		.task(id: assetID) {
+			if assets?.bundles[assetID] == nil {
+				await assetManager?.fetchMissingBundleIfNeeded(id: assetID)
 			}
 		}
 	}
@@ -51,14 +71,14 @@ struct BundleDetailsView: View {
 	private var includedItemsSection: some View {
 		VStack(alignment: .leading, spacing: 10) {
 			ReconSectionHeader("Included Items", systemImage: "bag.fill") {
-				Text("\(bundle.items.count)")
+				Text("\(items.count)")
 					.font(.caption.weight(.bold).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
 			
 			LazyVStack(spacing: 10) {
-				ForEach(bundle.items) { item in
-					StoreItemView(item: item.info, fullscreenImages: $fullscreenImages) {
+				ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+					StoreItemView(item: item, fullscreenImages: $fullscreenImages) {
 						HStack(spacing: 6) {
 							if item.discountedPrice != item.basePrice {
 								Text(item.basePrice.formatted())
@@ -118,15 +138,15 @@ struct BundleDetailsView: View {
 		isRefreshingAssets = true
 		defer { isRefreshingAssets = false }
 		
-		let foundBundle = await assetManager?.fetchMissingBundleIfNeeded(id: bundle.assetID, force: true) ?? false
+		let foundBundle = await assetManager?.fetchMissingBundleIfNeeded(id: assetID, force: true) ?? false
 		if !foundBundle {
 			_ = try? await assetManager?.checkForUpdates(force: true)
 		}
 	}
 	
 	private func heroBanner(for info: StoreBundleInfo) -> some View {
-		let totalCost = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
-		let baseTotal = bundle.items.lazy.map(\.basePrice).reduce(0, +)
+		let totalCost = items.isEmpty ? (fallbackTotalCost ?? 0) : items.lazy.map(\.discountedPrice).reduce(0, +)
+		let baseTotal = items.isEmpty ? (fallbackBaseTotal ?? totalCost) : items.lazy.map(\.basePrice).reduce(0, +)
 		let saved = max(0, baseTotal - totalCost)
 		let shape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 		
@@ -144,6 +164,20 @@ struct BundleDetailsView: View {
 					startPoint: .top,
 					endPoint: .bottom
 				)
+			}
+			.overlay(alignment: .topLeading) {
+				if let historyContextText {
+					HStack(spacing: 5) {
+						Image(systemName: "clock.arrow.circlepath")
+						Text(historyContextText)
+					}
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(.black.opacity(0.55), in: Capsule())
+					.padding(12)
+				}
 			}
 			.overlay(alignment: .topTrailing) {
 				HStack(spacing: 6) {
@@ -182,7 +216,7 @@ struct BundleDetailsView: View {
 					
 					Spacer(minLength: 8)
 					
-					CurrencyLabel(amount: totalCost, currencyID: bundle.currencyID)
+					CurrencyLabel(amount: totalCost, currencyID: currencyID)
 						.font(.subheadline.weight(.heavy))
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)

@@ -14,10 +14,19 @@ struct WishlistView: View {
 	@State private var fullscreenImages: AssetImageCollection?
 	@State private var cachedResolvedItems: [ResolvedWishlistItem] = []
 	@State private var cachedAppearanceTextByID: [String: String] = [:]
+	@State private var cachedInShopNowItems: [InShopNowItem] = []
+	@State private var cachedActiveShopExpiry: Date?
+	
+	private struct InShopNowItem: Identifiable {
+		var item: ResolvedWishlistItem
+		var price: Int?
+		var currencyID: Currency.ID
+		var id: String { item.id }
+	}
 	
 	private struct ResolveKey: Equatable {
 		var entries: [WishlistEntry]
-		var days: [ShopHistoryDay]
+		var shopHistoryRevision: Int
 		var accountID: User.ID?
 		var assetVersion: AssetVersion?
 	}
@@ -109,22 +118,14 @@ struct WishlistView: View {
 					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme, accentTint: .accentColor)
 				}
 				
+				if !cachedInShopNowItems.isEmpty {
+					inShopNowSection
+				}
+				
 				if cachedResolvedItems.isEmpty {
 					emptyStateCard
 				} else {
-					VStack(alignment: .leading, spacing: 10) {
-						ReconSectionHeader("Tracked Items", systemImage: "heart.fill") {
-							Text("\(cachedResolvedItems.count)")
-								.font(.caption.weight(.bold).monospacedDigit())
-								.foregroundStyle(.secondary)
-						}
-						
-						LazyVGrid(columns: columns, spacing: 12) {
-							ForEach(cachedResolvedItems) { item in
-								wishlistCard(for: item)
-							}
-						}
-					}
+					categorizedWishlistSections
 				}
 			}
 			.padding(.horizontal, 16)
@@ -135,7 +136,7 @@ struct WishlistView: View {
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: ResolveKey(
 			entries: wishlistManager.entries,
-			days: shopHistoryStore.days,
+			shopHistoryRevision: shopHistoryStore.revision,
 			accountID: accountManager.activeAccount?.id,
 			assetVersion: assets?.version
 		)) {
@@ -150,6 +151,7 @@ struct WishlistView: View {
 				)
 				return (item.id, formattedAppearanceText(stats))
 			})
+			updateInShopNow(items: items, accountID: accountID)
 		}
 		.lightbox(for: $fullscreenImages)
 		.toolbar {
@@ -260,9 +262,127 @@ struct WishlistView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
+	private var inShopNowSection: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("In Your Shop Now", systemImage: "sparkles") {
+				if let expiry = cachedActiveShopExpiry {
+					HStack(spacing: 4) {
+						Image(systemName: "clock")
+						CountdownText(target: expiry)
+					}
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+				}
+			}
+			
+			LazyVGrid(columns: columns, spacing: 12) {
+				ForEach(cachedInShopNowItems) { entry in
+					inShopNowCard(for: entry)
+				}
+			}
+		}
+	}
+	
+	private var categorizedWishlistSections: some View {
+		let categories: [(kind: WishlistItemKind, title: LocalizedStringKey, icon: String)] = [
+			(.skin, "Skins", "wand.and.stars"),
+			(.buddy, "Buddies", "tag.fill"),
+			(.spray, "Sprays", "paintbrush.fill"),
+			(.card, "Player Cards", "person.crop.rectangle"),
+			(.title, "Titles", "textformat"),
+			(.flex, "Flex", "hand.raised.fill"),
+		]
+		let grouped = Dictionary(grouping: cachedResolvedItems, by: { $0.entry.kind })
+		
+		return VStack(spacing: 16) {
+			ForEach(categories, id: \.kind) { category in
+				if let items = grouped[category.kind], !items.isEmpty {
+					VStack(alignment: .leading, spacing: 10) {
+						ReconSectionHeader(category.title, systemImage: category.icon) {
+							Text("\(items.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						
+						LazyVGrid(columns: columns, spacing: 12) {
+							ForEach(items) { item in
+								wishlistCard(for: item)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	
+	@ViewBuilder
+	private func inShopNowCard(for shopItem: InShopNowItem) -> some View {
+		switch shopItem.item {
+		case .skin(let entry, let skin, _):
+			let tier = skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+			let tierColor = tier?.color?.opaque() ?? .accentColor
+			let image = skin.chromas.first?.fullRender ?? skin.displayIcon ?? skin.levels.first?.displayIcon
+			
+			NavigationLink {
+				SkinDetailsView(skin: skin)
+			} label: {
+				VStack(alignment: .leading, spacing: 8) {
+					HStack {
+						tier?.displayIcon.view(bucket: .icon)
+							.frame(width: 20, height: 20)
+						Spacer()
+					}
+					.frame(height: 22)
+					
+					Spacer(minLength: 4)
+					
+					image?.view(bucket: .medium)
+						.frame(height: 64)
+						.frame(maxWidth: .infinity)
+					
+					Spacer(minLength: 4)
+					
+					VStack(alignment: .leading, spacing: 4) {
+						Text(skin.displayName)
+							.font(.subheadline.weight(.semibold))
+							.foregroundColor(tierColor, adjustedFor: colorScheme)
+							.lineLimit(2)
+							.multilineTextAlignment(.leading)
+						
+						if let price = shopItem.price {
+							HStack {
+								Spacer()
+								CurrencyLabel(amount: price, currencyID: shopItem.currencyID)
+									.font(.caption.weight(.semibold))
+									.foregroundStyle(.secondary)
+							}
+						}
+					}
+				}
+				.padding(14)
+				.frame(maxWidth: .infinity, minHeight: 204, alignment: .topLeading)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
+				.overlay {
+					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
+				}
+			}
+			.buttonStyle(.reconCardPress)
+			.overlay(alignment: .topTrailing) {
+				wishlistRemoveHeart(tint: Color.valorantRed) {
+					wishlistManager.remove(kind: .skin, itemID: entry.itemID)
+				}
+				.padding(10)
+			}
+			
+		default:
+			wishlistCard(for: shopItem.item)
+		}
+	}
+	
 	@ViewBuilder
 	private func wishlistCard(for item: ResolvedWishlistItem) -> some View {
-		let statsText = cachedAppearanceTextByID[item.id] ?? "Not in your shop yet"
+		let statsText = cachedAppearanceTextByID[item.id] ?? "Never in your shop"
 		
 		switch item {
 		case .skin(let entry, let skin, let weapon):
@@ -517,23 +637,105 @@ struct WishlistView: View {
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
+	private func updateInShopNow(items: [ResolvedWishlistItem], accountID: User.ID?) {
+		let accountDays = shopHistoryStore.days(for: accountID)
+		guard let activeDay = accountDays.first(where: { $0.isCurrentlyActive }) else {
+			cachedActiveShopExpiry = nil
+			cachedInShopNowItems = []
+			return
+		}
+		cachedActiveShopExpiry = activeDay.expiryDate
+		
+		var matched: [InShopNowItem] = []
+		var seenIDs: Set<String> = []
+		
+		// Match daily skin offers
+		var skinPriceBySkinID: [WeaponSkin.ID: Int] = [:]
+		for levelID in activeDay.offerSkinLevelIDs {
+			if let resolved = assets?.resolveSkin(levelID),
+			   let price = activeDay.offerPrices?[levelID] {
+				skinPriceBySkinID[resolved.skin.id] = price
+			}
+		}
+		let activeSkinIDs: Set<WeaponSkin.ID> = Set(
+			activeDay.offerSkinLevelIDs.compactMap { assets?.resolveSkin($0)?.skin.id }
+		)
+		for item in items {
+			if case .skin(_, let skin, _) = item,
+			   activeSkinIDs.contains(skin.id),
+			   seenIDs.insert(item.id).inserted {
+				matched.append(InShopNowItem(
+					item: item,
+					price: skinPriceBySkinID[skin.id],
+					currencyID: .valorantPoints
+				))
+			}
+		}
+		
+		// Match accessory offers
+		if let accessories = activeDay.accessoryOffers {
+			var accCostByKey: [String: Int] = [:]
+			var activeAccKeys: Set<String> = []
+			for offer in accessories {
+				let kind: WishlistItemKind?
+				let resolvedID: LowercaseUUID
+				switch offer.itemTypeID {
+				case .buddies:
+					kind = .buddy
+					resolvedID = assets?.resolveBuddy(.init(rawID: offer.itemID))?.id.rawID ?? offer.itemID
+				case .sprays:
+					kind = .spray
+					resolvedID = offer.itemID
+				case .cards:
+					kind = .card
+					resolvedID = offer.itemID
+				case .titles:
+					kind = .title
+					resolvedID = offer.itemID
+				case .totems:
+					kind = .flex
+					resolvedID = offer.itemID
+				default:
+					kind = nil
+					resolvedID = offer.itemID
+				}
+				if let kind {
+					let key = "\(kind.rawValue)-\(resolvedID)"
+					activeAccKeys.insert(key)
+					if let cost = offer.cost {
+						accCostByKey[key] = cost
+					}
+				}
+			}
+			for item in items where item.entry.kind != .skin {
+				if activeAccKeys.contains(item.id), seenIDs.insert(item.id).inserted {
+					matched.append(InShopNowItem(
+						item: item,
+						price: accCostByKey[item.id],
+						currencyID: .kingdomCredits
+					))
+				}
+			}
+		}
+		
+		cachedInShopNowItems = matched
+	}
+	
 	private func formattedAppearanceText(_ stats: WishlistAppearanceStats) -> String {
 		guard stats.count > 0, let lastSeen = stats.lastSeenDate else {
-			return "Not in your shop yet"
+			return "Never in your shop"
 		}
 		let daysAgo = max(0, Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: lastSeen), to: Calendar.current.startOfDay(for: Date())).day ?? 0)
 		let agoString: String
 		if daysAgo == 0 {
-			agoString = "today"
+			agoString = "Today"
 		} else if daysAgo == 1 {
-			agoString = "1 day ago"
+			agoString = "Yesterday"
 		} else {
 			agoString = "\(daysAgo) days ago"
 		}
-		if stats.count == 1 {
-			return "In your shop once · \(agoString)"
-		}
-		return "In your shop \(stats.count) times · last seen \(agoString)"
+		let timesText = stats.count == 1 ? "once" : "\(stats.count) times"
+		return "\(agoString) · \(timesText)"
 	}
 	
 	@MainActor

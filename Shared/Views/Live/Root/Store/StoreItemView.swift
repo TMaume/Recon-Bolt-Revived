@@ -13,6 +13,7 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 	
 	@State private var previewingCard: PlayerCardInfo?
 	@State private var inspectingBuddy: BuddyLevel?
+	@State private var previewingTitle: PlayerTitleInfo?
 	
 	var body: some View {
 		contents()
@@ -23,12 +24,13 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 			.sheet(item: $inspectingBuddy) { level in
 				BuddyInspectorSheet(buddy: level.buddy, level: level)
 			}
+			.sheet(item: $previewingTitle) { title in
+				PlayerTitlePreviewSheet(title: title)
+			}
 	}
 	
 	@ViewBuilder
 	func contents() -> some View {
-		let iconSize: CGFloat = 56
-		
 		if let skinLevel = item.skinLevel {
 			let resolved = assets?.resolveSkin(skinLevel)
 			let tier = resolved?.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
@@ -109,28 +111,26 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 			)
 			.disabled(info == nil)
 		} else if let title = item.title {
-			HStack(spacing: 12) {
-				Image.bundledAsset("Player Title", renderingMode: .template)
-					.resizable()
-					.scaledToFit()
-					.foregroundStyle(.secondary)
-					.frame(width: iconSize * 0.65, height: iconSize * 0.65)
-					.frame(width: iconSize, height: iconSize)
-					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-				
-				PlayerTitleLabel(titleID: title)
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-					.lineLimit(2)
-				
-				Spacer(minLength: 6)
-				
-				priceLabel
-			}
-			.padding(12)
-			.if(usesCardSurface) {
-				$0.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-			}
+			let info = assets?.playerTitles[title]
+			accessoryCardRow(
+				title: {
+					PlayerTitleLabel(titleID: title)
+				},
+				icon: {
+					Image.bundledAsset("Player Title", renderingMode: .template)
+						.resizable()
+						.scaledToFit()
+						.foregroundStyle(.secondary)
+						.padding(10)
+				},
+				trailingIcon: "chevron.right",
+				onTap: {
+					if let info {
+						previewingTitle = info
+					}
+				}
+			)
+			.disabled(info == nil)
 		} else if let spray = item.spray {
 			let info = assets?.sprays[spray]
 			accessoryLinkRow(
@@ -241,5 +241,114 @@ extension SprayInfo? {
 			value: self?.displayName,
 			placeholder: Text("Unknown Spray", comment: "placeholder")
 		)
+	}
+}
+
+struct PlayerTitlePreviewSheet: View {
+	let title: PlayerTitleInfo
+	
+	@EnvironmentObject private var accountManager: AccountManager
+	@EnvironmentObject private var favoritesManager: FavoritesManager
+	@EnvironmentObject private var wishlistManager: WishlistManager
+	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private var activeAccountID: User.ID? {
+		accountManager.activeAccount?.id
+	}
+	
+	private var isOwned: Bool {
+		favoritesManager.inventory(for: activeAccountID)?.titles.contains(title.id) ?? false
+	}
+	
+	private var isWishlisted: Bool {
+		wishlistManager.contains(kind: .title, itemID: title.id.rawID)
+	}
+	
+	private var resolvedTitleText: String {
+		title.titleText ?? title.displayName ?? "Title"
+	}
+	
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(alignment: .leading, spacing: 18) {
+					VStack(spacing: 16) {
+						Image.bundledAsset("Player Title", renderingMode: .template)
+							.resizable()
+							.scaledToFit()
+							.foregroundStyle(Color.accentColor)
+							.frame(width: 44, height: 44)
+							.padding(14)
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						
+						VStack(spacing: 6) {
+							Text("IN-GAME TITLE")
+								.font(.system(size: 10, weight: .bold))
+								.tracking(1.3)
+								.foregroundStyle(.secondary)
+							
+							Text(resolvedTitleText)
+								.font(.title2.weight(.bold))
+								.foregroundStyle(.primary)
+								.multilineTextAlignment(.center)
+							
+							if let displayName = title.displayName, displayName != resolvedTitleText {
+								Text(displayName)
+									.font(.caption)
+									.foregroundStyle(.secondary)
+							}
+						}
+						
+						if activeAccountID != nil {
+							Label(
+								isOwned ? "Owned" : "Not Owned",
+								systemImage: isOwned ? "checkmark.circle.fill" : "circle.dashed"
+							)
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(isOwned ? Color.valorantPositive : Color.secondary)
+							.padding(.horizontal, 12)
+							.padding(.vertical, 6)
+							.background(
+								(isOwned ? Color.valorantPositive : Color.secondary).opacity(Double(0.14)),
+								in: Capsule()
+							)
+						}
+					}
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 28)
+					.padding(.horizontal, 20)
+					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+				}
+				.padding(16)
+			}
+			.background(Color.groupedBackground.ignoresSafeArea())
+			.navigationTitle(resolvedTitleText)
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .cancellationAction) {
+					Button {
+						dismiss()
+					} label: {
+						Image(systemName: "xmark")
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.tint)
+					}
+				}
+				
+				ToolbarItemGroup(placement: .navigationBarTrailing) {
+					LoadoutActionCircleButton(
+						icon: isWishlisted ? "heart.fill" : "heart",
+						isActive: isWishlisted,
+						activeColor: .accentColor
+					) {
+						wishlistManager.toggle(kind: .title, itemID: title.id.rawID)
+					}
+				}
+			}
+			.valorantLoadTask(id: activeAccountID) { client in
+				await favoritesManager.refreshInventoryIfNeeded(using: client)
+			}
+		}
 	}
 }
