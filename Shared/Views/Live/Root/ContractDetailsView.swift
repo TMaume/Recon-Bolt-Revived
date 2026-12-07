@@ -253,7 +253,9 @@ struct ContractDetailsView: View {
 					planner: PassPlanner(
 						totalXPRequired: stats.totalXP,
 						currentXP: stats.earnedXP,
-						endDate: act?.timeSpan.end
+						endDate: act?.timeSpan.end,
+						contracts: contracts,
+						accountXP: accountXP
 					),
 					includeEpilogue: $includeEpilogue
 				)
@@ -340,7 +342,8 @@ struct ContractDetailsView: View {
 					planner: PassPlanner(
 						totalXPRequired: recruitment.threshold,
 						currentXP: recruitment.earned,
-						endDate: recruitment.endDate
+						endDate: recruitment.endDate,
+						accountXP: accountXP
 					)
 				)
 			}

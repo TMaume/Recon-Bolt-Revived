@@ -5,11 +5,26 @@ public struct PassPlanner {
 	public var totalXPRequired: Int
 	public var currentXP: Int
 	public var endDate: Date?
+	public var contracts: ResolvedContracts?
+	public var accountXP: AccountXP?
 	
-	public init(totalXPRequired: Int, currentXP: Int, endDate: Date?) {
+	public init(
+		totalXPRequired: Int,
+		currentXP: Int,
+		endDate: Date?,
+		contracts: ResolvedContracts? = nil,
+		accountXP: AccountXP? = nil
+	) {
 		self.totalXPRequired = totalXPRequired
 		self.currentXP = currentXP
 		self.endDate = endDate
+		self.contracts = contracts
+		self.accountXP = accountXP
+	}
+	
+	public var progressFraction: Double {
+		guard totalXPRequired > 0 else { return Double(0) }
+		return min(Double(1), max(Double(0), Double(currentXP) / Double(totalXPRequired)))
 	}
 	
 	public var remainingXP: Int {
@@ -31,6 +46,136 @@ public struct PassPlanner {
 	public var dailyXPWithPassBoost: Int {
 		// 3% Battle Pass boost estimate when planning daily grind
 		dailyXPRequired
+	}
+	
+	public struct MissionXPBreakdown {
+		public var weeklyXP: Int
+		public var queuedWeeklyXP: Int
+		public var upcomingWeeklyXP: Int
+		public var todayCheckpointsXP: Int
+		public var futureDailyCheckpointsXP: Int
+		
+		public var totalBankedXP: Int {
+			weeklyXP + queuedWeeklyXP + upcomingWeeklyXP + todayCheckpointsXP
+		}
+	}
+	
+	public var missionXPBreakdown: MissionXPBreakdown? {
+		guard let contracts else { return nil }
+		let weeklyXP = contracts.weeklies.reduce(0) { sum, item in
+			guard !item.mission.isComplete else { return sum }
+			return sum + (item.info?.xpGrant ?? 0)
+		}
+		let queuedWeeklyXP = (contracts.queuedUpWeeklies ?? []).reduce(0) { $0 + $1.xpGrant }
+		let upcomingWeeklyXP = (contracts.futureWeeklies ?? []).reduce(0) { sum, info in
+			if let endDate, let activation = info.activationDate, activation > endDate {
+				return sum
+			}
+			return sum + info.xpGrant
+		}
+		let incompleteMilestones = contracts.daily.milestones.filter { !$0.isComplete }.count
+		let todayCheckpointsXP = incompleteMilestones * 1_000
+		let futureDailyCheckpointsXP = max(0, daysRemaining - 1) * 4_000
+		return MissionXPBreakdown(
+			weeklyXP: weeklyXP,
+			queuedWeeklyXP: queuedWeeklyXP,
+			upcomingWeeklyXP: upcomingWeeklyXP,
+			todayCheckpointsXP: todayCheckpointsXP,
+			futureDailyCheckpointsXP: futureDailyCheckpointsXP
+		)
+	}
+	
+	public enum PaceVerdict: Equatable {
+		case completed
+		case coveredByMissions
+		case onTrack(projectedDate: Date)
+		case behindPace(projectedDate: Date?)
+		case needsMoreData
+	}
+	
+	public struct PaceProjection {
+		public var sampleCount: Int
+		public var avgXPPerMatch: Int?
+		public var matchesPerDay: Double?
+		public var matchesLeft: Int?
+		public var requiredPacePerDay: Double?
+		public var verdict: PaceVerdict
+	}
+	
+	public var paceProjection: PaceProjection {
+		if remainingXP == 0 {
+			return PaceProjection(
+				sampleCount: 0,
+				avgXPPerMatch: nil,
+				matchesPerDay: nil,
+				matchesLeft: 0,
+				requiredPacePerDay: Double(0),
+				verdict: .completed
+			)
+		}
+		
+		let recent = Array((accountXP?.history ?? []).sorted { $0.matchStart > $1.matchStart }.prefix(10))
+		let sampleCount = recent.count
+		
+		let avgXPPerMatch: Int? = {
+			guard !recent.isEmpty else { return nil }
+			let totalRaw = recent.reduce(0) { sum, entry in
+				let firstWin = entry.xpSources
+					.filter { $0.id == "first-win-of-the-day" }
+					.reduce(0) { $0 + $1.amount }
+				return sum + max(0, entry.xpDelta - firstWin)
+			}
+			return totalRaw / recent.count
+		}()
+		
+		let matchesPerDay: Double? = {
+			guard recent.count >= 2, let oldest = recent.last?.matchStart else { return nil }
+			let daysSpan = max(Double(1), Date().timeIntervalSince(oldest) / Double(86_400))
+			return Double(recent.count) / daysSpan
+		}()
+		
+		let banked = missionXPBreakdown?.totalBankedXP ?? 0
+		let netRemaining = max(0, remainingXP - banked)
+		
+		if netRemaining == 0 {
+			return PaceProjection(
+				sampleCount: sampleCount,
+				avgXPPerMatch: avgXPPerMatch,
+				matchesPerDay: matchesPerDay,
+				matchesLeft: 0,
+				requiredPacePerDay: Double(0),
+				verdict: .coveredByMissions
+			)
+		}
+		
+		let effectiveAvg = avgXPPerMatch ?? 4_500
+		let matchesLeft: Int? = effectiveAvg > 0 ? Int(ceil(Double(netRemaining) / Double(effectiveAvg))) : nil
+		let requiredPace: Double? = {
+			guard let matchesLeft, daysRemaining > 0 else { return nil }
+			return Double(matchesLeft) / Double(daysRemaining)
+		}()
+		
+		let verdict: PaceVerdict = {
+			guard let matchesLeft, let matchesPerDay, matchesPerDay > Double(0.05) else {
+				return .needsMoreData
+			}
+			let daysNeeded = Double(matchesLeft) / matchesPerDay
+			guard daysNeeded < Double(3_650) else { return .behindPace(projectedDate: nil) }
+			let projected = Date().addingTimeInterval(daysNeeded * Double(86_400))
+			if let endDate, projected > endDate {
+				return .behindPace(projectedDate: projected)
+			}
+			return .onTrack(projectedDate: projected)
+		}()
+		
+		return PaceProjection(
+			sampleCount: sampleCount,
+			avgXPPerMatch: avgXPPerMatch,
+			matchesPerDay: matchesPerDay,
+			matchesLeft: matchesLeft,
+			requiredPacePerDay: requiredPace,
+			verdict: verdict
+		)
 	}
 	
 	public struct ModeBreakdown: Identifiable {
