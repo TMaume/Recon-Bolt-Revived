@@ -133,17 +133,15 @@ struct StatisticsView: View {
 				if let statistics {
 					overviewCard(for: statistics)
 					
-					let playtimeText = Duration.seconds(statistics.overview.totalPlaytime)
-						.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
 					breakdownCard(
-						title: "Playtime Breakdown",
-						systemImage: "clock",
-						headlineMetric: playtimeText,
+						title: "Win Rate",
+						systemImage: "medal",
+						headlineMetric: String(format: "%.1f%% WR", statistics.overview.winRate),
 						showBaseline: true
 					) {
-						PlaytimeView(statistics: statistics)
+						WinRateView(statistics: statistics)
 					} preview: {
-						PlaytimeView.overview(statistics: statistics)
+						WinRateView.overview(statistics: statistics)
 					}
 					
 					breakdownCard(
@@ -167,17 +165,6 @@ struct StatisticsView: View {
 					}
 					
 					breakdownCard(
-						title: "Win Rate",
-						systemImage: "medal",
-						headlineMetric: String(format: "%.1f%% WR", statistics.overview.winRate),
-						showBaseline: true
-					) {
-						WinRateView(statistics: statistics)
-					} preview: {
-						WinRateView.overview(statistics: statistics)
-					}
-					
-					breakdownCard(
 						title: "Economy",
 						systemImage: "creditcard.fill",
 						headlineMetric: "\(Int(statistics.economy.avgLoadoutValue.rounded())) cr",
@@ -186,6 +173,19 @@ struct StatisticsView: View {
 						EconomyView(statistics: statistics)
 					} preview: {
 						EconomyView.overview(statistics: statistics)
+					}
+					
+					let playtimeText = Duration.seconds(statistics.overview.totalPlaytime)
+						.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+					breakdownCard(
+						title: "Playtime Breakdown",
+						systemImage: "clock",
+						headlineMetric: playtimeText,
+						showBaseline: true
+					) {
+						PlaytimeView(statistics: statistics)
+					} preview: {
+						PlaytimeView.overview(statistics: statistics)
 					}
 				} else if fetchedMatches.isEmpty {
 					emptyDataCard(
