@@ -226,6 +226,7 @@ struct ContentView_Previews: PreviewProvider {
 		.environmentObject(ShopHistoryStore())
 		.environmentObject(UsernameHistoryStore.shared)
 		.environmentObject(PlayerSettingsSnapshotStore())
+		.environmentObject(SavedCrosshairStore())
 		.environmentObject(SeasonGoalStore())
 		.environmentObject(ProgressTimelineStore())
 		.environmentObject(SocialManager())

@@ -427,6 +427,14 @@ struct ReferenceView: View {
 				SettingsRowDivider(leadingInset: 56)
 				
 				NavigationLink {
+					CrosshairStudioView()
+				} label: {
+					hubRow(icon: "scope", tint: .valorantRed, title: "Crosshairs")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
 					PlayerSettingsSnapshotsView()
 				} label: {
 					hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
