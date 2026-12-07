@@ -13,7 +13,6 @@ struct SeasonGoalsView: View {
 	
 	@State private var showingPickerSheet = false
 	@State private var showingRemoveAlert = false
-	@State private var showAllDivisions = false
 	
 	private var userID: User.ID? {
 		accountManager.activeAccount?.id
@@ -45,11 +44,19 @@ struct SeasonGoalsView: View {
 						
 						heroCard(goal: activeGoal, trajectory: trajectory, currentAct: currentAct)
 						statsSummaryCard(goal: activeGoal, trajectory: trajectory)
-						climbCard(trajectory: trajectory, currentAct: currentAct)
-						projectionsCard(trajectory: trajectory, currentAct: currentAct)
+						SeasonGoalClimbCard(
+							trajectory: trajectory,
+							currentAct: currentAct,
+							rankColor: tierColor(for: trajectory.targetTier)
+						)
+						paceCard(trajectory: trajectory)
 						
 						if !trajectory.recentChanges.isEmpty {
-							recentHistoryCard(trajectory: trajectory)
+							recentFormCard(trajectory: trajectory)
+						}
+						
+						if !trajectory.actRankedMatches.isEmpty {
+							rankRatingCard(trajectory: trajectory)
 						}
 						
 						let lowestImm = SeasonGoalStore.lowestImmortalTier(in: seasons?.currentTiers())
@@ -391,10 +398,282 @@ struct SeasonGoalsView: View {
 		.frame(maxWidth: .infinity)
 	}
 	
-	private func climbCard(trajectory: SeasonGoalTrajectory, currentAct: Act?) -> some View {
-		let rankColor = tierColor(for: trajectory.targetTier)
+	private func paceCard(trajectory: SeasonGoalTrajectory) -> some View {
+		let matchesPerDayActual = trajectory.matchesPlayed > 0
+			? String(format: "%.1f", trajectory.matchesPerDay)
+			: "—"
+		let matchesPerDayNeeded = trajectory.requiredMatchesPerDay.map { String(format: "needed %.1f", $0) }
+		let matchesPerDaySub: String = {
+			let daysText = "\(trajectory.daysLeft) \(trajectory.daysLeft == 1 ? "day" : "days") left"
+			if let left = trajectory.matchesLeft {
+				return "≈ \(left) \(left == 1 ? "match" : "matches") to go · \(daysText)"
+			}
+			return daysText
+		}()
+		
+		let hasDecided = (trajectory.wins + trajectory.losses) > 0
+		let winRateActual = hasDecided
+			? String(format: "%.0f%%", trajectory.winRate * Double(100))
+			: "—"
+		let winRateNeeded = trajectory.requiredWinRate.map { String(format: "needed %.0f%%", $0 * Double(100)) }
+		
+		let avgRRFormatted = trajectory.avgRRPerMatch >= Double(0)
+			? String(format: "+%.1f", trajectory.avgRRPerMatch)
+			: String(format: "%.1f", trajectory.avgRRPerMatch)
+		let avgRRActual = trajectory.matchesPlayed > 0 ? avgRRFormatted : "—"
+		let avgRRNeeded = trajectory.requiredAvgRRPerMatch.map { String(format: "needed +%.1f", $0) }
+		let netText = trajectory.netRRThisAct >= 0 ? "+\(trajectory.netRRThisAct)" : "\(trajectory.netRRThisAct)"
+		let avgRRSub: String = {
+			if let left = trajectory.matchesLeft {
+				return "Net \(netText) RR this act · ≈ \(left) \(left == 1 ? "match" : "matches") at this average"
+			}
+			return "Net \(netText) RR this act"
+		}()
+		
+		let mpdScale = max(Double(1), max(trajectory.matchesPerDay, trajectory.requiredMatchesPerDay ?? Double(0)) * Double(1.25))
+		let avgRRScale = max(Double(1), max(max(Double(0), trajectory.avgRRPerMatch), trajectory.requiredAvgRRPerMatch ?? Double(0)) * Double(1.25))
+		
+		return VStack(alignment: .leading, spacing: 16) {
+			Text("Pace")
+				.font(.headline)
+			
+			paceComparisonRow(
+				title: "Matches per Day",
+				actualText: matchesPerDayActual,
+				neededText: matchesPerDayNeeded,
+				actualFraction: trajectory.matchesPlayed > 0 ? trajectory.matchesPerDay / mpdScale : Double(0),
+				neededFraction: trajectory.requiredMatchesPerDay.map { $0 / mpdScale },
+				isMeetingTarget: trajectory.requiredMatchesPerDay.map { trajectory.matchesPerDay >= $0 } ?? (trajectory.matchesPerDay > Double(0)),
+				subtitle: matchesPerDaySub
+			)
+			
+			paceComparisonRow(
+				title: "Win Rate",
+				actualText: winRateActual,
+				neededText: winRateNeeded,
+				actualFraction: hasDecided ? trajectory.winRate : Double(0),
+				neededFraction: trajectory.requiredWinRate,
+				isMeetingTarget: trajectory.requiredWinRate.map { trajectory.winRate >= $0 } ?? (trajectory.winRate >= Double(0.5)),
+				subtitle: "Needed to arrive in time at your current play rate and your average gain and loss."
+			)
+			
+			paceComparisonRow(
+				title: "Avg RR / Match",
+				actualText: avgRRActual,
+				neededText: avgRRNeeded,
+				actualFraction: trajectory.matchesPlayed > 0 ? max(Double(0), trajectory.avgRRPerMatch) / avgRRScale : Double(0),
+				neededFraction: trajectory.requiredAvgRRPerMatch.map { $0 / avgRRScale },
+				isMeetingTarget: trajectory.requiredAvgRRPerMatch.map { trajectory.avgRRPerMatch >= $0 } ?? (trajectory.avgRRPerMatch > Double(0)),
+				subtitle: avgRRSub
+			)
+			
+			Text("Based on \(trajectory.matchesPlayed) ranked \(trajectory.matchesPlayed == 1 ? "match" : "matches") this act.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+		}
+		.padding(16)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func paceComparisonRow(
+		title: String,
+		actualText: String,
+		neededText: String?,
+		actualFraction: Double,
+		neededFraction: Double?,
+		isMeetingTarget: Bool,
+		subtitle: String
+	) -> some View {
+		let clampedActual = min(Double(1), max(Double(0), actualFraction))
+		let clampedNeeded = neededFraction.map { min(Double(1), max(Double(0), $0)) }
+		let fillColor: Color = isMeetingTarget ? .valorantPositive : .orange
+		
+		return VStack(alignment: .leading, spacing: 6) {
+			HStack(alignment: .firstTextBaseline, spacing: 8) {
+				Text(title)
+					.font(.subheadline.weight(.medium))
+				Spacer()
+				Text(actualText)
+					.font(.subheadline.bold().monospacedDigit())
+				if let neededText {
+					Text(neededText)
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			GeometryReader { geo in
+				let width = geo.size.width
+				ZStack(alignment: .leading) {
+					Capsule()
+						.fill(Color.secondary.opacity(Double(0.22)))
+						.frame(height: 6)
+					
+					if clampedActual > Double(0) {
+						Capsule()
+							.fill(fillColor)
+							.frame(width: max(6, width * CGFloat(clampedActual)), height: 6)
+					}
+					
+					if let clampedNeeded {
+						RoundedRectangle(cornerRadius: 1, style: .continuous)
+							.fill(Color.primary)
+							.frame(width: 2.5, height: 12)
+							.offset(x: max(0, min(width - 2.5, width * CGFloat(clampedNeeded) - 1.25)))
+					}
+				}
+				.frame(height: 12)
+			}
+			.frame(height: 12)
+			
+			Text(subtitle)
+				.font(.caption)
+				.foregroundStyle(.secondary)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+	}
+	
+	private func recentFormCard(trajectory: SeasonGoalTrajectory) -> some View {
+		let chronological = Array(trajectory.recentChanges.reversed())
+		let windowCount = chronological.count
+		let gainText = (trajectory.wins > 0) ? String(format: "+%.1f", trajectory.avgGain) : "—"
+		let lossText = (trajectory.losses > 0) ? String(format: "-%.1f", trajectory.avgLoss) : "—"
+		let momentumText: String = {
+			guard let m = trajectory.momentumAvgRR else { return "—" }
+			return m >= Double(0) ? String(format: "+%.1f", m) : String(format: "%.1f", m)
+		}()
+		let actAvgText = trajectory.avgRRPerMatch >= Double(0)
+			? String(format: "+%.1f", trajectory.avgRRPerMatch)
+			: String(format: "%.1f", trajectory.avgRRPerMatch)
 		
 		return VStack(alignment: .leading, spacing: 14) {
+			HStack {
+				Text("Recent Form")
+					.font(.headline)
+				Spacer()
+				if trajectory.currentStreak != 0 {
+					let isWin = trajectory.currentStreak > 0
+					let count = abs(trajectory.currentStreak)
+					let label = "\(count)-\(isWin ? "win" : "loss") streak"
+					HStack(spacing: 4) {
+						Image(systemName: isWin ? "flame.fill" : "arrow.down.right")
+						Text(label)
+					}
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(isWin ? Color.orange : Color.valorantRed)
+				}
+			}
+			
+			recentFormDivergingBars(changes: chronological)
+			
+			HStack(spacing: 0) {
+				statColumn(title: "Avg RR Gain", value: gainText, subtitle: "Per won match", valueColor: .primary)
+				Divider().frame(height: 44).opacity(Double(0.35))
+				statColumn(title: "Avg RR Loss", value: lossText, subtitle: "Per lost match", valueColor: .primary)
+				Divider().frame(height: 44).opacity(Double(0.35))
+				statColumn(title: "Momentum", value: momentumText, subtitle: "last \(windowCount) \(windowCount == 1 ? "match" : "matches")", valueColor: .primary)
+			}
+			.padding(.top, 2)
+			
+			VStack(alignment: .leading, spacing: 4) {
+				Text("Momentum: Avg RR over the last \(windowCount) \(windowCount == 1 ? "match" : "matches"), vs \(actAvgText) act-wide")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+				Text("\(trajectory.wins)W – \(trajectory.losses)L · Best run: \(trajectory.bestWinStreak)")
+					.font(.caption.monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
+		}
+		.padding(16)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func recentFormDivergingBars(changes: [Int]) -> some View {
+		let maxAbs = max(1, changes.map { abs($0) }.max() ?? 1)
+		let halfHeight: CGFloat = 28
+		
+		return VStack(spacing: 6) {
+			ZStack(alignment: .center) {
+				Rectangle()
+					.fill(Color.secondary.opacity(Double(0.25)))
+					.frame(height: 1)
+				
+				HStack(alignment: .center, spacing: 6) {
+					ForEach(Array(changes.enumerated()), id: \.offset) { _, delta in
+						let ratio = CGFloat(abs(delta)) / CGFloat(maxAbs)
+						let barHeight = delta == 0 ? CGFloat(2) : max(6, halfHeight * ratio)
+						let color: Color = delta > 0 ? .valorantPositive : delta < 0 ? .valorantRed : .secondary
+						
+						VStack(spacing: 0) {
+							if delta >= 0 {
+								Spacer(minLength: 0)
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(color)
+									.frame(height: barHeight)
+								Color.clear.frame(height: halfHeight)
+							} else {
+								Color.clear.frame(height: halfHeight)
+								RoundedRectangle(cornerRadius: 3, style: .continuous)
+									.fill(color)
+									.frame(height: barHeight)
+								Spacer(minLength: 0)
+							}
+						}
+						.frame(maxWidth: .infinity)
+						.frame(height: halfHeight * 2)
+					}
+				}
+			}
+			.frame(height: halfHeight * 2)
+			
+			HStack(spacing: 6) {
+				ForEach(Array(changes.enumerated()), id: \.offset) { _, delta in
+					Text(delta > 0 ? "+\(delta)" : "\(delta)")
+						.font(.caption2.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.7)
+						.frame(maxWidth: .infinity)
+				}
+			}
+			
+			if changes.count > 1 {
+				HStack {
+					Text("Earlier")
+					Spacer()
+					Text("Latest")
+				}
+				.font(.caption2)
+				.foregroundStyle(.secondary)
+			}
+		}
+	}
+	
+	private func rankRatingCard(trajectory: SeasonGoalTrajectory) -> some View {
+		VStack(alignment: .leading, spacing: 12) {
+			Text("Rank Rating")
+				.font(.headline)
+			
+			RankRatingChart(matches: trajectory.actRankedMatches)
+		}
+		.padding(16)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.card, colorScheme: colorScheme)
+	}
+}
+
+private struct SeasonGoalClimbCard: View {
+	let trajectory: SeasonGoalTrajectory
+	let currentAct: Act?
+	let rankColor: Color
+	
+	@Environment(\.colorScheme) private var colorScheme
+	@State private var showAllDivisions = false
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 14) {
 			HStack {
 				Text("The Climb")
 					.font(.headline)
@@ -413,8 +692,8 @@ struct SeasonGoalsView: View {
 						ForEach(trajectory.divisions) { step in
 							ZStack(alignment: .leading) {
 								Capsule()
-									.fill(Color.secondary.opacity(0.22))
-								if step.fillFraction > 0 {
+									.fill(Color.secondary.opacity(Double(0.22)))
+								if step.fillFraction > Double(0) {
 									HorizontalFillCapsuleShape(fraction: step.fillFraction, minWidth: 6)
 										.fill(rankColor)
 								}
@@ -445,27 +724,32 @@ struct SeasonGoalsView: View {
 					}
 					
 					Spacer()
-					
-					if trajectory.divisions.count > 1 {
-						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
-								showAllDivisions.toggle()
-							}
-						} label: {
-							HStack(spacing: 4) {
-								Text(showAllDivisions ? "Hide" : "All")
-								Image(systemName: showAllDivisions ? "chevron.up" : "chevron.down")
-							}
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
-						}
-						.buttonStyle(.plain)
-					}
 				}
 			}
 			
+			if trajectory.divisions.count > 1 {
+				Divider().opacity(Double(0.35))
+				
+				Button {
+					withAnimation(.easeInOut(duration: Double(0.2))) {
+						showAllDivisions.toggle()
+					}
+				} label: {
+					HStack(spacing: 8) {
+						Image(systemName: showAllDivisions ? "chevron.down" : "chevron.right")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(Color.accentColor)
+						Text("All \(trajectory.divisions.count) divisions")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.primary)
+						Spacer()
+					}
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.plain)
+			}
+			
 			if showAllDivisions && !trajectory.divisions.isEmpty {
-				Divider().opacity(0.35)
 				VStack(spacing: 8) {
 					ForEach(trajectory.divisions) { step in
 						HStack(spacing: 10) {
@@ -484,121 +768,6 @@ struct SeasonGoalsView: View {
 									.foregroundStyle(.secondary)
 							}
 						}
-					}
-				}
-			}
-		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
-	
-	private func projectionsCard(trajectory: SeasonGoalTrajectory, currentAct: Act?) -> some View {
-		let avgText = trajectory.avgRRPerMatch >= 0
-			? String(format: "+%.1f RR", trajectory.avgRRPerMatch)
-			: String(format: "%.1f RR", trajectory.avgRRPerMatch)
-		let wrText = String(format: "%.0f%% (%dW–%dL)", trajectory.winRate * Double(100), trajectory.wins, trajectory.losses)
-		let gainLossText = String(format: "+%.0f / -%.0f RR", trajectory.avgGain, trajectory.avgLoss)
-		let matchesLeftText = trajectory.matchesLeft.map { "\($0)" } ?? "—"
-		let reqPaceText = trajectory.requiredMatchesPerDay.map { String(format: "%.1f / day", $0) } ?? "—"
-		let reqWRText = trajectory.requiredWinRate.map { String(format: "%.0f%%", $0 * Double(100)) } ?? "—"
-		
-		return VStack(alignment: .leading, spacing: 12) {
-			HStack {
-				Text("Trajectory & Pace")
-					.font(.headline)
-				Spacer()
-				Text("\(trajectory.matchesPlayed) ranked")
-					.font(.caption.monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
-			
-			LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-				metricTile(
-					title: "Avg RR / Match",
-					value: trajectory.matchesPlayed > 0 ? avgText : "—",
-					valueColor: trajectory.avgRRPerMatch > 0 ? .valorantPositive : trajectory.avgRRPerMatch < 0 ? .valorantRed : .primary
-				)
-				metricTile(
-					title: "Win Rate",
-					value: trajectory.wins + trajectory.losses > 0 ? wrText : "—"
-				)
-				metricTile(
-					title: "Avg Win / Loss",
-					value: trajectory.wins + trajectory.losses > 0 ? gainLossText : "—"
-				)
-				metricTile(
-					title: "Est. Matches Left",
-					value: matchesLeftText
-				)
-				metricTile(
-					title: "Required Pace",
-					value: reqPaceText,
-					subtitle: trajectory.matchesPlayed > 0 ? String(format: "Playing %.1f / day", trajectory.matchesPerDay) : nil
-				)
-				metricTile(
-					title: "Required Win Rate",
-					value: reqWRText
-				)
-			}
-		}
-		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
-	
-	private func metricTile(title: String, value: String, subtitle: String? = nil, valueColor: Color = .primary) -> some View {
-		VStack(alignment: .leading, spacing: 4) {
-			Text(title)
-				.font(.caption)
-				.foregroundStyle(.secondary)
-			Text(value)
-				.font(.subheadline.bold().monospacedDigit())
-				.foregroundStyle(valueColor)
-				.lineLimit(1)
-				.minimumScaleFactor(0.8)
-			if let subtitle {
-				Text(subtitle)
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
-			}
-		}
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.padding(12)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-	}
-	
-	private func recentHistoryCard(trajectory: SeasonGoalTrajectory) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			HStack {
-				Text("Recent RR History")
-					.font(.headline)
-				Spacer()
-				if trajectory.currentStreak != 0 {
-					let isWin = trajectory.currentStreak > 0
-					let label = "\(abs(trajectory.currentStreak))\(isWin ? "W" : "L") Streak"
-					Text(label)
-						.font(.caption.bold().monospacedDigit())
-						.foregroundStyle(isWin ? Color.valorantPositive : Color.valorantRed)
-						.padding(.horizontal, 8)
-						.padding(.vertical, 3)
-						.background((isWin ? Color.valorantPositive : Color.valorantRed).opacity(0.15), in: Capsule())
-				}
-			}
-			
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 8) {
-					ForEach(Array(trajectory.recentChanges.enumerated()), id: \.offset) { _, delta in
-						Text(delta > 0 ? "+\(delta)" : "\(delta)")
-							.font(.caption.bold().monospacedDigit())
-							.foregroundStyle(delta > 0 ? Color.valorantPositive : delta < 0 ? Color.valorantRed : .secondary)
-							.padding(.horizontal, 10)
-							.padding(.vertical, 6)
-							.background(
-								(delta > 0 ? Color.valorantPositive : delta < 0 ? Color.valorantRed : Color.secondary).opacity(0.14),
-								in: Capsule()
-							)
 					}
 				}
 			}

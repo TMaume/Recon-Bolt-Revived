@@ -57,13 +57,18 @@ public struct SeasonGoalTrajectory {
 	public var avgRRPerMatch: Double
 	public var avgGain: Double
 	public var avgLoss: Double
+	public var netRRThisAct: Int
 	public var matchesPerDay: Double
 	public var matchesLeft: Int?
 	public var requiredMatchesPerDay: Double?
 	public var requiredWinRate: Double?
+	public var requiredAvgRRPerMatch: Double?
 	public var momentumDelta: Double?
+	public var momentumAvgRR: Double?
 	public var currentStreak: Int
+	public var bestWinStreak: Int
 	public var recentChanges: [Int]
+	public var actRankedMatches: [CompetitiveUpdate]
 	
 	public var status: SeasonGoalStatus
 	public var divisions: [SeasonGoalDivisionStep]
@@ -92,13 +97,18 @@ public struct SeasonGoalTrajectory {
 		avgRRPerMatch: Double,
 		avgGain: Double,
 		avgLoss: Double,
+		netRRThisAct: Int,
 		matchesPerDay: Double,
 		matchesLeft: Int?,
 		requiredMatchesPerDay: Double?,
 		requiredWinRate: Double?,
+		requiredAvgRRPerMatch: Double?,
 		momentumDelta: Double?,
+		momentumAvgRR: Double?,
 		currentStreak: Int,
+		bestWinStreak: Int,
 		recentChanges: [Int],
+		actRankedMatches: [CompetitiveUpdate],
 		status: SeasonGoalStatus,
 		divisions: [SeasonGoalDivisionStep],
 		startDivisionTier: Int,
@@ -125,13 +135,18 @@ public struct SeasonGoalTrajectory {
 		self.avgRRPerMatch = avgRRPerMatch
 		self.avgGain = avgGain
 		self.avgLoss = avgLoss
+		self.netRRThisAct = netRRThisAct
 		self.matchesPerDay = matchesPerDay
 		self.matchesLeft = matchesLeft
 		self.requiredMatchesPerDay = requiredMatchesPerDay
 		self.requiredWinRate = requiredWinRate
+		self.requiredAvgRRPerMatch = requiredAvgRRPerMatch
 		self.momentumDelta = momentumDelta
+		self.momentumAvgRR = momentumAvgRR
 		self.currentStreak = currentStreak
+		self.bestWinStreak = bestWinStreak
 		self.recentChanges = recentChanges
+		self.actRankedMatches = actRankedMatches
 		self.status = status
 		self.divisions = divisions
 		self.startDivisionTier = startDivisionTier
@@ -481,6 +496,26 @@ public final class SeasonGoalStore: ObservableObject {
 			return recent5 - avgRR
 		}()
 		
+		let momentumAvgRR: Double? = {
+			guard !actRanked.isEmpty else { return nil }
+			let window = actRanked.prefix(10)
+			return Double(window.reduce(0) { $0 + $1.ratingEarned }) / Double(window.count)
+		}()
+		
+		let bestWinStreak: Int = {
+			var best = 0
+			var run = 0
+			for m in actRanked.reversed() {
+				if m.ratingEarned > 0 {
+					run += 1
+					if run > best { best = run }
+				} else if m.ratingEarned < 0 {
+					run = 0
+				}
+			}
+			return best
+		}()
+		
 		let matchesLeft: Int? = {
 			if rrToGo == 0 { return 0 }
 			guard avgRR > Double(0.25) else { return nil }
@@ -500,10 +535,14 @@ public final class SeasonGoalStore: ObservableObject {
 			return (Double(rrToGo) / paceDenom) / Double(daysLeft)
 		}()
 		
-		let requiredWinRate: Double? = {
+		let requiredAvgRRPerMatch: Double? = {
 			guard rrToGo > 0, daysLeft > 0 else { return nil }
 			let estMatches = max(1, Int(round(max(matchesPerDay, Double(0.5)) * Double(daysLeft))))
-			let neededAvgRR = Double(rrToGo) / Double(estMatches)
+			return Double(rrToGo) / Double(estMatches)
+		}()
+		
+		let requiredWinRate: Double? = {
+			guard let neededAvgRR = requiredAvgRRPerMatch else { return nil }
 			// neededAvgRR = wr * avgGain - (1 - wr) * avgLoss => wr = (neededAvgRR + avgLoss) / (avgGain + avgLoss)
 			let denom = avgGain + avgLoss
 			guard denom > Double(0) else { return nil }
@@ -603,13 +642,18 @@ public final class SeasonGoalStore: ObservableObject {
 			avgRRPerMatch: avgRR,
 			avgGain: avgGain,
 			avgLoss: avgLoss,
+			netRRThisAct: totalRR,
 			matchesPerDay: matchesPerDay,
 			matchesLeft: matchesLeft,
 			requiredMatchesPerDay: requiredMatchesPerDay,
 			requiredWinRate: requiredWinRate,
+			requiredAvgRRPerMatch: requiredAvgRRPerMatch,
 			momentumDelta: momentumDelta,
+			momentumAvgRR: momentumAvgRR,
 			currentStreak: currentStreak,
+			bestWinStreak: bestWinStreak,
 			recentChanges: recentChanges,
+			actRankedMatches: actRanked,
 			status: status,
 			divisions: steps,
 			startDivisionTier: startTier,
