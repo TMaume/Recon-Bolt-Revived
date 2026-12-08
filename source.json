@@ -1,0 +1,50 @@
+{
+  "name": "Recon Bolt Revived",
+  "subtitle": "Open-source Valorant companion for iOS",
+  "description": "Official AltStore & SideStore source for Recon Bolt Revived — match stats & MMR analysis, interactive widgets, daily store & notifications, live lobby control, and loadout presets.",
+  "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png",
+  "website": "https://github.com/TMaume/Recon-Bolt-Revived",
+  "tintColor": "#1D8BFF",
+  "apps": [
+    {
+      "name": "Recon Bolt Revived (No Widgets)",
+      "bundleIdentifier": "com.dtl21.Recon-Bolt",
+      "developerName": "TMaume",
+      "subtitle": "1 App ID — Recommended for free Apple IDs",
+      "localizedDescription": "Full Recon Bolt Revived app without the Home & Lock Screen Widgets extension (uses only 1 App ID, ideal for free Apple ID sideloading via AltStore or SideStore).",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png",
+      "tintColor": "#1D8BFF",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "2.5",
+          "date": "2026-12-08",
+          "size": 100101985,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5/Recon_Bolt-v2.5-NoWidgets.ipa",
+          "localizedDescription": "v2.5: Crosshair Studio, tabbed Win Rate & K/D stats, round kill & damage breakdowns, Shop History Calendar, Live Loadout Inspector, concurrent backups, and Blueprint icons (1 App ID build).",
+          "minOSVersion": "16.0"
+        }
+      ]
+    },
+    {
+      "name": "Recon Bolt Revived (With Widgets)",
+      "bundleIdentifier": "com.dtl21.Recon-Bolt.widgets",
+      "developerName": "TMaume",
+      "subtitle": "2 App IDs — Includes Home & Lock Screen Widgets",
+      "localizedDescription": "Full Recon Bolt Revived app including the 6 new interactive Home & Lock Screen Widgets extension (uses 2 App IDs; widget App Groups require a paid Apple Developer membership).",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png",
+      "tintColor": "#1D8BFF",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "2.5",
+          "date": "2026-12-08",
+          "size": 204021994,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5/Recon_Bolt-v2.5-Widgets.ipa",
+          "localizedDescription": "v2.5: 6 new interactive Home & Lock Screen widgets, Crosshair Studio, tabbed Win Rate & K/D stats, round damage breakdowns, Shop History Calendar, Live Loadout Inspector, and Blueprint icons (2 App IDs build).",
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ]
+}

@@ -55,6 +55,26 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
 > [!NOTE]
 > On iOS 16+, you also need **Developer Mode** enabled to launch sideloaded apps: go to **Settings → Privacy & Security → Developer Mode**, toggle it on, and restart your iPhone if prompted.
 
+### SideStore / AltStore Source
+
+You can add Recon Bolt Revived directly as a source in **SideStore** or **AltStore** for one-tap installs and updates:
+
+```text
+https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
+```
+
+<details>
+<summary>FAQ &amp; Troubleshooting</summary>
+
+- **Which `.ipa` should I pick on a free Apple ID?**
+  Choose **`Recon_Bolt-v2.5-NoWidgets.ipa`**. Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**; the No-Widgets build uses only **1 App ID**, whereas the Widgets build uses **2 App IDs** (main app + widget extension).
+- **Why don't Home &amp; Lock Screen Widgets sync on a free Apple ID?**
+  Widget extensions rely on **App Groups** to share session &amp; store snapshots with the main app, which requires a paid Apple Developer membership (or TrollStore).
+- **How do I update without losing my Shop History, Wishlist, or Settings?**
+  Sideload the new `.ipa` using the **same bundle ID &amp; Apple ID** without uninstalling the old version first. You can also export an encrypted `.rbbackup` file in **Settings → Backups** beforehand for extra safety.
+
+</details>
+
 ---
 
 ## Screenshots
@@ -172,6 +192,8 @@ Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xt
 xtool dev build
 
 # Release IPA package (outputs xtool/Recon_Bolt.ipa)
+# Note: xtool.yml / xtool.widgets.yml includes the Widgets extension (2 App IDs).
+# To build the 1-App-ID app-only IPA, remove the `extensions:` block in xtool.yml before building.
 xtool dev build --configuration release --ipa
 
 # Install onto a connected iOS device
