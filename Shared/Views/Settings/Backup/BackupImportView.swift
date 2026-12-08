@@ -68,7 +68,7 @@ struct BackupImportView: View {
 	@State private var importMode: BackupImportMode = .merge
 	@State private var isConfirmingReplace = false
 	
-	@State private var allowMultipleFiles = false
+	@State private var currentInspectedURL: URL?
 	@State private var batchItems: [BatchImportItem] = []
 	@State private var batchPassword = ""
 	@State private var batchTotalImportedItems = 0
@@ -136,7 +136,7 @@ struct BackupImportView: View {
 		.fileImporter(
 			isPresented: $isShowingFileImporter,
 			allowedContentTypes: [.reconBoltBackup, .data],
-			allowsMultipleSelection: allowMultipleFiles
+			allowsMultipleSelection: true
 		) { result in
 			switch result {
 			case .success(let urls):
@@ -183,45 +183,40 @@ struct BackupImportView: View {
 			SettingsHeroCard(
 				icon: "square.and.arrow.down",
 				title: "Import .rbbackup",
-				subtitle: "Select one backup file or enable multi-file batch import for split weekly/monthly archives."
+				subtitle: "Select one backup file or multiple split archives at once."
 			)
-			
-			SettingsCard {
-				Toggle(isOn: $allowMultipleFiles) {
-					HStack(spacing: 14) {
-						Image(systemName: "doc.on.doc.fill")
-							.font(.system(size: 18))
-							.foregroundStyle(.tint)
-							.frame(width: 24)
-						
-						VStack(alignment: .leading, spacing: 2) {
-							Text("Select Multiple Files (Batch)")
-								.font(.body)
-							Text("Decompresses and merges each .rbbackup one by one with live status.")
-								.font(.caption)
-								.foregroundStyle(.secondary)
-						}
-					}
-				}
-				.padding(.horizontal, 16)
-				.padding(.vertical, 12)
-			}
 			
 			Button {
 				isAppendingBatchFiles = false
 				isShowingFileImporter = true
 			} label: {
-				Label(
-					allowMultipleFiles ? "Choose Backup Files…" : "Choose Backup File…",
-					systemImage: allowMultipleFiles ? "doc.on.doc" : "doc.badge.plus"
-				)
-				.font(.headline)
-				.foregroundStyle(.white)
-				.frame(maxWidth: .infinity)
-				.padding(.vertical, 14)
-				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				Label("Choose Backup File(s)…", systemImage: "doc.on.doc.fill")
+					.font(.headline)
+					.foregroundStyle(.white)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 14)
+					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			}
 			.buttonStyle(.plain)
+			
+			SettingsCard {
+				HStack(alignment: .top, spacing: 12) {
+					Image(systemName: "info.circle.fill")
+						.font(.subheadline)
+						.foregroundStyle(.tint)
+						.padding(.top, 2)
+					
+					VStack(alignment: .leading, spacing: 4) {
+						Text("Single or Multi-File Import")
+							.font(.subheadline.weight(.semibold))
+						Text("Tap 1 file for a standard restore, or tap Select (top-right in Files) to pick multiple split archives and import them sequentially.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					Spacer(minLength: 0)
+				}
+				.padding(14)
+			}
 		}
 	}
 	
@@ -275,7 +270,6 @@ struct BackupImportView: View {
 					
 					Button {
 						isAppendingBatchFiles = true
-						allowMultipleFiles = true
 						isShowingFileImporter = true
 					} label: {
 						HStack(spacing: 12) {
@@ -852,6 +846,23 @@ struct BackupImportView: View {
 			}
 			.buttonStyle(.plain)
 			.disabled(!canImport)
+			
+			if let currentInspectedURL {
+				Button {
+					batchItems = [BatchImportItem(url: currentInspectedURL)]
+					isAppendingBatchFiles = true
+					isShowingFileImporter = true
+				} label: {
+					Label("Add More Split Files (Batch)…", systemImage: "doc.on.doc")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.tint)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 12)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+						.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+				}
+				.buttonStyle(.plain)
+			}
 		}
 	}
 	
@@ -969,7 +980,7 @@ struct BackupImportView: View {
 		}
 		let sorted = urls.sorted { Self.sortBatchURLComparator($0.lastPathComponent, $1.lastPathComponent) }
 		
-		if !allowMultipleFiles && sorted.count == 1 && !isAppendingBatchFiles {
+		if sorted.count == 1 && !isAppendingBatchFiles {
 			Task { await inspect(url: sorted[0]) }
 			return
 		}
@@ -1059,6 +1070,7 @@ struct BackupImportView: View {
 	private func inspect(url: URL) async {
 		unlockTask?.cancel()
 		importTask?.cancel()
+		currentInspectedURL = url
 		stage = .verifying
 		do {
 			async let archiveTask = BackupService.inspectBackup(at: url)
