@@ -31,6 +31,7 @@ struct BackupExportView: View {
 	@State private var selectedMonthIDs: Set<String> = []
 	@State private var selectedWeekIDs: Set<String> = []
 	@State private var isPeriodListExpanded = false
+	@State private var hasInitializedPeriodSelection = false
 	
 	@State private var cachedModuleStats: [BackupModuleKind: BackupModuleStats] = [:]
 	@State private var cachedEffectiveSelectedModulesCount = 0
@@ -450,7 +451,7 @@ struct BackupExportView: View {
 					}
 					.buttonStyle(.plain)
 					
-					if isPeriodListExpanded || activeBuckets.count <= 6 {
+					if isPeriodListExpanded {
 						SettingsRowDivider(leadingInset: 16)
 						
 						HStack(spacing: 10) {
@@ -493,7 +494,7 @@ struct BackupExportView: View {
 		
 		return Button {
 			splitMode = mode
-			if mode != .none && activeBuckets.count > 6 {
+			if mode != .none {
 				isPeriodListExpanded = true
 			}
 		} label: {
@@ -603,14 +604,12 @@ struct BackupExportView: View {
 		cachedWeeklyBuckets = weekly
 		cachedRecommendation = recommendation
 		
-		if selectedMonthIDs.isEmpty {
+		if !hasInitializedPeriodSelection {
 			selectedMonthIDs = monthlyIDs
+			selectedWeekIDs = weeklyIDs
+			hasInitializedPeriodSelection = true
 		} else {
 			selectedMonthIDs.formIntersection(monthlyIDs)
-		}
-		if selectedWeekIDs.isEmpty {
-			selectedWeekIDs = weeklyIDs
-		} else {
 			selectedWeekIDs.formIntersection(weeklyIDs)
 		}
 	}
@@ -688,6 +687,20 @@ struct BackupExportView: View {
 		}
 	}
 	
+	private var exportButtonTitle: String {
+		if isExporting {
+			return exportProgressText ?? "Building Verified Archive…"
+		}
+		guard splitMode != .none,
+		      selectedModules.contains(.matchDetails),
+		      !activeSelectedBuckets.isEmpty else {
+			return "Create .rbbackup Archive"
+		}
+		let coreCount = selectedModules.contains { $0 != .matchDetails && effectiveItemCount(for: $0) > 0 } ? 1 : 0
+		let totalFiles = coreCount + activeSelectedBuckets.count
+		return totalFiles > 1 ? "Create \(totalFiles) .rbbackup Archives" : "Create .rbbackup Archive"
+	}
+	
 	private var exportActionSection: some View {
 		VStack(spacing: 8) {
 			Button {
@@ -700,11 +713,7 @@ struct BackupExportView: View {
 					} else {
 						Image(systemName: "arrow.up.doc.fill")
 					}
-					Text(isExporting
-						? (exportProgressText ?? "Building Verified Archive…")
-						: (splitMode == .none || !selectedModules.contains(.matchDetails)
-							? "Create .rbbackup Archive"
-							: "Create Split .rbbackup Archives"))
+					Text(exportButtonTitle)
 						.font(.headline)
 				}
 				.foregroundStyle(.white)

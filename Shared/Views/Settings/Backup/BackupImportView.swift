@@ -299,11 +299,7 @@ struct BackupImportView: View {
 				
 				SettingsCard {
 					VStack(alignment: .leading, spacing: 8) {
-						SecureField("Shared Password (if encrypted)", text: $batchPassword)
-							.textContentType(.password)
-							.padding(.horizontal, 12)
-							.padding(.vertical, 10)
-							.background(Color.groupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+						batchPasswordField(placeholder: "Shared Password (if encrypted)")
 						
 						Text("Leave blank if your backups are not password-protected. Multi-file imports always merge data.")
 							.font(.caption)
@@ -351,7 +347,7 @@ struct BackupImportView: View {
 					: "arrow.triangle.2.circlepath",
 				title: isFinished
 					? (failedCount == 0 ? "Batch Import Complete" : "Batch Import Finished with Errors")
-					: "Importing \(doneCount + 1) of \(batchItems.count)…",
+					: "Importing \(min(doneCount + 1, batchItems.count)) of \(batchItems.count)…",
 				subtitle: isFinished
 					? "\(succeededCount) passed, \(failedCount) failed • \(batchTotalImportedItems) total items imported."
 					: "Verifying, decompressing, and merging files sequentially."
@@ -393,6 +389,11 @@ struct BackupImportView: View {
 			if isFinished {
 				VStack(spacing: 12) {
 					if failedCount > 0 {
+						SettingsCard {
+							batchPasswordField(placeholder: "Password for encrypted files (if needed)")
+								.padding(16)
+						}
+						
 						Button {
 							runBatchImport(onlyFailed: true)
 						} label: {
@@ -421,6 +422,14 @@ struct BackupImportView: View {
 				}
 			}
 		}
+	}
+	
+	private func batchPasswordField(placeholder: String) -> some View {
+		SecureField(placeholder, text: $batchPassword)
+			.textContentType(.password)
+			.padding(.horizontal, 12)
+			.padding(.vertical, 10)
+			.background(Color.groupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 	}
 	
 	private func batchCounterPill(label: String, count: Int, tint: Color) -> some View {
@@ -944,19 +953,21 @@ struct BackupImportView: View {
 		}
 	}
 	
+	private static func sortBatchURLComparator(_ lhsName: String, _ rhsName: String) -> Bool {
+		let lhsIsCore = lhsName.localizedCaseInsensitiveContains("-Core")
+		let rhsIsCore = rhsName.localizedCaseInsensitiveContains("-Core")
+		if lhsIsCore != rhsIsCore {
+			return lhsIsCore
+		}
+		return lhsName.localizedStandardCompare(rhsName) == .orderedAscending
+	}
+	
 	private func handlePickedURLs(_ urls: [URL]) {
 		guard !urls.isEmpty else {
 			isAppendingBatchFiles = false
 			return
 		}
-		let sorted = urls.sorted { lhs, rhs in
-			let lhsIsCore = lhs.lastPathComponent.localizedCaseInsensitiveContains("-Core")
-			let rhsIsCore = rhs.lastPathComponent.localizedCaseInsensitiveContains("-Core")
-			if lhsIsCore != rhsIsCore {
-				return lhsIsCore
-			}
-			return lhs.lastPathComponent.localizedStandardCompare(rhs.lastPathComponent) == .orderedAscending
-		}
+		let sorted = urls.sorted { Self.sortBatchURLComparator($0.lastPathComponent, $1.lastPathComponent) }
 		
 		if !allowMultipleFiles && sorted.count == 1 && !isAppendingBatchFiles {
 			Task { await inspect(url: sorted[0]) }
@@ -968,6 +979,7 @@ struct BackupImportView: View {
 			let existingURLs = Set(batchItems.map(\.url))
 			let newItems = sorted.filter { !existingURLs.contains($0) }.map { BatchImportItem(url: $0) }
 			batchItems.append(contentsOf: newItems)
+			batchItems.sort { Self.sortBatchURLComparator($0.filename, $1.filename) }
 			stage = .batchReady
 		} else {
 			batchItems = sorted.map { BatchImportItem(url: $0) }

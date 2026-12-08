@@ -720,15 +720,20 @@ struct BackupInventory {
 		
 		let recommended: BackupMatchSplitMode
 		let reason: String
-		if totalRawBytes <= singleFileSoftLimit || monthly.count <= 1 {
+		if totalRawBytes <= singleFileSoftLimit {
 			recommended = .none
 			reason = "Your match history fits comfortably in a single archive."
-		} else if largestMonthly <= monthlyComfortableLimit {
+		} else if monthly.count > 1 && largestMonthly <= monthlyComfortableLimit {
 			recommended = .monthly
 			reason = "Recommended: each month stays well below safety limits with fewer files than weekly."
-		} else {
+		} else if weekly.count > 1 {
 			recommended = .weekly
-			reason = "Recommended: some months are very large, so weekly archives keep every file fast and light."
+			reason = monthly.count <= 1
+				? "Recommended: all matches are in one large month, so weekly archives keep each file fast and light."
+				: "Recommended: some months are very large, so weekly archives keep every file fast and light."
+		} else {
+			recommended = .none
+			reason = "All matches fall within a single week and will export as one archive."
 		}
 		
 		return BackupSplitRecommendation(
