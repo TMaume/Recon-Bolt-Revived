@@ -33,6 +33,14 @@
       },
       "versions": [
         {
+          "version": "2.5.1",
+          "date": "2026-12-08",
+          "size": 104758179,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5.1/Recon_Bolt-v2.5.1-NoWidgets.ipa",
+          "localizedDescription": "v2.5.1: Added Profile Studio custom card builder, upgraded Loadout & Profile Share Cards with accent glow toggle, fixed Lock Screen widget countdowns, and updated Discord & support links (1 App ID build).",
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "2.5",
           "date": "2026-12-08",
           "size": 100236063,
@@ -67,6 +75,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.5.1",
+          "date": "2026-12-08",
+          "size": 213849534,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5.1/Recon_Bolt-v2.5.1-Widgets.ipa",
+          "localizedDescription": "v2.5.1: Added Profile Studio custom card builder, upgraded Loadout & Profile Share Cards with accent glow toggle, fixed Lock Screen widget countdowns, and updated Discord & support links (2 App IDs build).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.5",
           "date": "2026-12-08",

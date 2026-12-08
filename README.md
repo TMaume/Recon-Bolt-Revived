@@ -5,7 +5,7 @@
 <br />
 <br />
 
-<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.5" height="32" /></a>
+<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.5.1" height="32" /></a>
 &nbsp;
 <a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
 &nbsp;
@@ -29,7 +29,7 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 | **Widgets & Lock Screen** | **6 new interactive Home & Lock Screen widgets** with iOS 18 accented rendering, offline snapshots, deep links, and custom **Sync Widget Accent** color theming. |
 | **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, server ping selection, custom game configuration, **Live Loadout Inspector**, remote **Agent Pick/Lock** from your phone, and a confirmed **Dodge Match** action. |
 | **Store, Wishlist & Loadout** | Daily Store & **Night Market** showcase with local refresh notifications, **Shop History Calendar**, **Wishlist**, Weapon Loadout grid, Gun Customizer, and Loadout/Favorites **Presets**. |
-| **Hub, Crosshairs & Archives** | **Crosshair Studio** with a **12k+ VCRDB database** & real map previews, **Player Settings Inspector**, artwork-first **Agents**, **Maps**, **Weapons**, Lineups, Contract Pass & Archive, Season Goals, and Progress Timelines. |
+| **Hub, Crosshairs & Archives** | **Profile Studio** custom card builder, **Crosshair Studio** with a **12k+ VCRDB database** & real map previews, **Player Settings Inspector**, artwork-first **Agents**, **Maps**, **Weapons**, Lineups, Contract Pass & Archive, Season Goals, and Progress Timelines. |
 | **Multi-Account & Backups** | Seamless multi-account switching with an across-accounts **Account Overview**, concurrent encrypted `.rbbackup` export/import, and **Blueprint** (**Blueprint Blue** default, **Blueprint Dark**) + **Overhaul** app icon suites. |
 
 > [!NOTE]
@@ -37,8 +37,8 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 > [!WARNING]
 > **Two `.ipa` Builds Available (`Widgets` vs `NoWidgets`):**
-> - **`Recon_Bolt-v2.5-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
-> - **`Recon_Bolt-v2.5-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you sideload with a tool that doesn't remap App Groups on free accounts.
+> - **`Recon_Bolt-v2.5.1-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
+> - **`Recon_Bolt-v2.5.1-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you sideload with a tool that doesn't remap App Groups on free accounts.
 
 ---
 
@@ -46,7 +46,7 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 Pre-built `.ipa` packages are published on the [**Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest) page.
 
-1. Download **`Recon_Bolt-v2.5-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.5-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.5`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
+1. Download **`Recon_Bolt-v2.5.1-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.5.1-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.5.1`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
 2. Sideload the `.ipa` onto your iPhone/iPad using your preferred tool:
    - **Windows / macOS:** [Sideloadly](https://sideloadly.io/) or AltStore / SideStore
    - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb <file>.ipa`
@@ -77,7 +77,7 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 <br />
 
 **Which `.ipa` should I pick on a free Apple ID?**
-> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.5-NoWidgets.ipa`** (**1 App ID**) to save App IDs, or **`Recon_Bolt-v2.5-Widgets.ipa`** (**2 App IDs**: main app + widget extension) if you have enough App IDs and want Home &amp; Lock Screen Widgets.
+> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.5.1-NoWidgets.ipa`** (**1 App ID**) to save App IDs, or **`Recon_Bolt-v2.5.1-Widgets.ipa`** (**2 App IDs**: main app + widget extension) if you have enough App IDs and want Home &amp; Lock Screen Widgets.
 
 **Do Home &amp; Lock Screen Widgets sync on a free Apple ID?**
 > Yes, when sideloading with **AltStore**, **SideStore**, or **iloader** — they remap App Groups via `ALTAppGroups`, which Recon Bolt Revived supports. If you use a sideloading method that doesn't remap App Groups on free Apple IDs, widget syncing requires a paid Apple Developer membership or TrollStore.
@@ -224,6 +224,7 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 
 - **Restored Connectivity & Riot Auth:** Persistent `WKWebView` OAuth login with 2FA app-switching support, automatic session refresh, and updated Riot & asset endpoints.
 - **Full UI Overhaul (`v2.4` – `v2.5`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Blueprint** & **Overhaul** app icon suites (**Blueprint Blue** default), and formatted Riot ability descriptions.
+- **Profile Studio & Share Card Upgrades (`v2.5.1`):** Added the **Profile Studio** custom card builder in Hub (5 layouts, 7 themes, custom badges, agent portraits, skins, and 9:16 Story export), redesigned Loadout & Profile share cards with a default accent glow toggle, fixed Lock Screen Battle Pass & Missions widget countdowns, and added the official Discord link in Settings.
 - **Widgets, Crosshair Studio & Expanded Stats (`v2.5`):** Added 6 new interactive Home & Lock Screen widgets, Crosshair Studio with a 12k+ VCRDB database & Player Settings Inspector, tabbed Win Rate & K/D stats, round damage breakdowns, Shop History Calendar, Live Loadout Inspector, and dual 1-ID / 2-ID `.ipa` builds.
 - **Expanded Analytics & Stats:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
 - **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
