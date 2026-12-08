@@ -66,12 +66,16 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 <details>
 <summary>FAQ &amp; Troubleshooting</summary>
 
-- **Which `.ipa` should I pick on a free Apple ID?**
-  Choose **`Recon_Bolt-v2.5-NoWidgets.ipa`**. Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**; the No-Widgets build uses only **1 App ID**, whereas the Widgets build uses **2 App IDs** (main app + widget extension).
-- **Why don't Home &amp; Lock Screen Widgets sync on a free Apple ID?**
-  Widget extensions rely on **App Groups** to share session &amp; store snapshots with the main app, which requires a paid Apple Developer membership (or TrollStore).
-- **How do I update without losing my Shop History, Wishlist, or Settings?**
-  Sideload the new `.ipa` using the **same bundle ID &amp; Apple ID** without uninstalling the old version first. You can also export an encrypted `.rbbackup` file in **Settings → Backups** beforehand for extra safety.
+<br />
+
+**Which `.ipa` should I pick on a free Apple ID?**
+> Choose **`Recon_Bolt-v2.5-NoWidgets.ipa`**. Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**; the No-Widgets build uses only **1 App ID**, whereas the Widgets build uses **2 App IDs** (main app + widget extension).
+
+**Why don't Home &amp; Lock Screen Widgets sync on a free Apple ID?**
+> Widget extensions rely on **App Groups** to share session &amp; store snapshots with the main app, which requires a paid Apple Developer membership (or TrollStore).
+
+**How do I update without losing my Shop History, Wishlist, or Settings?**
+> Sideload the new `.ipa` using the **same bundle ID &amp; Apple ID** without uninstalling the old version first. You can also export an encrypted `.rbbackup` file in **Settings → Backups** beforehand for extra safety.
 
 </details>
 
