@@ -91,6 +91,7 @@ struct ShareLoadoutCardSheet: View {
 	@State private var renderedImage: UIImage?
 	@State private var isPreparing = true
 	@State private var didCopyImage = false
+	@AppStorage("ShareCard.useDefaultAccentGlow") private var useDefaultGlow = false
 	
 	enum WeaponScope: String, CaseIterable, Identifiable {
 		case featured = "Featured (6)"
@@ -169,6 +170,8 @@ struct ShareLoadoutCardSheet: View {
 					
 					controlsSection
 					
+					ShareCardDefaultGlowToggle(useDefaultGlow: $useDefaultGlow)
+					
 					ShareCardActionButtons(
 						renderedImage: renderedImage,
 						isPreparing: isPreparing,
@@ -200,7 +203,7 @@ struct ShareLoadoutCardSheet: View {
 	}
 	
 	private var renderTrigger: String {
-		"\(scope.rawValue)-\(showRiotID)-\(showBuddies)"
+		"\(scope.rawValue)-\(showRiotID)-\(showBuddies)-\(useDefaultGlow)"
 	}
 	
 	private var controlsSection: some View {
@@ -226,8 +229,12 @@ struct ShareLoadoutCardSheet: View {
 	
 	@MainActor
 	private func prepareAndRender() async {
-		renderedImage = nil
-		isPreparing = true
+		if renderedImage != nil {
+			try? await Task.sleep(nanoseconds: 160_000_000)
+			guard !Task.isCancelled else { return }
+		} else {
+			isPreparing = true
+		}
 		var targets: [SnapshotImageTarget] = []
 		if let cardSmallImage {
 			targets.append(.init(asset: cardSmallImage, bucket: .icon))
@@ -441,6 +448,7 @@ struct ShareCollectionCardSheet: View {
 	@State private var renderedImage: UIImage?
 	@State private var isPreparing = true
 	@State private var didCopyImage = false
+	@AppStorage("ShareCard.useDefaultAccentGlow") private var useDefaultGlow = false
 	@State private var cachedSummary: CollectionCardSummary?
 	
 	private var summary: CollectionCardSummary {
@@ -467,6 +475,8 @@ struct ShareCollectionCardSheet: View {
 							.padding(.horizontal, 16)
 							.padding(.vertical, 12)
 					}
+					
+					ShareCardDefaultGlowToggle(useDefaultGlow: $useDefaultGlow)
 					
 					ShareCardActionButtons(
 						renderedImage: renderedImage,
@@ -495,7 +505,7 @@ struct ShareCollectionCardSheet: View {
 			.task(id: assets?.version) {
 				cachedSummary = CollectionCardSummary.build(inventory: inventory, assets: assets)
 			}
-			.task(id: showRiotID) {
+			.task(id: "\(showRiotID)-\(useDefaultGlow)") {
 				await renderSnapshot()
 			}
 		}
@@ -527,7 +537,7 @@ struct ShareCollectionCardSheet: View {
 	}
 }
 
-private struct CollectionCardSummary {
+struct CollectionCardSummary {
 	var totalSkins: Int
 	var countsByTier: [SkinRarityTier: Int]
 	var agentsCount: Int
@@ -721,6 +731,21 @@ private struct CollectionShareCardCanvas: View {
 struct ShareCardBackdrop: View {
 	static let baseColor = Color(red: 0.06, green: 0.06, blue: 0.08)
 	
+	var glowOverride: Color? = nil
+	
+	@AppStorage("AppSettings.customAccentColor")
+	private var customAccentColorComponents = ""
+	
+	@AppStorage("ShareCard.useDefaultAccentGlow")
+	private var useDefaultGlow = false
+	
+	private var glowColor: Color {
+		if let glowOverride {
+			return glowOverride
+		}
+		return useDefaultGlow ? AppSettings.defaultAccentColor : AppSettings.color(fromComponents: customAccentColorComponents)
+	}
+	
 	var body: some View {
 		ZStack {
 			Self.baseColor
@@ -734,15 +759,17 @@ struct ShareCardBackdrop: View {
 				endPoint: .bottomTrailing
 			)
 			
-			RadialGradient(
-				colors: [
-					Color(red: 0.42, green: 0.12, blue: 0.18).opacity(0.42),
-					Color.clear,
-				],
-				center: .topTrailing,
-				startRadius: 10,
-				endRadius: 260
-			)
+			if glowColor != .clear {
+				RadialGradient(
+					colors: [
+						glowColor.opacity(Double(0.24)),
+						Color.clear,
+					],
+					center: .topTrailing,
+					startRadius: 10,
+					endRadius: 260
+				)
+			}
 		}
 	}
 }
@@ -765,12 +792,29 @@ struct ShareCardWatermarkBadge: View {
 struct ShareCardFooterRow: View {
 	var body: some View {
 		HStack {
-			Text("Recon Bolt")
+			Text("Recon Bolt Revived")
 				.font(.system(size: 10, weight: .semibold))
 				.tracking(0.8)
 				.foregroundStyle(.white.opacity(0.32))
 			Spacer()
 			ShareCardWatermarkBadge()
+		}
+	}
+}
+
+struct ShareCardDefaultGlowToggle: View {
+	@AppStorage("AppSettings.customAccentColor")
+	private var customAccentColorComponents = ""
+	
+	@Binding var useDefaultGlow: Bool
+	
+	var body: some View {
+		if !customAccentColorComponents.isEmpty {
+			SettingsCard {
+				Toggle("Use Default Glow Color", isOn: $useDefaultGlow)
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+			}
 		}
 	}
 }
@@ -860,12 +904,82 @@ struct ShareCardActionButtons: View {
 	}
 }
 
+enum ProfileCardStyle: String, CaseIterable, Identifiable {
+	case showcase = "Showcase"
+	case idCard = "ID Card"
+	case ranked = "Ranked"
+	
+	var id: String { rawValue }
+}
+
+enum ProfileModularArtStyle: String, CaseIterable, Identifiable {
+	case banner = "Banner"
+	case portrait = "Poster"
+	case compact = "Compact"
+	case none = "Minimal"
+	
+	var id: String { rawValue }
+}
+
+enum ProfileCardTheme: String, CaseIterable, Identifiable {
+	case tactical = "Tactical"
+	case blurredBanner = "Blurred Banner"
+	case accentBorder = "Neon Border"
+	case glass = "Frosted Glass"
+	
+	var id: String { rawValue }
+}
+
+enum ProfileGlowMode: String, CaseIterable, Identifiable {
+	case app = "App Color"
+	case rank = "Rank Color"
+	case defaultRed = "Default"
+	case none = "Off"
+	
+	var id: String { rawValue }
+}
+
+enum ProfileSkinShowcaseMode: String, CaseIterable, Identifiable {
+	case none = "None"
+	case single = "Single Skin"
+	case dual = "Dual Loadout"
+	
+	var id: String { rawValue }
+}
+
+enum ProfileStatsMode: String, CaseIterable, Identifiable {
+	case none = "None"
+	case act = "Current Act"
+	case both = "Act & Career"
+	case performance = "K/D • HS% • ACS"
+	
+	var id: String { rawValue }
+}
+
+struct ProfileCardOptions: Equatable {
+	var style: ProfileCardStyle = .showcase
+	var modularArt: ProfileModularArtStyle = .banner
+	var cardTheme: ProfileCardTheme = .tactical
+	var glowMode: ProfileGlowMode = .app
+	var showLevelAndTitle: Bool = true
+	var showCurrentRank: Bool = true
+	var showTargetRank: Bool = true
+	var showPeakRank: Bool = false
+	var showFavoriteAgent: Bool = true
+	var skinMode: ProfileSkinShowcaseMode = .single
+	var statsMode: ProfileStatsMode = .none
+	var showRecentForm: Bool = false
+	var customTagline: String = ""
+}
+
 struct ShareProfileCardSheet: View {
 	let user: User?
 	let cardID: PlayerCard.ID?
 	let titleID: PlayerTitle.ID?
 	let accountLevel: Int
 	let summary: CareerSummary?
+	var isOwnAccount: Bool = true
+	var isEmbedded: Bool = false
 	
 	@Environment(\.imageManager) private var imageManager
 	@Environment(\.assets) private var assets
@@ -874,17 +988,151 @@ struct ShareProfileCardSheet: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var showRiotID = true
+	@AppStorage("ProfileShare.v2.style") private var style: ProfileCardStyle = .showcase
+	@AppStorage("ProfileShare.v2.modularArt") private var modularArt: ProfileModularArtStyle = .banner
+	@AppStorage("ProfileShare.v2.cardTheme") private var cardTheme: ProfileCardTheme = .tactical
+	@AppStorage("ProfileShare.v2.glowMode") private var glowMode: ProfileGlowMode = .app
+	@AppStorage("ProfileShare.showLevelAndTitle") private var showLevelAndTitle = true
+	@AppStorage("ProfileShare.showCurrentRank") private var showCurrentRank = true
+	@AppStorage("ProfileShare.showTargetRank") private var showTargetRank = true
+	@AppStorage("ProfileShare.showPeakRank") private var showPeakRank = false
+	@AppStorage("ProfileShare.showFavoriteAgent") private var showFavoriteAgent = true
+	@AppStorage("ProfileShare.v2.skinMode") private var skinMode: ProfileSkinShowcaseMode = .single
+	@AppStorage("ProfileShare.v2.statsMode") private var statsMode: ProfileStatsMode = .none
+	@AppStorage("ProfileShare.v2.showRecentForm") private var showRecentForm = false
+	@AppStorage("ProfileShare.v2.customTagline") private var customTagline = ""
+	@AppStorage("ProfileShare.favoriteAgentID") private var favoriteAgentRawID = ""
+	@AppStorage("ProfileShare.favoriteWeaponID") private var favoriteWeaponRawID = ""
+	@AppStorage("ProfileShare.favoriteSkinID") private var favoriteSkinRawID = ""
+	@AppStorage("ProfileShare.secondaryWeaponID") private var secondaryWeaponRawID = ""
+	@AppStorage("ProfileShare.secondarySkinID") private var secondarySkinRawID = ""
+	@AppStorage("ProfileShare.targetRankNumber") private var targetRankNumber = 0
+	@AppStorage("AppSettings.customAccentColor") private var customAccentColorComponents = ""
+	@State private var rankedPerformance: ProfileRankedPerformance?
 	@State private var preloadedImages: [AssetImage: UIImage] = [:]
 	@State private var renderedImage: UIImage?
 	@State private var isPreparing = true
 	@State private var didCopyImage = false
 	
-	private var cardSmallImage: AssetImage? {
-		cardID.flatMap { assets?.playerCards[$0]?.smallArt }
+	private var playerCard: PlayerCardInfo? {
+		cardID.flatMap { assets?.playerCards[$0] }
 	}
+	
+	private var cardSmallImage: AssetImage? { playerCard?.smallArt }
+	private var cardWideImage: AssetImage? { playerCard?.wideArt }
+	private var cardLargeImage: AssetImage? { playerCard?.largeArt }
 	
 	private var titleText: String? {
 		titleID.flatMap { assets?.playerTitles[$0]?.titleText }
+	}
+	
+	private var availableAgents: [AgentInfo] {
+		assets?.agents.values.sorted { $0.displayName < $1.displayName } ?? []
+	}
+	
+	private var selectedAgent: AgentInfo? {
+		if !favoriteAgentRawID.isEmpty, let agent = availableAgents.first(where: { $0.id.description == favoriteAgentRawID }) {
+			return agent
+		}
+		return availableAgents.first
+	}
+	
+	private var availableWeapons: [WeaponInfo] {
+		let all = assets.map { Array($0.weapons.values) } ?? []
+		let ordered = Weapon.ID.orderInCollection.compactMap { assets?.weapons[$0] }
+		return ordered.isEmpty ? all.sorted { $0.displayName < $1.displayName } : ordered
+	}
+	
+	private func resolveWeapon(rawID: String, fallback: Weapon.ID) -> WeaponInfo? {
+		if !rawID.isEmpty, let weapon = availableWeapons.first(where: { $0.id.description == rawID }) {
+			return weapon
+		}
+		return assets?.weapons[fallback] ?? availableWeapons.first
+	}
+	
+	private func skins(for weapon: WeaponInfo?) -> [WeaponSkin] {
+		(weapon?.skins ?? [])
+			.filter { !$0.displayName.lowercased().contains("random") }
+			.sorted { $0.displayName < $1.displayName }
+	}
+	
+	private func resolveSkin(rawID: String, weapon: WeaponInfo?) -> WeaponSkin? {
+		let list = skins(for: weapon)
+		if !rawID.isEmpty, let matched = list.first(where: { $0.id.description == rawID }) {
+			return matched
+		}
+		if let defaultID = weapon?.defaultSkinID, let base = list.first(where: { $0.id == defaultID }) {
+			return base
+		}
+		return list.first
+	}
+	
+	private var availableStyles: [ProfileCardStyle] {
+		isOwnAccount ? ProfileCardStyle.allCases : [.idCard, .ranked]
+	}
+	
+	private var effectiveStyle: ProfileCardStyle {
+		availableStyles.contains(style) ? style : .idCard
+	}
+	
+	private var selectedWeapon: WeaponInfo? { resolveWeapon(rawID: favoriteWeaponRawID, fallback: .vandal) }
+	private var availableSkinsForSelectedWeapon: [WeaponSkin] { skins(for: selectedWeapon) }
+	private var selectedSkin: WeaponSkin? { resolveSkin(rawID: favoriteSkinRawID, weapon: selectedWeapon) }
+	
+	private var secondaryWeapon: WeaponInfo? { resolveWeapon(rawID: secondaryWeaponRawID, fallback: .melee) }
+	private var availableSkinsForSecondaryWeapon: [WeaponSkin] { skins(for: secondaryWeapon) }
+	private var secondarySkin: WeaponSkin? { resolveSkin(rawID: secondarySkinRawID, weapon: secondaryWeapon) }
+	
+	private var availableRanks: [CompetitiveTier] {
+		(seasons?.currentTiers()?.tiers.values.filter { $0.number >= 3 } ?? [])
+			.sorted { $0.number < $1.number }
+	}
+	
+	private var selectedTargetTier: CompetitiveTier? {
+		if targetRankNumber > 0, let tier = availableRanks.first(where: { $0.number == targetRankNumber }) {
+			return tier
+		}
+		let currentAct = seasons?.currentAct()
+		let currentNum = summary?.competitiveInfo?.inSeason(currentAct?.id)?.competitiveTier ?? 0
+		if currentNum >= 3, let next = availableRanks.first(where: { $0.number > currentNum }) {
+			return next
+		}
+		return availableRanks.last
+	}
+	
+	private var resolvedGlowColor: Color {
+		switch glowMode {
+		case .app:
+			return AppSettings.color(fromComponents: customAccentColorComponents)
+		case .rank:
+			return profileData.currentRankColor
+		case .defaultRed:
+			return AppSettings.defaultAccentColor
+		case .none:
+			return .clear
+		}
+	}
+	
+	private var options: ProfileCardOptions {
+		ProfileCardOptions(
+			style: effectiveStyle,
+			modularArt: modularArt,
+			cardTheme: cardTheme,
+			glowMode: glowMode,
+			showLevelAndTitle: showLevelAndTitle,
+			showCurrentRank: showCurrentRank,
+			showTargetRank: showTargetRank,
+			showPeakRank: showPeakRank,
+			showFavoriteAgent: showFavoriteAgent,
+			skinMode: skinMode,
+			statsMode: statsMode,
+			showRecentForm: showRecentForm,
+			customTagline: customTagline
+		)
+	}
+	
+	private var renderTrigger: String {
+		"\(showRiotID)-\(effectiveStyle.rawValue)-\(modularArt.rawValue)-\(cardTheme.rawValue)-\(glowMode.rawValue)-\(showLevelAndTitle)-\(showCurrentRank)-\(showTargetRank)-\(showPeakRank)-\(showFavoriteAgent)-\(skinMode.rawValue)-\(statsMode.rawValue)-\(showRecentForm)-\(customTagline)-\(favoriteAgentRawID)-\(favoriteWeaponRawID)-\(favoriteSkinRawID)-\(secondaryWeaponRawID)-\(secondarySkinRawID)-\(targetRankNumber)-\(customAccentColorComponents)-\(rankedPerformance?.matchesCount ?? 0)"
 	}
 	
 	private var profileData: ProfileCardData {
@@ -894,32 +1142,84 @@ struct ShareProfileCardSheet: View {
 			accountLevel: accountLevel,
 			summary: summary,
 			seasons: seasons,
-			showRiotID: showRiotID
+			assets: assets,
+			showRiotID: showRiotID,
+			favoriteAgent: selectedAgent,
+			favoriteSkin: selectedSkin,
+			secondarySkin: secondarySkin,
+			targetTier: selectedTargetTier,
+			rankedPerformance: rankedPerformance
 		)
 	}
 	
 	var body: some View {
-		NavigationStack {
-			ScrollView {
-				VStack(spacing: 18) {
-					ProfileShareCardCanvas(
-						data: profileData,
-						cardImage: cardSmallImage.flatMap { preloadedImages[$0] },
-						currentRankImage: profileData.currentRankIcon.flatMap { preloadedImages[$0] },
-						peakRankImage: profileData.peakRankIcon.flatMap { preloadedImages[$0] }
-					)
-					.frame(maxWidth: 380)
-					.shadow(
-						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
-						radius: colorScheme == .dark ? 20 : 12,
-						y: colorScheme == .dark ? 10 : 6
-					)
-					
-					SettingsCard {
-						Toggle("Show Riot ID", isOn: $showRiotID)
-							.padding(.horizontal, 16)
-							.padding(.vertical, 12)
+		Group {
+			if isEmbedded {
+				studioContent
+			} else {
+				NavigationStack {
+					studioContent
+						.toolbar {
+							ToolbarItem(placement: .cancellationAction) {
+								Button {
+									dismiss()
+								} label: {
+									Image(systemName: "xmark")
+										.font(.subheadline.weight(.bold))
+										.foregroundStyle(.tint)
+								}
+							}
+						}
+				}
+			}
+		}
+		.task(id: user?.id) {
+			await loadRankedPerformance()
+		}
+		.task(id: renderTrigger) {
+			await prepareAndRender()
+		}
+	}
+	
+	private var studioContent: some View {
+		VStack(spacing: 0) {
+			// Pinned fixed-height preview tray so toggling options never shifts controls below
+			ScrollView(.vertical, showsIndicators: false) {
+				ProfileShareCardCanvas(
+					data: profileData,
+					options: options,
+					glowColor: resolvedGlowColor,
+					smallCardImage: cardSmallImage.flatMap { preloadedImages[$0] },
+					wideCardImage: cardWideImage.flatMap { preloadedImages[$0] },
+					largeCardImage: cardLargeImage.flatMap { preloadedImages[$0] },
+					currentRankImage: profileData.currentRankIcon.flatMap { preloadedImages[$0] },
+					targetRankImage: profileData.targetRankIcon.flatMap { preloadedImages[$0] },
+					peakRankImage: profileData.peakRankIcon.flatMap { preloadedImages[$0] },
+					agentImage: profileData.favoriteAgentIcon.flatMap { preloadedImages[$0] },
+					skinImage: profileData.favoriteSkinIcon.flatMap { preloadedImages[$0] },
+					secondarySkinImage: profileData.secondarySkinIcon.flatMap { preloadedImages[$0] },
+					topAgentImages: profileData.topRankedAgents.compactMap { agent in
+						agent.icon.flatMap { preloadedImages[$0] }.map { (agent.name, $0) }
 					}
+				)
+				.frame(maxWidth: 370)
+				.shadow(
+					color: .black.opacity(Double(colorScheme == .dark ? 0.45 : 0.16)),
+					radius: colorScheme == .dark ? 16 : 10,
+					y: colorScheme == .dark ? 8 : 5
+				)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 10)
+			}
+			.frame(height: 268)
+			.frame(maxWidth: .infinity)
+			.background(Color.groupedBackground)
+			
+			Divider()
+			
+			ScrollView {
+				VStack(spacing: 14) {
+					controlsSection
 					
 					ShareCardActionButtons(
 						renderedImage: renderedImage,
@@ -932,39 +1232,232 @@ struct ShareProfileCardSheet: View {
 				.padding(16)
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
-			.navigationTitle("Share Profile")
-			.navigationBarTitleDisplayMode(.inline)
-			.toolbar {
-				ToolbarItem(placement: .cancellationAction) {
-					Button {
-						dismiss()
-					} label: {
-						Image(systemName: "xmark")
-							.font(.subheadline.weight(.bold))
-							.foregroundStyle(.tint)
+		}
+		.navigationTitle(isEmbedded ? "Profile Studio" : "Share Profile")
+		.navigationBarTitleDisplayMode(.inline)
+	}
+	
+	private var controlsSection: some View {
+		VStack(spacing: 12) {
+			Picker("Format", selection: Binding(
+				get: { effectiveStyle },
+				set: { style = $0 }
+			)) {
+				ForEach(availableStyles) { option in
+					Text(option.rawValue).tag(option)
+				}
+			}
+			.pickerStyle(.segmented)
+			
+			SettingsCard {
+				Toggle("Show Riot ID", isOn: $showRiotID)
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+				
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Glow", selection: $glowMode) {
+					ForEach(ProfileGlowMode.allCases) { mode in
+						Text(mode.rawValue).tag(mode)
 					}
 				}
 			}
-			.task(id: showRiotID) {
-				await prepareAndRender()
+			
+			if effectiveStyle == .showcase {
+				cosmeticPickersCard
 			}
 		}
 	}
 	
+	private var cosmeticPickersCard: some View {
+		SettingsCard {
+			if !availableAgents.isEmpty {
+				menuPickerRow("Main Agent", selection: Binding(
+					get: { selectedAgent?.id.description ?? "" },
+					set: { favoriteAgentRawID = $0 }
+				)) {
+					ForEach(availableAgents) { agent in
+						Text(agent.displayName).tag(agent.id.description)
+					}
+				}
+			}
+			
+			if !availableWeapons.isEmpty {
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Favorite Weapon", selection: Binding(
+					get: { selectedWeapon?.id.description ?? "" },
+					set: {
+						favoriteWeaponRawID = $0
+						favoriteSkinRawID = ""
+					}
+				)) {
+					ForEach(availableWeapons) { weapon in
+						Text(weapon.displayName).tag(weapon.id.description)
+					}
+				}
+			}
+			
+			if !availableSkinsForSelectedWeapon.isEmpty {
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Favorite Skin", selection: $favoriteSkinRawID) {
+					Text("Standard (No Skin)").tag("")
+					ForEach(availableSkinsForSelectedWeapon) { skin in
+						Text(skin.displayName).tag(skin.id.description)
+					}
+				}
+			}
+			
+			if !availableRanks.isEmpty {
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Target Rank", selection: Binding(
+					get: { selectedTargetTier?.number ?? 0 },
+					set: { targetRankNumber = $0 }
+				)) {
+					ForEach(availableRanks, id: \.number) { tier in
+						Text(tier.name).tag(tier.number)
+					}
+				}
+			}
+		}
+	}
+	
+	private var studioBuilderCard: some View {
+		VStack(spacing: 12) {
+			SettingsCard {
+				menuPickerRow("Theme", selection: $cardTheme) {
+					ForEach(ProfileCardTheme.allCases) { theme in
+						Text(theme.rawValue).tag(theme)
+					}
+				}
+				
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Layout", selection: $modularArt) {
+					ForEach(ProfileModularArtStyle.allCases) { art in
+						Text(art.rawValue).tag(art)
+					}
+				}
+				
+				SettingsRowDivider(leadingInset: 16)
+				HStack(spacing: 12) {
+					Text("Personal Tag")
+						.lineLimit(1)
+						.fixedSize(horizontal: true, vertical: false)
+					Spacer(minLength: 8)
+					TextField("e.g. EU • Controller • LFT", text: $customTagline)
+						.multilineTextAlignment(.trailing)
+						.foregroundStyle(.secondary)
+				}
+				.frame(minHeight: 32)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 8)
+			}
+			
+			SettingsCard {
+				menuPickerRow("Skins", selection: $skinMode) {
+					ForEach(ProfileSkinShowcaseMode.allCases) { mode in
+						Text(mode.rawValue).tag(mode)
+					}
+				}
+				
+				SettingsRowDivider(leadingInset: 16)
+				menuPickerRow("Stats", selection: $statsMode) {
+					ForEach(ProfileStatsMode.allCases) { mode in
+						Text(mode.rawValue).tag(mode)
+					}
+				}
+				
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Level & Title", isOn: $showLevelAndTitle)
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Current Rank", isOn: $showCurrentRank)
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Target Rank", isOn: $showTargetRank)
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Lifetime Peak", isOn: $showPeakRank)
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Main Agent", isOn: $showFavoriteAgent)
+				SettingsRowDivider(leadingInset: 16)
+				toggleRow("Recent Form (5G)", isOn: $showRecentForm)
+			}
+		}
+	}
+	
+	private func menuPickerRow<Selection: Hashable, Content: View>(
+		_ title: LocalizedStringKey,
+		selection: Binding<Selection>,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		HStack(spacing: 12) {
+			Text(title)
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
+			Spacer(minLength: 8)
+			Picker(title, selection: selection) {
+				content()
+			}
+			.pickerStyle(.menu)
+			.lineLimit(1)
+		}
+		.frame(minHeight: 32)
+		.padding(.horizontal, 16)
+		.padding(.vertical, 8)
+	}
+	
+	private func toggleRow(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+		Toggle(title, isOn: isOn)
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+	}
+	
+	@MainActor
+	private func loadRankedPerformance() async {
+		guard let userID = user?.id else { return }
+		guard let matchList = await LocalDataProvider.shared.matchListManager.cachedObject(for: userID) else { return }
+		let details = await LocalDataProvider.shared.matchDetailsManager.cachedObjects(for: matchList.matches.prefix(40).map(\.id))
+		guard !Task.isCancelled else { return }
+		rankedPerformance = ProfileRankedPerformance.build(userID: userID, matches: matchList.matches, details: details, assets: assets)
+	}
+	
 	@MainActor
 	private func prepareAndRender() async {
-		renderedImage = nil
-		isPreparing = true
+		if renderedImage != nil {
+			try? await Task.sleep(nanoseconds: 160_000_000)
+			guard !Task.isCancelled else { return }
+		} else {
+			isPreparing = true
+		}
 		var targets: [SnapshotImageTarget] = []
 		if let cardSmallImage {
 			targets.append(.init(asset: cardSmallImage, bucket: .icon))
+		}
+		if let cardWideImage {
+			targets.append(.init(asset: cardWideImage, bucket: .banner))
+		}
+		if let cardLargeImage {
+			targets.append(.init(asset: cardLargeImage, bucket: .full))
 		}
 		let data = profileData
 		if let currentRankIcon = data.currentRankIcon {
 			targets.append(.init(asset: currentRankIcon, bucket: .icon))
 		}
+		if let targetRankIcon = data.targetRankIcon {
+			targets.append(.init(asset: targetRankIcon, bucket: .icon))
+		}
 		if let peakRankIcon = data.peakRankIcon {
 			targets.append(.init(asset: peakRankIcon, bucket: .icon))
+		}
+		if let agentIcon = data.favoriteAgentIcon {
+			targets.append(.init(asset: agentIcon, bucket: .icon))
+		}
+		if let skinIcon = data.favoriteSkinIcon {
+			targets.append(.init(asset: skinIcon, bucket: .banner))
+		}
+		if let secSkinIcon = data.secondarySkinIcon {
+			targets.append(.init(asset: secSkinIcon, bucket: .banner))
+		}
+		for agent in data.topRankedAgents {
+			if let icon = agent.icon {
+				targets.append(.init(asset: icon, bucket: .icon))
+			}
 		}
 		let loaded = await SnapshotImageLoader.preload(targets, using: imageManager, existing: preloadedImages)
 		guard !Task.isCancelled else { return }
@@ -972,9 +1465,20 @@ struct ShareProfileCardSheet: View {
 		
 		let snapshot = ProfileShareCardCanvas(
 			data: data,
-			cardImage: cardSmallImage.flatMap { loaded[$0] },
+			options: options,
+			glowColor: resolvedGlowColor,
+			smallCardImage: cardSmallImage.flatMap { loaded[$0] },
+			wideCardImage: cardWideImage.flatMap { loaded[$0] },
+			largeCardImage: cardLargeImage.flatMap { loaded[$0] },
 			currentRankImage: data.currentRankIcon.flatMap { loaded[$0] },
+			targetRankImage: data.targetRankIcon.flatMap { loaded[$0] },
 			peakRankImage: data.peakRankIcon.flatMap { loaded[$0] },
+			agentImage: data.favoriteAgentIcon.flatMap { loaded[$0] },
+			skinImage: data.favoriteSkinIcon.flatMap { loaded[$0] },
+			secondarySkinImage: data.secondarySkinIcon.flatMap { loaded[$0] },
+			topAgentImages: data.topRankedAgents.compactMap { agent in
+				agent.icon.flatMap { loaded[$0] }.map { (agent.name, $0) }
+			},
 			clipCorners: false
 		)
 		
@@ -986,7 +1490,97 @@ struct ShareProfileCardSheet: View {
 	}
 }
 
-private struct ProfileCardData {
+struct ProfileRankedPerformance {
+	struct TopAgent {
+		let name: String
+		let icon: AssetImage?
+		let games: Int
+	}
+	
+	let matchesCount: Int
+	let kdRatio: Double
+	let hsPercent: Int
+	let acs: Int
+	let recentWins: [Bool]
+	let topAgents: [TopAgent]
+	
+	static func build(
+		userID: User.ID,
+		matches: [CompetitiveUpdate],
+		details: [MatchDetails],
+		assets: AssetCollection?
+	) -> ProfileRankedPerformance? {
+		let detailsByID = Dictionary(details.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+		let competitiveMatches = matches.filter { update in
+			if let d = detailsByID[update.id] {
+				return d.matchInfo.queueID == .competitive
+			}
+			return update.isRanked
+		}
+		guard !competitiveMatches.isEmpty else { return nil }
+		
+		var recentWins: [Bool] = []
+		var totalKills = 0
+		var totalDeaths = 0
+		var totalScore = 0
+		var totalRounds = 0
+		var totalHeadshots = 0
+		var totalHits = 0
+		var agentCounts: [Agent.ID: Int] = [:]
+		
+		for update in competitiveMatches {
+			guard let match = detailsByID[update.id],
+				  let player = match.players.first(where: { $0.id == userID })
+			else { continue }
+			
+			if recentWins.count < 5 {
+				let won = match.teams.first(where: { $0.id == player.teamID })?.won ?? false
+				recentWins.append(won)
+			}
+			
+			totalKills += player.stats?.kills ?? 0
+			totalDeaths += player.stats?.deaths ?? 0
+			totalScore += player.stats?.score ?? 0
+			totalRounds += player.stats?.roundsPlayed ?? match.roundResults.count
+			if let agentID = player.agentID {
+				agentCounts[agentID, default: 0] += 1
+			}
+			
+			for round in match.roundResults {
+				guard let ps = round.playerStats.first(where: { $0.subject == userID }) else { continue }
+				for dmg in ps.damageDealt {
+					totalHeadshots += dmg.headshots
+					totalHits += dmg.headshots + dmg.bodyshots + dmg.legshots
+				}
+			}
+		}
+		
+		guard totalRounds > 0 || !recentWins.isEmpty else { return nil }
+		
+		let kd = totalDeaths > 0 ? Double(totalKills) / Double(totalDeaths) : Double(totalKills)
+		let hs = totalHits > 0 ? Int((Double(totalHeadshots) * 100.0 / Double(totalHits)).rounded()) : 0
+		let acs = totalRounds > 0 ? Int((Double(totalScore) / Double(totalRounds)).rounded()) : 0
+		
+		let topAgents = agentCounts
+			.sorted { $0.value > $1.value }
+			.prefix(3)
+			.compactMap { entry -> TopAgent? in
+				guard let info = assets?.agents[entry.key] else { return nil }
+				return TopAgent(name: info.displayName, icon: info.displayIcon, games: entry.value)
+			}
+		
+		return ProfileRankedPerformance(
+			matchesCount: competitiveMatches.count,
+			kdRatio: kd,
+			hsPercent: hs,
+			acs: acs,
+			recentWins: recentWins,
+			topAgents: topAgents
+		)
+	}
+}
+
+struct ProfileCardData {
 	let gameName: String?
 	let tagLine: String?
 	let titleText: String?
@@ -996,14 +1590,53 @@ private struct ProfileCardData {
 	let currentRankIcon: AssetImage?
 	let currentRR: Int?
 	let currentActLabel: String?
+	let nextRankName: String?
+	let rrToNextRank: Int?
+	let targetRankName: String
+	let targetRankColor: Color
+	let targetRankIcon: AssetImage?
 	let peakRankName: String
 	let peakRankColor: Color
 	let peakRankIcon: AssetImage?
 	let peakActLabel: String?
-	let games: Int
-	let wins: Int
+	let favoriteAgentName: String?
+	let favoriteAgentRole: String?
+	let favoriteAgentIcon: AssetImage?
+	let favoriteSkinName: String?
+	let favoriteSkinIcon: AssetImage?
+	let secondarySkinName: String?
+	let secondarySkinIcon: AssetImage?
+	let actGames: Int
+	let actWins: Int
+	let lifetimeGames: Int
+	let lifetimeWins: Int
+	let rankedPerformance: ProfileRankedPerformance?
 	
-	var winRatePercent: Int {
+	var topRankedAgents: [ProfileRankedPerformance.TopAgent] {
+		rankedPerformance?.topAgents ?? []
+	}
+	
+	var displayGames: Int { actGames > 0 ? actGames : lifetimeGames }
+	var displayWins: Int { actGames > 0 ? actWins : lifetimeWins }
+	
+	var displayWinRatePercent: Int {
+		Self.winRate(wins: displayWins, games: displayGames)
+	}
+	
+	var actWinRatePercent: Int {
+		Self.winRate(wins: actWins, games: actGames)
+	}
+	
+	var lifetimeWinRatePercent: Int {
+		Self.winRate(wins: lifetimeWins, games: lifetimeGames)
+	}
+	
+	var currentRRProgress: Double {
+		guard let currentRR else { return 0 }
+		return Double(min(max(currentRR, 0), 100)) / 100.0
+	}
+	
+	private static func winRate(wins: Int, games: Int) -> Int {
 		guard games > 0 else { return 0 }
 		return Int((Double(wins) * 100.0 / Double(games)).rounded())
 	}
@@ -1014,11 +1647,32 @@ private struct ProfileCardData {
 		accountLevel: Int,
 		summary: CareerSummary?,
 		seasons: SeasonCollection.Accessor?,
-		showRiotID: Bool
+		assets: AssetCollection?,
+		showRiotID: Bool,
+		favoriteAgent: AgentInfo?,
+		favoriteSkin: WeaponSkin?,
+		secondarySkin: WeaponSkin?,
+		targetTier: CompetitiveTier?,
+		rankedPerformance: ProfileRankedPerformance?
 	) -> ProfileCardData {
 		let currentAct = seasons?.currentAct()
 		let currentInfo = summary?.competitiveInfo?.inSeason(currentAct?.id)
-		let currentTier = seasons?.tierInfo(number: currentInfo?.competitiveTier, in: currentAct)
+		let currentTierNum = currentInfo?.competitiveTier ?? 0
+		let currentTier = seasons?.tierInfo(number: currentTierNum, in: currentAct)
+		
+		let nextTier: CompetitiveTier? = {
+			guard currentTierNum >= 3 else { return nil }
+			return seasons?.currentTiers()?.tiers.values
+				.filter { $0.number > currentTierNum }
+				.sorted { $0.number < $1.number }
+				.first
+		}()
+		
+		let currentRR = currentTierNum > 0 ? currentInfo?.adjustedRankedRating : nil
+		let rrToNext: Int? = {
+			guard let currentRR, nextTier != nil else { return nil }
+			return max(1, 100 - currentRR)
+		}()
 		
 		let peakRank = summary?.peakRank(seasons: seasons)
 		let peakTier = peakRank.flatMap { seasons?.tierInfo($0) }
@@ -1027,19 +1681,12 @@ private struct ProfileCardData {
 		let bySeason = summary?.competitiveInfo?.bySeason ?? [:]
 		let actGames = currentInfo?.gameCount ?? 0
 		let actWins = currentInfo?.winCountIncludingPlacements ?? 0
-		
-		let resolvedGames: Int
-		let resolvedWins: Int
-		if actGames > 0 {
-			resolvedGames = actGames
-			resolvedWins = actWins
-		} else {
-			let totals = bySeason.values.reduce((wins: 0, games: 0)) { acc, item in
-				(acc.wins + item.winCountIncludingPlacements, acc.games + item.gameCount)
-			}
-			resolvedGames = totals.games
-			resolvedWins = totals.wins
+		let lifetime = bySeason.values.reduce((wins: 0, games: 0)) { acc, item in
+			(acc.wins + item.winCountIncludingPlacements, acc.games + item.gameCount)
 		}
+		
+		let skinImage = favoriteSkin?.chromas.first?.fullRender ?? favoriteSkin?.displayIcon
+		let secSkinImage = secondarySkin?.chromas.first?.fullRender ?? secondarySkin?.displayIcon
 		
 		return ProfileCardData(
 			gameName: showRiotID ? (user?.gameName ?? "Player") : nil,
@@ -1049,14 +1696,29 @@ private struct ProfileCardData {
 			currentRankName: currentTier?.name ?? "Unranked",
 			currentRankColor: rankAccentColor(for: currentTier),
 			currentRankIcon: currentTier?.icon,
-			currentRR: (currentInfo?.competitiveTier ?? 0) > 0 ? currentInfo?.adjustedRankedRating : nil,
+			currentRR: currentRR,
 			currentActLabel: currentAct.map(formattedActLabel),
+			nextRankName: nextTier?.name,
+			rrToNextRank: rrToNext,
+			targetRankName: targetTier?.name ?? "Radiant",
+			targetRankColor: rankAccentColor(for: targetTier),
+			targetRankIcon: targetTier?.icon,
 			peakRankName: peakTier?.name ?? "Unranked",
 			peakRankColor: rankAccentColor(for: peakTier),
 			peakRankIcon: peakTier?.icon,
 			peakActLabel: peakAct.map(formattedActLabel),
-			games: resolvedGames,
-			wins: resolvedWins
+			favoriteAgentName: favoriteAgent?.displayName,
+			favoriteAgentRole: favoriteAgent?.role?.displayName,
+			favoriteAgentIcon: favoriteAgent?.displayIcon,
+			favoriteSkinName: favoriteSkin?.displayName,
+			favoriteSkinIcon: skinImage,
+			secondarySkinName: secondarySkin?.displayName,
+			secondarySkinIcon: secSkinImage,
+			actGames: actGames,
+			actWins: actWins,
+			lifetimeGames: lifetime.games,
+			lifetimeWins: lifetime.wins,
+			rankedPerformance: rankedPerformance
 		)
 	}
 	
@@ -1086,132 +1748,997 @@ private struct ProfileCardData {
 
 private struct ProfileShareCardCanvas: View {
 	let data: ProfileCardData
-	let cardImage: UIImage?
+	let options: ProfileCardOptions
+	let glowColor: Color
+	let smallCardImage: UIImage?
+	let wideCardImage: UIImage?
+	let largeCardImage: UIImage?
 	let currentRankImage: UIImage?
+	let targetRankImage: UIImage?
 	let peakRankImage: UIImage?
+	let agentImage: UIImage?
+	let skinImage: UIImage?
+	let secondarySkinImage: UIImage?
+	let topAgentImages: [(String, UIImage)]
 	var clipCorners: Bool = true
 	
 	private let badgeIconColor = Color(red: 0.98, green: 0.95, blue: 0.80)
 	
 	var body: some View {
-		VStack(alignment: .leading, spacing: 16) {
-			HStack(alignment: .top, spacing: 12) {
-				VStack(alignment: .leading, spacing: 3) {
-					Text("PLAYER PROFILE")
-						.font(.system(size: 11, weight: .semibold))
-						.tracking(1.2)
-						.foregroundStyle(.white.opacity(0.45))
-					
-					if let gameName = data.gameName {
-						HStack(spacing: 4) {
-							Text(gameName)
-								.font(.system(size: 21, weight: .heavy))
-								.foregroundStyle(.white)
-							
-							if let tagLine = data.tagLine, !tagLine.isEmpty {
-								Text("#\(tagLine)")
-									.font(.system(size: 21, weight: .medium))
-									.foregroundStyle(.white.opacity(0.45))
-							}
-						}
-						.lineLimit(1)
-						.minimumScaleFactor(0.75)
-					} else {
-						Text("VALORANT Player")
-							.font(.system(size: 20, weight: .heavy))
-							.foregroundStyle(.white)
-					}
-					
-					if let titleText = data.titleText, !titleText.isEmpty {
-						Text(titleText)
-							.font(.system(size: 12.5, weight: .medium))
-							.foregroundStyle(.white.opacity(0.62))
-							.lineLimit(1)
-					}
-				}
-				
-				Spacer(minLength: 8)
-				
-				if data.accountLevel > 0 {
-					VStack(alignment: .trailing, spacing: 1) {
-						Text("\(data.accountLevel)")
-							.font(.system(size: 20, weight: .heavy, design: .rounded))
-							.monospacedDigit()
-							.foregroundStyle(.white)
-						
-						Text("LEVEL")
-							.font(.system(size: 9.5, weight: .semibold))
-							.tracking(0.8)
-							.foregroundStyle(.white.opacity(0.45))
-					}
-				}
-			}
-			
-			HStack(spacing: 12) {
-				Group {
-					if let cardImage {
-						Image(uiImage: cardImage)
-							.resizable()
-							.scaledToFill()
-					} else {
-						ZStack {
-							Color(red: 0.21, green: 0.29, blue: 0.28)
-							Image(systemName: "person.fill")
-								.font(.system(size: 46))
-								.foregroundStyle(.white.opacity(0.55))
-						}
-					}
-				}
-				.frame(width: 112, height: 132)
-				.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-				.overlay {
-					RoundedRectangle(cornerRadius: 14, style: .continuous)
-						.stroke(.white.opacity(0.10), lineWidth: 1)
-				}
-				
-				VStack(spacing: 10) {
-					rankTile(
-						rankImage: currentRankImage,
-						fallbackIcon: "chart.xyaxis.line",
-						header: "CURRENT RANK",
-						rankName: data.currentRankName,
-						rankColor: data.currentRankColor,
-						rr: data.currentRR,
-						actLabel: data.currentActLabel
-					)
-					
-					rankTile(
-						rankImage: peakRankImage,
-						fallbackIcon: "medal.fill",
-						header: "LIFETIME PEAK",
-						rankName: data.peakRankName,
-						rankColor: data.peakRankColor,
-						rr: nil,
-						actLabel: data.peakActLabel
-					)
-				}
-			}
-			.fixedSize(horizontal: false, vertical: true)
-			
-			HStack(spacing: 0) {
-				statColumn(value: "\(data.games)", label: "GAMES")
-				Divider().frame(height: 30).overlay(.white.opacity(0.10))
-				statColumn(value: "\(data.wins)", label: "WINS")
-				Divider().frame(height: 30).overlay(.white.opacity(0.10))
-				statColumn(value: "\(data.winRatePercent) %", label: "WIN RATE")
-			}
-			.padding(.vertical, 14)
-			.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-			.overlay {
-				RoundedRectangle(cornerRadius: 14, style: .continuous)
-					.stroke(.white.opacity(0.08), lineWidth: 1)
+		VStack(alignment: .leading, spacing: 14) {
+			switch options.style {
+			case .showcase:
+				showcaseLayout
+			case .idCard:
+				idCardLayout
+			case .ranked:
+				rankedLayout
 			}
 			
 			ShareCardFooterRow()
 		}
 		.padding(18)
-		.background { ShareCardBackdrop() }
+		.background { ShareCardBackdrop(glowOverride: glowColor) }
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
+	}
+	
+	// MARK: - 3 Preset Layouts
+	
+	private var showcaseLayout: some View {
+		HStack(alignment: .top, spacing: 12) {
+			showcasePortraitPoster
+			
+			VStack(spacing: 10) {
+				rankJourneyCard
+				
+				if let agentName = data.favoriteAgentName {
+					mainAgentCard(name: agentName, role: data.favoriteAgentRole)
+				}
+				
+				if let skinName = data.favoriteSkinName {
+					favoriteSkinCard(name: skinName, imageHeight: 42)
+				}
+			}
+		}
+		.fixedSize(horizontal: false, vertical: true)
+	}
+	
+	private var idCardLayout: some View {
+		VStack(alignment: .leading, spacing: 14) {
+			identityHeader(showLevelAndTitle: true)
+			
+			HStack(spacing: 12) {
+				cardSquareView(width: 110, height: 130)
+				
+				VStack(spacing: 10) {
+					currentRankTile(showRRBar: false)
+					peakRankTile()
+				}
+			}
+			.fixedSize(horizontal: false, vertical: true)
+			
+			statsStrip(games: data.displayGames, wins: data.displayWins, winRate: data.displayWinRatePercent)
+		}
+	}
+	
+	private var rankedLayout: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			HStack(spacing: 12) {
+				cardSquareView(width: 48, height: 48)
+				identityHeader(showLevelAndTitle: true)
+			}
+			
+			rankedHeroBlock
+			
+			if let perf = data.rankedPerformance {
+				rankedPerformanceStrip(perf)
+				
+				if !perf.recentWins.isEmpty || !topAgentImages.isEmpty {
+					rankedFormAndAgentsRow(recentWins: perf.recentWins)
+				}
+			}
+			
+			rankedComparisonBarsCard
+		}
+	}
+	
+	// MARK: - Showcase Components
+	
+	private var showcasePortraitPoster: some View {
+		ZStack(alignment: .bottomLeading) {
+			Color.clear
+				.frame(width: 124)
+				.frame(maxHeight: .infinity)
+				.overlay {
+					if let image = largeCardImage ?? smallCardImage {
+						Image(uiImage: image)
+							.resizable()
+							.scaledToFill()
+					} else {
+						ZStack {
+							Color(red: 0.16, green: 0.18, blue: 0.24)
+							Image(systemName: "person.fill")
+								.font(.system(size: 42))
+								.foregroundStyle(.white.opacity(Double(0.45)))
+						}
+					}
+				}
+				.clipped()
+			
+			LinearGradient(
+				colors: [Color.clear, Color.black.opacity(Double(0.88))],
+				startPoint: .center,
+				endPoint: .bottom
+			)
+			
+			VStack(alignment: .leading, spacing: 4) {
+				if data.accountLevel > 0 {
+					HStack {
+						Spacer()
+						Text("LVL \(data.accountLevel)")
+							.font(.system(size: 9, weight: .bold, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+							.padding(.horizontal, 7)
+							.padding(.vertical, 3)
+							.background(.black.opacity(Double(0.55)), in: Capsule())
+							.overlay(Capsule().stroke(.white.opacity(Double(0.18)), lineWidth: 1))
+					}
+				}
+				
+				Spacer(minLength: 0)
+				
+				if let gameName = data.gameName {
+					Text(gameName)
+						.font(.system(size: 16, weight: .heavy))
+						.foregroundStyle(.white)
+						.lineLimit(1)
+						.minimumScaleFactor(0.7)
+					
+					if let tagLine = data.tagLine, !tagLine.isEmpty {
+						Text("#\(tagLine)")
+							.font(.system(size: 11, weight: .semibold))
+							.foregroundStyle(.white.opacity(Double(0.65)))
+							.lineLimit(1)
+					}
+				} else {
+					Text("VALORANT")
+						.font(.system(size: 15, weight: .heavy))
+						.foregroundStyle(.white)
+				}
+				
+				if let titleText = data.titleText, !titleText.isEmpty {
+					Text(titleText)
+						.font(.system(size: 10.5, weight: .medium))
+						.foregroundStyle(.white.opacity(Double(0.75)))
+						.lineLimit(1)
+				}
+			}
+			.padding(10)
+		}
+		.frame(width: 124)
+		.frame(minHeight: 230, maxHeight: .infinity)
+		.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 16, style: .continuous)
+				.stroke(.white.opacity(Double(0.14)), lineWidth: 1)
+		}
+	}
+	
+	private var rankJourneyCard: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack(spacing: 8) {
+				rankIconView(currentRankImage, fallbackIcon: "chart.xyaxis.line", size: 24)
+				
+				VStack(alignment: .leading, spacing: 1) {
+					Text("CURRENT")
+						.font(.system(size: 8, weight: .bold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					Text(data.currentRankName)
+						.font(.system(size: 13, weight: .bold))
+						.foregroundStyle(data.currentRankColor)
+						.lineLimit(1)
+						.minimumScaleFactor(0.65)
+				}
+				
+				Spacer(minLength: 4)
+				
+				if let rr = data.currentRR {
+					Text("\(rr) RR")
+						.font(.system(size: 11, weight: .bold, design: .rounded))
+						.monospacedDigit()
+						.foregroundStyle(.white.opacity(Double(0.75)))
+						.fixedSize(horizontal: true, vertical: false)
+				}
+			}
+			
+			if data.currentRR != nil {
+				rrProgressBar(progress: data.currentRRProgress, tint: data.currentRankColor)
+			}
+			
+			Divider().overlay(.white.opacity(Double(0.08)))
+			
+			HStack(spacing: 8) {
+				rankIconView(targetRankImage, fallbackIcon: "target", size: 22)
+				
+				VStack(alignment: .leading, spacing: 1) {
+					Text("TARGET")
+						.font(.system(size: 8, weight: .bold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					Text(data.targetRankName)
+						.font(.system(size: 12.5, weight: .bold))
+						.foregroundStyle(data.targetRankColor)
+						.lineLimit(1)
+						.minimumScaleFactor(0.65)
+				}
+				
+				Spacer(minLength: 4)
+				
+				Image(systemName: "flag.checkered")
+					.font(.system(size: 11, weight: .semibold))
+					.foregroundStyle(.white.opacity(Double(0.35)))
+			}
+		}
+		.padding(11)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func mainAgentCard(name: String, role: String?) -> some View {
+		HStack(spacing: 10) {
+			Color.clear
+				.frame(width: 38, height: 38)
+				.overlay {
+					if let agentImage {
+						Image(uiImage: agentImage)
+							.resizable()
+							.scaledToFill()
+					} else {
+						Image(systemName: "person.crop.circle.fill")
+							.font(.system(size: 22))
+							.foregroundStyle(.white.opacity(Double(0.6)))
+					}
+				}
+				.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text("MAIN AGENT")
+					.font(.system(size: 8.5, weight: .bold))
+					.tracking(0.8)
+					.foregroundStyle(.white.opacity(Double(0.45)))
+				
+				Text(name)
+					.font(.system(size: 14, weight: .bold))
+					.foregroundStyle(.white)
+					.lineLimit(1)
+					.minimumScaleFactor(0.8)
+				
+				if let role {
+					Text(role)
+						.font(.system(size: 10, weight: .medium))
+						.foregroundStyle(.white.opacity(Double(0.55)))
+						.lineLimit(1)
+				}
+			}
+			
+			Spacer(minLength: 0)
+		}
+		.padding(.horizontal, 11)
+		.padding(.vertical, 9)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func favoriteSkinCard(name: String, imageHeight: CGFloat) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			Text("FAVORITE SKIN")
+				.font(.system(size: 8.5, weight: .bold))
+				.tracking(0.8)
+				.foregroundStyle(.white.opacity(Double(0.45)))
+			
+			if let skinImage {
+				Color.clear
+					.frame(height: imageHeight)
+					.overlay {
+						Image(uiImage: skinImage)
+							.resizable()
+							.scaledToFit()
+					}
+					.clipped()
+			}
+			
+			Text(name)
+				.font(.system(size: 12.5, weight: .bold))
+				.foregroundStyle(.white)
+				.lineLimit(1)
+				.minimumScaleFactor(0.75)
+		}
+		.padding(.horizontal, 11)
+		.padding(.vertical, 9)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	// MARK: - Ranked Dashboard Components
+	
+	private var rankedHeroBlock: some View {
+		VStack(alignment: .leading, spacing: 12) {
+			HStack(spacing: 14) {
+				rankIconView(currentRankImage, fallbackIcon: "chart.xyaxis.line", size: 46)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					Text("CURRENT RANK")
+						.font(.system(size: 9.5, weight: .bold))
+						.tracking(0.9)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					
+					Text(data.currentRankName)
+						.font(.system(size: 19, weight: .heavy))
+						.foregroundStyle(data.currentRankColor)
+						.lineLimit(1)
+						.minimumScaleFactor(0.65)
+					
+					if let actLabel = data.currentActLabel {
+						Text(actLabel)
+							.font(.system(size: 9.5, weight: .semibold))
+							.tracking(0.5)
+							.foregroundStyle(.white.opacity(Double(0.45)))
+							.lineLimit(1)
+							.minimumScaleFactor(0.75)
+					}
+				}
+				
+				Spacer(minLength: 4)
+				
+				VStack(alignment: .trailing, spacing: 4) {
+					Text("PEAK")
+						.font(.system(size: 8.5, weight: .bold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					HStack(spacing: 5) {
+						rankIconView(peakRankImage, fallbackIcon: "medal.fill", size: 16)
+						Text(data.peakRankName)
+							.font(.system(size: 11, weight: .bold))
+							.foregroundStyle(data.peakRankColor)
+							.lineLimit(1)
+							.fixedSize(horizontal: true, vertical: false)
+					}
+					.padding(.horizontal, 8)
+					.padding(.vertical, 4)
+					.background(Color.white.opacity(Double(0.06)), in: Capsule())
+				}
+				.fixedSize(horizontal: true, vertical: false)
+			}
+			
+			if let rr = data.currentRR {
+				VStack(alignment: .leading, spacing: 5) {
+					HStack {
+						Text("RANK RATING")
+							.font(.system(size: 9, weight: .bold))
+							.tracking(0.8)
+							.foregroundStyle(.white.opacity(Double(0.45)))
+						Spacer()
+						if let rrToNext = data.rrToNextRank, let nextRank = data.nextRankName {
+							Text("\(rrToNext) RR to \(nextRank)")
+								.font(.system(size: 10, weight: .semibold))
+								.foregroundStyle(data.currentRankColor.opacity(Double(0.9)))
+								.lineLimit(1)
+								.minimumScaleFactor(0.75)
+						}
+						Text("\(rr) / 100 RR")
+							.font(.system(size: 12, weight: .bold, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+							.fixedSize(horizontal: true, vertical: false)
+					}
+					rrProgressBar(progress: data.currentRRProgress, tint: data.currentRankColor, height: 7)
+				}
+			}
+		}
+		.padding(14)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 16, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private var dualSkinShowcaseRow: some View {
+		HStack(spacing: 10) {
+			if let skinName = data.favoriteSkinName {
+				skinMiniTile(label: "PRIMARY", name: skinName, image: skinImage)
+			}
+			if let secName = data.secondarySkinName {
+				skinMiniTile(label: "SECONDARY", name: secName, image: secondarySkinImage)
+			}
+		}
+		.fixedSize(horizontal: false, vertical: true)
+	}
+	
+	private func skinMiniTile(label: String, name: String, image: UIImage?) -> some View {
+		VStack(alignment: .leading, spacing: 5) {
+			Text(label)
+				.font(.system(size: 8, weight: .bold))
+				.tracking(0.8)
+				.foregroundStyle(.white.opacity(Double(0.45)))
+			
+			if let image {
+				Color.clear
+					.frame(height: 30)
+					.overlay {
+						Image(uiImage: image)
+							.resizable()
+							.scaledToFit()
+					}
+					.clipped()
+			}
+			
+			Text(name)
+				.font(.system(size: 11.5, weight: .bold))
+				.foregroundStyle(.white)
+				.lineLimit(1)
+				.minimumScaleFactor(0.7)
+		}
+		.padding(.horizontal, 10)
+		.padding(.vertical, 8)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func rankedPerformanceStrip(_ perf: ProfileRankedPerformance) -> some View {
+		HStack(spacing: 0) {
+			statColumn(value: String(format: "%.2f", perf.kdRatio), label: "K/D RATIO")
+			Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+			statColumn(value: "\(perf.hsPercent)%", label: "HEADSHOT")
+			Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+			statColumn(value: "\(perf.acs)", label: "AVG ACS")
+		}
+		.padding(.vertical, 12)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func rankedFormAndAgentsRow(recentWins: [Bool]) -> some View {
+		HStack(spacing: 10) {
+			if !recentWins.isEmpty {
+				recentFormCard(recentWins: recentWins)
+			}
+			
+			if !topAgentImages.isEmpty {
+				VStack(alignment: .leading, spacing: 6) {
+					Text("TOP AGENTS")
+						.font(.system(size: 8.5, weight: .bold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					
+					HStack(spacing: 6) {
+						ForEach(Array(topAgentImages.prefix(3).enumerated()), id: \.offset) { _, item in
+							Image(uiImage: item.1)
+								.resizable()
+								.scaledToFill()
+								.frame(width: 26, height: 26)
+								.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+								.clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+						}
+					}
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 10)
+				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: 14, style: .continuous)
+						.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+				}
+			}
+		}
+		.fixedSize(horizontal: false, vertical: true)
+	}
+	
+	private func recentFormCard(recentWins: [Bool]) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			Text("RECENT FORM")
+				.font(.system(size: 8.5, weight: .bold))
+				.tracking(0.8)
+				.foregroundStyle(.white.opacity(Double(0.45)))
+			
+			HStack(spacing: 5) {
+				ForEach(Array(recentWins.enumerated()), id: \.offset) { _, won in
+					Text(won ? "W" : "L")
+						.font(.system(size: 10, weight: .heavy, design: .rounded))
+						.foregroundStyle(.white)
+						.frame(width: 22, height: 22)
+						.background(
+							(won ? Color.valorantPositive : Color.valorantRed).opacity(Double(0.85)),
+							in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+						)
+				}
+			}
+		}
+		.padding(.horizontal, 12)
+		.padding(.vertical, 10)
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private var rankedComparisonBarsCard: some View {
+		VStack(spacing: 12) {
+			winRateBarRow(
+				title: "CURRENT ACT",
+				games: data.displayGames,
+				wins: data.displayWins,
+				winRate: data.displayWinRatePercent,
+				tint: data.currentRankColor
+			)
+			
+			Divider().overlay(.white.opacity(Double(0.08)))
+			
+			winRateBarRow(
+				title: "LIFETIME CAREER",
+				games: data.lifetimeGames,
+				wins: data.lifetimeWins,
+				winRate: data.lifetimeWinRatePercent,
+				tint: data.peakRankColor
+			)
+		}
+		.padding(14)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func winRateBarRow(title: String, games: Int, wins: Int, winRate: Int, tint: Color) -> some View {
+		VStack(alignment: .leading, spacing: 6) {
+			HStack {
+				Text(title)
+					.font(.system(size: 9.5, weight: .bold))
+					.tracking(0.8)
+					.foregroundStyle(.white.opacity(Double(0.5)))
+				Spacer()
+				Text("\(wins)W – \(max(0, games - wins))L  (\(games)G)")
+					.font(.system(size: 11, weight: .semibold, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(.white.opacity(Double(0.75)))
+				Text("\(winRate)%")
+					.font(.system(size: 13, weight: .heavy, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(.white)
+			}
+			
+			rrProgressBar(progress: Double(min(max(winRate, 0), 100)) / 100.0, tint: tint, height: 6)
+		}
+	}
+	
+	// MARK: - Shared Building Blocks
+	
+	private func wideBannerHeader(showLevelAndTitle: Bool) -> some View {
+		ZStack(alignment: .bottomLeading) {
+			Color.clear
+				.frame(height: 112)
+				.overlay {
+					if let wideCardImage {
+						Image(uiImage: wideCardImage)
+							.resizable()
+							.scaledToFill()
+					} else if let smallCardImage {
+						Image(uiImage: smallCardImage)
+							.resizable()
+							.scaledToFill()
+					} else {
+						LinearGradient(
+							colors: [Color(red: 0.16, green: 0.18, blue: 0.24), Color(red: 0.08, green: 0.09, blue: 0.12)],
+							startPoint: .topLeading,
+							endPoint: .bottomTrailing
+						)
+					}
+				}
+				.clipped()
+			
+			LinearGradient(
+				colors: [Color.clear, Color.black.opacity(Double(0.84))],
+				startPoint: .top,
+				endPoint: .bottom
+			)
+			
+			VStack(alignment: .leading, spacing: 6) {
+				if showLevelAndTitle && data.accountLevel > 0 {
+					HStack {
+						Spacer()
+						Text("LVL \(data.accountLevel)")
+							.font(.system(size: 10, weight: .bold, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 3)
+							.background(.black.opacity(Double(0.55)), in: Capsule())
+							.overlay(Capsule().stroke(.white.opacity(Double(0.16)), lineWidth: 1))
+					}
+				}
+				
+				Spacer(minLength: 0)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					playerNameRow(fontSize: 20)
+					if showLevelAndTitle, let titleText = data.titleText, !titleText.isEmpty {
+						Text(titleText)
+							.font(.system(size: 12, weight: .medium))
+							.foregroundStyle(.white.opacity(Double(0.76)))
+							.lineLimit(1)
+					}
+				}
+			}
+			.padding(12)
+		}
+		.frame(height: 112)
+		.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.12)), lineWidth: 1)
+		}
+	}
+	
+	private func cosmeticShowcaseRow(showAgent: Bool, showSkin: Bool) -> some View {
+		HStack(spacing: 10) {
+			if showAgent, let agentName = data.favoriteAgentName {
+				HStack(spacing: 10) {
+					Group {
+						if let agentImage {
+							Image(uiImage: agentImage)
+								.resizable()
+								.scaledToFill()
+						} else {
+							Image(systemName: "person.crop.circle.fill")
+								.font(.system(size: 22))
+								.foregroundStyle(.white.opacity(Double(0.6)))
+						}
+					}
+					.frame(width: 36, height: 36)
+					.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+					.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+					
+					VStack(alignment: .leading, spacing: 2) {
+						Text("MAIN AGENT")
+							.font(.system(size: 8.5, weight: .bold))
+							.tracking(0.8)
+							.foregroundStyle(.white.opacity(Double(0.45)))
+						
+						Text(agentName)
+							.font(.system(size: 14, weight: .bold))
+							.foregroundStyle(.white)
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						
+						if let role = data.favoriteAgentRole {
+							Text(role)
+								.font(.system(size: 10, weight: .medium))
+								.foregroundStyle(.white.opacity(Double(0.55)))
+								.lineLimit(1)
+						}
+					}
+					
+					Spacer(minLength: 0)
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 10)
+				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: 14, style: .continuous)
+						.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+				}
+			}
+			
+			if showSkin, let skinName = data.favoriteSkinName {
+				VStack(alignment: .leading, spacing: 6) {
+					Text("FAVORITE SKIN")
+						.font(.system(size: 8.5, weight: .bold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					
+					if let skinImage {
+						Color.clear
+							.frame(height: 28)
+							.overlay {
+								Image(uiImage: skinImage)
+									.resizable()
+									.scaledToFit()
+							}
+							.clipped()
+					}
+					
+					Text(skinName)
+						.font(.system(size: 12.5, weight: .bold))
+						.foregroundStyle(.white)
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 10)
+				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.overlay {
+					RoundedRectangle(cornerRadius: 14, style: .continuous)
+						.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+				}
+			}
+		}
+		.fixedSize(horizontal: false, vertical: true)
+	}
+	
+	private func identityHeader(showLevelAndTitle: Bool) -> some View {
+		HStack(alignment: .top, spacing: 12) {
+			VStack(alignment: .leading, spacing: 3) {
+				Text("PLAYER PROFILE")
+					.font(.system(size: 11, weight: .semibold))
+					.tracking(1.2)
+					.foregroundStyle(.white.opacity(Double(0.45)))
+				
+				playerNameRow(fontSize: 21)
+				
+				if showLevelAndTitle, let titleText = data.titleText, !titleText.isEmpty {
+					Text(titleText)
+						.font(.system(size: 12.5, weight: .medium))
+						.foregroundStyle(.white.opacity(Double(0.62)))
+						.lineLimit(1)
+				}
+			}
+			
+			Spacer(minLength: 8)
+			
+			if showLevelAndTitle && data.accountLevel > 0 {
+				VStack(alignment: .trailing, spacing: 1) {
+					Text("\(data.accountLevel)")
+						.font(.system(size: 20, weight: .heavy, design: .rounded))
+						.monospacedDigit()
+						.foregroundStyle(.white)
+					
+					Text("LEVEL")
+						.font(.system(size: 9.5, weight: .semibold))
+						.tracking(0.8)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+				}
+			}
+		}
+	}
+	
+	@ViewBuilder
+	private func playerNameRow(fontSize: CGFloat) -> some View {
+		if let gameName = data.gameName {
+			HStack(spacing: 4) {
+				Text(gameName)
+					.font(.system(size: fontSize, weight: .heavy))
+					.foregroundStyle(.white)
+				
+				if let tagLine = data.tagLine, !tagLine.isEmpty {
+					Text("#\(tagLine)")
+						.font(.system(size: fontSize, weight: .medium))
+						.foregroundStyle(.white.opacity(Double(0.50)))
+				}
+			}
+			.lineLimit(1)
+			.minimumScaleFactor(0.75)
+		} else {
+			Text("VALORANT Player")
+				.font(.system(size: fontSize - 1, weight: .heavy))
+				.foregroundStyle(.white)
+		}
+	}
+	
+	private func cardSquareView(width: CGFloat, height: CGFloat) -> some View {
+		cardImageContainer(image: smallCardImage, fallbackIconSize: width * 0.42, width: width, height: height)
+	}
+	
+	private func cardPortraitView(width: CGFloat, height: CGFloat) -> some View {
+		cardImageContainer(image: largeCardImage ?? smallCardImage, fallbackIconSize: 42, width: width, height: height)
+	}
+	
+	private func cardImageContainer(image: UIImage?, fallbackIconSize: CGFloat, width: CGFloat, height: CGFloat) -> some View {
+		Color.clear
+			.frame(width: width, height: height)
+			.overlay {
+				if let image {
+					Image(uiImage: image)
+						.resizable()
+						.scaledToFill()
+				} else {
+					ZStack {
+						Color(red: 0.21, green: 0.29, blue: 0.28)
+						Image(systemName: "person.fill")
+							.font(.system(size: fallbackIconSize))
+							.foregroundStyle(.white.opacity(Double(0.55)))
+					}
+				}
+			}
+			.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: 14, style: .continuous)
+					.stroke(.white.opacity(Double(0.10)), lineWidth: 1)
+			}
+	}
+	
+	private func currentRankTile(showRRBar: Bool) -> some View {
+		rankTile(
+			rankImage: currentRankImage,
+			fallbackIcon: "chart.xyaxis.line",
+			header: "CURRENT RANK",
+			rankName: data.currentRankName,
+			rankColor: data.currentRankColor,
+			rr: data.currentRR,
+			rrProgress: showRRBar ? data.currentRRProgress : nil,
+			actLabel: data.currentActLabel
+		)
+	}
+	
+	private func targetRankTile() -> some View {
+		rankTile(
+			rankImage: targetRankImage,
+			fallbackIcon: "target",
+			header: "TARGET RANK",
+			rankName: data.targetRankName,
+			rankColor: data.targetRankColor,
+			rr: nil,
+			rrProgress: nil,
+			actLabel: "SEASON GOAL"
+		)
+	}
+	
+	private func peakRankTile() -> some View {
+		rankTile(
+			rankImage: peakRankImage,
+			fallbackIcon: "medal.fill",
+			header: "LIFETIME PEAK",
+			rankName: data.peakRankName,
+			rankColor: data.peakRankColor,
+			rr: nil,
+			rrProgress: nil,
+			actLabel: data.peakActLabel
+		)
+	}
+	
+	private var currentRankProgressCard: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			HStack(spacing: 12) {
+				rankIconView(currentRankImage, fallbackIcon: "chart.xyaxis.line", size: 38)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					Text("CURRENT RANK")
+						.font(.system(size: 9.5, weight: .bold))
+						.tracking(0.9)
+						.foregroundStyle(.white.opacity(Double(0.45)))
+					
+					Text(data.currentRankName)
+						.font(.system(size: 19, weight: .bold))
+						.foregroundStyle(data.currentRankColor)
+				}
+				
+				Spacer()
+				
+				VStack(alignment: .trailing, spacing: 2) {
+					if let rr = data.currentRR {
+						Text("\(rr) RR")
+							.font(.system(size: 16, weight: .heavy, design: .rounded))
+							.monospacedDigit()
+							.foregroundStyle(.white)
+					}
+					if let actLabel = data.currentActLabel {
+						Text(actLabel)
+							.font(.system(size: 9, weight: .semibold))
+							.tracking(0.4)
+							.foregroundStyle(.white.opacity(Double(0.45)))
+					}
+				}
+			}
+			
+			if data.currentRR != nil {
+				rrProgressBar(progress: data.currentRRProgress, tint: data.currentRankColor)
+			}
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 12)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private var careerComparisonCard: some View {
+		VStack(spacing: 10) {
+			HStack(spacing: 0) {
+				statColumn(value: "\(data.displayGames)", label: "ACT GAMES")
+				Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+				statColumn(value: "\(data.displayWins)", label: "ACT WINS")
+				Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+				statColumn(value: "\(data.displayWinRatePercent) %", label: "ACT WR")
+			}
+			
+			Divider().overlay(.white.opacity(Double(0.08)))
+			
+			HStack(spacing: 0) {
+				statColumn(value: "\(data.lifetimeGames)", label: "CAREER GAMES")
+				Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+				statColumn(value: "\(data.lifetimeWins)", label: "CAREER WINS")
+				Divider().frame(height: 28).overlay(.white.opacity(Double(0.10)))
+				statColumn(value: "\(data.lifetimeWinRatePercent) %", label: "CAREER WR")
+			}
+		}
+		.padding(.vertical, 12)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func statsStrip(games: Int, wins: Int, winRate: Int, prefix: String = "") -> some View {
+		HStack(spacing: 0) {
+			statColumn(value: "\(games)", label: "\(prefix)GAMES")
+			Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
+			statColumn(value: "\(wins)", label: "\(prefix)WINS")
+			Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
+			statColumn(value: "\(winRate) %", label: "\(prefix)WIN RATE")
+		}
+		.padding(.vertical, 14)
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.overlay {
+			RoundedRectangle(cornerRadius: 14, style: .continuous)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
+		}
+	}
+	
+	private func rrProgressBar(progress: Double, tint: Color, height: CGFloat = 5) -> some View {
+		GeometryReader { geo in
+			ZStack(alignment: .leading) {
+				Capsule()
+					.fill(Color.white.opacity(Double(0.10)))
+				Capsule()
+					.fill(tint)
+					.frame(width: max(4, geo.size.width * CGFloat(progress)))
+			}
+		}
+		.frame(height: height)
+	}
+	
+	private func rankIconView(_ image: UIImage?, fallbackIcon: String, size: CGFloat) -> some View {
+		Group {
+			if let image {
+				Image(uiImage: image)
+					.resizable()
+					.scaledToFit()
+			} else {
+				Image(systemName: fallbackIcon)
+					.font(.system(size: size * 0.62, weight: .semibold))
+					.foregroundStyle(badgeIconColor)
+			}
+		}
+		.frame(width: size, height: size)
 	}
 	
 	private func rankTile(
@@ -1221,46 +2748,41 @@ private struct ProfileShareCardCanvas: View {
 		rankName: String,
 		rankColor: Color,
 		rr: Int?,
+		rrProgress: Double?,
 		actLabel: String?
 	) -> some View {
 		HStack(spacing: 10) {
-			Group {
-				if let rankImage {
-					Image(uiImage: rankImage)
-						.resizable()
-						.scaledToFit()
-				} else {
-					Image(systemName: fallbackIcon)
-						.font(.system(size: 19, weight: .semibold))
-						.foregroundStyle(badgeIconColor)
-				}
-			}
-			.frame(width: 30, height: 30)
+			rankIconView(rankImage, fallbackIcon: fallbackIcon, size: 30)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text(header)
 					.font(.system(size: 9, weight: .bold))
 					.tracking(0.9)
-					.foregroundStyle(.white.opacity(0.45))
+					.foregroundStyle(.white.opacity(Double(0.45)))
 				
 				Text(rankName)
-					.font(.system(size: 16, weight: .bold))
+					.font(.system(size: 15, weight: .bold))
 					.foregroundStyle(rankColor)
 					.lineLimit(1)
-					.minimumScaleFactor(0.8)
+					.minimumScaleFactor(0.65)
 				
 				if let rr {
 					Text("\(rr) RR")
 						.font(.system(size: 11, weight: .semibold))
 						.monospacedDigit()
-						.foregroundStyle(.white.opacity(0.65))
+						.foregroundStyle(.white.opacity(Double(0.65)))
+				}
+				
+				if let rrProgress, rr != nil {
+					rrProgressBar(progress: rrProgress, tint: rankColor)
+						.padding(.top, 2)
 				}
 				
 				if let actLabel, !actLabel.isEmpty {
 					Text(actLabel)
 						.font(.system(size: 9, weight: .semibold))
 						.tracking(0.4)
-						.foregroundStyle(.white.opacity(0.42))
+						.foregroundStyle(.white.opacity(Double(0.42)))
 						.lineLimit(1)
 						.minimumScaleFactor(0.8)
 				}
@@ -1271,10 +2793,10 @@ private struct ProfileShareCardCanvas: View {
 		.padding(.horizontal, 12)
 		.padding(.vertical, 10)
 		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-		.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: 14, style: .continuous)
-				.stroke(.white.opacity(0.08), lineWidth: 1)
+				.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 		}
 	}
 	
@@ -1288,18 +2810,18 @@ private struct ProfileShareCardCanvas: View {
 			Text(label)
 				.font(.system(size: 9.5, weight: .semibold))
 				.tracking(0.6)
-				.foregroundStyle(.white.opacity(0.45))
+				.foregroundStyle(.white.opacity(Double(0.45)))
 		}
 		.frame(maxWidth: .infinity)
 	}
 }
 
-private struct SnapshotImageTarget {
+struct SnapshotImageTarget {
 	let asset: AssetImage
 	let bucket: ImageBucket
 }
 
-private enum SnapshotImageLoader {
+enum SnapshotImageLoader {
 	@MainActor
 	static func preload(
 		_ targets: [SnapshotImageTarget],
