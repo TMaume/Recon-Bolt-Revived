@@ -197,12 +197,55 @@ struct BackupSelectablePlayer: Identifiable, Hashable {
 	}
 }
 
+enum BackupMatchSplitMode: String, CaseIterable, Identifiable, Hashable, Sendable {
+	case none = "Single File"
+	case monthly = "By Month"
+	case weekly = "By Week"
+	
+	var id: String { rawValue }
+}
+
+struct BackupMatchPeriodBucket: Identifiable, Hashable {
+	let id: String
+	let displayTitle: String
+	let shortFilenameTag: String
+	let sortDate: Date
+	let matchIDs: Set<Match.ID>
+	let rawBytes: Int64
+	
+	var matchCount: Int { matchIDs.count }
+	
+	var estimatedArchiveBytes: Int64 {
+		max(1024, Int64((Double(rawBytes) * Double(0.22)).rounded()))
+	}
+}
+
+struct BackupSplitRecommendation: Equatable, Sendable {
+	let recommendedMode: BackupMatchSplitMode
+	let totalMatchRawBytes: Int64
+	let largestMonthlyRawBytes: Int64
+	let largestWeeklyRawBytes: Int64
+	let monthlyBucketCount: Int
+	let weeklyBucketCount: Int
+	let reason: String
+}
+
+struct BackupExportPart: Identifiable, Hashable, Sendable {
+	let id = UUID()
+	let fileURL: URL
+	let byteCount: Int64
+	let label: String
+	let moduleCount: Int
+	let itemCount: Int
+}
+
 struct BackupInventory {
 	var players: [BackupSelectablePlayer] = []
 	var matchIDsByPlayer: [User.ID: Set<Match.ID>] = [:]
 	var matchListSizes: [User.ID: Int64] = [:]
 	var allCachedMatchDetailIDs: Set<Match.ID> = []
 	var matchDetailSizes: [Match.ID: Int64] = [:]
+	var matchDatesByID: [Match.ID: Date] = [:]
 	var careerIDs: Set<User.ID> = []
 	var careerSizes: [User.ID: Int64] = [:]
 	var userIDs: Set<User.ID> = []
@@ -554,6 +597,150 @@ struct BackupInventory {
 		}
 		return count
 	}
+	
+	func cachedMatchDetailIDs(for selectedPlayers: Set<User.ID>) -> Set<Match.ID> {
+		let allSelected = selectedPlayers.count == allPlayerIDs.count && selectedPlayers == allPlayerIDs
+		if allSelected {
+			return allCachedMatchDetailIDs
+		}
+		var referenced: Set<Match.ID> = []
+		if selectedPlayers.count < matchIDsByPlayer.count {
+			for id in selectedPlayers {
+				if let matches = matchIDsByPlayer[id] {
+					referenced.formUnion(matches)
+				}
+			}
+		} else {
+			for (id, matches) in matchIDsByPlayer where selectedPlayers.contains(id) {
+				referenced.formUnion(matches)
+			}
+		}
+		return referenced.intersection(allCachedMatchDetailIDs)
+	}
+	
+	func computePeriodBuckets(mode: BackupMatchSplitMode, selectedPlayers: Set<User.ID>) -> [BackupMatchPeriodBucket] {
+		guard mode != .none else { return [] }
+		let targetIDs = cachedMatchDetailIDs(for: selectedPlayers)
+		guard !targetIDs.isEmpty else { return [] }
+		
+		var calendar = Calendar(identifier: .iso8601)
+		calendar.timeZone = .current
+		
+		let monthFormatter = DateFormatter()
+		monthFormatter.locale = Locale.current
+		monthFormatter.dateFormat = "MMMM yyyy"
+		
+		let shortDayFormatter = DateFormatter()
+		shortDayFormatter.locale = Locale.current
+		shortDayFormatter.dateFormat = "MMM d"
+		
+		let fullDayFormatter = DateFormatter()
+		fullDayFormatter.locale = Locale.current
+		fullDayFormatter.dateFormat = "MMM d, yyyy"
+		
+		let validCutoff = Date(timeIntervalSince1970: 1_500_000_000)
+		
+		struct Accumulator {
+			let displayTitle: String
+			let shortFilenameTag: String
+			let sortDate: Date
+			var matchIDs: Set<Match.ID> = []
+			var rawBytes: Int64 = 0
+		}
+		
+		var buckets: [String: Accumulator] = [:]
+		for matchID in targetIDs {
+			let bytes = matchDetailSizes[matchID] ?? 0
+			let rawDate = matchDatesByID[matchID] ?? .distantPast
+			
+			let key: String
+			let title: String
+			let tag: String
+			let sortDate: Date
+			
+			if rawDate < validCutoff {
+				key = "undated"
+				title = "Undated Matches"
+				tag = "Undated"
+				sortDate = .distantPast
+			} else {
+				switch mode {
+				case .none:
+					continue
+				case .monthly:
+					let comps = calendar.dateComponents([.year, .month], from: rawDate)
+					let year = comps.year ?? 1970
+					let month = comps.month ?? 1
+					key = String(format: "%04d-%02d", year, month)
+					tag = key
+					let start = calendar.date(from: comps) ?? rawDate
+					title = monthFormatter.string(from: start).capitalized
+					sortDate = start
+				case .weekly:
+					let comps = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: rawDate)
+					let year = comps.yearForWeekOfYear ?? 1970
+					let week = comps.weekOfYear ?? 1
+					key = String(format: "%04d-W%02d", year, week)
+					tag = key
+					let start = calendar.date(from: comps) ?? rawDate
+					let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
+					title = "W\(String(format: "%02d", week)) · \(shortDayFormatter.string(from: start)) – \(fullDayFormatter.string(from: end))"
+					sortDate = start
+				}
+			}
+			
+			var acc = buckets[key] ?? Accumulator(displayTitle: title, shortFilenameTag: tag, sortDate: sortDate)
+			acc.matchIDs.insert(matchID)
+			acc.rawBytes += bytes
+			buckets[key] = acc
+		}
+		
+		return buckets.map { key, acc in
+			BackupMatchPeriodBucket(
+				id: key,
+				displayTitle: acc.displayTitle,
+				shortFilenameTag: acc.shortFilenameTag,
+				sortDate: acc.sortDate,
+				matchIDs: acc.matchIDs,
+				rawBytes: acc.rawBytes
+			)
+		}
+		.sorted { $0.sortDate > $1.sortDate }
+	}
+	
+	func computeSplitRecommendation(selectedPlayers: Set<User.ID>) -> BackupSplitRecommendation {
+		let monthly = computePeriodBuckets(mode: .monthly, selectedPlayers: selectedPlayers)
+		let weekly = computePeriodBuckets(mode: .weekly, selectedPlayers: selectedPlayers)
+		let totalRawBytes = monthly.reduce(Int64(0)) { $0 + $1.rawBytes }
+		let largestMonthly = monthly.map(\.rawBytes).max() ?? 0
+		let largestWeekly = weekly.map(\.rawBytes).max() ?? 0
+		
+		let singleFileSoftLimit: Int64 = 128 * 1024 * 1024
+		let monthlyComfortableLimit: Int64 = 350 * 1024 * 1024
+		
+		let recommended: BackupMatchSplitMode
+		let reason: String
+		if totalRawBytes <= singleFileSoftLimit || monthly.count <= 1 {
+			recommended = .none
+			reason = "Your match history fits comfortably in a single archive."
+		} else if largestMonthly <= monthlyComfortableLimit {
+			recommended = .monthly
+			reason = "Recommended: each month stays well below safety limits with fewer files than weekly."
+		} else {
+			recommended = .weekly
+			reason = "Recommended: some months are very large, so weekly archives keep every file fast and light."
+		}
+		
+		return BackupSplitRecommendation(
+			recommendedMode: recommended,
+			totalMatchRawBytes: totalRawBytes,
+			largestMonthlyRawBytes: largestMonthly,
+			largestWeeklyRawBytes: largestWeekly,
+			monthlyBucketCount: monthly.count,
+			weeklyBucketCount: weekly.count,
+			reason: reason
+		)
+	}
 }
 
 struct BackupExportOptions {
@@ -561,17 +748,23 @@ struct BackupExportOptions {
 	var selectedPlayerIDs: Set<User.ID>
 	var allPlayersSelected: Bool
 	var password: String?
+	var splitMode: BackupMatchSplitMode = .none
+	var selectedPeriodIDs: Set<String>? = nil
 }
 
 struct BackupExportResult: Identifiable {
 	let id = UUID()
-	let fileURL: URL
-	let byteCount: Int64
+	let parts: [BackupExportPart]
 	let moduleCount: Int
 	let totalItems: Int
 	let playerCount: Int
 	let fingerprint: String
 	let isEncrypted: Bool
+	
+	var fileURL: URL { parts[0].fileURL }
+	var fileURLs: [URL] { parts.map(\.fileURL) }
+	var byteCount: Int64 { parts.reduce(0) { $0 + $1.byteCount } }
+	var isMultiFile: Bool { parts.count > 1 }
 }
 
 struct BackupImportOptions {
@@ -593,7 +786,7 @@ struct BackupImportSummary {
 }
 
 enum BackupService {
-	private static let maxBackupFileBytes = 512 * 1024 * 1024
+	private static let maxBackupFileBytes = 1024 * 1024 * 1024
 	
 	private static var appVersionString: String {
 		(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "2.0"
@@ -640,7 +833,7 @@ enum BackupService {
 		let savedCrosshairsCount = SavedCrosshairStore.exportCrosshairsForBackup().count
 		
 		async let matchListSizesTask = provider.matchListManager.diskSizesByID()
-		async let matchDetailSizesTask = provider.matchDetailsManager.diskSizesByID()
+		async let matchDetailMetaTask = provider.matchDetailsManager.diskMetadataByID()
 		async let careerSizesTask = provider.careerSummaryManager.diskSizesByID()
 		async let userSizesTask = provider.userManager.diskSizesByID()
 		async let identitySizesTask = provider.playerIdentityManager.diskSizesByID()
@@ -651,7 +844,7 @@ enum BackupService {
 		if Task.isCancelled { return BackupInventory() }
 		let matchLists = await provider.matchListManager.loadEntriesFromDiskOnly(for: Array(matchListSizes.keys))
 		if Task.isCancelled { return BackupInventory() }
-		let matchDetailSizes = await matchDetailSizesTask
+		let matchDetailMeta = await matchDetailMetaTask
 		let careerSizes = await careerSizesTask
 		let userSizes = await userSizesTask
 		let identitySizes = await identitySizesTask
@@ -660,6 +853,7 @@ enum BackupService {
 		if Task.isCancelled { return BackupInventory() }
 		
 		let intermediate = await Task.detached(priority: .userInitiated) {
+			let matchDetailSizes = matchDetailMeta.mapValues(\.size)
 			let matchDetailIDs = Set(matchDetailSizes.keys)
 			let careerIDs = Set(careerSizes.keys)
 			let userIDs = Set(userSizes.keys)
@@ -667,8 +861,17 @@ enum BackupService {
 			let lookupIDs = Set(lookupEntries.map(\.user))
 			
 			var matchIDsByPlayer: [User.ID: Set<Match.ID>] = Dictionary(minimumCapacity: matchLists.count)
+			var matchDatesByID: [Match.ID: Date] = Dictionary(minimumCapacity: matchDetailSizes.count)
 			for entry in matchLists {
 				matchIDsByPlayer[entry.id] = Set(entry.object.matches.map(\.id))
+				for update in entry.object.matches {
+					if matchDatesByID[update.id] == nil {
+						matchDatesByID[update.id] = update.startTime
+					}
+				}
+			}
+			for (matchID, meta) in matchDetailMeta where matchDatesByID[matchID] == nil {
+				matchDatesByID[matchID] = meta.modifiedAt
 			}
 			
 			var shopDayCounts: [User.ID: Int] = [:]
@@ -748,6 +951,8 @@ enum BackupService {
 			}
 			
 			return (
+				matchDetailSizes: matchDetailSizes,
+				matchDatesByID: matchDatesByID,
 				matchDetailIDs: matchDetailIDs,
 				careerIDs: careerIDs,
 				userIDs: userIDs,
@@ -781,6 +986,7 @@ enum BackupService {
 			}
 			
 			let byteFormatter = BackupSelectablePlayer.makeByteFormatter()
+			let matchDetailSizes = intermediate.matchDetailSizes
 			let matchDetailIDs = intermediate.matchDetailIDs
 			let matchIDsByPlayer = intermediate.matchIDsByPlayer
 			let knownFriendIDs = intermediate.knownFriendIDs
@@ -858,7 +1064,8 @@ enum BackupService {
 				matchIDsByPlayer: matchIDsByPlayer,
 				matchListSizes: matchListSizes,
 				allCachedMatchDetailIDs: matchDetailIDs,
-				matchDetailSizes: matchDetailSizes,
+				matchDetailSizes: intermediate.matchDetailSizes,
+				matchDatesByID: intermediate.matchDatesByID,
 				careerIDs: intermediate.careerIDs,
 				careerSizes: careerSizes,
 				userIDs: intermediate.userIDs,
@@ -893,7 +1100,8 @@ enum BackupService {
 	static func exportBackup(
 		options: BackupExportOptions,
 		inventory: BackupInventory,
-		stores: BackupStores
+		stores: BackupStores,
+		onProgress: (@MainActor (String) -> Void)? = nil
 	) async throws -> BackupExportResult {
 		guard !options.selectedModules.isEmpty else {
 			throw BackupError.emptySelection
@@ -903,9 +1111,10 @@ enum BackupService {
 		let provider = LocalDataProvider.shared
 		let playerFilter: Set<User.ID>? = options.allPlayersSelected ? nil : options.selectedPlayerIDs
 		let selectedSet = options.selectedPlayerIDs
+		let isSplittingMatches = options.splitMode != .none && options.selectedModules.contains(.matchDetails)
 		
 		let needMatchLists = options.selectedModules.contains(.matchLists)
-			|| (options.selectedModules.contains(.matchDetails) && !options.allPlayersSelected)
+			|| (options.selectedModules.contains(.matchDetails) && !isSplittingMatches && !options.allPlayersSelected)
 		let matchListIDsToLoad: [User.ID] = needMatchLists
 			? (playerFilter.map { Array($0.intersection(Set(inventory.matchIDsByPlayer.keys))) }
 				?? Array(inventory.matchIDsByPlayer.keys))
@@ -931,7 +1140,7 @@ enum BackupService {
 		let matchListEntries = await matchListTask
 		
 		let matchDetailEntries: [LocalDataManager<MatchDetails>.Entry]
-		if options.selectedModules.contains(.matchDetails) {
+		if options.selectedModules.contains(.matchDetails) && !isSplittingMatches {
 			let targetMatchIDs: Set<Match.ID>
 			if options.allPlayersSelected {
 				targetMatchIDs = inventory.allCachedMatchDetailIDs
@@ -947,7 +1156,8 @@ enum BackupService {
 		
 		// Automatically bundle cached User records for incognito co-players in exported matches
 		var incognitoParticipantIDs: Set<User.ID> = []
-		if (options.selectedModules.contains(.users) || options.selectedModules.contains(.playerIdentities)),
+		if !isSplittingMatches,
+		   (options.selectedModules.contains(.users) || options.selectedModules.contains(.playerIdentities)),
 		   playerFilter != nil {
 			for entry in matchDetailEntries {
 				for player in entry.object.players where player.gameName.isEmpty {
@@ -1039,16 +1249,13 @@ enum BackupService {
 		let socialMessagesPayload = selectedModules.contains(.socialMessages) ? socialExport.messages : [:]
 		let exportedMatchListEntries = selectedModules.contains(.matchLists) ? matchListEntries : []
 		
-		return try await Task.detached(priority: .userInitiated) {
-			let encoder = BackupCoders.makeEncoder()
-			var builder = try BackupContainer.StreamingBuilder(
-				appVersion: appVersion,
-				players: playerSummaries,
-				password: password,
-				expectedModuleCount: selectedModules.count
-			)
+		@Sendable func appendNonMatchModules(
+			to builder: inout BackupContainer.StreamingBuilder,
+			using encoder: JSONEncoder
+		) throws -> (moduleCount: Int, totalItems: Int, kinds: Set<BackupModuleKind>) {
 			var moduleCount = 0
 			var totalItems = 0
+			var kinds: Set<BackupModuleKind> = []
 			
 			func appendModule<T: Encodable>(_ kind: BackupModuleKind, value: T, itemCount: Int) throws {
 				guard itemCount > 0 else { return }
@@ -1061,13 +1268,11 @@ enum BackupService {
 				)
 				moduleCount += 1
 				totalItems += itemCount
+				kinds.insert(kind)
 			}
 			
 			if selectedModules.contains(.matchLists) {
 				try appendModule(.matchLists, value: exportedMatchListEntries, itemCount: exportedMatchListEntries.count)
-			}
-			if selectedModules.contains(.matchDetails) {
-				try appendModule(.matchDetails, value: matchDetailEntries, itemCount: matchDetailEntries.count)
 			}
 			if selectedModules.contains(.careerSummaries) {
 				try appendModule(.careerSummaries, value: careerEntries, itemCount: careerEntries.count)
@@ -1129,30 +1334,240 @@ enum BackupService {
 			if let appSettingsSnapshot, selectedModules.contains(.appSettings) {
 				try appendModule(.appSettings, value: appSettingsSnapshot, itemCount: 1)
 			}
+			return (moduleCount, totalItems, kinds)
+		}
+		
+		if !isSplittingMatches {
+			onProgress?("Building verified archive…")
+			return try await Task.detached(priority: .userInitiated) {
+				let encoder = BackupCoders.makeEncoder()
+				var builder = try BackupContainer.StreamingBuilder(
+					appVersion: appVersion,
+					players: playerSummaries,
+					password: password,
+					expectedModuleCount: selectedModules.count
+				)
+				var summary = try appendNonMatchModules(to: &builder, using: encoder)
+				if selectedModules.contains(.matchDetails) && !matchDetailEntries.isEmpty {
+					let json = try encoder.encode(matchDetailEntries)
+					try builder.addModule(
+						kindID: BackupModuleKind.matchDetails.rawValue,
+						schemaVersion: BackupModuleKind.currentSchemaVersion,
+						itemCount: matchDetailEntries.count,
+						rawJSON: json
+					)
+					summary.moduleCount += 1
+					summary.totalItems += matchDetailEntries.count
+				}
+				
+				guard summary.moduleCount > 0 else {
+					throw BackupError.emptySelection
+				}
+				
+				let built = try builder.finalize()
+				let formatter = DateFormatter()
+				formatter.locale = Locale(identifier: "en_US_POSIX")
+				formatter.dateFormat = "yyyy-MM-dd-HHmm"
+				let filename = "ReconBolt-Backup-\(formatter.string(from: built.manifest.createdAt)).rbbackup"
+				let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+				try built.data.write(to: tempURL, options: .atomic)
+				
+				let part = BackupExportPart(
+					fileURL: tempURL,
+					byteCount: Int64(built.data.count),
+					label: "Complete Backup",
+					moduleCount: summary.moduleCount,
+					itemCount: summary.totalItems
+				)
+				return BackupExportResult(
+					parts: [part],
+					moduleCount: summary.moduleCount,
+					totalItems: summary.totalItems,
+					playerCount: playerSummaries.count,
+					fingerprint: built.fingerprint,
+					isEncrypted: password?.isEmpty == false
+				)
+			}.value
+		}
+		
+		// Split-by-period multi-file export
+		let effectivePlayers = options.allPlayersSelected ? inventory.allPlayerIDs : options.selectedPlayerIDs
+		let allBuckets = inventory.computePeriodBuckets(mode: options.splitMode, selectedPlayers: effectivePlayers)
+		let selectedBuckets = options.selectedPeriodIDs.map { ids in
+			allBuckets.filter { ids.contains($0.id) }
+		} ?? allBuckets
+		
+		let stampFormatter = DateFormatter()
+		stampFormatter.locale = Locale(identifier: "en_US_POSIX")
+		stampFormatter.dateFormat = "yyyy-MM-dd-HHmm"
+		let exportDate = Date()
+		let exportStamp = stampFormatter.string(from: exportDate)
+		
+		var parts: [BackupExportPart] = []
+		var uniqueModules: Set<BackupModuleKind> = []
+		var totalItems = 0
+		var fingerprint = ""
+		
+		do {
+			// Part 0: Core Data (all non-matchDetails modules) if any non-empty module exists
+			let hasPotentialCoreModules = !selectedModules.subtracting([.matchDetails]).isEmpty
+			if hasPotentialCoreModules {
+				try Task.checkCancellation()
+				onProgress?("Building Core Data archive…")
+				let coreResult: (part: BackupExportPart, fingerprint: String, kinds: Set<BackupModuleKind>)? = try await Task.detached(priority: .userInitiated) {
+					let encoder = BackupCoders.makeEncoder()
+					var builder = try BackupContainer.StreamingBuilder(
+						createdAt: exportDate,
+						appVersion: appVersion,
+						players: playerSummaries,
+						password: password,
+						expectedModuleCount: max(1, selectedModules.count - 1)
+					)
+					let summary = try appendNonMatchModules(to: &builder, using: encoder)
+					guard summary.moduleCount > 0 else { return nil }
+					let built = try builder.finalize()
+					let filename = "ReconBolt-Backup-\(exportStamp)-Core.rbbackup"
+					let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+					try built.data.write(to: tempURL, options: .atomic)
+					let part = BackupExportPart(
+						fileURL: tempURL,
+						byteCount: Int64(built.data.count),
+						label: "Core Data & Settings",
+						moduleCount: summary.moduleCount,
+						itemCount: summary.totalItems
+					)
+					return (part, built.fingerprint, summary.kinds)
+				}.value
+				
+				if let coreResult {
+					parts.append(coreResult.part)
+					uniqueModules.formUnion(coreResult.kinds)
+					totalItems += coreResult.part.itemCount
+					fingerprint = coreResult.fingerprint
+				}
+			}
 			
-			guard moduleCount > 0 else {
+			// Period Parts: sequential load -> encode -> write -> release RAM before next bucket
+			for (index, bucket) in selectedBuckets.enumerated() {
+				try Task.checkCancellation()
+				onProgress?("Exporting \(bucket.displayTitle) (\(index + 1)/\(selectedBuckets.count))…")
+				
+				let periodMatches = await provider.matchDetailsManager.loadEntriesFromDiskOnly(for: bucket.matchIDs)
+				guard !periodMatches.isEmpty else { continue }
+				
+				var periodIncognitoIDs: Set<User.ID> = []
+				if playerFilter != nil && (selectedModules.contains(.users) || selectedModules.contains(.playerIdentities)) {
+					for entry in periodMatches {
+						for player in entry.object.players where player.gameName.isEmpty {
+							periodIncognitoIDs.insert(player.id)
+						}
+					}
+				}
+				let periodUserIDs = selectedModules.contains(.users)
+					? periodIncognitoIDs.intersection(inventory.userIDs)
+					: []
+				let periodIdentityIDs = selectedModules.contains(.playerIdentities)
+					? periodIncognitoIDs.intersection(inventory.identityIDs)
+					: []
+				
+				async let periodUsersTask: [LocalDataManager<User>.Entry] = periodUserIDs.isEmpty
+					? []
+					: provider.userManager.loadEntriesFromDiskOnly(for: periodUserIDs)
+				async let periodIdentitiesTask: [LocalDataManager<Player.Identity>.Entry] = periodIdentityIDs.isEmpty
+					? []
+					: provider.playerIdentityManager.loadEntriesFromDiskOnly(for: periodIdentityIDs)
+				
+				let periodUsers = await periodUsersTask
+				let periodIdentities = await periodIdentitiesTask
+				
+				let periodResult: (part: BackupExportPart, fingerprint: String, kinds: Set<BackupModuleKind>) = try await Task.detached(priority: .userInitiated) {
+					let encoder = BackupCoders.makeEncoder()
+					var builder = try BackupContainer.StreamingBuilder(
+						createdAt: exportDate,
+						appVersion: appVersion,
+						players: playerSummaries,
+						password: password,
+						expectedModuleCount: 3
+					)
+					var modCount = 0
+					var itemsCount = 0
+					var kinds: Set<BackupModuleKind> = [.matchDetails]
+					
+					let matchJSON = try encoder.encode(periodMatches)
+					try builder.addModule(
+						kindID: BackupModuleKind.matchDetails.rawValue,
+						schemaVersion: BackupModuleKind.currentSchemaVersion,
+						itemCount: periodMatches.count,
+						rawJSON: matchJSON
+					)
+					modCount += 1
+					itemsCount += periodMatches.count
+					
+					if !periodUsers.isEmpty {
+						let uJSON = try encoder.encode(periodUsers)
+						try builder.addModule(
+							kindID: BackupModuleKind.users.rawValue,
+							schemaVersion: BackupModuleKind.currentSchemaVersion,
+							itemCount: periodUsers.count,
+							rawJSON: uJSON
+						)
+						modCount += 1
+						itemsCount += periodUsers.count
+						kinds.insert(.users)
+					}
+					if !periodIdentities.isEmpty {
+						let idJSON = try encoder.encode(periodIdentities)
+						try builder.addModule(
+							kindID: BackupModuleKind.playerIdentities.rawValue,
+							schemaVersion: BackupModuleKind.currentSchemaVersion,
+							itemCount: periodIdentities.count,
+							rawJSON: idJSON
+						)
+						modCount += 1
+						itemsCount += periodIdentities.count
+						kinds.insert(.playerIdentities)
+					}
+					
+					let built = try builder.finalize()
+					let filename = "ReconBolt-Backup-\(exportStamp)-Matches-\(bucket.shortFilenameTag).rbbackup"
+					let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+					try built.data.write(to: tempURL, options: .atomic)
+					let part = BackupExportPart(
+						fileURL: tempURL,
+						byteCount: Int64(built.data.count),
+						label: bucket.displayTitle,
+						moduleCount: modCount,
+						itemCount: itemsCount
+					)
+					return (part, built.fingerprint, kinds)
+				}.value
+				
+				parts.append(periodResult.part)
+				uniqueModules.formUnion(periodResult.kinds)
+				totalItems += periodResult.part.itemCount
+				if fingerprint.isEmpty {
+					fingerprint = periodResult.fingerprint
+				}
+			}
+			
+			guard !parts.isEmpty else {
 				throw BackupError.emptySelection
 			}
 			
-			let built = try builder.finalize()
-			
-			let formatter = DateFormatter()
-			formatter.locale = Locale(identifier: "en_US_POSIX")
-			formatter.dateFormat = "yyyy-MM-dd-HHmm"
-			let filename = "ReconBolt-Backup-\(formatter.string(from: built.manifest.createdAt)).rbbackup"
-			let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
-			try built.data.write(to: tempURL, options: .atomic)
-			
 			return BackupExportResult(
-				fileURL: tempURL,
-				byteCount: Int64(built.data.count),
-				moduleCount: moduleCount,
+				parts: parts,
+				moduleCount: uniqueModules.count,
 				totalItems: totalItems,
 				playerCount: playerSummaries.count,
-				fingerprint: built.fingerprint,
+				fingerprint: fingerprint,
 				isEncrypted: password?.isEmpty == false
 			)
-		}.value
+		} catch {
+			for part in parts {
+				try? FileManager.default.removeItem(at: part.fileURL)
+			}
+			throw error
+		}
 	}
 	
 	// MARK: - Inspection & Unlock

@@ -9,7 +9,7 @@ enum BackupCrypto {
 	static let defaultPBKDF2Iterations = 100_000
 	static let minPBKDF2Iterations = 10_000
 	static let maxPBKDF2Iterations = 1_000_000
-	static let maxDecompressedModuleBytes = 128 * 1024 * 1024
+	static let maxDecompressedModuleBytes = 1536 * 1024 * 1024
 	
 	static func sha256Hex(_ data: Data) -> String {
 		Data(SHA256.hash(data: data)).hexEncoded()

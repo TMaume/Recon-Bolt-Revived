@@ -261,6 +261,10 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		await storage.fileSizesByID()
 	}
 	
+	func diskMetadataByID() async -> [Object.ID: (size: Int64, modifiedAt: Date)] {
+		await storage.fileMetadataByID()
+	}
+	
 	/// Loads `Entry` values for backup export without altering the in-memory LRU cache.
 	/// Prefers non-nil in-memory entries so freshly stored objects whose async write may still be pending are included.
 	func loadEntriesFromDiskOnly(for ids: some Sequence<Object.ID>) async -> [Entry] {
@@ -573,6 +577,28 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 				sizes[id, default: 0] += Int64(values?.fileSize ?? 0)
 			}
 			return sizes
+		}
+		
+		func fileMetadataByID() -> [Object.ID: (size: Int64, modifiedAt: Date)] {
+			guard let files = try? FileManager.default.contentsOfDirectory(
+				at: folderURL,
+				includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey]
+			) else {
+				return [:]
+			}
+			var result: [Object.ID: (size: Int64, modifiedAt: Date)] = Dictionary(minimumCapacity: files.count)
+			for file in files where file.pathExtension.lowercased() == "json" {
+				guard let id = Object.ID(file.deletingPathExtension().lastPathComponent) else { continue }
+				let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+				let size = Int64(values?.fileSize ?? 0)
+				let modDate = values?.contentModificationDate ?? .distantPast
+				if let existing = result[id] {
+					result[id] = (existing.size + size, max(existing.modifiedAt, modDate))
+				} else {
+					result[id] = (size, modDate)
+				}
+			}
+			return result
 		}
 	}
 }

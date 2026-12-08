@@ -18,10 +18,19 @@ struct BackupExportView: View {
 	@State private var confirmPassword = ""
 	
 	@State private var isExporting = false
+	@State private var exportProgressText: String?
 	@State private var exportError: String?
 	@State private var exportResult: BackupExportResult?
-	@State private var documentExportURL: URL?
+	@State private var documentExportURLs: [URL] = []
 	@State private var exportTask: Task<Void, Never>?
+	
+	@State private var splitMode: BackupMatchSplitMode = .none
+	@State private var cachedMonthlyBuckets: [BackupMatchPeriodBucket] = []
+	@State private var cachedWeeklyBuckets: [BackupMatchPeriodBucket] = []
+	@State private var cachedRecommendation: BackupSplitRecommendation?
+	@State private var selectedMonthIDs: Set<String> = []
+	@State private var selectedWeekIDs: Set<String> = []
+	@State private var isPeriodListExpanded = false
 	
 	@State private var cachedModuleStats: [BackupModuleKind: BackupModuleStats] = [:]
 	@State private var cachedEffectiveSelectedModulesCount = 0
@@ -39,7 +48,31 @@ struct BackupExportView: View {
 	}
 	
 	private func effectiveItemCount(for kind: BackupModuleKind) -> Int {
-		cachedModuleStats[kind]?.count ?? 0
+		if kind == .matchDetails && splitMode != .none {
+			return activeSelectedBuckets.reduce(0) { $0 + $1.matchCount }
+		}
+		return cachedModuleStats[kind]?.count ?? 0
+	}
+	
+	private var activeBuckets: [BackupMatchPeriodBucket] {
+		switch splitMode {
+		case .none: return []
+		case .monthly: return cachedMonthlyBuckets
+		case .weekly: return cachedWeeklyBuckets
+		}
+	}
+	
+	private var activeSelectedPeriodIDs: Set<String> {
+		switch splitMode {
+		case .none: return []
+		case .monthly: return selectedMonthIDs
+		case .weekly: return selectedWeekIDs
+		}
+	}
+	
+	private var activeSelectedBuckets: [BackupMatchPeriodBucket] {
+		let ids = activeSelectedPeriodIDs
+		return activeBuckets.filter { ids.contains($0.id) }
 	}
 	
 	private func recomputeSelectionTotals() {
@@ -51,7 +84,14 @@ struct BackupExportView: View {
 		var count = 0
 		var totalBytes: Int64 = 0
 		for kind in selectedModules {
-			if let stat = cachedModuleStats[kind] {
+			if kind == .matchDetails && splitMode != .none {
+				let selectedPeriods = activeSelectedBuckets
+				let periodMatches = selectedPeriods.reduce(0) { $0 + $1.matchCount }
+				if periodMatches > 0 {
+					count += 1
+				}
+				totalBytes += selectedPeriods.reduce(Int64(0)) { $0 + $1.rawBytes }
+			} else if let stat = cachedModuleStats[kind] {
 				if stat.count > 0 {
 					count += 1
 				}
@@ -98,6 +138,11 @@ struct BackupExportView: View {
 						moduleGroupSection(group: group)
 					}
 					
+					if selectedModules.contains(.matchDetails),
+					   (cachedModuleStats[.matchDetails]?.count ?? 0) > 0 {
+						matchSplittingSection
+					}
+					
 					securitySection
 					
 					exportActionSection
@@ -116,14 +161,28 @@ struct BackupExportView: View {
 		.task(id: playerSelectionRevision) {
 			guard let inventory, playerSelectionRevision > 0 else { return }
 			let selectedSnapshot = selectedPlayerIDs
-			let updated = await Task.detached(priority: .userInitiated) {
-				inventory.computeModuleStats(selectedPlayers: selectedSnapshot)
+			let computed = await Task.detached(priority: .userInitiated) {
+				let stats = inventory.computeModuleStats(selectedPlayers: selectedSnapshot)
+				let monthly = inventory.computePeriodBuckets(mode: .monthly, selectedPlayers: selectedSnapshot)
+				let weekly = inventory.computePeriodBuckets(mode: .weekly, selectedPlayers: selectedSnapshot)
+				let recommendation = inventory.computeSplitRecommendation(selectedPlayers: selectedSnapshot)
+				return (stats, monthly, weekly, recommendation)
 			}.value
 			guard !Task.isCancelled else { return }
-			cachedModuleStats = updated
+			cachedModuleStats = computed.0
+			applyPeriodMetadata(monthly: computed.1, weekly: computed.2, recommendation: computed.3)
 			recomputeSelectionTotals()
 		}
 		.onChange(of: selectedModules) { _ in
+			recomputeSelectionTotals()
+		}
+		.onChange(of: splitMode) { _ in
+			recomputeSelectionTotals()
+		}
+		.onChange(of: selectedMonthIDs) { _ in
+			recomputeSelectionTotals()
+		}
+		.onChange(of: selectedWeekIDs) { _ in
 			recomputeSelectionTotals()
 		}
 		.onDisappear {
@@ -322,6 +381,240 @@ struct BackupExportView: View {
 		.padding(.vertical, 12)
 	}
 	
+	@ViewBuilder
+	private var matchSplittingSection: some View {
+		let totalMatchesRaw = cachedModuleStats[.matchDetails]?.bytes ?? 0
+		let totalMatchesEst = max(Int64(1024), Int64((Double(totalMatchesRaw) * Double(0.22)).rounded()))
+		let maxMonthlyEst = cachedMonthlyBuckets.map(\.estimatedArchiveBytes).max() ?? 0
+		let maxWeeklyEst = cachedWeeklyBuckets.map(\.estimatedArchiveBytes).max() ?? 0
+		let hasOtherActiveModules = selectedModules.contains { $0 != .matchDetails && effectiveItemCount(for: $0) > 0 }
+		
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("Match History Splitting")
+			
+			SettingsCard {
+				splitModeRow(
+					mode: .none,
+					subtitle: "1 archive • ~\(totalMatchesEst.formatted(.byteCount(style: .file))) est. (\(totalMatchesRaw.formatted(.byteCount(style: .file))) raw)"
+				)
+				
+				SettingsRowDivider(leadingInset: 54)
+				
+				splitModeRow(
+					mode: .monthly,
+					subtitle: "\(cachedMonthlyBuckets.count) period\(cachedMonthlyBuckets.count == 1 ? "" : "s") • up to ~\(maxMonthlyEst.formatted(.byteCount(style: .file)))/file"
+				)
+				
+				SettingsRowDivider(leadingInset: 54)
+				
+				splitModeRow(
+					mode: .weekly,
+					subtitle: "\(cachedWeeklyBuckets.count) week\(cachedWeeklyBuckets.count == 1 ? "" : "s") • up to ~\(maxWeeklyEst.formatted(.byteCount(style: .file)))/file"
+				)
+				
+				if splitMode != .none && !activeBuckets.isEmpty {
+					SettingsRowDivider()
+					
+					Button {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
+							isPeriodListExpanded.toggle()
+						}
+					} label: {
+						HStack(spacing: 12) {
+							Image(systemName: "calendar.badge.checkmark")
+								.font(.system(size: 16))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							VStack(alignment: .leading, spacing: 2) {
+								Text("Select Periods")
+									.font(.body)
+									.foregroundStyle(.primary)
+								
+								let selectedCount = activeSelectedBuckets.count
+								let estSelected = activeSelectedBuckets.reduce(Int64(0)) { $0 + $1.estimatedArchiveBytes }
+								Text("\(selectedCount) of \(activeBuckets.count) selected • ~\(estSelected.formatted(.byteCount(style: .file))) matches est.")
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							
+							Spacer()
+							
+							Image(systemName: isPeriodListExpanded ? "chevron.up" : "chevron.down")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.secondary)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+					
+					if isPeriodListExpanded || activeBuckets.count <= 6 {
+						SettingsRowDivider(leadingInset: 16)
+						
+						HStack(spacing: 10) {
+							if hasOtherActiveModules {
+								Label("Core data exported in separate archive", systemImage: "doc.fill")
+									.font(.caption2)
+									.foregroundStyle(.secondary)
+							}
+							Spacer()
+							Button("All") {
+								setAllPeriodsSelected(true)
+							}
+							.font(.caption.weight(.semibold))
+							
+							Button("Clear") {
+								setAllPeriodsSelected(false)
+							}
+							.font(.caption.weight(.semibold))
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 8)
+						
+						ForEach(Array(activeBuckets.enumerated()), id: \.element.id) { _, bucket in
+							SettingsRowDivider(leadingInset: 54)
+							periodSelectionRow(bucket: bucket)
+						}
+					}
+				}
+			}
+			
+			if let reason = cachedRecommendation?.reason {
+				SettingsFooter("\(reason) Split exports produce independent .rbbackup files that can be batch-imported together.")
+			}
+		}
+	}
+	
+	private func splitModeRow(mode: BackupMatchSplitMode, subtitle: String) -> some View {
+		let isSelected = splitMode == mode
+		let isRecommended = cachedRecommendation?.recommendedMode == mode
+		
+		return Button {
+			splitMode = mode
+			if mode != .none && activeBuckets.count > 6 {
+				isPeriodListExpanded = true
+			}
+		} label: {
+			HStack(spacing: 14) {
+				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+					.font(.system(size: 20))
+					.foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+					.frame(width: 24)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					HStack(spacing: 6) {
+						Text(mode.rawValue)
+							.font(.body)
+							.foregroundStyle(.primary)
+						
+						if isRecommended {
+							Text("Recommended")
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(Color.valorantPositive)
+								.padding(.horizontal, 6)
+								.padding(.vertical, 2)
+								.background(Color.valorantPositive.opacity(Double(0.14)), in: Capsule())
+						}
+					}
+					
+					Text(subtitle)
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				
+				Spacer()
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+	}
+	
+	private func periodSelectionRow(bucket: BackupMatchPeriodBucket) -> some View {
+		let isSelected = activeSelectedPeriodIDs.contains(bucket.id)
+		return Button {
+			togglePeriodSelection(bucket.id)
+		} label: {
+			HStack(spacing: 14) {
+				Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+					.font(.system(size: 18))
+					.foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+					.frame(width: 24)
+				
+				VStack(alignment: .leading, spacing: 2) {
+					Text(bucket.displayTitle)
+						.font(.subheadline.weight(.medium))
+						.foregroundStyle(isSelected ? .primary : .secondary)
+					
+					Text("\(bucket.matchCount) match\(bucket.matchCount == 1 ? "" : "es") • ~\(bucket.estimatedArchiveBytes.formatted(.byteCount(style: .file))) est. (\(bucket.rawBytes.formatted(.byteCount(style: .file))) raw)")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				
+				Spacer()
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 10)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+	}
+	
+	private func togglePeriodSelection(_ id: String) {
+		switch splitMode {
+		case .none: break
+		case .monthly:
+			if selectedMonthIDs.contains(id) {
+				selectedMonthIDs.remove(id)
+			} else {
+				selectedMonthIDs.insert(id)
+			}
+		case .weekly:
+			if selectedWeekIDs.contains(id) {
+				selectedWeekIDs.remove(id)
+			} else {
+				selectedWeekIDs.insert(id)
+			}
+		}
+	}
+	
+	private func setAllPeriodsSelected(_ selected: Bool) {
+		switch splitMode {
+		case .none: break
+		case .monthly:
+			selectedMonthIDs = selected ? Set(cachedMonthlyBuckets.map(\.id)) : []
+		case .weekly:
+			selectedWeekIDs = selected ? Set(cachedWeeklyBuckets.map(\.id)) : []
+		}
+	}
+	
+	private func applyPeriodMetadata(
+		monthly: [BackupMatchPeriodBucket],
+		weekly: [BackupMatchPeriodBucket],
+		recommendation: BackupSplitRecommendation
+	) {
+		let monthlyIDs = Set(monthly.map(\.id))
+		let weeklyIDs = Set(weekly.map(\.id))
+		
+		cachedMonthlyBuckets = monthly
+		cachedWeeklyBuckets = weekly
+		cachedRecommendation = recommendation
+		
+		if selectedMonthIDs.isEmpty {
+			selectedMonthIDs = monthlyIDs
+		} else {
+			selectedMonthIDs.formIntersection(monthlyIDs)
+		}
+		if selectedWeekIDs.isEmpty {
+			selectedWeekIDs = weeklyIDs
+		} else {
+			selectedWeekIDs.formIntersection(weeklyIDs)
+		}
+	}
+	
 	private var securitySection: some View {
 		VStack(alignment: .leading, spacing: 8) {
 			SettingsSectionHeader("Security & Tamper Protection")
@@ -407,7 +700,11 @@ struct BackupExportView: View {
 					} else {
 						Image(systemName: "arrow.up.doc.fill")
 					}
-					Text(isExporting ? "Building Verified Archive…" : "Create .rbbackup Archive")
+					Text(isExporting
+						? (exportProgressText ?? "Building Verified Archive…")
+						: (splitMode == .none || !selectedModules.contains(.matchDetails)
+							? "Create .rbbackup Archive"
+							: "Create Split .rbbackup Archives"))
 						.font(.headline)
 				}
 				.foregroundStyle(.white)
@@ -435,14 +732,22 @@ struct BackupExportView: View {
 			VStack(spacing: 16) {
 				SettingsHeroCard(
 					icon: "checkmark.seal.fill",
-					title: "Backup Ready",
-					subtitle: "Your verified .rbbackup archive has been created and sealed against tampering."
+					title: result.isMultiFile ? "Backups Ready" : "Backup Ready",
+					subtitle: result.isMultiFile
+						? "\(result.parts.count) signed .rbbackup archives have been created and sealed against tampering."
+						: "Your verified .rbbackup archive has been created and sealed against tampering."
 				)
 				
 				SettingsCard {
-					summaryRow(title: "File Name", value: result.fileURL.lastPathComponent)
-					SettingsRowDivider(leadingInset: 16)
-					summaryRow(title: "Archive Size", value: result.byteCount.formatted(.byteCount(style: .file)))
+					if result.isMultiFile {
+						summaryRow(title: "Files", value: "\(result.parts.count)")
+						SettingsRowDivider(leadingInset: 16)
+						summaryRow(title: "Total Size", value: result.byteCount.formatted(.byteCount(style: .file)))
+					} else {
+						summaryRow(title: "File Name", value: result.fileURL.lastPathComponent)
+						SettingsRowDivider(leadingInset: 16)
+						summaryRow(title: "Archive Size", value: result.byteCount.formatted(.byteCount(style: .file)))
+					}
 					SettingsRowDivider(leadingInset: 16)
 					summaryRow(title: "Categories", value: "\(result.moduleCount)")
 					SettingsRowDivider(leadingInset: 16)
@@ -455,30 +760,111 @@ struct BackupExportView: View {
 					summaryRow(title: "Device Key ID", value: result.fingerprint, monospaced: true)
 				}
 				
+				if result.isMultiFile {
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Generated Archives")
+						
+						SettingsCard {
+							ForEach(Array(result.parts.enumerated()), id: \.element.id) { index, part in
+								HStack(spacing: 12) {
+									Image(systemName: "lock.doc.fill")
+										.font(.system(size: 16))
+										.foregroundStyle(.tint)
+										.frame(width: 22)
+									
+									VStack(alignment: .leading, spacing: 2) {
+										Text(part.label)
+											.font(.subheadline.weight(.semibold))
+											.foregroundStyle(.primary)
+										Text(part.fileURL.lastPathComponent)
+											.font(.caption2.monospaced())
+											.foregroundStyle(.secondary)
+											.lineLimit(1)
+											.truncationMode(.middle)
+										Text("\(part.itemCount) item\(part.itemCount == 1 ? "" : "s") • \(part.byteCount.formatted(.byteCount(style: .file)))")
+											.font(.caption.monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
+									
+									Spacer()
+									
+									Button {
+										documentExportURLs = [part.fileURL]
+									} label: {
+										Image(systemName: "folder.badge.plus")
+											.font(.subheadline.weight(.semibold))
+											.foregroundStyle(.tint)
+											.padding(8)
+											.background(Color.accentColor.opacity(Double(0.12)), in: Circle())
+									}
+									.buttonStyle(.plain)
+									
+									ShareLink(
+										item: part.fileURL,
+										preview: SharePreview(part.fileURL.lastPathComponent, icon: Image(systemName: "lock.doc"))
+									) {
+										Image(systemName: "square.and.arrow.up")
+											.font(.subheadline.weight(.semibold))
+											.foregroundStyle(.tint)
+											.padding(8)
+											.background(Color.groupedBackground, in: Circle())
+									}
+								}
+								.padding(.horizontal, 16)
+								.padding(.vertical, 10)
+								
+								if index < result.parts.count - 1 {
+									SettingsRowDivider(leadingInset: 50)
+								}
+							}
+						}
+					}
+				}
+				
 				VStack(spacing: 12) {
 					Button {
-						documentExportURL = result.fileURL
+						documentExportURLs = result.fileURLs
 					} label: {
-						Label("Save to Files…", systemImage: "folder.badge.plus")
-							.font(.headline)
-							.foregroundStyle(.white)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 14)
-							.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						Label(
+							result.isMultiFile ? "Save All \(result.parts.count) Files to Files…" : "Save to Files…",
+							systemImage: "folder.badge.plus"
+						)
+						.font(.headline)
+						.foregroundStyle(.white)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 14)
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 					}
 					.buttonStyle(.plain)
 					
-					ShareLink(
-						item: result.fileURL,
-						preview: SharePreview(result.fileURL.lastPathComponent, icon: Image(systemName: "lock.doc"))
-					) {
-						Label("Share via AirDrop / Apps…", systemImage: "square.and.arrow.up")
-							.font(.headline)
-							.foregroundStyle(.tint)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 14)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-							.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+					if result.isMultiFile {
+						ShareLink(
+							items: result.fileURLs,
+							preview: { url in
+								SharePreview(url.lastPathComponent, icon: Image(systemName: "lock.doc"))
+							}
+						) {
+							Label("Share All via AirDrop / Apps…", systemImage: "square.and.arrow.up")
+								.font(.headline)
+								.foregroundStyle(.tint)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 14)
+								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+								.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+						}
+					} else {
+						ShareLink(
+							item: result.fileURL,
+							preview: SharePreview(result.fileURL.lastPathComponent, icon: Image(systemName: "lock.doc"))
+						) {
+							Label("Share via AirDrop / Apps…", systemImage: "square.and.arrow.up")
+								.font(.headline)
+								.foregroundStyle(.tint)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 14)
+								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+								.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+						}
 					}
 				}
 			}
@@ -495,7 +881,7 @@ struct BackupExportView: View {
 			}
 		}
 		.background(
-			DocumentExporterPresenter(url: $documentExportURL)
+			DocumentExporterPresenter(urls: $documentExportURLs)
 				.frame(width: 0, height: 0)
 		)
 	}
@@ -533,15 +919,20 @@ struct BackupExportView: View {
 			usingSaved = false
 		}
 		
-		let stats = await Task.detached(priority: .userInitiated) {
-			built.computeModuleStats(selectedPlayers: initialSelection)
+		let computed = await Task.detached(priority: .userInitiated) {
+			let stats = built.computeModuleStats(selectedPlayers: initialSelection)
+			let monthly = built.computePeriodBuckets(mode: .monthly, selectedPlayers: initialSelection)
+			let weekly = built.computePeriodBuckets(mode: .weekly, selectedPlayers: initialSelection)
+			let recommendation = built.computeSplitRecommendation(selectedPlayers: initialSelection)
+			return (stats, monthly, weekly, recommendation)
 		}.value
 		guard !Task.isCancelled else { return }
 		
 		inventory = built
 		selectedPlayerIDs = initialSelection
 		isUsingSavedSelection = usingSaved
-		cachedModuleStats = stats
+		cachedModuleStats = computed.0
+		applyPeriodMetadata(monthly: computed.1, weekly: computed.2, recommendation: computed.3)
 		recomputeSelectionTotals()
 		isLoadingInventory = false
 	}
@@ -551,30 +942,43 @@ struct BackupExportView: View {
 		exportTask?.cancel()
 		cleanupTemporaryExport()
 		isExporting = true
+		exportProgressText = nil
 		
-		let activeModules = Set(selectedModules.filter { effectiveItemCount(for: $0) > 0 })
+		var activeModules = Set(selectedModules.filter { effectiveItemCount(for: $0) > 0 })
+		let activeSplitMode: BackupMatchSplitMode = (splitMode != .none && activeModules.contains(.matchDetails)) ? splitMode : .none
+		if activeSplitMode != .none && activeSelectedPeriodIDs.isEmpty {
+			activeModules.remove(.matchDetails)
+		}
 		let allPlayersSelected = selectedPlayerIDs.count == inventory.allPlayerIDs.count
 			&& selectedPlayerIDs == inventory.allPlayerIDs
 		let options = BackupExportOptions(
 			selectedModules: activeModules,
 			selectedPlayerIDs: selectedPlayerIDs,
 			allPlayersSelected: allPlayersSelected,
-			password: encryptWithPassword ? password : nil
+			password: encryptWithPassword ? password : nil,
+			splitMode: activeSplitMode,
+			selectedPeriodIDs: activeSplitMode == .none ? nil : activeSelectedPeriodIDs
 		)
 		
 		exportTask = Task {
 			defer {
 				isExporting = false
+				exportProgressText = nil
 				exportTask = nil
 			}
 			do {
 				let result = try await BackupService.exportBackup(
 					options: options,
 					inventory: inventory,
-					stores: stores
+					stores: stores,
+					onProgress: { status in
+						exportProgressText = status
+					}
 				)
 				if Task.isCancelled {
-					try? FileManager.default.removeItem(at: result.fileURL)
+					for url in result.fileURLs {
+						try? FileManager.default.removeItem(at: url)
+					}
 					return
 				}
 				exportResult = result
@@ -587,16 +991,18 @@ struct BackupExportView: View {
 	}
 	
 	private func cleanupTemporaryExport() {
-		documentExportURL = nil
-		if let url = exportResult?.fileURL {
-			try? FileManager.default.removeItem(at: url)
+		documentExportURLs = []
+		if let urls = exportResult?.fileURLs {
+			for url in urls {
+				try? FileManager.default.removeItem(at: url)
+			}
 		}
 		exportResult = nil
 	}
 }
 
 private struct DocumentExporterPresenter: UIViewControllerRepresentable {
-	@Binding var url: URL?
+	@Binding var urls: [URL]
 	
 	func makeCoordinator() -> Coordinator {
 		Coordinator(parent: self)
@@ -608,9 +1014,9 @@ private struct DocumentExporterPresenter: UIViewControllerRepresentable {
 	
 	func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
 		context.coordinator.parent = self
-		guard let url, context.coordinator.presentedPicker == nil else { return }
+		guard !urls.isEmpty, context.coordinator.presentedPicker == nil else { return }
 		
-		let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+		let picker = UIDocumentPickerViewController(forExporting: urls, asCopy: true)
 		picker.delegate = context.coordinator
 		context.coordinator.presentedPicker = picker
 		
@@ -623,7 +1029,7 @@ private struct DocumentExporterPresenter: UIViewControllerRepresentable {
 			}
 			guard let host, host.presentedViewController == nil else {
 				context.coordinator.presentedPicker = nil
-				self.url = nil
+				self.urls = []
 				return
 			}
 			host.present(picker, animated: true)
@@ -665,7 +1071,7 @@ private struct DocumentExporterPresenter: UIViewControllerRepresentable {
 		private func finish() {
 			presentedPicker = nil
 			Task { @MainActor [weak self] in
-				self?.parent.url = nil
+				self?.parent.urls = []
 			}
 		}
 	}

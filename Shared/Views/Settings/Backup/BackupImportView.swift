@@ -11,6 +11,28 @@ struct BackupImportView: View {
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
 	
+	private enum BatchFileStatus: Equatable {
+		case pending
+		case verifying
+		case importing
+		case succeeded(items: Int, modules: Int)
+		case failed(String)
+		
+		var isDone: Bool {
+			switch self {
+			case .succeeded, .failed: return true
+			default: return false
+			}
+		}
+	}
+	
+	private struct BatchImportItem: Identifiable, Equatable {
+		let id = UUID()
+		let url: URL
+		var filename: String { url.lastPathComponent }
+		var status: BatchFileStatus = .pending
+	}
+	
 	private enum Stage {
 		case idle
 		case verifying
@@ -19,6 +41,9 @@ struct BackupImportView: View {
 		case ready(VerifiedBackupArchive, SymmetricKey?)
 		case importing
 		case completed(BackupImportSummary)
+		case batchReady
+		case batchImporting
+		case batchCompleted
 	}
 	
 	private struct ReadySummary {
@@ -43,10 +68,16 @@ struct BackupImportView: View {
 	@State private var importMode: BackupImportMode = .merge
 	@State private var isConfirmingReplace = false
 	
+	@State private var allowMultipleFiles = false
+	@State private var batchItems: [BatchImportItem] = []
+	@State private var batchPassword = ""
+	@State private var batchTotalImportedItems = 0
+	@State private var isAppendingBatchFiles = false
+	
 	private var isBusy: Bool {
 		if isUnlocking { return true }
 		switch stage {
-		case .verifying, .importing: return true
+		case .verifying, .importing, .batchImporting: return true
 		default: return false
 		}
 	}
@@ -75,6 +106,12 @@ struct BackupImportView: View {
 					)
 				case .completed(let summary):
 					completedView(summary: summary)
+				case .batchReady:
+					batchReadyView
+				case .batchImporting:
+					batchProgressView(isFinished: false)
+				case .batchCompleted:
+					batchProgressView(isFinished: true)
 				}
 			}
 			.padding(.horizontal, 16)
@@ -86,11 +123,10 @@ struct BackupImportView: View {
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItem(placement: .cancellationAction) {
-				if case .completed = stage {
+				switch stage {
+				case .completed, .importing, .batchImporting, .batchCompleted:
 					EmptyView()
-				} else if case .importing = stage {
-					EmptyView()
-				} else {
+				default:
 					Button("Cancel") {
 						dismiss()
 					}
@@ -99,12 +135,14 @@ struct BackupImportView: View {
 		}
 		.fileImporter(
 			isPresented: $isShowingFileImporter,
-			allowedContentTypes: [.reconBoltBackup, .data]
+			allowedContentTypes: [.reconBoltBackup, .data],
+			allowsMultipleSelection: allowMultipleFiles
 		) { result in
 			switch result {
-			case .success(let url):
-				Task { await inspect(url: url) }
+			case .success(let urls):
+				handlePickedURLs(urls)
 			case .failure(let error):
+				isAppendingBatchFiles = false
 				if case .idle = stage {
 					stage = .verificationFailed(error.localizedDescription)
 				}
@@ -117,7 +155,6 @@ struct BackupImportView: View {
 				await inspect(url: initialURL)
 			} else {
 				stage = .idle
-				isShowingFileImporter = true
 			}
 		}
 		.onDisappear {
@@ -145,22 +182,312 @@ struct BackupImportView: View {
 		VStack(spacing: 16) {
 			SettingsHeroCard(
 				icon: "square.and.arrow.down",
-				title: "Import .rbbackup File",
-				subtitle: "Select a Recon Bolt backup file to verify its integrity and choose what to restore."
+				title: "Import .rbbackup",
+				subtitle: "Select one backup file or enable multi-file batch import for split weekly/monthly archives."
 			)
 			
+			SettingsCard {
+				Toggle(isOn: $allowMultipleFiles) {
+					HStack(spacing: 14) {
+						Image(systemName: "doc.on.doc.fill")
+							.font(.system(size: 18))
+							.foregroundStyle(.tint)
+							.frame(width: 24)
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Select Multiple Files (Batch)")
+								.font(.body)
+							Text("Decompresses and merges each .rbbackup one by one with live status.")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
+			}
+			
 			Button {
+				isAppendingBatchFiles = false
 				isShowingFileImporter = true
 			} label: {
-				Label("Choose Backup File…", systemImage: "doc.badge.plus")
-					.font(.headline)
-					.foregroundStyle(.white)
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 14)
-					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				Label(
+					allowMultipleFiles ? "Choose Backup Files…" : "Choose Backup File…",
+					systemImage: allowMultipleFiles ? "doc.on.doc" : "doc.badge.plus"
+				)
+				.font(.headline)
+				.foregroundStyle(.white)
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 14)
+				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			}
 			.buttonStyle(.plain)
 		}
+	}
+	
+	private var batchReadyView: some View {
+		VStack(spacing: 16) {
+			SettingsHeroCard(
+				icon: "doc.on.doc.fill",
+				title: "Batch Import (\(batchItems.count) File\(batchItems.count == 1 ? "" : "s"))",
+				subtitle: "Files will be verified, decompressed, and merged sequentially one by one to keep memory usage low."
+			)
+			
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("Queued Archives")
+				
+				SettingsCard {
+					ForEach(Array(batchItems.enumerated()), id: \.element.id) { index, item in
+						HStack(spacing: 12) {
+							Text("\(index + 1)")
+								.font(.caption.bold().monospacedDigit())
+								.foregroundStyle(.tint)
+								.frame(width: 22, height: 22)
+								.background(Color.accentColor.opacity(Double(0.14)), in: Circle())
+							
+							Text(item.filename)
+								.font(.subheadline)
+								.lineLimit(1)
+								.truncationMode(.middle)
+							
+							Spacer()
+							
+							Button {
+								batchItems.removeAll { $0.id == item.id }
+								if batchItems.isEmpty {
+									stage = .idle
+								}
+							} label: {
+								Image(systemName: "minus.circle.fill")
+									.foregroundStyle(.secondary)
+							}
+							.buttonStyle(.plain)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 11)
+						
+						if index < batchItems.count - 1 {
+							SettingsRowDivider(leadingInset: 50)
+						}
+					}
+					
+					SettingsRowDivider()
+					
+					Button {
+						isAppendingBatchFiles = true
+						allowMultipleFiles = true
+						isShowingFileImporter = true
+					} label: {
+						HStack(spacing: 12) {
+							Image(systemName: "plus.circle.fill")
+								.foregroundStyle(.tint)
+							Text("Add More Files…")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.tint)
+							Spacer()
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+				}
+			}
+			
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("Encryption (Optional)")
+				
+				SettingsCard {
+					VStack(alignment: .leading, spacing: 8) {
+						SecureField("Shared Password (if encrypted)", text: $batchPassword)
+							.textContentType(.password)
+							.padding(.horizontal, 12)
+							.padding(.vertical, 10)
+							.background(Color.groupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+						
+						Text("Leave blank if your backups are not password-protected. Multi-file imports always merge data.")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.padding(16)
+				}
+			}
+			
+			Button {
+				runBatchImport(onlyFailed: false)
+			} label: {
+				Label("Import \(batchItems.count) File\(batchItems.count == 1 ? "" : "s")", systemImage: "square.and.arrow.down.on.square.fill")
+					.font(.headline)
+					.foregroundStyle(.white)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 15)
+					.background(
+						batchItems.isEmpty ? Color.secondary.opacity(Double(0.35)) : Color.accentColor,
+						in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+					)
+			}
+			.buttonStyle(.plain)
+			.disabled(batchItems.isEmpty)
+		}
+	}
+	
+	private func batchProgressView(isFinished: Bool) -> some View {
+		let succeededCount = batchItems.filter {
+			if case .succeeded = $0.status { return true }
+			return false
+		}.count
+		let failedCount = batchItems.filter {
+			if case .failed = $0.status { return true }
+			return false
+		}.count
+		let doneCount = succeededCount + failedCount
+		let totalCount = max(1, batchItems.count)
+		let fraction = Double(doneCount) / Double(totalCount)
+		
+		return VStack(spacing: 16) {
+			SettingsHeroCard(
+				icon: isFinished
+					? (failedCount == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+					: "arrow.triangle.2.circlepath",
+				title: isFinished
+					? (failedCount == 0 ? "Batch Import Complete" : "Batch Import Finished with Errors")
+					: "Importing \(doneCount + 1) of \(batchItems.count)…",
+				subtitle: isFinished
+					? "\(succeededCount) passed, \(failedCount) failed • \(batchTotalImportedItems) total items imported."
+					: "Verifying, decompressing, and merging files sequentially."
+			)
+			
+			SettingsCard {
+				VStack(alignment: .leading, spacing: 10) {
+					ZStack(alignment: .leading) {
+						Capsule()
+							.fill(Color.secondary.opacity(Double(0.18)))
+						HorizontalFillCapsuleShape(fraction: fraction, minWidth: 6)
+							.fill(failedCount > 0 && isFinished ? Color.orange : Color.accentColor)
+					}
+					.frame(height: 8)
+					
+					HStack(spacing: 16) {
+						batchCounterPill(label: "Passed", count: succeededCount, tint: Color.valorantPositive)
+						batchCounterPill(label: "Failed", count: failedCount, tint: Color.valorantRed)
+						batchCounterPill(label: "Remaining", count: max(0, batchItems.count - doneCount), tint: .secondary)
+						Spacer()
+					}
+				}
+				.padding(16)
+			}
+			
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("File Status")
+				
+				SettingsCard {
+					ForEach(Array(batchItems.enumerated()), id: \.element.id) { index, item in
+						batchItemRow(item: item)
+						if index < batchItems.count - 1 {
+							SettingsRowDivider(leadingInset: 50)
+						}
+					}
+				}
+			}
+			
+			if isFinished {
+				VStack(spacing: 12) {
+					if failedCount > 0 {
+						Button {
+							runBatchImport(onlyFailed: true)
+						} label: {
+							Label("Retry Failed Files (\(failedCount))", systemImage: "arrow.clockwise")
+								.font(.headline)
+								.foregroundStyle(.tint)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 14)
+								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+								.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+						}
+						.buttonStyle(.plain)
+					}
+					
+					Button {
+						dismiss()
+					} label: {
+						Text("Done")
+							.font(.headline)
+							.foregroundStyle(.white)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 14)
+							.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+					}
+					.buttonStyle(.plain)
+				}
+			}
+		}
+	}
+	
+	private func batchCounterPill(label: String, count: Int, tint: Color) -> some View {
+		HStack(spacing: 5) {
+			Text("\(count)")
+				.font(.subheadline.bold().monospacedDigit())
+				.foregroundStyle(tint)
+			Text(label)
+				.font(.caption)
+				.foregroundStyle(.secondary)
+		}
+	}
+	
+	private func batchItemRow(item: BatchImportItem) -> some View {
+		HStack(alignment: .top, spacing: 12) {
+			Group {
+				switch item.status {
+				case .pending:
+					Image(systemName: "clock")
+						.foregroundStyle(.tertiary)
+				case .verifying, .importing:
+					ProgressView()
+				case .succeeded:
+					Image(systemName: "checkmark.circle.fill")
+						.foregroundStyle(Color.valorantPositive)
+				case .failed:
+					Image(systemName: "xmark.circle.fill")
+						.foregroundStyle(Color.valorantRed)
+				}
+			}
+			.frame(width: 22, height: 22)
+			
+			VStack(alignment: .leading, spacing: 3) {
+				Text(item.filename)
+					.font(.subheadline.weight(.medium))
+					.lineLimit(1)
+					.truncationMode(.middle)
+				
+				switch item.status {
+				case .pending:
+					Text("Waiting in queue…")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				case .verifying:
+					Text("Verifying integrity…")
+						.font(.caption)
+						.foregroundStyle(.tint)
+				case .importing:
+					Text("Decompressing & importing…")
+						.font(.caption)
+						.foregroundStyle(.tint)
+				case .succeeded(let items, let modules):
+					Text("Imported \(items) item\(items == 1 ? "" : "s") across \(modules) categor\(modules == 1 ? "y" : "ies")")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(Color.valorantPositive)
+				case .failed(let message):
+					Text(message)
+						.font(.caption)
+						.foregroundStyle(Color.valorantRed)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+			}
+			
+			Spacer(minLength: 0)
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 11)
 	}
 	
 	private func progressCard(title: String, subtitle: String) -> some View {
@@ -202,6 +529,7 @@ struct BackupImportView: View {
 			
 			VStack(spacing: 12) {
 				Button {
+					isAppendingBatchFiles = false
 					isShowingFileImporter = true
 				} label: {
 					Label("Choose Another File…", systemImage: "folder")
@@ -613,6 +941,106 @@ struct BackupImportView: View {
 					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			}
 			.buttonStyle(.plain)
+		}
+	}
+	
+	private func handlePickedURLs(_ urls: [URL]) {
+		guard !urls.isEmpty else {
+			isAppendingBatchFiles = false
+			return
+		}
+		let sorted = urls.sorted { lhs, rhs in
+			let lhsIsCore = lhs.lastPathComponent.localizedCaseInsensitiveContains("-Core")
+			let rhsIsCore = rhs.lastPathComponent.localizedCaseInsensitiveContains("-Core")
+			if lhsIsCore != rhsIsCore {
+				return lhsIsCore
+			}
+			return lhs.lastPathComponent.localizedStandardCompare(rhs.lastPathComponent) == .orderedAscending
+		}
+		
+		if !allowMultipleFiles && sorted.count == 1 && !isAppendingBatchFiles {
+			Task { await inspect(url: sorted[0]) }
+			return
+		}
+		
+		if isAppendingBatchFiles {
+			isAppendingBatchFiles = false
+			let existingURLs = Set(batchItems.map(\.url))
+			let newItems = sorted.filter { !existingURLs.contains($0) }.map { BatchImportItem(url: $0) }
+			batchItems.append(contentsOf: newItems)
+			stage = .batchReady
+		} else {
+			batchItems = sorted.map { BatchImportItem(url: $0) }
+			stage = .batchReady
+		}
+	}
+	
+	private func runBatchImport(onlyFailed: Bool) {
+		importTask?.cancel()
+		if !onlyFailed {
+			batchTotalImportedItems = 0
+		}
+		for idx in batchItems.indices {
+			if onlyFailed {
+				if case .failed = batchItems[idx].status {
+					batchItems[idx].status = .pending
+				}
+			} else {
+				batchItems[idx].status = .pending
+			}
+		}
+		
+		let candidatePassword = batchPassword
+		stage = .batchImporting
+		importTask = Task {
+			defer { importTask = nil }
+			var anySucceeded = false
+			for idx in batchItems.indices {
+				if Task.isCancelled { return }
+				if onlyFailed, case .succeeded = batchItems[idx].status {
+					continue
+				}
+				batchItems[idx].status = .verifying
+				do {
+					let archive = try await BackupService.inspectBackup(at: batchItems[idx].url)
+					var key: SymmetricKey? = nil
+					if archive.isPasswordEncrypted {
+						guard !candidatePassword.isEmpty else {
+							throw BackupError.wrongPassword
+						}
+						key = try await BackupService.unlockBackup(archive, password: candidatePassword)
+					}
+					batchItems[idx].status = .importing
+					let knownModules = Set(archive.manifest.modules.compactMap(\.knownKind))
+					let allPlayerIDs = Set(archive.manifest.players.map(\.id))
+					let options = BackupImportOptions(
+						selectedModules: knownModules,
+						selectedPlayerIDs: allPlayerIDs,
+						allManifestPlayersSelected: true,
+						mode: .merge
+					)
+					let summary = try await BackupService.importBackup(
+						archive: archive,
+						encryptionKey: key,
+						options: options,
+						stores: stores
+					)
+					batchTotalImportedItems += summary.totalImportedItems
+					anySucceeded = true
+					batchItems[idx].status = .succeeded(
+						items: summary.totalImportedItems,
+						modules: summary.importedCounts.count
+					)
+				} catch is CancellationError {
+					return
+				} catch {
+					batchItems[idx].status = .failed(error.localizedDescription)
+				}
+			}
+			if anySucceeded {
+				onImportCompleted?()
+			}
+			stage = .batchCompleted
 		}
 	}
 	

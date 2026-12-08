@@ -26,7 +26,7 @@ enum BackupContainer {
 	private static let maxManifestBytes = 16 * 1024 * 1024
 	private static let maxModuleCount = 256
 	private static let maxModuleIDBytes = 256
-	private static let maxWireChunkBytes = 256 * 1024 * 1024
+	private static let maxWireChunkBytes = 512 * 1024 * 1024
 	private static let maxIntegrityBytes = 64 * 1024
 	
 	struct RawModuleInput {
