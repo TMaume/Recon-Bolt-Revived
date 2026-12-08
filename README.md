@@ -17,7 +17,11 @@
 
 </div>
 
+<br />
+
 ---
+
+<br />
 
 ## Features
 
@@ -40,7 +44,11 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 > - **`Recon_Bolt-v2.5-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Use this if you have a paid Apple Developer account, TrollStore, or enough free App IDs.
 > - **`Recon_Bolt-v2.5-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended for free Apple ID sideloading (AltStore / SideStore / Sideloadly) to stay within the 10-App-ID limit (App Groups & widget extensions also require a paid Apple Developer membership to sync across processes).
 
+<br />
+
 ---
+
+<br />
 
 ## Installation
 
@@ -79,7 +87,11 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 
 </details>
 
+<br />
+
 ---
+
+<br />
 
 ## Screenshots
 
@@ -180,7 +192,11 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 
 </details>
 
+<br />
+
 ---
+
+<br />
 
 ## Build from Source
 
@@ -196,7 +212,7 @@ Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xt
 xtool dev build
 
 # Release IPA package (outputs xtool/Recon_Bolt.ipa)
-# Note: xtool.yml / xtool.widgets.yml includes the Widgets extension (2 App IDs).
+# Note: xtool.yml / Config/xtool.widgets.yml includes the Widgets extension (2 App IDs).
 # To build the 1-App-ID app-only IPA, remove the `extensions:` block in xtool.yml before building.
 xtool dev build --configuration release --ipa
 
@@ -204,7 +220,11 @@ xtool dev build --configuration release --ipa
 xtool install --usb xtool/Recon_Bolt.ipa
 ```
 
+<br />
+
 ---
+
+<br />
 
 ## Background & Revival
 
@@ -221,7 +241,11 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 - **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
 - **Multi-Account, Backups & Performance:** Unified Account Overview, encrypted `.rbbackup` export/import, major async caching & storage optimizations, and `xtool` SwiftPM packaging for iOS 16+ sideloading.
 
+<br />
+
 ---
+
+<br />
 
 ## Credits & Thanks
 
