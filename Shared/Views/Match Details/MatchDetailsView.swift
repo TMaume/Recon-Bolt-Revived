@@ -746,6 +746,7 @@ private struct MatchShareSheet: View {
 	@State private var renderedImage: UIImage?
 	@State private var isRendering = true
 	@State private var didCopyImage = false
+	@AppStorage("ShareCard.useDefaultAccentGlow") private var useDefaultGlow = false
 	
 	init(
 		data: MatchViewData,
@@ -780,6 +781,7 @@ private struct MatchShareSheet: View {
 		let showRiotID: Bool
 		let hasSummary: Bool
 		let version: AssetVersion?
+		let useDefaultGlow: Bool
 	}
 	
 	var body: some View {
@@ -795,6 +797,8 @@ private struct MatchShareSheet: View {
 							.padding(.horizontal, 16)
 							.padding(.vertical, 12)
 					}
+					
+					ShareCardDefaultGlowToggle(useDefaultGlow: $useDefaultGlow)
 					
 					ShareCardActionButtons(
 						renderedImage: renderedImage,
@@ -821,7 +825,7 @@ private struct MatchShareSheet: View {
 				}
 			}
 			.withLocalData($summary, id: focusedPlayer.id)
-			.task(id: RenderKey(showRiotID: showRiotID, hasSummary: summary != nil, version: assets?.version)) {
+			.task(id: RenderKey(showRiotID: showRiotID, hasSummary: summary != nil, version: assets?.version, useDefaultGlow: useDefaultGlow)) {
 				await prepareAndRender()
 			}
 		}

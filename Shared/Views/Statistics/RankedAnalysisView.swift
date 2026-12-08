@@ -980,6 +980,7 @@ private struct RankedAnalysisShareSheet: View {
 	@State private var preloadedImages: [AssetImage: UIImage] = [:]
 	@State private var isRendering = false
 	@State private var didCopyImage = false
+	@AppStorage("ShareCard.useDefaultAccentGlow") private var useDefaultGlow = false
 	
 	private var currentTierIcon: AssetImage? {
 		seasons?.currentTierInfo(number: analysis.currentTier)?.icon
@@ -996,6 +997,8 @@ private struct RankedAnalysisShareSheet: View {
 					shareCardCanvas(images: preloadedImages, clipCorners: true)
 						.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 						.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+					
+					ShareCardDefaultGlowToggle(useDefaultGlow: $useDefaultGlow)
 					
 					ShareCardActionButtons(
 						renderedImage: renderedImage,
@@ -1021,7 +1024,7 @@ private struct RankedAnalysisShareSheet: View {
 					}
 				}
 			}
-			.task(id: analysis.matches.count) {
+			.task(id: "\(analysis.matches.count)-\(useDefaultGlow)") {
 				await prepareAndRender()
 			}
 		}
