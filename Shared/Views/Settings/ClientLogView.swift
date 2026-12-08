@@ -254,7 +254,7 @@ struct ClientLogView: View {
 			(URLComponents() <- {
 				$0.scheme = "mailto"
 				$0.queryItems = [
-					.init(name: "to", value: "julian.3kreator@gmail.com"),
+					.init(name: "to", value: "reconboltrevived@gmail.com"),
 					.init(name: "subject", value: "Recon Bolt Exchange"),
 					.init(name: "body", value: body),
 				]
