@@ -319,7 +319,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 
 @MainActor
 final class ProfileStudioStore: ObservableObject {
-	static let maxDesigns = 16
+	nonisolated static let maxDesigns = 16
 	private static let filename = "profile_studio_designs.json"
 	private static let legacyStorageKey = "ProfileStudio.savedDesigns.v2"
 	
