@@ -305,7 +305,8 @@ struct MatchListView: View {
 				cardID: identity?.cardID,
 				titleID: identity?.titleID,
 				accountLevel: identity?.accountLevel ?? 0,
-				summary: summary
+				summary: summary,
+				isOwnAccount: userID == accountManager.activeAccount?.id
 			)
 		}
 		.withLocalData($user, id: userID, shouldAutoUpdate: true)
