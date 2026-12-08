@@ -37,8 +37,8 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 > [!WARNING]
 > **Two `.ipa` Builds Available (`Widgets` vs `NoWidgets`):**
-> - **`Recon_Bolt-v2.5-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Use this if you have a paid Apple Developer account, TrollStore, or enough free App IDs.
-> - **`Recon_Bolt-v2.5-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended for free Apple ID sideloading (AltStore / SideStore / Sideloadly) to stay within the 10-App-ID limit (App Groups & widget extensions also require a paid Apple Developer membership to sync across processes).
+> - **`Recon_Bolt-v2.5-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
+> - **`Recon_Bolt-v2.5-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you sideload with a tool that doesn't remap App Groups on free accounts.
 
 ---
 
@@ -77,10 +77,10 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 <br />
 
 **Which `.ipa` should I pick on a free Apple ID?**
-> Choose **`Recon_Bolt-v2.5-NoWidgets.ipa`**. Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**; the No-Widgets build uses only **1 App ID**, whereas the Widgets build uses **2 App IDs** (main app + widget extension).
+> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.5-NoWidgets.ipa`** (**1 App ID**) to save App IDs, or **`Recon_Bolt-v2.5-Widgets.ipa`** (**2 App IDs**: main app + widget extension) if you have enough App IDs and want Home &amp; Lock Screen Widgets.
 
-**Why don't Home &amp; Lock Screen Widgets sync on a free Apple ID?**
-> Widget extensions rely on **App Groups** to share session &amp; store snapshots with the main app, which requires a paid Apple Developer membership (or TrollStore).
+**Do Home &amp; Lock Screen Widgets sync on a free Apple ID?**
+> Yes, when sideloading with **AltStore**, **SideStore**, or **iloader** — they remap App Groups via `ALTAppGroups`, which Recon Bolt Revived supports. If you use a sideloading method that doesn't remap App Groups on free Apple IDs, widget syncing requires a paid Apple Developer membership or TrollStore.
 
 **How do I update without losing my Shop History, Wishlist, or Settings?**
 > Sideload the new `.ipa` using the **same bundle ID &amp; Apple ID** without uninstalling the old version first. You can also export an encrypted `.rbbackup` file in **Settings → Backups** beforehand for extra safety.
