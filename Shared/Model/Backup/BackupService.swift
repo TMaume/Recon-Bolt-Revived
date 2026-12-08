@@ -222,6 +222,8 @@ struct BackupInventory {
 	var socialMessageCountsByPlayer: [User.ID: Int] = [:]
 	var wishlistCount: Int = 0
 	var lineupsCount: Int = 0
+	var profileStudioCount: Int = 0
+	var savedCrosshairsCount: Int = 0
 	var allPlayerIDs: Set<User.ID> = []
 	var allSelectedModuleStats: [BackupModuleKind: BackupModuleStats] = [:]
 	
@@ -241,6 +243,10 @@ struct BackupInventory {
 					emptyStats[kind] = BackupModuleStats(count: wishlistCount, bytes: nil)
 				case .lineupFavorites:
 					emptyStats[kind] = BackupModuleStats(count: lineupsCount, bytes: nil)
+				case .profileStudioDesigns:
+					emptyStats[kind] = BackupModuleStats(count: profileStudioCount, bytes: nil)
+				case .savedCrosshairs:
+					emptyStats[kind] = BackupModuleStats(count: savedCrosshairsCount, bytes: nil)
 				case .appSettings:
 					emptyStats[kind] = BackupModuleStats(count: 1, bytes: nil)
 				default:
@@ -349,6 +355,8 @@ struct BackupInventory {
 		)
 		stats[.wishlist] = BackupModuleStats(count: wishlistCount, bytes: nil)
 		stats[.lineupFavorites] = BackupModuleStats(count: lineupsCount, bytes: nil)
+		stats[.profileStudioDesigns] = BackupModuleStats(count: profileStudioCount, bytes: nil)
+		stats[.savedCrosshairs] = BackupModuleStats(count: savedCrosshairsCount, bytes: nil)
 		stats[.appSettings] = BackupModuleStats(count: 1, bytes: nil)
 		
 		return stats
@@ -411,6 +419,10 @@ struct BackupInventory {
 			return wishlistCount
 		case .lineupFavorites:
 			return lineupsCount
+		case .profileStudioDesigns:
+			return profileStudioCount
+		case .savedCrosshairs:
+			return savedCrosshairsCount
 		case .appSettings:
 			return 1
 		}
@@ -624,6 +636,8 @@ enum BackupService {
 		let snapshots = stores.playerSettingsSnapshotStore.exportSnapshots(for: nil)
 		let wishlistCount = stores.wishlistManager.entries.count
 		let lineupsCount = stores.lineupsManager.favorites.count
+		let profileStudioCount = ProfileStudioStore.exportDesignsForBackup().count
+		let savedCrosshairsCount = SavedCrosshairStore.exportCrosshairsForBackup().count
 		
 		async let matchListSizesTask = provider.matchListManager.diskSizesByID()
 		async let matchDetailSizesTask = provider.matchDetailsManager.diskSizesByID()
@@ -864,6 +878,8 @@ enum BackupService {
 				socialMessageCountsByPlayer: intermediate.socialMessageCounts,
 				wishlistCount: wishlistCount,
 				lineupsCount: lineupsCount,
+				profileStudioCount: profileStudioCount,
+				savedCrosshairsCount: savedCrosshairsCount,
 				allPlayerIDs: intermediate.discoveredIDs
 			)
 			inventory.allSelectedModuleStats = inventory.computeModuleStats(selectedPlayers: intermediate.discoveredIDs)
@@ -1000,6 +1016,14 @@ enum BackupService {
 			? stores.lineupsManager.favorites
 			: []
 		
+		let profileStudioDesigns = options.selectedModules.contains(.profileStudioDesigns)
+			? ProfileStudioStore.exportDesignsForBackup()
+			: []
+		
+		let savedCrosshairs = options.selectedModules.contains(.savedCrosshairs)
+			? SavedCrosshairStore.exportCrosshairsForBackup()
+			: []
+		
 		let appSettingsSnapshot: AppSettings.BackupSnapshot? = options.selectedModules.contains(.appSettings)
 			? stores.settings.exportSnapshot()
 			: nil
@@ -1096,6 +1120,12 @@ enum BackupService {
 			if selectedModules.contains(.lineupFavorites) {
 				try appendModule(.lineupFavorites, value: lineupFavorites, itemCount: lineupFavorites.count)
 			}
+			if selectedModules.contains(.profileStudioDesigns) {
+				try appendModule(.profileStudioDesigns, value: profileStudioDesigns, itemCount: profileStudioDesigns.count)
+			}
+			if selectedModules.contains(.savedCrosshairs) {
+				try appendModule(.savedCrosshairs, value: savedCrosshairs, itemCount: savedCrosshairs.count)
+			}
 			if let appSettingsSnapshot, selectedModules.contains(.appSettings) {
 				try appendModule(.appSettings, value: appSettingsSnapshot, itemCount: 1)
 			}
@@ -1184,6 +1214,8 @@ enum BackupService {
 		var socialMessages: [String: [String: [XMPPChatMessage]]]?
 		var wishlist: [WishlistEntry]?
 		var lineupFavorites: [LineupGuide]?
+		var profileStudioDesigns: [ProfileStudioDesign]?
+		var savedCrosshairs: [CrosshairProfile]?
 		var appSettings: AppSettings.BackupSnapshot?
 		var skippedUnknownModules: [String] = []
 	}
@@ -1307,6 +1339,16 @@ enum BackupService {
 					let guides = try decoder.decode([LineupGuide].self, from: rawJSON)
 					try BackupSemanticValidator.validateLineupFavorites(guides)
 					payload.lineupFavorites = guides
+					
+				case .profileStudioDesigns:
+					let designs = try decoder.decode([ProfileStudioDesign].self, from: rawJSON)
+					try BackupSemanticValidator.validateProfileStudioDesigns(designs)
+					payload.profileStudioDesigns = designs
+					
+				case .savedCrosshairs:
+					let crosshairs = try decoder.decode([CrosshairProfile].self, from: rawJSON)
+					try BackupSemanticValidator.validateSavedCrosshairs(crosshairs)
+					payload.savedCrosshairs = crosshairs
 					
 				case .appSettings:
 					let settings = try decoder.decode(AppSettings.BackupSnapshot.self, from: rawJSON)
@@ -1504,6 +1546,12 @@ enum BackupService {
 		}
 		if let lineups = validated.lineupFavorites {
 			counts[.lineupFavorites] = await stores.lineupsManager.importFavorites(lineups, replaceAll: replaceAll)
+		}
+		if let designs = validated.profileStudioDesigns {
+			counts[.profileStudioDesigns] = ProfileStudioStore.importDesignsFromBackup(designs, replaceAll: replaceAll)
+		}
+		if let crosshairs = validated.savedCrosshairs {
+			counts[.savedCrosshairs] = SavedCrosshairStore.importCrosshairsFromBackup(crosshairs, replaceAll: replaceAll)
 		}
 		if let appSettings = validated.appSettings {
 			stores.settings.applySnapshot(appSettings)

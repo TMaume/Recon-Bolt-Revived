@@ -53,6 +53,8 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 	case socialMessages = "social.messages"
 	case wishlist = "global.wishlist"
 	case lineupFavorites = "global.lineups"
+	case profileStudioDesigns = "global.profileStudioDesigns"
+	case savedCrosshairs = "global.savedCrosshairs"
 	case appSettings = "global.appSettings"
 	
 	var id: String { rawValue }
@@ -77,7 +79,7 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 			return .accountData
 		case .socialFriends, .socialMessages:
 			return .social
-		case .wishlist, .lineupFavorites, .appSettings:
+		case .wishlist, .lineupFavorites, .profileStudioDesigns, .savedCrosshairs, .appSettings:
 			return .appData
 		}
 	}
@@ -102,6 +104,8 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 		case .socialMessages: return "Chat Messages"
 		case .wishlist: return "Skin Wishlist"
 		case .lineupFavorites: return "Favorite Line-Ups"
+		case .profileStudioDesigns: return "Profile Studio Cards"
+		case .savedCrosshairs: return "Saved Crosshairs"
 		case .appSettings: return "App Settings & Theme"
 		}
 	}
@@ -126,6 +130,8 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 		case .socialMessages: return "Private XMPP chat history (unchecked by default)"
 		case .wishlist: return "Wishlisted weapon skins"
 		case .lineupFavorites: return "Saved Tricks.gg line-up guides"
+		case .profileStudioDesigns: return "Custom Profile Studio card designs and layouts"
+		case .savedCrosshairs: return "Locally created and saved crosshair profiles"
 		case .appSettings: return "Theme, custom accent color, interface, and auto-delete rules"
 		}
 	}
@@ -150,13 +156,15 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 		case .socialMessages: return "bubble.left.and.bubble.right"
 		case .wishlist: return "heart"
 		case .lineupFavorites: return "map"
+		case .profileStudioDesigns: return "person.text.rectangle.fill"
+		case .savedCrosshairs: return "scope"
 		case .appSettings: return "gearshape"
 		}
 	}
 	
 	var isPlayerScoped: Bool {
 		switch self {
-		case .wishlist, .lineupFavorites, .appSettings:
+		case .wishlist, .lineupFavorites, .profileStudioDesigns, .savedCrosshairs, .appSettings:
 			return false
 		default:
 			return true

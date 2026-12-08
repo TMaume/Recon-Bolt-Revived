@@ -384,4 +384,29 @@ enum BackupSemanticValidator {
 			throw BackupError.semanticValidationFailed("App settings values out of range.")
 		}
 	}
+	
+	static func validateProfileStudioDesigns(_ designs: [ProfileStudioDesign]) throws {
+		guard designs.count <= ProfileStudioStore.maxDesigns else {
+			throw BackupError.semanticValidationFailed("Too many Profile Studio designs.")
+		}
+		for design in designs {
+			guard design.name.count <= 128,
+				  design.customTagline.count <= 256,
+				  design.badges.count <= 8 else {
+				throw BackupError.semanticValidationFailed("Profile Studio design invalid.")
+			}
+		}
+	}
+	
+	static func validateSavedCrosshairs(_ profiles: [CrosshairProfile]) throws {
+		guard profiles.count <= 2_000 else {
+			throw BackupError.semanticValidationFailed("Too many saved crosshairs.")
+		}
+		for profile in profiles {
+			guard profile.name.count <= 128,
+				  profile.shareCode.count <= 512 else {
+				throw BackupError.semanticValidationFailed("Saved crosshair profile invalid.")
+			}
+		}
+	}
 }

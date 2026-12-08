@@ -572,6 +572,24 @@ final class SavedCrosshairStore: ObservableObject {
 	private func persist() {
 		LocalJSONStore.save(savedCrosshairs, to: Self.filename)
 	}
+	
+	static func exportCrosshairsForBackup() -> [CrosshairProfile] {
+		LocalJSONStore.load([CrosshairProfile].self, from: filename) ?? []
+	}
+	
+	@discardableResult
+	static func importCrosshairsFromBackup(_ incoming: [CrosshairProfile], replaceAll: Bool) -> Int {
+		var result: [CrosshairProfile] = replaceAll ? [] : exportCrosshairsForBackup()
+		for item in incoming {
+			if let idx = result.firstIndex(where: { $0.id == item.id }) {
+				result[idx] = item
+			} else {
+				result.append(item)
+			}
+		}
+		LocalJSONStore.save(result, to: filename)
+		return incoming.count
+	}
 }
 
 // MARK: - Per-Account Cloud Crosshair Cache

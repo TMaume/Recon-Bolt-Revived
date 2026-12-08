@@ -397,6 +397,32 @@ final class ProfileStudioStore: ObservableObject {
 		persistTask = nil
 		LocalJSONStore.save(designs, to: Self.filename)
 	}
+	
+	static func exportDesignsForBackup() -> [ProfileStudioDesign] {
+		if let loaded = LocalJSONStore.load([ProfileStudioDesign].self, from: filename) {
+			return Array(loaded.prefix(maxDesigns))
+		}
+		if let legacyData = UserDefaults.standard.data(forKey: legacyStorageKey),
+		   let decoded = try? JSONDecoder().decode([ProfileStudioDesign].self, from: legacyData) {
+			return Array(decoded.prefix(maxDesigns))
+		}
+		return []
+	}
+	
+	@discardableResult
+	static func importDesignsFromBackup(_ incoming: [ProfileStudioDesign], replaceAll: Bool) -> Int {
+		var result: [ProfileStudioDesign] = replaceAll ? [] : exportDesignsForBackup()
+		for item in incoming {
+			if let idx = result.firstIndex(where: { $0.id == item.id }) {
+				result[idx] = item
+			} else if result.count < maxDesigns {
+				result.append(item)
+			}
+		}
+		let capped = Array(result.prefix(maxDesigns))
+		LocalJSONStore.save(capped, to: filename)
+		return incoming.prefix(maxDesigns).count
+	}
 }
 
 // MARK: - Lightweight Disk + Memory Thumbnail Cache (~10 KB/card, < 250 KB total)
