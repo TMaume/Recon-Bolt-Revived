@@ -141,7 +141,7 @@ public final class AppSettings: ObservableObject {
 		return (r, g, b)
 	}
 	
-	private static func color(fromComponents raw: String) -> Color {
+	public static func color(fromComponents raw: String) -> Color {
 		guard let (r, g, b) = parseRGBComponents(raw) else {
 			return defaultAccentColor
 		}
