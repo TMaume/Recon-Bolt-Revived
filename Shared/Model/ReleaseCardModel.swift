@@ -390,6 +390,58 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.5.1",
+			versionTag: "v2.5.1",
+			releaseTitle: "Profile Studio & Share Cards",
+			tagline: "Custom Profile Studio card builder, upgraded Share Cards, and Lock Screen widget fixes.",
+			dateLabel: "DEC 2026",
+			accent: .violet,
+			valorantTags: ["Profile Studio", "Share Cards", "Widgets", "9:16 Stories"],
+			defaultAppIconAsset: "app icons/AppIconBlueprintBlue",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.5.1-overview",
+					title: "PROFILE STUDIO",
+					icon: "person.text.rectangle.fill",
+					controlLabel: "Profile Studio Stats",
+					kind: .metrics([
+						.init(id: "layouts", value: "5 Modes", label: "CARD LAYOUTS", tone: .accent),
+						.init(id: "themes", value: "7 Styles", label: "BACKGROUNDS", tone: .info),
+						.init(id: "slots", value: "Up to 16", label: "SAVED CARDS", tone: .positive),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.5.1-highlights",
+					title: "WHAT'S NEW",
+					icon: "sparkles",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "studio",
+							badge: .new,
+							icon: "person.text.rectangle.fill",
+							title: "Profile Studio Card Builder",
+							detail: "5 layouts, 7 themes, custom badges, agent portraits, skins & 9:16 Story export"
+						),
+						.init(
+							id: "share-cards",
+							badge: .ui,
+							icon: "square.and.arrow.up.fill",
+							title: "Upgraded Loadout & Profile Share",
+							detail: "Redesigned Loadout & Profile cards with default accent glow toggle"
+						),
+						.init(
+							id: "widgets-fixes",
+							badge: .fix,
+							icon: "rectangle.3.group.fill",
+							title: "Lock Screen Widgets & Settings",
+							detail: "Fixed Battle Pass & Missions countdown clipping and updated Discord & support links"
+						),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.5",
 			versionTag: "v2.5",
 			releaseTitle: "Widgets, Crosshairs & Stats",
