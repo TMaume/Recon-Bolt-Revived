@@ -19,7 +19,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>2.5.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>251</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
@@ -105,11 +105,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconBlueprintBlue</key>
+			<key>AppIconStealthCrimson</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconBlueprintBlue60x60</string>
+					<string>AppIconStealthCrimson60x60</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -210,12 +210,12 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconBlueprintBlue</key>
+			<key>AppIconStealthCrimson</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIconBlueprintBlue60x60</string>
-					<string>AppIconBlueprintBlue76x76</string>
+					<string>AppIconStealthCrimson60x60</string>
+					<string>AppIconStealthCrimson76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

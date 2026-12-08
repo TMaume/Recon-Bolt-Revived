@@ -119,7 +119,7 @@ struct ReleaseShareCardSheet: View {
 	
 	private var selectedAppIconImage: UIImage? {
 		let assetName = useCurrentAppIcon
-			? "app icons/\(iconManager.currentIcon.key ?? "AppIconStealthCrimson")"
+			? "app icons/\(iconManager.currentIcon.key ?? "AppIconBlueprintBlue")"
 			: selectedRelease.defaultAppIconAsset
 		return UIImage.bundledAsset(named: assetName)
 	}

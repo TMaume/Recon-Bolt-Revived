@@ -18,7 +18,7 @@ struct AppIconPicker: View {
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Default Icons")
 					SettingsCard {
-						cell(for: .blueprintBlue)
+						cell(for: .default)
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .revived)
 						SettingsRowDivider(leadingInset: 94)
@@ -31,7 +31,7 @@ struct AppIconPicker: View {
 					SettingsCard {
 						cell(for: .blueprintDark)
 						SettingsRowDivider(leadingInset: 94)
-						cell(for: .blueprintBlue)
+						cell(for: .default)
 					}
 					SettingsFooter("Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette.")
 				}
@@ -39,7 +39,7 @@ struct AppIconPicker: View {
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Overhaul")
 					SettingsCard {
-						cell(for: .default)
+						cell(for: .stealthCrimson)
 						SettingsRowDivider(leadingInset: 94)
 						cell(for: .obsidianCrimson)
 						SettingsRowDivider(leadingInset: 94)
@@ -148,7 +148,7 @@ extension AppIcon {
 		
 		var body: some View {
 			let squircle = RoundedRectangle(cornerRadius: 0.2 * size, style: .continuous)
-			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconStealthCrimson")")
+			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconBlueprintBlue")")
 				.resizable()
 				.aspectRatio(contentMode: .fit)
 				.mask { squircle }
@@ -166,6 +166,15 @@ extension AppIcon {
 final class AppIconManager: ObservableObject {
 	@Published private(set) var currentIcon = getCurrent()
 	
+	init() {
+		if UIApplication.shared.alternateIconName == "AppIconBlueprintBlue" {
+			Task {
+				try? await UIApplication.shared.setAlternateIconName(nil)
+				self.currentIcon = .default
+			}
+		}
+	}
+	
 	private static func getCurrent() -> AppIcon {
 		let key = UIApplication.shared.alternateIconName
 		return AppIcon.all.first { $0.key == key } ?? {
@@ -181,11 +190,11 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
-	static let all = [`default`, revived, og, blueprintDark, blueprintBlue, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
+	static let all = [`default`, revived, og, blueprintDark, stealthCrimson, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
 	static let `default` = Self(
 		key: nil, isFree: true,
-		name: Text("Stealth Crimson", comment: "App Icon Name"),
-		description: Text("Matte obsidian background with crimson rings and a crisp white bolt.", comment: "App Icon Description: stealth crimson")
+		name: Text("Blueprint Blue", comment: "App Icon Name"),
+		description: Text("Classic Apple blueprint drafting grid with white Recon Bolt geometry.", comment: "App Icon Description: blueprint blue")
 	)
 	static let revived = Self(
 		key: "AppIconRevived", isFree: true,
@@ -196,6 +205,11 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconOG", isFree: true,
 		name: Text("OG", comment: "App Icon Name"),
 		description: Text("The classic original look of Recon Bolt.", comment: "App Icon Description: og")
+	)
+	static let stealthCrimson = Self(
+		key: "AppIconStealthCrimson", isFree: true,
+		name: Text("Stealth Crimson", comment: "App Icon Name"),
+		description: Text("Matte obsidian background with crimson rings and a crisp white bolt.", comment: "App Icon Description: stealth crimson")
 	)
 	static let obsidianCrimson = Self(
 		key: "AppIconObsidianCrimson", isFree: true,
@@ -211,11 +225,6 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconBlueprintDark", isFree: true,
 		name: Text("Blueprint Dark", comment: "App Icon Name"),
 		description: Text("Matte charcoal schematic grid with crisp white Recon Bolt geometry.", comment: "App Icon Description: blueprint dark")
-	)
-	static let blueprintBlue = Self(
-		key: "AppIconBlueprintBlue", isFree: true,
-		name: Text("Blueprint Blue", comment: "App Icon Name"),
-		description: Text("Classic Apple blueprint drafting grid with white Recon Bolt geometry.", comment: "App Icon Description: blueprint blue")
 	)
 	static let pride = Self(
 		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)), // free during pride month
