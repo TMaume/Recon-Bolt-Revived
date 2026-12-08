@@ -522,29 +522,21 @@ struct SettingsView: View {
 				
 				SettingsRowDivider(leadingInset: 58)
 				
-				Link(destination: URL(string: "https://guns.lol/dt.l21")!) {
-					HStack(spacing: 12) {
-						Image(systemName: "person.fill")
-							.font(.system(size: 14, weight: .semibold))
-							.foregroundStyle(.purple)
-							.frame(width: 30, height: 30)
-							.background(Color.purple.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-						
-						Text("DT-L21")
-							.font(.body.weight(.medium))
-							.foregroundStyle(.primary)
-						
-						Spacer()
-						
-						Image(systemName: "arrow.up.right")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.tertiary)
-					}
-					.padding(.horizontal, 14)
-					.padding(.vertical, 12)
-					.contentShape(Rectangle())
-				}
-				.buttonStyle(.reconCardPress)
+				externalLinkRow(
+					icon: "bubble.left.and.bubble.right.fill",
+					tint: .indigo,
+					title: "Discord Server",
+					destination: "https://discord.gg/fk5MG2gtyS"
+				)
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				externalLinkRow(
+					icon: "person.fill",
+					tint: .purple,
+					title: "DT-L21",
+					destination: "https://guns.lol/dt.l21"
+				)
 			}
 		}
 	}
@@ -626,6 +618,37 @@ struct SettingsView: View {
 		.padding(.horizontal, 14)
 		.padding(.vertical, 12)
 		.contentShape(Rectangle())
+	}
+	
+	private func externalLinkRow(
+		icon: String,
+		tint: Color,
+		title: LocalizedStringKey,
+		destination: String
+	) -> some View {
+		Link(destination: URL(string: destination)!) {
+			HStack(spacing: 12) {
+				Image(systemName: icon)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(tint)
+					.frame(width: 30, height: 30)
+					.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				Text(title)
+					.font(.body.weight(.medium))
+					.foregroundStyle(.primary)
+				
+				Spacer()
+				
+				Image(systemName: "arrow.up.right")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.reconCardPress)
 	}
 }
 
