@@ -474,9 +474,13 @@ struct BackupExportView: View {
 						.padding(.horizontal, 16)
 						.padding(.vertical, 8)
 						
-						ForEach(Array(activeBuckets.enumerated()), id: \.element.id) { _, bucket in
-							SettingsRowDivider(leadingInset: 54)
-							periodSelectionRow(bucket: bucket)
+						if activeBuckets.count > 6 {
+							ScrollView {
+								periodListRows
+							}
+							.frame(maxHeight: 340)
+						} else {
+							periodListRows
 						}
 					}
 				}
@@ -534,6 +538,15 @@ struct BackupExportView: View {
 		.buttonStyle(.plain)
 	}
 	
+	private var periodListRows: some View {
+		LazyVStack(spacing: 0) {
+			ForEach(activeBuckets) { bucket in
+				SettingsRowDivider(leadingInset: 54)
+				periodSelectionRow(bucket: bucket)
+			}
+		}
+	}
+	
 	private func periodSelectionRow(bucket: BackupMatchPeriodBucket) -> some View {
 		let isSelected = activeSelectedPeriodIDs.contains(bucket.id)
 		return Button {
@@ -550,7 +563,7 @@ struct BackupExportView: View {
 						.font(.subheadline.weight(.medium))
 						.foregroundStyle(isSelected ? .primary : .secondary)
 					
-					Text("\(bucket.matchCount) match\(bucket.matchCount == 1 ? "" : "es") • ~\(bucket.estimatedArchiveBytes.formatted(.byteCount(style: .file))) est. (\(bucket.rawBytes.formatted(.byteCount(style: .file))) raw)")
+					Text(bucket.subtitleText)
 						.font(.caption.monospacedDigit())
 						.foregroundStyle(.secondary)
 				}
@@ -736,6 +749,63 @@ struct BackupExportView: View {
 		.padding(.top, 4)
 	}
 	
+	private func generatedArchivesRows(parts: [BackupExportPart]) -> some View {
+		LazyVStack(spacing: 0) {
+			ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
+				HStack(spacing: 12) {
+					Image(systemName: "lock.doc.fill")
+						.font(.system(size: 16))
+						.foregroundStyle(.tint)
+						.frame(width: 22)
+					
+					VStack(alignment: .leading, spacing: 2) {
+						Text(part.label)
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+						Text(part.fileURL.lastPathComponent)
+							.font(.caption2.monospaced())
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+							.truncationMode(.middle)
+						Text("\(part.itemCount) item\(part.itemCount == 1 ? "" : "s") • \(part.byteCount.formatted(.byteCount(style: .file)))")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					Spacer()
+					
+					Button {
+						documentExportURLs = [part.fileURL]
+					} label: {
+						Image(systemName: "folder.badge.plus")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+							.padding(8)
+							.background(Color.accentColor.opacity(Double(0.12)), in: Circle())
+					}
+					.buttonStyle(.plain)
+					
+					ShareLink(
+						item: part.fileURL,
+						preview: SharePreview(part.fileURL.lastPathComponent, icon: Image(systemName: "lock.doc"))
+					) {
+						Image(systemName: "square.and.arrow.up")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+							.padding(8)
+							.background(Color.groupedBackground, in: Circle())
+					}
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 10)
+				
+				if index < parts.count - 1 {
+					SettingsRowDivider(leadingInset: 50)
+				}
+			}
+		}
+	}
+	
 	private func exportReadySheet(result: BackupExportResult) -> some View {
 		ScrollView {
 			VStack(spacing: 16) {
@@ -774,57 +844,13 @@ struct BackupExportView: View {
 						SettingsSectionHeader("Generated Archives")
 						
 						SettingsCard {
-							ForEach(Array(result.parts.enumerated()), id: \.element.id) { index, part in
-								HStack(spacing: 12) {
-									Image(systemName: "lock.doc.fill")
-										.font(.system(size: 16))
-										.foregroundStyle(.tint)
-										.frame(width: 22)
-									
-									VStack(alignment: .leading, spacing: 2) {
-										Text(part.label)
-											.font(.subheadline.weight(.semibold))
-											.foregroundStyle(.primary)
-										Text(part.fileURL.lastPathComponent)
-											.font(.caption2.monospaced())
-											.foregroundStyle(.secondary)
-											.lineLimit(1)
-											.truncationMode(.middle)
-										Text("\(part.itemCount) item\(part.itemCount == 1 ? "" : "s") • \(part.byteCount.formatted(.byteCount(style: .file)))")
-											.font(.caption.monospacedDigit())
-											.foregroundStyle(.secondary)
-									}
-									
-									Spacer()
-									
-									Button {
-										documentExportURLs = [part.fileURL]
-									} label: {
-										Image(systemName: "folder.badge.plus")
-											.font(.subheadline.weight(.semibold))
-											.foregroundStyle(.tint)
-											.padding(8)
-											.background(Color.accentColor.opacity(Double(0.12)), in: Circle())
-									}
-									.buttonStyle(.plain)
-									
-									ShareLink(
-										item: part.fileURL,
-										preview: SharePreview(part.fileURL.lastPathComponent, icon: Image(systemName: "lock.doc"))
-									) {
-										Image(systemName: "square.and.arrow.up")
-											.font(.subheadline.weight(.semibold))
-											.foregroundStyle(.tint)
-											.padding(8)
-											.background(Color.groupedBackground, in: Circle())
-									}
+							if result.parts.count > 6 {
+								ScrollView {
+									generatedArchivesRows(parts: result.parts)
 								}
-								.padding(.horizontal, 16)
-								.padding(.vertical, 10)
-								
-								if index < result.parts.count - 1 {
-									SettingsRowDivider(leadingInset: 50)
-								}
+								.frame(maxHeight: 320)
+							} else {
+								generatedArchivesRows(parts: result.parts)
 							}
 						}
 					}

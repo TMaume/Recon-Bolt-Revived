@@ -212,12 +212,10 @@ struct BackupMatchPeriodBucket: Identifiable, Hashable {
 	let sortDate: Date
 	let matchIDs: Set<Match.ID>
 	let rawBytes: Int64
+	let estimatedArchiveBytes: Int64
+	let subtitleText: String
 	
 	var matchCount: Int { matchIDs.count }
-	
-	var estimatedArchiveBytes: Int64 {
-		max(1024, Int64((Double(rawBytes) * Double(0.22)).rounded()))
-	}
 }
 
 struct BackupSplitRecommendation: Equatable, Sendable {
@@ -695,14 +693,22 @@ struct BackupInventory {
 			buckets[key] = acc
 		}
 		
+		let byteFormatter = BackupSelectablePlayer.makeByteFormatter()
 		return buckets.map { key, acc in
-			BackupMatchPeriodBucket(
+			let estBytes = max(Int64(1024), Int64((Double(acc.rawBytes) * Double(0.22)).rounded()))
+			let estStr = byteFormatter.string(fromByteCount: estBytes)
+			let rawStr = byteFormatter.string(fromByteCount: acc.rawBytes)
+			let matchWord = acc.matchIDs.count == 1 ? "match" : "matches"
+			let subtitle = "\(acc.matchIDs.count) \(matchWord) • ~\(estStr) est. (\(rawStr) raw)"
+			return BackupMatchPeriodBucket(
 				id: key,
 				displayTitle: acc.displayTitle,
 				shortFilenameTag: acc.shortFilenameTag,
 				sortDate: acc.sortDate,
 				matchIDs: acc.matchIDs,
-				rawBytes: acc.rawBytes
+				rawBytes: acc.rawBytes,
+				estimatedArchiveBytes: estBytes,
+				subtitleText: subtitle
 			)
 		}
 		.sorted { $0.sortDate > $1.sortDate }
