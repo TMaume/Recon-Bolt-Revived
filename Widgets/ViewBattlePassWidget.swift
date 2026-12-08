@@ -264,11 +264,12 @@ struct BattlePassEntryView: TimelineEntryView {
 			HStack(spacing: 4) {
 				Image(systemName: "star.circle.fill")
 					.font(.caption2.weight(.bold))
-				Text("PASS · Tier \(snapshot.currentLevel)/\(snapshot.totalLevels)")
+				Text("PASS · \(snapshot.currentLevel)/\(snapshot.totalLevels)")
 					.font(.caption2.weight(.heavy).monospacedDigit())
 					.lineLimit(1)
-					.minimumScaleFactor(0.8)
-				Spacer(minLength: 2)
+					.minimumScaleFactor(0.7)
+					.layoutPriority(1)
+				Spacer(minLength: 4)
 				if snapshot.daysRemaining > 0 {
 					Text("\(snapshot.daysRemaining)d")
 						.font(.caption2.monospacedDigit())

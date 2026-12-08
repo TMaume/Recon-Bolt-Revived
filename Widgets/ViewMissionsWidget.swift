@@ -318,13 +318,15 @@ struct MissionListView: TimelineEntryView {
 					.font(.caption2.weight(.bold))
 				Text("MISSIONS")
 					.font(.caption2.weight(.heavy))
-				Spacer(minLength: 2)
+					.lineLimit(1)
+					.fixedSize(horizontal: true, vertical: false)
+				Spacer(minLength: 4)
 				if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
-					Text(refresh, style: .relative)
+					Text(compactCountdown(to: refresh))
 						.font(.caption2.monospacedDigit())
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
-						.minimumScaleFactor(0.75)
+						.fixedSize(horizontal: true, vertical: false)
 				}
 			}
 			Text("Daily: \(dailyCompleted)/\(dailyTotal) checkpoints")
@@ -338,6 +340,16 @@ struct MissionListView: TimelineEntryView {
 				.minimumScaleFactor(0.8)
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
+	}
+	
+	private func compactCountdown(to target: Date) -> String {
+		let remaining = max(0, Int(target.timeIntervalSinceNow))
+		let days = remaining / 86_400
+		let hours = (remaining % 86_400) / 3_600
+		let minutes = (remaining % 3_600) / 60
+		if days > 0 { return "\(days)d \(hours)h" }
+		if hours > 0 { return "\(hours)h \(minutes)m" }
+		return "\(max(1, minutes))m"
 	}
 }
 
