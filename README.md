@@ -57,7 +57,15 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
 
 ### SideStore / AltStore Source
 
-You can add Recon Bolt Revived directly as a source in **SideStore** or **AltStore** for one-tap installs and updates:
+Add Recon Bolt Revived directly as a source in **SideStore** or **AltStore** for one-tap installs and updates:
+
+<p>
+  <a href="sidestore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json"><img src="Resources/GitHub/Badges/sidestore.png" alt="Add Source to SideStore" height="32" /></a>
+  &nbsp;
+  <a href="altstore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json"><img src="Resources/GitHub/Badges/altstore.png" alt="Add Source to AltStore" height="32" /></a>
+</p>
+
+Or copy the source URL manually:
 
 ```text
 https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
@@ -184,7 +192,7 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 
 ## Build from Source
 
-Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xtool-org/xtool) (SwiftPM) or opened on **macOS** in Xcode (`Recon Bolt.xcodeproj`).
+Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xtool-org/xtool) (SwiftPM) or opened on **macOS** in Xcode (`Recon Bolt.xcodeproj`). See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contributor guidelines and conventions.
 
 ### Linux (`xtool`)
 

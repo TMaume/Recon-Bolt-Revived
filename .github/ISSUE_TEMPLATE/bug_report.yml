@@ -1,0 +1,61 @@
+name: Bug Report
+description: Report a bug, crash, or sideloading issue in Recon Bolt Revived
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please fill in the details below so we can reproduce and fix it quickly.
+  - type: input
+    id: app-version
+    attributes:
+      label: App Version
+      description: e.g. v2.5 (Settings → About)
+      placeholder: "v2.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: ipa-variant
+    attributes:
+      label: IPA Variant
+      options:
+        - Recon_Bolt-v2.5-NoWidgets.ipa (1 App ID)
+        - Recon_Bolt-v2.5-Widgets.ipa (2 App IDs)
+        - Built from source (xtool / Xcode)
+    validations:
+      required: true
+  - type: input
+    id: ios-version
+    attributes:
+      label: iOS Version & Device
+      description: e.g. iOS 18.2 on iPhone 15 Pro
+      placeholder: "iOS 18.2 / iPhone 15 Pro"
+    validations:
+      required: true
+  - type: dropdown
+    id: sideload-tool
+    attributes:
+      label: Sideloading Method
+      options:
+        - SideStore
+        - AltStore
+        - Sideloadly
+        - TrollStore
+        - xtool
+        - Xcode
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and steps to reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Error Details
+      description: Optional screenshots, console logs, or error messages shown in-app.
