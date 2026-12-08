@@ -16,7 +16,7 @@ struct ViewStoreWidget: Widget {
 				.reloadingOnTap(.viewStore)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+		.supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Store", comment: "Store Widget: title"))
 		.description(Text("Check your current Valorant storefront and wishlist hits.", comment: "Store Widget: description"))
 	}
@@ -39,20 +39,28 @@ struct StoreEntryView: TimelineEntryView {
 		return nil
 	}
 	
+	@ViewBuilder
 	func contents(for info: StorefrontInfo) -> some View {
-		VStack(spacing: widgetFamily == .systemSmall ? 6 : 8) {
-			headerBar(for: info)
-			
-			switch widgetFamily {
-			case .systemSmall:
-				smallContent(for: info)
-			case .systemMedium:
-				mediumGrid(for: info)
-			default:
-				largeList(for: info)
+		switch widgetFamily {
+		case .accessoryInline:
+			accessoryInlineContent(for: info)
+		case .accessoryRectangular:
+			accessoryRectangularContent(for: info)
+		default:
+			VStack(spacing: widgetFamily == .systemSmall ? 6 : 8) {
+				headerBar(for: info)
+				
+				switch widgetFamily {
+				case .systemSmall:
+					smallContent(for: info)
+				case .systemMedium:
+					mediumGrid(for: info)
+				default:
+					largeList(for: info)
+				}
 			}
+			.padding(widgetFamily == .systemSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		}
-		.padding(widgetFamily == .systemSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 	}
 	
 	private func headerBar(for info: StorefrontInfo) -> some View {
@@ -441,6 +449,85 @@ struct StoreEntryView: TimelineEntryView {
 			.padding(.horizontal, 10)
 			.padding(.vertical, 6)
 		}
+	}
+	
+	private func orderedSkinsForAccessory(_ info: StorefrontInfo) -> [StorefrontInfo.Skin] {
+		guard showWishlistBadges else { return info.skins }
+		return info.skins.sorted { lhs, rhs in
+			lhs.isWishlisted && !rhs.isWishlisted
+		}
+	}
+	
+	@ViewBuilder
+	private func accessoryInlineContent(for info: StorefrontInfo) -> some View {
+		if showWishlistBadges && info.totalWishlistHits > 0 {
+			Label("\(info.totalWishlistHits) Wishlist Hit in Shop", systemImage: "heart.fill")
+		} else if let first = info.skins.first {
+			let extra = max(0, info.skins.count - 1)
+			let suffix = extra > 0 ? " +\(extra)" : ""
+			Label("Shop: \(first.name)\(suffix)", systemImage: "bag.fill")
+		} else {
+			Label("Daily Shop", systemImage: "bag.fill")
+		}
+	}
+	
+	private func accessoryRectangularContent(for info: StorefrontInfo) -> some View {
+		let isExpired = info.isStale || info.nextRefresh <= .now
+		let ordered = orderedSkinsForAccessory(info)
+		let displayed = Array(ordered.prefix(2))
+		let extraCount = max(0, ordered.count - displayed.count)
+		
+		return VStack(alignment: .leading, spacing: 2) {
+			HStack(spacing: 4) {
+				Image(systemName: "bag.fill")
+					.font(.caption2.weight(.bold))
+				Text("SHOP")
+					.font(.caption2.weight(.heavy))
+				if showWishlistBadges && info.totalWishlistHits > 0 {
+					Text("♥ \(info.totalWishlistHits)")
+						.font(.caption2.weight(.bold).monospacedDigit())
+				}
+				Spacer(minLength: 2)
+				if showRefreshTime {
+					if isExpired {
+						Text("Outdated")
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					} else {
+						Text(info.nextRefresh, format: .dateTime.hour().minute())
+							.font(.caption2.monospacedDigit())
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+				}
+			}
+			
+			if displayed.isEmpty {
+				Text("No skins available")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+			} else {
+				ForEach(Array(displayed.enumerated()), id: \.offset) { index, skin in
+					let prefix = (showWishlistBadges && skin.isWishlisted) ? "♥ " : ""
+					HStack(spacing: 4) {
+						Text("\(prefix)\(skin.name)")
+							.font(.caption2.weight(skin.isWishlisted ? .bold : .medium))
+							.lineLimit(1)
+							.minimumScaleFactor(0.75)
+							.allowsTightening(true)
+						if index == displayed.count - 1 && extraCount > 0 {
+							Spacer(minLength: 2)
+							Text("+\(extraCount)")
+								.font(.caption2.monospacedDigit())
+								.foregroundStyle(.secondary)
+								.fixedSize(horizontal: true, vertical: false)
+						}
+					}
+				}
+			}
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }
 

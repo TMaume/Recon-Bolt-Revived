@@ -15,7 +15,7 @@ struct ViewTopAgentWidget: Widget {
 				.reloadingOnTap(.viewTopAgent)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Top Agents", comment: "Top Agents Widget: title"))
 		.description(Text("View your best agents by mastery level, win rate, K/D, or matches played.", comment: "Top Agents Widget: description"))
 	}
@@ -33,7 +33,9 @@ struct TopAgentEntryView: TimelineEntryView {
 	
 	@ViewBuilder
 	func contents(for info: TopAgentWidgetInfo) -> some View {
-		if isAccessory {
+		if widgetFamily == .accessoryInline {
+			accessoryInlineContent(info: info)
+		} else if isAccessory {
 			accessoryContent(info: info)
 		} else if let primary = info.agents.first {
 			VStack(spacing: isSmall ? 6 : 8) {
@@ -271,6 +273,21 @@ struct TopAgentEntryView: TimelineEntryView {
 	}
 	
 	@ViewBuilder
+	private func accessoryInlineContent(info: TopAgentWidgetInfo) -> some View {
+		if let primary = info.agents.first {
+			let a = primary.agent
+			let wrPct = Int((a.winRate * Double(100)).rounded())
+			if a.matchesPlayed > 0 {
+				Label("\(a.displayName) · \(wrPct)% WR · \(String(format: "%.2f", a.kdRatio)) K/D", systemImage: "person.fill")
+			} else {
+				Label("\(a.displayName) · Lv \(a.currentActLevel)", systemImage: "person.fill")
+			}
+		} else {
+			Label("No agent data", systemImage: "person.fill")
+		}
+	}
+	
+	@ViewBuilder
 	private func accessoryContent(info: TopAgentWidgetInfo) -> some View {
 		if let primary = info.agents.first {
 			let a = primary.agent
@@ -280,19 +297,25 @@ struct TopAgentEntryView: TimelineEntryView {
 					Text(a.displayName)
 						.font(.caption.weight(.bold))
 						.lineLimit(1)
-					Spacer(minLength: 0)
+						.minimumScaleFactor(0.8)
+					Spacer(minLength: 4)
 					Text("Lv \(a.currentActLevel)")
 						.font(.caption2.weight(.heavy).monospacedDigit())
+						.lineLimit(1)
+						.fixedSize(horizontal: true, vertical: false)
 				}
 				if a.matchesPlayed > 0 {
 					Text("\(wrPct)% WR · \(String(format: "%.2f", a.kdRatio)) K/D · \(a.averageACS) ACS")
 						.font(.caption2.monospacedDigit())
 						.lineLimit(1)
+						.minimumScaleFactor(0.7)
+						.allowsTightening(true)
 				}
 				Text("\(a.matchesPlayed) matches played")
 					.font(.caption2)
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
+					.minimumScaleFactor(0.85)
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
 		} else {

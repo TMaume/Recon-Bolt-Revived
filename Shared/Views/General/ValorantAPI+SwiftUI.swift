@@ -47,9 +47,9 @@ extension Team.ID {
 		}
 		switch rawID.lowercased() {
 		case "blue":
-			return Text(String(localized: "Blue Team", comment: "Team name in Agent Select"))
+			return Text(String(localized: "Defender", comment: "Team name in Agent Select"))
 		case "red":
-			return Text(String(localized: "Red Team", comment: "Team name in Agent Select"))
+			return Text(String(localized: "Attacker", comment: "Team name in Agent Select"))
 		default:
 			return Text(String(localized: "\(rawID) Team", comment: "Used for unknown team IDs."))
 		}

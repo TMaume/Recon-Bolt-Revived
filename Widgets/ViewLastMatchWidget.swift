@@ -15,7 +15,7 @@ struct ViewLastMatchWidget: Widget {
 				.reloadingOnTap(.viewLastMatch)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Last Match", comment: "Last Match Widget: title"))
 		.description(Text("View your latest match score, K/D/A, ACS, and RR gain.", comment: "Last Match Widget: description"))
 	}
@@ -33,7 +33,9 @@ struct LastMatchEntryView: TimelineEntryView {
 	
 	@ViewBuilder
 	func contents(for info: LastMatchWidgetInfo) -> some View {
-		if isAccessory {
+		if widgetFamily == .accessoryInline {
+			accessoryInlineContent(info: info)
+		} else if isAccessory {
 			accessoryContent(info: info)
 		} else if let match = info.match {
 			VStack(spacing: isSmall ? 6 : 8) {
@@ -260,6 +262,16 @@ struct LastMatchEntryView: TimelineEntryView {
 	}
 	
 	@ViewBuilder
+	private func accessoryInlineContent(info: LastMatchWidgetInfo) -> some View {
+		if let match = info.match {
+			let rrSuffix = match.rrDelta.map { " · \(rrText($0))" } ?? ""
+			Label("\(outcomeShort(for: match)) \(match.roundsWon)–\(match.roundsLost) \(match.mapName)\(rrSuffix)", systemImage: "gamecontroller.fill")
+		} else {
+			Label("No recent matches", systemImage: "gamecontroller.fill")
+		}
+	}
+	
+	@ViewBuilder
 	private func accessoryContent(info: LastMatchWidgetInfo) -> some View {
 		if let match = info.match {
 			VStack(alignment: .leading, spacing: 2) {
@@ -268,22 +280,30 @@ struct LastMatchEntryView: TimelineEntryView {
 						.font(.caption2.weight(.heavy))
 					Text("\(match.roundsWon)–\(match.roundsLost)")
 						.font(.caption.weight(.bold).monospacedDigit())
+						.fixedSize(horizontal: true, vertical: false)
 					Text("· \(match.mapName)")
 						.font(.caption2.weight(.semibold))
 						.lineLimit(1)
-					Spacer(minLength: 0)
+						.minimumScaleFactor(0.75)
+						.allowsTightening(true)
+					Spacer(minLength: 2)
 					if let rr = match.rrDelta {
 						Text(rrText(rr))
 							.font(.caption2.weight(.heavy).monospacedDigit())
+							.lineLimit(1)
+							.fixedSize(horizontal: true, vertical: false)
 					}
 				}
 				Text("\(match.agentName) · \(match.kills)/\(match.deaths)/\(match.assists)")
 					.font(.caption2.weight(.medium).monospacedDigit())
 					.lineLimit(1)
+					.minimumScaleFactor(0.75)
+					.allowsTightening(true)
 				Text("\(match.acs) ACS · \(match.hsPercent)% HS")
 					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
+					.minimumScaleFactor(0.8)
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
 		} else {

@@ -15,7 +15,7 @@ struct ViewSeasonGoalWidget: Widget {
 				.reloadingOnTap(.viewSeasonGoal)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Season Goal", comment: "Season Goal Widget: title"))
 		.description(Text("Track your rank target, RR progress, and act pace.", comment: "Season Goal Widget: description"))
 	}
@@ -33,24 +33,34 @@ struct SeasonGoalEntryView: TimelineEntryView {
 	@ViewBuilder
 	func contents(for info: SeasonGoalWidgetInfo) -> some View {
 		if let trajectory = info.trajectory {
-			let accent = statusColor(for: trajectory.status)
-			VStack(spacing: isSmall ? 7 : 8) {
-				WidgetHeaderBar(icon: "target", title: isSmall ? "Goal" : "Season Goal") {
-					HStack(spacing: 4) {
-						if !isSmall && trajectory.daysLeft > 0 {
-							WidgetBadgePill(text: "\(trajectory.daysLeft)d", color: .secondary)
+			switch widgetFamily {
+			case .accessoryCircular:
+				accessoryCircularContent(trajectory: trajectory)
+			case .accessoryRectangular:
+				accessoryRectangularContent(trajectory: trajectory)
+			case .accessoryInline:
+				let pct = Int((trajectory.progress * Double(100)).rounded())
+				Label("\(trajectory.targetTierName) · \(pct)%", systemImage: "target")
+			default:
+				let accent = statusColor(for: trajectory.status)
+				VStack(spacing: isSmall ? 7 : 8) {
+					WidgetHeaderBar(icon: "target", title: isSmall ? "Goal" : "Season Goal") {
+						HStack(spacing: 4) {
+							if !isSmall && trajectory.daysLeft > 0 {
+								WidgetBadgePill(text: "\(trajectory.daysLeft)d", color: .secondary)
+							}
+							WidgetBadgePill(text: statusLabel(for: trajectory.status), color: accent)
 						}
-						WidgetBadgePill(text: statusLabel(for: trajectory.status), color: accent)
+					}
+					
+					if isSmall {
+						smallContent(info: info, trajectory: trajectory, accent: accent)
+					} else {
+						mediumContent(info: info, trajectory: trajectory, accent: accent)
 					}
 				}
-				
-				if isSmall {
-					smallContent(info: info, trajectory: trajectory, accent: accent)
-				} else {
-					mediumContent(info: info, trajectory: trajectory, accent: accent)
-				}
+				.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 			}
-			.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		} else {
 			WidgetEmptyStateView(
 				icon: "target",
@@ -257,6 +267,51 @@ struct SeasonGoalEntryView: TimelineEntryView {
 		case .negativePace: return "Negative"
 		case .needsMoreData: return "Calibrating"
 		}
+	}
+	
+	private func accessoryCircularContent(trajectory: SeasonGoalTrajectory) -> some View {
+		let clamped = min(Double(1), max(Double(0), trajectory.progress))
+		let pct = Int((clamped * Double(100)).rounded())
+		return Gauge(value: clamped, in: Double(0)...Double(1)) {
+			Text("GOAL")
+		} currentValueLabel: {
+			Text("\(pct)%")
+				.font(.system(size: 12, weight: .bold, design: .rounded))
+				.monospacedDigit()
+				.minimumScaleFactor(0.75)
+		}
+		.gaugeStyle(.accessoryCircular)
+	}
+	
+	private func accessoryRectangularContent(trajectory: SeasonGoalTrajectory) -> some View {
+		let clamped = min(Double(1), max(Double(0), trajectory.progress))
+		let pct = Int((clamped * Double(100)).rounded())
+		let status = statusLabel(for: trajectory.status)
+		let daysSuffix = trajectory.daysLeft > 0 ? " · \(trajectory.daysLeft)d left" : ""
+		
+		return VStack(alignment: .leading, spacing: 3) {
+			HStack(spacing: 4) {
+				Image(systemName: "target")
+					.font(.caption2.weight(.bold))
+				Text(trajectory.targetTierName)
+					.font(.caption.weight(.bold))
+					.lineLimit(1)
+					.minimumScaleFactor(0.75)
+				Spacer(minLength: 4)
+				Text("\(pct)%")
+					.font(.caption2.weight(.heavy).monospacedDigit())
+					.fixedSize(horizontal: true, vertical: false)
+			}
+			
+			ProgressView(value: clamped, total: Double(1))
+			
+			Text("\(status)\(daysSuffix)")
+				.font(.caption2)
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.minimumScaleFactor(0.8)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }
 

@@ -15,7 +15,7 @@ struct ViewSessionRecapWidget: Widget {
 				.reloadingOnTap(.viewSessionRecap)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Session Recap", comment: "Session Recap Widget: title"))
 		.description(Text("Track your current play session record, net RR, K/D, and top agent.", comment: "Session Recap Widget: description"))
 	}
@@ -33,7 +33,9 @@ struct SessionRecapEntryView: TimelineEntryView {
 	
 	@ViewBuilder
 	func contents(for info: SessionRecapWidgetInfo) -> some View {
-		if isAccessory {
+		if widgetFamily == .accessoryInline {
+			accessoryInlineContent(info: info)
+		} else if isAccessory {
 			accessoryContent(info: info)
 		} else if let snapshot = info.snapshot {
 			let tint = sessionTint(for: snapshot)
@@ -254,23 +256,47 @@ struct SessionRecapEntryView: TimelineEntryView {
 	}
 	
 	@ViewBuilder
+	private func accessoryInlineContent(info: SessionRecapWidgetInfo) -> some View {
+		if let snapshot = info.snapshot {
+			let kd = String(format: "%.2f", snapshot.kdRatio)
+			let suffix = snapshot.hasRankedMatches ? " · \(rrText(snapshot.netRRDelta))" : ""
+			Label("\(recordString(snapshot)) · \(kd) K/D\(suffix)", systemImage: "clock.badge.checkmark")
+		} else {
+			Label("No active session", systemImage: "clock.badge.checkmark")
+		}
+	}
+	
+	@ViewBuilder
 	private func accessoryContent(info: SessionRecapWidgetInfo) -> some View {
 		if let snapshot = info.snapshot {
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 4) {
 					Text("SESSION \(recordString(snapshot))")
 						.font(.caption2.weight(.heavy).monospacedDigit())
-					Spacer(minLength: 0)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+					Spacer(minLength: 2)
 					if snapshot.hasRankedMatches {
 						Text(rrText(snapshot.netRRDelta))
 							.font(.caption2.weight(.heavy).monospacedDigit())
+							.lineLimit(1)
+							.minimumScaleFactor(0.85)
+							.fixedSize(horizontal: true, vertical: false)
 					}
 				}
 				Text("\(String(format: "%.2f", snapshot.kdRatio)) K/D · \(snapshot.averageACS) ACS · \(snapshot.hsPercent)% HS")
 					.font(.caption2.monospacedDigit())
 					.lineLimit(1)
+					.minimumScaleFactor(0.7)
+					.allowsTightening(true)
 				if let agent = snapshot.topAgentName {
 					Text("Top: \(agent)")
+						.font(.caption2)
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.85)
+				} else {
+					Text("\(snapshot.matchCount) matches")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
 						.lineLimit(1)

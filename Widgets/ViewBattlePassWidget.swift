@@ -15,7 +15,7 @@ struct ViewBattlePassWidget: Widget {
 				.reloadingOnTap(.viewBattlePass)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Battle Pass", comment: "Battle Pass Widget: title"))
 		.description(Text("Track your current Battle Pass tier, next reward, and daily XP goal.", comment: "Battle Pass Widget: description"))
 	}
@@ -34,24 +34,33 @@ struct BattlePassEntryView: TimelineEntryView {
 	func contents(for info: BattlePassWidgetInfo) -> some View {
 		if let snapshot = info.snapshot {
 			let isComplete = snapshot.currentLevel >= snapshot.totalLevels
-			VStack(spacing: isSmall ? 7 : 8) {
-				WidgetHeaderBar(icon: "star.circle.fill", title: isSmall ? "Pass" : LocalizedStringKey(snapshot.title)) {
-					if snapshot.daysRemaining > 0 {
-						WidgetBadgePill(
-							text: isSmall ? "\(snapshot.daysRemaining)d" : "\(snapshot.daysRemaining)d left",
-							icon: "clock",
-							color: .secondary
-						)
+			switch widgetFamily {
+			case .accessoryCircular:
+				accessoryCircularContent(snapshot: snapshot, isComplete: isComplete)
+			case .accessoryRectangular:
+				accessoryRectangularContent(snapshot: snapshot, isComplete: isComplete)
+			case .accessoryInline:
+				Label("Pass T\(snapshot.currentLevel)/\(snapshot.totalLevels)", systemImage: "star.circle.fill")
+			default:
+				VStack(spacing: isSmall ? 7 : 8) {
+					WidgetHeaderBar(icon: "star.circle.fill", title: isSmall ? "Pass" : LocalizedStringKey(snapshot.title)) {
+						if snapshot.daysRemaining > 0 {
+							WidgetBadgePill(
+								text: isSmall ? "\(snapshot.daysRemaining)d" : "\(snapshot.daysRemaining)d left",
+								icon: "clock",
+								color: .secondary
+							)
+						}
+					}
+					
+					if isSmall {
+						smallContent(snapshot: snapshot, isComplete: isComplete)
+					} else {
+						mediumContent(snapshot: snapshot, icon: info.nextRewardIcon, isComplete: isComplete)
 					}
 				}
-				
-				if isSmall {
-					smallContent(snapshot: snapshot, isComplete: isComplete)
-				} else {
-					mediumContent(snapshot: snapshot, icon: info.nextRewardIcon, isComplete: isComplete)
-				}
+				.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 			}
-			.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		} else {
 			WidgetEmptyStateView(
 				icon: "star.circle.fill",
@@ -226,6 +235,68 @@ struct BattlePassEntryView: TimelineEntryView {
 			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+	
+	private func accessoryCircularContent(
+		snapshot: WidgetSnapshotStore.BattlePassSnapshot,
+		isComplete: Bool
+	) -> some View {
+		let levelFraction = isComplete ? Double(1) : Double(snapshot.levelXP) / Double(max(1, snapshot.levelTotalXP))
+		return Gauge(value: levelFraction, in: Double(0)...Double(1)) {
+			Text("PASS")
+		} currentValueLabel: {
+			Text("T\(snapshot.currentLevel)")
+				.font(.system(size: 12, weight: .bold, design: .rounded))
+				.monospacedDigit()
+				.minimumScaleFactor(0.75)
+		}
+		.gaugeStyle(.accessoryCircular)
+	}
+	
+	private func accessoryRectangularContent(
+		snapshot: WidgetSnapshotStore.BattlePassSnapshot,
+		isComplete: Bool
+	) -> some View {
+		let levelFraction = isComplete ? Double(1) : Double(snapshot.levelXP) / Double(max(1, snapshot.levelTotalXP))
+		let remainingInTier = max(0, snapshot.levelTotalXP - snapshot.levelXP)
+		
+		return VStack(alignment: .leading, spacing: 3) {
+			HStack(spacing: 4) {
+				Image(systemName: "star.circle.fill")
+					.font(.caption2.weight(.bold))
+				Text("PASS · Tier \(snapshot.currentLevel)/\(snapshot.totalLevels)")
+					.font(.caption2.weight(.heavy).monospacedDigit())
+					.lineLimit(1)
+					.minimumScaleFactor(0.8)
+				Spacer(minLength: 2)
+				if snapshot.daysRemaining > 0 {
+					Text("\(snapshot.daysRemaining)d")
+						.font(.caption2.monospacedDigit())
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: true, vertical: false)
+				}
+			}
+			
+			ProgressView(value: levelFraction, total: Double(1))
+			
+			if isComplete {
+				Text("Completed")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+			} else if let reward = snapshot.nextRewardName {
+				Text("\(remainingInTier.formatted()) XP · \(reward)")
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+					.minimumScaleFactor(0.75)
+			} else {
+				Text("\(remainingInTier.formatted()) XP to next tier")
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }
 

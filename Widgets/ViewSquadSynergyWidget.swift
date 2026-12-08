@@ -15,7 +15,7 @@ struct ViewSquadSynergyWidget: Widget {
 				.reloadingOnTap(.viewSquadSynergy)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Squad Synergy", comment: "Squad Synergy Widget: title"))
 		.description(Text("Compare your win rate with your top duo and squad partners.", comment: "Squad Synergy Widget: description"))
 	}
@@ -33,22 +33,30 @@ struct SquadSynergyEntryView: TimelineEntryView {
 	@ViewBuilder
 	func contents(for info: SquadSynergyWidgetInfo) -> some View {
 		if let snapshot = info.snapshot, let top = snapshot.partners.first {
-			VStack(spacing: isSmall ? 6 : 8) {
-				WidgetHeaderBar(icon: "person.3.fill", title: isSmall ? "Squad" : "Squad Synergy") {
+			switch widgetFamily {
+			case .accessoryRectangular:
+				accessoryRectangularContent(top: top, snapshot: snapshot)
+			case .accessoryInline:
+				let wrPct = Int((top.winRate * Double(100)).rounded())
+				Label("\(top.displayName) · \(wrPct)% WR", systemImage: "person.3.fill")
+			default:
+				VStack(spacing: isSmall ? 6 : 8) {
+					WidgetHeaderBar(icon: "person.3.fill", title: isSmall ? "Squad" : "Squad Synergy") {
+						if isSmall {
+							WidgetBadgePill(text: deltaText(top.winRateDelta), color: deltaColor(top.winRateDelta))
+						} else {
+							WidgetBadgePill(text: "\(snapshot.analyzedMatches)G", color: .secondary)
+						}
+					}
+					
 					if isSmall {
-						WidgetBadgePill(text: deltaText(top.winRateDelta), color: deltaColor(top.winRateDelta))
+						smallContent(top: top, snapshot: snapshot)
 					} else {
-						WidgetBadgePill(text: "\(snapshot.analyzedMatches)G", color: .secondary)
+						mediumContent(top: top, snapshot: snapshot)
 					}
 				}
-				
-				if isSmall {
-					smallContent(top: top, snapshot: snapshot)
-				} else {
-					mediumContent(top: top, snapshot: snapshot)
-				}
+				.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 			}
-			.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		} else {
 			WidgetEmptyStateView(
 				icon: "person.3.fill",
@@ -259,5 +267,34 @@ struct SquadSynergyEntryView: TimelineEntryView {
 		if rounded > 0 { return .valorantPositive }
 		if rounded < 0 { return .valorantRed }
 		return .secondary
+	}
+	
+	private func accessoryRectangularContent(
+		top: WidgetSnapshotStore.SquadSynergySnapshot.PartnerItem,
+		snapshot: WidgetSnapshotStore.SquadSynergySnapshot
+	) -> some View {
+		let wrPct = Int((top.winRate * Double(100)).rounded())
+		return VStack(alignment: .leading, spacing: 2) {
+			HStack(spacing: 4) {
+				Image(systemName: "person.3.fill")
+					.font(.caption2.weight(.bold))
+				Text("SQUAD")
+					.font(.caption2.weight(.heavy))
+				Spacer(minLength: 2)
+				Text(deltaText(top.winRateDelta))
+					.font(.caption2.weight(.heavy).monospacedDigit())
+					.fixedSize(horizontal: true, vertical: false)
+			}
+			Text(top.displayName)
+				.font(.caption.weight(.bold))
+				.lineLimit(1)
+				.minimumScaleFactor(0.8)
+			Text("\(wrPct)% WR · \(top.wins)W–\(top.losses)L · \(snapshot.analyzedMatches)G")
+				.font(.caption2.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.minimumScaleFactor(0.75)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }

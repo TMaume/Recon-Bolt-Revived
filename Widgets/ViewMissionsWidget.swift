@@ -15,7 +15,7 @@ struct ViewMissionsWidget: Widget {
 				.reloadingOnTap(.viewMissions)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Missions", comment: "Missions Widget: title"))
 		.description(Text("Check your progress on daily & weekly missions.", comment: "Missions Widget: description"))
 	}
@@ -28,33 +28,45 @@ struct MissionListView: TimelineEntryView {
 	
 	private var isSmall: Bool { widgetFamily == .systemSmall }
 	
+	@ViewBuilder
 	func contents(for value: ContractDetailsInfo) -> some View {
 		let snapshot = value.snapshot
 		let dailyCompleted = snapshot.dailyMilestones.count(where: \.isComplete)
 		let weeklyCompleted = snapshot.weeklies.count(where: \.isComplete)
 		
-		return VStack(spacing: 7) {
-			WidgetHeaderBar(icon: "checklist", title: "Missions") {
-				if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
-					HourlyCountdownBadge(target: refresh)
+		switch widgetFamily {
+		case .accessoryCircular:
+			accessoryCircularContent(snapshot: snapshot, dailyCompleted: dailyCompleted)
+		case .accessoryRectangular:
+			accessoryRectangularContent(snapshot: snapshot, dailyCompleted: dailyCompleted, weeklyCompleted: weeklyCompleted)
+		case .accessoryInline:
+			let dailyTotal = snapshot.dailyMilestones.count
+			let weeklyPart = snapshot.weeklies.isEmpty ? "Weekly Done" : "Weekly \(weeklyCompleted)/\(snapshot.weeklies.count)"
+			Label("Daily \(dailyCompleted)/\(dailyTotal) · \(weeklyPart)", systemImage: "checklist")
+		default:
+			VStack(spacing: 7) {
+				WidgetHeaderBar(icon: "checklist", title: "Missions") {
+					if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
+						HourlyCountdownBadge(target: refresh)
+					}
+				}
+				
+				if isSmall {
+					smallBody(
+						snapshot: snapshot,
+						dailyCompleted: dailyCompleted,
+						weeklyCompleted: weeklyCompleted
+					)
+				} else {
+					mediumBody(
+						snapshot: snapshot,
+						dailyCompleted: dailyCompleted,
+						weeklyCompleted: weeklyCompleted
+					)
 				}
 			}
-			
-			if isSmall {
-				smallBody(
-					snapshot: snapshot,
-					dailyCompleted: dailyCompleted,
-					weeklyCompleted: weeklyCompleted
-				)
-			} else {
-				mediumBody(
-					snapshot: snapshot,
-					dailyCompleted: dailyCompleted,
-					weeklyCompleted: weeklyCompleted
-				)
-			}
+			.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		}
-		.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 	}
 	
 	private func smallBody(
@@ -269,6 +281,63 @@ struct MissionListView: TimelineEntryView {
 			.frame(maxWidth: .infinity)
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
+	}
+	
+	private func accessoryCircularContent(
+		snapshot: WidgetSnapshotStore.MissionsSnapshot,
+		dailyCompleted: Int
+	) -> some View {
+		let total = max(1, snapshot.dailyMilestones.count)
+		return Gauge(value: Double(dailyCompleted), in: Double(0)...Double(total)) {
+			Text("DAILY")
+		} currentValueLabel: {
+			Text("\(dailyCompleted)/\(snapshot.dailyMilestones.count)")
+				.font(.system(size: 12, weight: .bold, design: .rounded))
+				.monospacedDigit()
+				.minimumScaleFactor(0.75)
+		}
+		.gaugeStyle(.accessoryCircular)
+	}
+	
+	private func accessoryRectangularContent(
+		snapshot: WidgetSnapshotStore.MissionsSnapshot,
+		dailyCompleted: Int,
+		weeklyCompleted: Int
+	) -> some View {
+		let dailyTotal = snapshot.dailyMilestones.count
+		let weeklyText: String = {
+			if snapshot.weeklies.isEmpty {
+				return snapshot.queuedWeeklyCount > 0 ? "+\(snapshot.queuedWeeklyCount) queued" : "All completed"
+			}
+			return "\(weeklyCompleted)/\(snapshot.weeklies.count) done"
+		}()
+		
+		return VStack(alignment: .leading, spacing: 2) {
+			HStack(spacing: 4) {
+				Image(systemName: "checklist")
+					.font(.caption2.weight(.bold))
+				Text("MISSIONS")
+					.font(.caption2.weight(.heavy))
+				Spacer(minLength: 2)
+				if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
+					Text(refresh, style: .relative)
+						.font(.caption2.monospacedDigit())
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
+				}
+			}
+			Text("Daily: \(dailyCompleted)/\(dailyTotal) checkpoints")
+				.font(.caption2.monospacedDigit())
+				.lineLimit(1)
+				.minimumScaleFactor(0.8)
+			Text("Weekly: \(weeklyText)")
+				.font(.caption2.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
+				.minimumScaleFactor(0.8)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }
 

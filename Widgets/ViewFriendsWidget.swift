@@ -15,7 +15,7 @@ struct ViewFriendsWidget: Widget {
 				.reloadingOnTap(.viewFriends)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Friends Radar", comment: "Friends Widget: title"))
 		.description(Text("See online friends, active matches, scores, and party availability.", comment: "Friends Widget: description"))
 	}
@@ -31,25 +31,34 @@ struct FriendsEntryView: TimelineEntryView {
 	@ViewBuilder
 	func contents(for info: FriendsWidgetInfo) -> some View {
 		if let snapshot = info.snapshot {
-			VStack(spacing: isSmall ? 6 : 8) {
-				WidgetHeaderBar(icon: "person.2.fill", title: isSmall ? "Friends" : "Friends Radar") {
-					HStack(spacing: 4) {
-						WidgetBadgePill(
-							text: "\(snapshot.onlineCount)",
-							icon: "circle.fill",
-							color: snapshot.onlineCount > 0 ? .valorantPositive : .secondary
-						)
-						refreshButton
+			switch widgetFamily {
+			case .accessoryCircular:
+				accessoryCircularContent(snapshot: snapshot)
+			case .accessoryRectangular:
+				accessoryRectangularContent(snapshot: snapshot)
+			case .accessoryInline:
+				Label("\(snapshot.onlineCount) Friends Online", systemImage: "person.2.fill")
+			default:
+				VStack(spacing: isSmall ? 6 : 8) {
+					WidgetHeaderBar(icon: "person.2.fill", title: isSmall ? "Friends" : "Friends Radar") {
+						HStack(spacing: 4) {
+							WidgetBadgePill(
+								text: "\(snapshot.onlineCount)",
+								icon: "circle.fill",
+								color: snapshot.onlineCount > 0 ? .valorantPositive : .secondary
+							)
+							refreshButton
+						}
+					}
+					
+					if isSmall {
+						smallContent(snapshot: snapshot)
+					} else {
+						mediumContent(snapshot: snapshot)
 					}
 				}
-				
-				if isSmall {
-					smallContent(snapshot: snapshot)
-				} else {
-					mediumContent(snapshot: snapshot)
-				}
+				.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 			}
-			.padding(isSmall ? WidgetLayout.outerPaddingSmall : WidgetLayout.outerPadding)
 		} else {
 			WidgetEmptyStateView(
 				icon: "person.2.fill",
@@ -178,5 +187,56 @@ struct FriendsEntryView: TimelineEntryView {
 				.lineLimit(1)
 				.minimumScaleFactor(0.75)
 		}
+	}
+	
+	private func accessoryCircularContent(snapshot: WidgetSnapshotStore.FriendsSnapshot) -> some View {
+		ZStack {
+			AccessoryWidgetBackground()
+			VStack(spacing: 0) {
+				Text("\(snapshot.onlineCount)")
+					.font(.system(size: 18, weight: .bold, design: .rounded))
+					.monospacedDigit()
+					.minimumScaleFactor(0.7)
+				Text("ON")
+					.font(.system(size: 9, weight: .bold))
+					.foregroundStyle(.secondary)
+			}
+		}
+	}
+	
+	private func accessoryRectangularContent(snapshot: WidgetSnapshotStore.FriendsSnapshot) -> some View {
+		VStack(alignment: .leading, spacing: 2) {
+			HStack(spacing: 4) {
+				Image(systemName: "person.2.fill")
+					.font(.caption2.weight(.bold))
+				Text("FRIENDS")
+					.font(.caption2.weight(.heavy))
+				Spacer(minLength: 2)
+				Text("\(snapshot.onlineCount) online")
+					.font(.caption2.weight(.bold).monospacedDigit())
+					.fixedSize(horizontal: true, vertical: false)
+			}
+			if snapshot.friends.isEmpty {
+				Text("No friends online")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+			} else {
+				ForEach(snapshot.friends.prefix(2)) { friend in
+					HStack(spacing: 4) {
+						Text(friend.displayName)
+							.font(.caption2.weight(.semibold))
+							.lineLimit(1)
+							.minimumScaleFactor(0.8)
+						Spacer(minLength: 4)
+						Text(friend.statusDetail)
+							.font(.caption2.monospacedDigit())
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+							.minimumScaleFactor(0.75)
+					}
+				}
+			}
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }

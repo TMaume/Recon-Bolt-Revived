@@ -334,36 +334,67 @@ struct WidgetErrorStateView: View {
 	
 	@Environment(\.widgetAccentColor) private var widgetAccent
 	@Environment(\.widgetRenderingMode) private var renderingMode
+	@Environment(\.widgetFamily) private var widgetFamily
 	
 	var body: some View {
-		let isAccented = renderingMode == .accented
-		VStack(spacing: 8) {
-			Image(systemName: "exclamationmark.triangle.fill")
-				.font(.system(size: 16, weight: .bold))
-				.foregroundStyle(widgetAccent)
-				.reconAccentable()
-				.frame(width: 32, height: 32)
-				.background((isAccented ? Color.white.opacity(0.12) : widgetAccent.opacity(0.16)), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-			
-			Text(message)
-				.font(.caption2.weight(.medium))
-				.foregroundStyle(.secondary)
-				.multilineTextAlignment(.center)
-				.lineLimit(4)
-			
-			HStack(spacing: 4) {
-				Image(systemName: "arrow.clockwise")
-					.font(.system(size: 8.5, weight: .bold))
-				Text(nextRefresh, format: .dateTime.hour().minute())
-					.font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+		switch widgetFamily {
+		case .accessoryCircular:
+			ZStack {
+				AccessoryWidgetBackground()
+				Image(systemName: "exclamationmark.triangle.fill")
+					.font(.system(size: 18, weight: .bold))
 			}
-			.foregroundStyle(.secondary)
-			.padding(.horizontal, 7)
-			.padding(.vertical, 3)
-			.background(isAccented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
+		case .accessoryInline:
+			Label("Widget Error", systemImage: "exclamationmark.triangle.fill")
+		case .accessoryRectangular:
+			VStack(alignment: .leading, spacing: 2) {
+				HStack(spacing: 4) {
+					Image(systemName: "exclamationmark.triangle.fill")
+						.font(.caption2.weight(.bold))
+					Text("Error")
+						.font(.caption2.weight(.heavy))
+					Spacer(minLength: 0)
+					Text(nextRefresh, format: .dateTime.hour().minute())
+						.font(.caption2.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				Text(message)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(2)
+					.minimumScaleFactor(0.8)
+			}
+			.frame(maxWidth: .infinity, alignment: .leading)
+		default:
+			let isAccented = renderingMode == .accented
+			VStack(spacing: 8) {
+				Image(systemName: "exclamationmark.triangle.fill")
+					.font(.system(size: 16, weight: .bold))
+					.foregroundStyle(widgetAccent)
+					.reconAccentable()
+					.frame(width: 32, height: 32)
+					.background((isAccented ? Color.white.opacity(0.12) : widgetAccent.opacity(0.16)), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+				
+				Text(message)
+					.font(.caption2.weight(.medium))
+					.foregroundStyle(.secondary)
+					.multilineTextAlignment(.center)
+					.lineLimit(4)
+				
+				HStack(spacing: 4) {
+					Image(systemName: "arrow.clockwise")
+						.font(.system(size: 8.5, weight: .bold))
+					Text(nextRefresh, format: .dateTime.hour().minute())
+						.font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+				}
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 7)
+				.padding(.vertical, 3)
+				.background(isAccented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.padding(12)
 		}
-		.frame(maxWidth: .infinity, maxHeight: .infinity)
-		.padding(12)
 	}
 }
 
@@ -374,29 +405,58 @@ struct WidgetEmptyStateView: View {
 	let subtitle: LocalizedStringKey
 	
 	@Environment(\.widgetAccentColor) private var widgetAccent
+	@Environment(\.widgetFamily) private var widgetFamily
 	
 	var body: some View {
-		VStack(alignment: .leading, spacing: 8) {
-			WidgetHeaderBar(icon: icon, title: headerTitle)
-			
-			Spacer(minLength: 0)
-			
-			WidgetInnerCard(ambientTint: widgetAccent) {
-				VStack(alignment: .leading, spacing: 4) {
-					Text(title)
-						.font(.caption.weight(.bold))
-						.foregroundStyle(.primary)
-						.lineLimit(1)
-					Text(subtitle)
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-						.lineLimit(2)
-				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(10)
+		switch widgetFamily {
+		case .accessoryCircular:
+			ZStack {
+				AccessoryWidgetBackground()
+				Image(systemName: icon)
+					.font(.system(size: 18, weight: .bold))
 			}
+		case .accessoryInline:
+			Label(title, systemImage: icon)
+		case .accessoryRectangular:
+			VStack(alignment: .leading, spacing: 2) {
+				HStack(spacing: 4) {
+					Image(systemName: icon)
+						.font(.caption2.weight(.bold))
+					Text(title)
+						.font(.caption2.weight(.heavy))
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+				}
+				Text(subtitle)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(2)
+					.minimumScaleFactor(0.8)
+			}
+			.frame(maxWidth: .infinity, alignment: .leading)
+		default:
+			VStack(alignment: .leading, spacing: 8) {
+				WidgetHeaderBar(icon: icon, title: headerTitle)
+				
+				Spacer(minLength: 0)
+				
+				WidgetInnerCard(ambientTint: widgetAccent) {
+					VStack(alignment: .leading, spacing: 4) {
+						Text(title)
+							.font(.caption.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+						Text(subtitle)
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+							.lineLimit(2)
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(10)
+				}
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+			.padding(12)
 		}
-		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-		.padding(12)
 	}
 }

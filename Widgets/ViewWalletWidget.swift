@@ -15,7 +15,7 @@ struct ViewWalletWidget: Widget {
 				.reloadingOnTap(.viewWallet)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
+		.supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
 		.configurationDisplayName(Text("Wallet", comment: "Wallet Widget: title"))
 		.description(Text("Check your Valorant Points, Radianite Points, and Kingdom Credits cap.", comment: "Wallet Widget: description"))
 	}
@@ -37,6 +37,8 @@ struct WalletEntryView: TimelineEntryView {
 	@ViewBuilder
 	func contents(for info: WalletWidgetInfo) -> some View {
 		switch widgetFamily {
+		case .accessoryInline:
+			accessoryInlineContent(info: info)
 		case .accessoryCircular:
 			accessoryCircularContent(info: info)
 		case .accessoryRectangular:
@@ -198,17 +200,23 @@ struct WalletEntryView: TimelineEntryView {
 		.frame(width: size, height: size)
 	}
 	
+	private func accessoryInlineContent(info: WalletWidgetInfo) -> some View {
+		let s = info.snapshot
+		return Label("\(s.vp.formatted()) VP · \(s.rp.formatted()) RP", systemImage: "creditcard.fill")
+	}
+	
 	private func accessoryCircularContent(info: WalletWidgetInfo) -> some View {
 		let kc = info.snapshot.kc
 		let label: String = kc >= 1000
-			? String(format: "%.1fk", Double(kc) / 1000.0)
+			? String(format: "%.1fk", Double(kc) / Double(1000))
 			: "\(kc)"
-		return Gauge(value: info.snapshot.kcProgress, in: 0...1) {
+		return Gauge(value: info.snapshot.kcProgress, in: Double(0)...Double(1)) {
 			Text("KC")
 		} currentValueLabel: {
 			Text(label)
 				.font(.system(size: 12, weight: .bold, design: .rounded))
 				.monospacedDigit()
+				.minimumScaleFactor(0.75)
 		}
 		.gaugeStyle(.accessoryCircular)
 	}
@@ -221,10 +229,13 @@ struct WalletEntryView: TimelineEntryView {
 			Text("\(s.vp.formatted()) VP · \(s.rp.formatted()) RP")
 				.font(.caption2.weight(.semibold).monospacedDigit())
 				.lineLimit(1)
+				.minimumScaleFactor(0.75)
+				.allowsTightening(true)
 			Text("KC \(s.kc.formatted()) / 10,000")
 				.font(.caption2.monospacedDigit())
 				.foregroundStyle(.secondary)
 				.lineLimit(1)
+				.minimumScaleFactor(0.8)
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 	}
