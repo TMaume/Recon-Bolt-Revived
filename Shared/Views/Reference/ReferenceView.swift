@@ -369,6 +369,16 @@ struct ReferenceView: View {
 				ReconSectionHeader("Tools", systemImage: "wrench.and.screwdriver.fill")
 				
 				SettingsCard {
+					if let userID {
+						NavigationLink {
+							ProfileStudioView(userID: userID)
+						} label: {
+							hubRow(icon: "person.text.rectangle.fill", tint: .purple, title: "Profile Studio")
+						}
+						.buttonStyle(.reconCardPress)
+						SettingsRowDivider(leadingInset: 56)
+					}
+					
 					NavigationLink {
 						CrosshairStudioView()
 					} label: {
