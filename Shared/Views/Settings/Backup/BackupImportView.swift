@@ -5,8 +5,20 @@ import ValorantAPI
 
 struct BackupImportView: View {
 	let stores: BackupStores
-	let initialURL: URL?
+	let initialURLs: [URL]
 	var onImportCompleted: (() -> Void)? = nil
+	
+	init(stores: BackupStores, initialURLs: [URL], onImportCompleted: (() -> Void)? = nil) {
+		self.stores = stores
+		self.initialURLs = initialURLs
+		self.onImportCompleted = onImportCompleted
+	}
+	
+	init(stores: BackupStores, initialURL: URL?, onImportCompleted: (() -> Void)? = nil) {
+		self.stores = stores
+		self.initialURLs = initialURL.map { [$0] } ?? []
+		self.onImportCompleted = onImportCompleted
+	}
 	
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
@@ -151,8 +163,10 @@ struct BackupImportView: View {
 		.task {
 			guard !hasInitialized else { return }
 			hasInitialized = true
-			if let initialURL {
-				await inspect(url: initialURL)
+			if initialURLs.count == 1 {
+				await inspect(url: initialURLs[0])
+			} else if initialURLs.count > 1 {
+				handlePickedURLs(initialURLs)
 			} else {
 				stage = .idle
 			}

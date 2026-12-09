@@ -16,7 +16,7 @@ struct StorageView: View {
 	@State private var reloadGeneration = 0
 	
 	@State private var isShowingImportPicker = false
-	@State private var pickedImportFile: ImportedBackupFile?
+	@State private var pickedImportFiles: ImportedBackupFiles?
 	@State private var importPickerError: String?
 	
 	@State private var confirmRemoveAccounts = false
@@ -24,9 +24,9 @@ struct StorageView: View {
 	@State private var confirmDeletePresets = false
 	@State private var confirmResetSettings = false
 	
-	private struct ImportedBackupFile: Identifiable {
+	private struct ImportedBackupFiles: Identifiable {
 		let id = UUID()
-		let url: URL
+		let urls: [URL]
 	}
 	
 	var body: some View {
@@ -286,19 +286,22 @@ struct StorageView: View {
 		}
 		.fileImporter(
 			isPresented: $isShowingImportPicker,
-			allowedContentTypes: [.reconBoltBackup, .data]
+			allowedContentTypes: [.reconBoltBackup, .data],
+			allowsMultipleSelection: true
 		) { result in
 			switch result {
-			case .success(let url):
-				pickedImportFile = ImportedBackupFile(url: url)
+			case .success(let urls):
+				if !urls.isEmpty {
+					pickedImportFiles = ImportedBackupFiles(urls: urls)
+				}
 			case .failure(let error):
 				importPickerError = error.localizedDescription
 			}
 		}
-		.sheet(item: $pickedImportFile) { item in
+		.sheet(item: $pickedImportFiles) { item in
 			if let backupStores {
 				NavigationStack {
-					BackupImportView(stores: backupStores, initialURL: item.url) {
+					BackupImportView(stores: backupStores, initialURLs: item.urls) {
 						reloadGeneration &+= 1
 					}
 				}
