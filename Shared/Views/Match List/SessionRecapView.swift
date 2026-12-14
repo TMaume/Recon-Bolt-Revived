@@ -11,6 +11,7 @@ struct SessionRecapView: View {
 	@Environment(\.assets) private var assets
 	
 	@State private var sessions: [PlaySession]
+	@State private var tiltReportsBySessionID: [Date: TiltFatigueReport] = [:]
 	@State private var isBuildingSessions: Bool
 	@State private var selectedIndex = 0
 	@State private var sharingSession: PlaySession?
@@ -80,6 +81,10 @@ struct SessionRecapView: View {
 							assets: assets
 						)
 						
+						if let tiltReport = tiltReportsBySessionID[session.id] {
+							SessionTiltCoachCard(report: tiltReport)
+						}
+						
 						Button {
 							sharingSession = session
 						} label: {
@@ -124,16 +129,27 @@ struct SessionRecapView: View {
 		.withLocalData($user, id: userID)
 		.withLocalData($identity, id: userID)
 		.task {
-			guard let lazySource else { return }
 			let uid = userID
-			let matches = lazySource.matches
-			let detailsByID = lazySource.detailsByID
-			let built = await Task.detached(priority: .userInitiated) {
-				SessionRecapBuilder.buildSessions(userID: uid, matches: matches, detailsByID: detailsByID)
-			}.value
-			guard !Task.isCancelled else { return }
-			sessions = built
-			isBuildingSessions = false
+			if let lazySource {
+				let matches = lazySource.matches
+				let detailsByID = lazySource.detailsByID
+				let result = await Task.detached(priority: .userInitiated) {
+					let built = SessionRecapBuilder.buildSessions(userID: uid, matches: matches, detailsByID: detailsByID)
+					let tiltReports = TiltFatigueAnalyzer.analyzeAll(sessions: built, userID: uid)
+					return (built, tiltReports)
+				}.value
+				guard !Task.isCancelled else { return }
+				sessions = result.0
+				tiltReportsBySessionID = result.1
+				isBuildingSessions = false
+			} else if !sessions.isEmpty && tiltReportsBySessionID.isEmpty {
+				let currentSessions = sessions
+				let tiltReports = await Task.detached(priority: .userInitiated) {
+					TiltFatigueAnalyzer.analyzeAll(sessions: currentSessions, userID: uid)
+				}.value
+				guard !Task.isCancelled else { return }
+				tiltReportsBySessionID = tiltReports
+			}
 		}
 	}
 	

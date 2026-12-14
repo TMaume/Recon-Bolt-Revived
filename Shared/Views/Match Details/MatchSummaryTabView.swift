@@ -291,6 +291,7 @@ struct MatchSummaryTabView: View {
 	@State private var showScoreInfo = false
 	@State private var showBreakdown = false
 	@State private var expandedMetrics: Set<String> = []
+	@State private var coachDebrief: PostMatchDebrief?
 	
 	init(
 		data: MatchViewData,
@@ -304,6 +305,8 @@ struct MatchSummaryTabView: View {
 		self.focusedPlayer = focusedPlayer
 		self.resolvedUsers = resolvedUsers
 		self.competitiveUpdate = competitiveUpdate
+		let cached = PostMatchCoachCache.shared.lookup(matchID: data.details.id, playerID: focusedPlayer.id)
+		self._coachDebrief = State(initialValue: cached.debrief)
 	}
 	
 	var body: some View {
@@ -334,6 +337,10 @@ struct MatchSummaryTabView: View {
 				
 				performanceScoreCard(stats: stats)
 				
+				if let coachDebrief {
+					PostMatchCoachCard(debrief: coachDebrief)
+				}
+				
 				if let comparison {
 					vsLobbyCard(stats: stats, comparison: comparison)
 				}
@@ -351,6 +358,23 @@ struct MatchSummaryTabView: View {
 					highlightsSection(highlights: stats.highlights)
 				}
 			}
+		}
+		.task(id: focusedPlayer.id) {
+			let matchID = data.details.id
+			let player = focusedPlayer
+			let cached = PostMatchCoachCache.shared.lookup(matchID: matchID, playerID: player.id)
+			if cached.hit {
+				coachDebrief = cached.debrief
+				return
+			}
+			let details = data.details
+			let analyticsRef = analytics
+			let built = await Task.detached(priority: .userInitiated) {
+				PostMatchCoachAnalyzer.analyze(details: details, analytics: analyticsRef, focusedPlayer: player)
+			}.value
+			guard !Task.isCancelled else { return }
+			PostMatchCoachCache.shared.store(built, matchID: matchID, playerID: player.id)
+			coachDebrief = built
 		}
 		.alert("Performance Score", isPresented: $showScoreInfo) {
 			Button("OK", role: .cancel) {}
