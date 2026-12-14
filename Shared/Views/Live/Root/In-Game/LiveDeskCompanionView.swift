@@ -36,6 +36,7 @@ struct LiveDeskCompanionView: View {
 				}
 			}
 			.statusBarHidden(isLandscape)
+			.persistentSystemOverlays(isLandscape ? .hidden : .automatic)
 		}
 		.preferredColorScheme(.dark)
 		.onAppear {
