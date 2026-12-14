@@ -46,8 +46,13 @@ struct MissionListView: TimelineEntryView {
 		default:
 			VStack(spacing: 7) {
 				WidgetHeaderBar(icon: "checklist", title: "Missions") {
-					if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
-						HourlyCountdownBadge(target: refresh)
+					HStack(spacing: 4) {
+						if let refresh = snapshot.dailyRefresh ?? snapshot.weeklyRefresh {
+							HourlyCountdownBadge(target: refresh)
+						}
+						if !isSmall {
+							WidgetRefreshButton(kind: .viewMissions)
+						}
 					}
 				}
 				

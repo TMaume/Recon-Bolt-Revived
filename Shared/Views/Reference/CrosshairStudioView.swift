@@ -27,15 +27,20 @@ struct CrosshairStudioView: View {
 	@State private var isDatabaseExpanded = true
 	
 	@State private var creatorProfile: CrosshairProfile?
+	@State private var compareTargetProfile: CrosshairProfile?
 	@State private var isShowingImportAlert = false
 	@State private var importCodeText = ""
 	@State private var slotPickerTarget: CrosshairProfile?
 	@State private var isUploadingToCloud = false
+	@State private var copiedTileID: String?
 	
 	@State private var searchQuery = ""
 	@State private var databaseFilter: CrosshairDatabaseFilter = .all
-	@State private var filteredDatabaseEntries: [CrosshairDatabaseEntry] = []
-	@State private var displayLimit = 60
+	@State private var selectedTraits: Set<CrosshairTraitFilter> = []
+	@State private var loadedDatabaseEntries: [CrosshairDatabaseEntry] = []
+	@State private var totalMatchingCount = 0
+	@State private var isLoadingMoreEntries = false
+	private let databasePageSize = 60
 	
 	private let gridColumns = [
 		GridItem(.flexible(), spacing: 8),
@@ -75,7 +80,15 @@ struct CrosshairStudioView: View {
 		.navigationTitle("Crosshairs")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItem(placement: .navigationBarTrailing) {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				Button {
+					openComparison(with: defaultComparisonPartner)
+				} label: {
+					Image(systemName: "square.split.2x1")
+						.font(.subheadline.weight(.semibold))
+				}
+				.accessibilityLabel("Compare Crosshairs")
+				
 				Button {
 					isShowingBackgroundPicker = true
 				} label: {
@@ -92,16 +105,36 @@ struct CrosshairStudioView: View {
 			await databaseStore.loadIfNeeded()
 			loadCachedCloudOrFetch()
 		}
-		.task(id: "\(searchQuery)|\(databaseFilter.rawValue)|\(databaseStore.isLoaded)") {
+		.task(id: "\(searchQuery)|\(databaseFilter.rawValue)|\(selectedTraits.map(\.rawValue).sorted().joined(separator: ","))|\(databaseStore.isLoaded)") {
 			guard databaseStore.isLoaded else { return }
 			if !searchQuery.isEmpty {
 				try? await Task.sleep(nanoseconds: 120_000_000)
 				if Task.isCancelled { return }
 			}
-			let results = await databaseStore.filterAsync(query: searchQuery, filter: databaseFilter)
+			let page = await databaseStore.queryPage(
+				query: searchQuery,
+				filter: databaseFilter,
+				traits: selectedTraits,
+				limit: databasePageSize,
+				offset: 0
+			)
 			if !Task.isCancelled {
-				filteredDatabaseEntries = results
-				displayLimit = 60
+				loadedDatabaseEntries = page.entries
+				totalMatchingCount = page.totalCount
+				isLoadingMoreEntries = false
+			}
+		}
+		.sheet(item: $compareTargetProfile) { rightProfile in
+			NavigationStack {
+				CrosshairCompareView(
+					initialLeft: selectedCrosshair,
+					initialRight: rightProfile,
+					availableProfiles: availableComparisonProfiles,
+					initialBackground: previewBackground
+				) { winner in
+					selectedCrosshair = winner
+					copiedCode = false
+				}
 			}
 		}
 		.sheet(item: $creatorProfile) { profile in
@@ -200,6 +233,10 @@ struct CrosshairStudioView: View {
 					.strokeBorder(Color.white.opacity(Double(0.08)), lineWidth: 1)
 			)
 			
+			CrosshairQuickBackgroundStrip(selectedBackground: $previewBackground) {
+				isShowingBackgroundPicker = true
+			}
+			
 			HStack {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(selectedCrosshair.name)
@@ -210,21 +247,28 @@ struct CrosshairStudioView: View {
 						.lineLimit(2)
 				}
 				Spacer()
+				ShareLink(item: code, subject: Text(selectedCrosshair.name)) {
+					Image(systemName: "square.and.arrow.up")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(Color.accentColor)
+						.frame(width: 32, height: 32)
+						.background(Color.accentColor.opacity(Double(0.14)), in: Circle())
+				}
+				.accessibilityLabel("Share Crosshair Code")
 			}
 			
-			HStack(spacing: 8) {
+			HStack(spacing: 10) {
 				Button {
-					UIPasteboard.general.string = code
-					copiedCode = true
+					copyCode(code, tileID: nil)
 				} label: {
-					Label(copiedCode ? "Copied" : "Copy Code", systemImage: copiedCode ? "checkmark" : "doc.on.doc")
-						.font(.caption.weight(.semibold))
+					Label(copiedCode ? "Copied" : "Copy", systemImage: copiedCode ? "checkmark" : "doc.on.doc")
+						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
-						.minimumScaleFactor(0.8)
+						.minimumScaleFactor(0.9)
 						.foregroundStyle(copiedCode ? Color.valorantPositive : Color.accentColor)
 						.frame(maxWidth: .infinity)
-						.padding(.horizontal, 8)
-						.padding(.vertical, 9)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 10)
 						.background(
 							(copiedCode ? Color.valorantPositive : Color.accentColor).opacity(Double(0.15)),
 							in: Capsule()
@@ -235,14 +279,14 @@ struct CrosshairStudioView: View {
 				Button {
 					creatorProfile = selectedCrosshair
 				} label: {
-					Label("Customize", systemImage: "slider.horizontal.3")
-						.font(.caption.weight(.semibold))
+					Label("Edit", systemImage: "slider.horizontal.3")
+						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
-						.minimumScaleFactor(0.8)
+						.minimumScaleFactor(0.9)
 						.foregroundStyle(Color.accentColor)
 						.frame(maxWidth: .infinity)
-						.padding(.horizontal, 8)
-						.padding(.vertical, 9)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 10)
 						.background(Color.accentColor.opacity(Double(0.15)), in: Capsule())
 				}
 				.buttonStyle(.reconCardPress)
@@ -251,14 +295,14 @@ struct CrosshairStudioView: View {
 					Button {
 						slotPickerTarget = selectedCrosshair
 					} label: {
-						Label("Add to Game", systemImage: "icloud.and.arrow.up")
-							.font(.caption.weight(.semibold))
+						Label("In-Game", systemImage: "icloud.and.arrow.up")
+							.font(.subheadline.weight(.semibold))
 							.lineLimit(1)
-							.minimumScaleFactor(0.8)
+							.minimumScaleFactor(0.9)
 							.foregroundStyle(.white)
 							.frame(maxWidth: .infinity)
-							.padding(.horizontal, 8)
-							.padding(.vertical, 9)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 10)
 							.background(Color.accentColor, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
@@ -272,14 +316,14 @@ struct CrosshairStudioView: View {
 	// MARK: - Quick Actions
 	
 	private var quickActionsRow: some View {
-		HStack(spacing: 10) {
+		HStack(spacing: 8) {
 			Button {
 				creatorProfile = CrosshairProfile(name: "Custom Crosshair")
 			} label: {
-				HStack(spacing: 8) {
+				HStack(spacing: 6) {
 					Image(systemName: "plus.circle.fill")
 						.font(.subheadline.weight(.bold))
-					Text("Create Crosshair")
+					Text("Create")
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 				}
@@ -293,10 +337,27 @@ struct CrosshairStudioView: View {
 			Button {
 				isShowingImportAlert = true
 			} label: {
-				HStack(spacing: 8) {
+				HStack(spacing: 6) {
 					Image(systemName: "square.and.arrow.down")
 						.font(.subheadline.weight(.bold))
-					Text("Import Code")
+					Text("Import")
+						.font(.subheadline.weight(.semibold))
+						.lineLimit(1)
+				}
+				.foregroundStyle(Color.accentColor)
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 12)
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			}
+			.buttonStyle(.reconCardPress)
+			
+			Button {
+				pasteFromClipboard()
+			} label: {
+				HStack(spacing: 6) {
+					Image(systemName: "doc.on.clipboard")
+						.font(.subheadline.weight(.bold))
+					Text("Paste")
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 				}
@@ -337,8 +398,21 @@ struct CrosshairStudioView: View {
 							crosshairTile(
 								profile: profile,
 								badge: index == parsedCloud.activeCrosshairIndex ? "Active" : "Slot \(index + 1)",
+								tileID: "cloud-\(index)",
 								isSelected: selectedCrosshair.shareCode == profile.shareCode
 							)
+							.contextMenu {
+								Button {
+									copyCode(profile.shareCode, tileID: "cloud-\(index)")
+								} label: {
+									Label("Copy Code", systemImage: "doc.on.doc")
+								}
+								Button {
+									openComparison(with: profile)
+								} label: {
+									Label("Compare with Selected", systemImage: "square.split.2x1")
+								}
+							}
 						}
 					}
 				} else if let cloudError {
@@ -378,9 +452,20 @@ struct CrosshairStudioView: View {
 						crosshairTile(
 							profile: profile,
 							badge: "Saved",
+							tileID: "saved-\(profile.id)",
 							isSelected: selectedCrosshair.id == profile.id
 						)
 						.contextMenu {
+							Button {
+								copyCode(profile.shareCode, tileID: "saved-\(profile.id)")
+							} label: {
+								Label("Copy Code", systemImage: "doc.on.doc")
+							}
+							Button {
+								openComparison(with: profile)
+							} label: {
+								Label("Compare with Selected", systemImage: "square.split.2x1")
+							}
 							Button {
 								creatorProfile = profile
 							} label: {
@@ -401,8 +486,7 @@ struct CrosshairStudioView: View {
 	// MARK: - Presets & VCRDB Database
 	
 	private var presetsSection: some View {
-		let filtered = filteredDatabaseEntries
-		let visibleSlice = Array(filtered.prefix(displayLimit))
+		let visibleSlice = loadedDatabaseEntries
 		let selectedCode = selectedCrosshair.shareCode
 		
 		return VStack(alignment: .leading, spacing: 12) {
@@ -410,7 +494,7 @@ struct CrosshairStudioView: View {
 				title: "Top All Time Crosshairs",
 				systemImage: "flame.fill",
 				isExpanded: $isDatabaseExpanded,
-				trailing: databaseStore.isLoaded ? "\(filtered.count)" : nil
+				trailing: databaseStore.isLoaded ? "\(totalMatchingCount)" : nil
 			)
 			
 			if isDatabaseExpanded {
@@ -419,7 +503,7 @@ struct CrosshairStudioView: View {
 			HStack(spacing: 8) {
 				Image(systemName: "magnifyingglass")
 					.foregroundStyle(.secondary)
-				TextField("Search \(databaseStore.entries.count) crosshairs...", text: $searchQuery)
+				TextField("Search \(databaseStore.totalCount) crosshairs...", text: $searchQuery)
 					.textFieldStyle(.plain)
 					.autocorrectionDisabled()
 				if !searchQuery.isEmpty {
@@ -459,6 +543,34 @@ struct CrosshairStudioView: View {
 				}
 			}
 			
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 6) {
+					ForEach(CrosshairTraitFilter.allCases) { trait in
+						let isActive = selectedTraits.contains(trait)
+						Button {
+							withAnimation(.easeInOut(duration: Double(0.15))) {
+								if isActive {
+									selectedTraits.remove(trait)
+								} else {
+									selectedTraits.insert(trait)
+								}
+							}
+						} label: {
+							Text(trait.rawValue)
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(isActive ? .white : .secondary)
+								.padding(.horizontal, 10)
+								.padding(.vertical, 5)
+								.background(
+									isActive ? Color.accentColor : Color.secondary.opacity(Double(0.14)),
+									in: Capsule()
+								)
+						}
+						.buttonStyle(.plain)
+					}
+				}
+			}
+			
 			if !databaseStore.isLoaded {
 				HStack(spacing: 10) {
 					ProgressView()
@@ -483,22 +595,35 @@ struct CrosshairStudioView: View {
 							crosshairTile(
 								profile: profile,
 								badge: "\(entry.formattedCopies) copies",
+								tileID: "vcrdb-\(entry.id)",
 								isSelected: selectedCode == entry.code
 							)
+							.contextMenu {
+								Button {
+									copyCode(entry.code, tileID: "vcrdb-\(entry.id)")
+								} label: {
+									Label("Copy Code", systemImage: "doc.on.doc")
+								}
+								Button {
+									openComparison(with: profile)
+								} label: {
+									Label("Compare with Selected", systemImage: "square.split.2x1")
+								}
+							}
 							.onAppear {
-								if index >= visibleSlice.count - 6, displayLimit < filtered.count {
-									displayLimit += 60
+								if index >= visibleSlice.count - 6, loadedDatabaseEntries.count < totalMatchingCount {
+									Task { await loadNextDatabasePage() }
 								}
 							}
 						}
 					}
 				}
 				
-				if displayLimit < filtered.count {
+				if loadedDatabaseEntries.count < totalMatchingCount {
 					Button {
-						displayLimit += 60
+						Task { await loadNextDatabasePage() }
 					} label: {
-						Text("Load More (\(filtered.count - displayLimit) remaining)")
+						Text("Load More (\(totalMatchingCount - loadedDatabaseEntries.count) remaining)")
 							.font(.subheadline.weight(.semibold))
 							.foregroundStyle(Color.accentColor)
 							.frame(maxWidth: .infinity)
@@ -506,6 +631,7 @@ struct CrosshairStudioView: View {
 							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 					}
 					.buttonStyle(.reconCardPress)
+					.disabled(isLoadingMoreEntries)
 				}
 			}
 			}
@@ -539,8 +665,14 @@ struct CrosshairStudioView: View {
 		.buttonStyle(.plain)
 	}
 	
-	private func crosshairTile(profile: CrosshairProfile, badge: String, isSelected: Bool) -> some View {
-		Button {
+	private func crosshairTile(
+		profile: CrosshairProfile,
+		badge: String,
+		tileID: String,
+		isSelected: Bool
+	) -> some View {
+		let isCopied = copiedTileID == tileID
+		return Button {
 			withAnimation(.easeInOut(duration: Double(0.15))) {
 				selectedCrosshair = profile
 				copiedCode = false
@@ -578,6 +710,88 @@ struct CrosshairStudioView: View {
 			)
 		}
 		.buttonStyle(.reconCardPress)
+		.overlay(alignment: .topTrailing) {
+			Button {
+				copyCode(profile.shareCode, tileID: tileID)
+			} label: {
+				Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+					.font(.system(size: 10, weight: .bold))
+					.foregroundStyle(isCopied ? Color.valorantPositive : Color.white.opacity(Double(0.85)))
+					.frame(width: 24, height: 24)
+					.background(.black.opacity(Double(0.45)), in: Circle())
+			}
+			.buttonStyle(.plain)
+			.padding(12)
+			.accessibilityLabel("Copy \(profile.name) Code")
+		}
+	}
+	
+	private var defaultComparisonPartner: CrosshairProfile {
+		if let activeIdx = parsedCloud?.activeCrosshairIndex,
+		   let profiles = parsedCloud?.crosshairProfiles,
+		   profiles.indices.contains(activeIdx),
+		   profiles[activeIdx].shareCode != selectedCrosshair.shareCode {
+			return profiles[activeIdx]
+		}
+		let selectedCode = selectedCrosshair.shareCode
+		return CrosshairProfile.presets.first { $0.shareCode != selectedCode }
+			?? CrosshairProfile(name: "Default")
+	}
+	
+	private var availableComparisonProfiles: [CrosshairProfile] {
+		var seen: Set<String> = []
+		var result: [CrosshairProfile] = []
+		let combined = (parsedCloud?.crosshairProfiles ?? []) + savedStore.savedCrosshairs + CrosshairProfile.presets
+		for item in combined where seen.insert(item.shareCode).inserted {
+			result.append(item)
+		}
+		return result
+	}
+	
+	private func openComparison(with rightProfile: CrosshairProfile) {
+		compareTargetProfile = rightProfile
+	}
+	
+	private func copyCode(_ code: String, tileID: String?) {
+		UIPasteboard.general.string = code
+		UIImpactFeedbackGenerator(style: .light).impactOccurred()
+		if let tileID {
+			copiedTileID = tileID
+		} else {
+			copiedCode = true
+		}
+	}
+	
+	private func pasteFromClipboard() {
+		guard let raw = UIPasteboard.general.string,
+			  var parsed = CrosshairCodeCodec.parse(raw) else {
+			errorBanner = "Clipboard does not contain a valid crosshair code."
+			return
+		}
+		parsed.name = "Clipboard Import"
+		savedStore.save(parsed)
+		selectedCrosshair = parsed
+		copiedCode = false
+		errorBanner = nil
+		statusBanner = "Imported crosshair from clipboard."
+	}
+	
+	private func loadNextDatabasePage() async {
+		guard !isLoadingMoreEntries, loadedDatabaseEntries.count < totalMatchingCount else { return }
+		isLoadingMoreEntries = true
+		defer { isLoadingMoreEntries = false }
+		let offset = loadedDatabaseEntries.count
+		let page = await databaseStore.queryPage(
+			query: searchQuery,
+			filter: databaseFilter,
+			traits: selectedTraits,
+			limit: databasePageSize,
+			offset: offset
+		)
+		let existingIDs = Set(loadedDatabaseEntries.map(\.id))
+		let appended = page.entries.filter { !existingIDs.contains($0.id) }
+		loadedDatabaseEntries.append(contentsOf: appended)
+		totalMatchingCount = page.totalCount
 	}
 	
 	private func bannerView(text: String, tint: Color, icon: String, onDismiss: @escaping () -> Void) -> some View {

@@ -246,6 +246,7 @@ struct StoreDetailsView: View {
 	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	@EnvironmentObject private var wishlistManager: WishlistManager
+	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
 	
 	init(
 		updateTime: Date,
@@ -365,9 +366,16 @@ struct StoreDetailsView: View {
 				
 				LazyVGrid(columns: offerColumns, spacing: 12) {
 					ForEach(storefront.dailySkinStore.offers) { offer in
+						let reward = offer.rewards.first
+						let resolved = reward.flatMap { assets?.resolveSkin(.init(rawID: $0.itemID)) }
+						let appearanceText = resolved.map {
+							dailyOfferAppearanceText(for: $0.skin.id)
+						}
 						OfferCell(
 							offer: offer,
-							isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
+							isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets),
+							appearanceLabel: appearanceText,
+							walletVP: wallet[.valorantPoints]
 						)
 					}
 				}
@@ -561,9 +569,25 @@ struct StoreDetailsView: View {
 				offer: offer.offer,
 				isWishlisted: wishlistManager.isOfferWishlisted(offer.offer, assets: assets),
 				nightMarketDiscountPercent: offer.discountPercent,
-				nightMarketDiscountedCost: offer.discountedCosts
+				nightMarketDiscountedCost: offer.discountedCosts,
+				walletVP: wallet[.valorantPoints]
 			)
 		}
+	}
+	
+	private func dailyOfferAppearanceText(for skinID: Weapon.Skin.ID) -> String {
+		let stats = shopHistoryStore.appearanceStats(for: WishlistEntry(skinID: skinID), accountID: userID, assets: assets)
+		if stats.count <= 1, stats.lastSeenDate == nil {
+			return "First time"
+		}
+		if let lastSeen = stats.lastSeenDate {
+			let days = max(0, Calendar.current.dateComponents([.day], from: lastSeen, to: .now).day ?? 0)
+			if days == 0 {
+				return "Seen \(stats.count)×"
+			}
+			return "Seen \(stats.count)× · \(days)d ago"
+		}
+		return "Seen \(stats.count)×"
 	}
 	
 	func remainingTimeLabel(_ seconds: TimeInterval) -> some View {
@@ -680,6 +704,8 @@ struct OfferCell: View {
 	var isWishlisted: Bool = false
 	var nightMarketDiscountPercent: Int? = nil
 	var nightMarketDiscountedCost: [Currency.ID: Int]? = nil
+	var appearanceLabel: String? = nil
+	var walletVP: Int? = nil
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.assetManager) private var assetManager
@@ -690,10 +716,11 @@ struct OfferCell: View {
 		let resolved = assets?.resolveSkin(.init(rawID: reward.itemID))
 		let tier = resolved?.skin.contentTierID.flatMap { assets?.contentTiers[$0] }
 		let tierColor = tier?.color?.opaque()
+		let offerVP = (nightMarketDiscountedCost?[.valorantPoints]) ?? offer.cost[.valorantPoints]
 		
 		NavigationLink {
 			if let resolved {
-				SkinDetailsView(skin: resolved.skin)
+				SkinDetailsView(skin: resolved.skin, offerPriceVP: offerVP, walletVP: walletVP)
 			}
 		} label: {
 			VStack(alignment: .leading, spacing: 10) {
@@ -753,7 +780,14 @@ struct OfferCell: View {
 								.foregroundColor(tierColor, adjustedFor: colorScheme)
 						}
 					} else {
-						HStack {
+						HStack(alignment: .center, spacing: 6) {
+							if let appearanceLabel {
+								Text(appearanceLabel)
+									.font(.caption2)
+									.foregroundStyle(.tertiary)
+									.lineLimit(1)
+									.minimumScaleFactor(0.85)
+							}
 							Spacer(minLength: 0)
 							CurrencyLabel.multiple(for: offer.cost)
 								.font(.subheadline.weight(.semibold))

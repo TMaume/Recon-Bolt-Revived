@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  swiftlint:
+    name: SwiftLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install SwiftLint
+        run: |
+          SWIFTLINT_VERSION="0.65.1"
+          curl -fsSL "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip" -o /tmp/swiftlint.zip
+          unzip -q /tmp/swiftlint.zip -d /tmp/swiftlint_bin
+          sudo install -m 0755 /tmp/swiftlint_bin/swiftlint /usr/local/bin/swiftlint
+          rm -rf /tmp/swiftlint.zip /tmp/swiftlint_bin
+          swiftlint version
+
+      - name: Lint strict modern modules
+        run: |
+          swiftlint lint --strict \
+            Shared/Model/CrosshairDatabaseSQLite.swift \
+            Shared/Model/LiveMatchActivityAttributes.swift \
+            Shared/Model/LiveMatchActivityManager.swift \
+            Shared/Model/StoreNotificationHelpers.swift \
+            Shared/Views/Reference/CollectionView.swift \
+            Shared/Views/Reference/CrosshairCompareView.swift \
+            Widgets/LiveMatchLiveActivity.swift \
+            Widgets/WidgetInteractiveIntents.swift \
+            "Recon Bolt Tests/CoreLogicTests.swift"
+
+      - name: Lint changed Swift files on PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          mapfile -t CHANGED_FILES < <(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- '*.swift')
+          if [ "${#CHANGED_FILES[@]}" -eq 0 ]; then
+            echo "No Swift files changed."
+            exit 0
+          fi
+          swiftlint lint --reporter github-actions-logging -- "${CHANGED_FILES[@]}"
+
+  validate-assets-and-scripts:
+    name: Validate Scripts, Assets & Copy Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile-check Python scripts
+        run: python3 -m py_compile scripts/*.py
+
+      - name: Validate JSON and Property List files
+        run: |
+          python3 - <<'PY'
+          import json
+          import plistlib
+          from pathlib import Path
+
+          json_files = [
+              "source.json",
+              "Widgets/Metadata.appintents/version.json",
+              "Widgets/Metadata.appintents/extract.actionsdata",
+          ]
+          for path in json_files:
+              with open(path, "r", encoding="utf-8") as f:
+                  json.load(f)
+              print(f"OK JSON: {path}")
+
+          plist_files = [
+              "Config/xtool-Info.plist",
+              "iOS/Info.plist",
+              "Widgets/Info.plist",
+          ]
+          for path in plist_files:
+              with open(path, "rb") as f:
+                  data = plistlib.load(f)
+              if path != "Widgets/Info.plist":
+                  assert data.get("NSSupportsLiveActivities") is True, f"Missing NSSupportsLiveActivities in {path}"
+              print(f"OK Plist: {path}")
+          PY
+
+      - name: Validate bundled crosshair SQLite database
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+
+          conn = sqlite3.connect("file:Shared/BundledAssets/vcrdb_crosshairs.sqlite?mode=ro", uri=True)
+          try:
+              integrity = conn.execute("PRAGMA integrity_check;").fetchone()[0]
+              mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+              total, team, fun = conn.execute(
+                  "SELECT COUNT(*), SUM(is_team), SUM(is_fun) FROM crosshairs;"
+              ).fetchone()
+              fts = [
+                  row[0]
+                  for row in conn.execute(
+                      "SELECT name FROM crosshairs WHERE rank IN (SELECT rowid FROM crosshairs_fts WHERE crosshairs_fts MATCH 'tenz*') LIMIT 5;"
+                  ).fetchall()
+              ]
+              assert integrity == "ok", f"Integrity check failed: {integrity}"
+              assert mode == "delete", f"Unexpected journal_mode: {mode}"
+              assert total == 12438 and team == 122 and fun == 47, f"Unexpected counts: {(total, team, fun)}"
+              assert any("tenz" in name.lower() for name in fts), f"FTS5 lookup missing TenZ: {fts}"
+              print(f"OK SQLite: {total} rows ({team} team, {fun} fun), FTS5 sample={fts}")
+          finally:
+              conn.close()
+          PY
+
+      - name: Check AGENTS.md copy hygiene
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          release_lines = [
+              line for line in Path("Shared/Model/ReleaseCardModel.swift").read_text(encoding="utf-8").splitlines()
+              if not line.lstrip().startswith("//")
+          ]
+          assert "telemetry" not in "\n".join(release_lines).lower(), (
+              "ReleaseCardModel.swift must use Stats, never Telemetry/telemetry"
+          )
+
+          notif_text = Path("Shared/Views/Settings/NotificationSettingsView.swift").read_text(encoding="utf-8")
+          for forbidden in ("Store Alerts", "Scheduled Alerts"):
+              assert forbidden not in notif_text, f"NotificationSettingsView.swift must use Notifications, found {forbidden}"
+
+          import re
+          fr_text = Path("Shared/Strings/fr.lproj/Localizable.strings").read_text(encoding="utf-8")
+          fr_keys = re.findall(r'^"((?:\\.|[^"\\])+)"\s*=', fr_text, re.M)
+          assert len(fr_keys) == len(set(fr_keys)), "Duplicate keys found in fr.lproj/Localizable.strings"
+          for required_key in ("Live Activity & Dynamic Island", "Compare Crosshairs", "Quiet Hours", "Battle Pass Ending"):
+              assert required_key in fr_keys, f"Missing {required_key!r} in fr.lproj/Localizable.strings"
+
+          print("OK Copy Hygiene & Localization")
+          PY

@@ -5,6 +5,8 @@ import ValorantAPI
 struct SkinDetailsView: View {
 	var skin: WeaponSkin
 	var inventory: Inventory? = nil
+	var offerPriceVP: Int? = nil
+	var walletVP: Int? = nil
 	
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var favoritesManager: FavoritesManager
@@ -64,6 +66,8 @@ struct SkinDetailsView: View {
 			VStack(alignment: .leading, spacing: 20) {
 				colorVariantsSection
 				
+				walletBudgetNote
+				
 				if !skin.levels.isEmpty {
 					skinLevelsSection
 				}
@@ -112,6 +116,31 @@ struct SkinDetailsView: View {
 				async let invTask: Void = favoritesManager.refreshInventoryIfNeeded(using: client)
 				_ = await (favsTask, invTask)
 			}
+		}
+	}
+	
+	@ViewBuilder
+	private var walletBudgetNote: some View {
+		if let offerPriceVP, let walletVP, !isOwned {
+			let missing = max(0, offerPriceVP - walletVP)
+			HStack(spacing: 8) {
+				Image(systemName: missing == 0 ? "checkmark.circle.fill" : "wallet.pass")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(missing == 0 ? Color.valorantPositive : .secondary)
+				if missing == 0 {
+					Text("Wallet: \(walletVP.formatted()) VP · Covered by your balance")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else {
+					Text("Wallet: \(walletVP.formatted()) VP · \(missing.formatted()) VP needed")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+			}
+			.padding(.horizontal, 12)
+			.padding(.vertical, 9)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 		}
 	}
 	

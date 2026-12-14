@@ -18,7 +18,6 @@ struct RoundData: Animatable {
 	var currentTime: TimeInterval = 0
 	var currentIndex = 0
 	
-	// TODO: get this working correctly (it currently has no effect)
 	var animatableData: Double {
 		get { currentPosition }
 		set {
@@ -69,7 +68,7 @@ struct RoundData: Animatable {
 	
 	private mutating func updateNeighbors() {
 		guard !events.isEmpty else { return }
-		let (currentIndex, current) = events.indexed().last { $0.element.position <= currentPosition }!
+		let (currentIndex, current) = events.indexed().last { $0.element.position <= currentPosition } ?? (0, events[0])
 		self.currentEvent = current
 		self.currentIndex = currentIndex
 		nextEvent = events.first { $0.position > currentPosition }

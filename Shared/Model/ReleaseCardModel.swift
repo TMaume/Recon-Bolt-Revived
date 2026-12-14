@@ -390,6 +390,65 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.5.2",
+			versionTag: "v2.5.2",
+			releaseTitle: "Live Match, Collection & Crosshairs",
+			tagline: "Dynamic Island live matches, 120fps Collection locker, Crosshair Compare & smart notifications.",
+			dateLabel: "DEC 2026",
+			accent: .emerald,
+			valorantTags: ["Dynamic Island", "Collection", "Crosshairs", "Notifications"],
+			defaultAppIconAsset: "app icons/AppIconBlueprintBlue",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.5.2-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "sparkles",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "live", value: "Dynamic", label: "LIVE ISLAND", tone: .positive),
+						.init(id: "locker", value: "Locker", label: "SKIN VALUE", tone: .accent),
+						.init(id: "siri", value: "8 Actions", label: "SIRI & WIDGETS", tone: .info),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.5.2-highlights",
+					title: "WHAT'S NEW",
+					icon: "bolt.fill",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "dynamic-island",
+							badge: .new,
+							icon: "platter.filled.top.iphone",
+							title: "Dynamic Island & Live Match",
+							detail: "Track queue, Agent Select timers, lock status & live score with 3 layout styles"
+						),
+						.init(
+							id: "collection",
+							badge: .new,
+							icon: "square.stack.3d.up.fill",
+							title: "Hub Collection & Store History",
+							detail: "Browse owned skins with estimated VP value, Shop History stats & Wishlist total"
+						),
+						.init(
+							id: "crosshairs",
+							badge: .ui,
+							icon: "square.split.2x1.fill",
+							title: "Crosshair Comparator & Filters",
+							detail: "Side-by-side & overlay compare, image export, trait filters & instant search"
+						),
+						.init(
+							id: "notifications",
+							badge: .improved,
+							icon: "bell.badge.fill",
+							title: "Smart Notifications & Widgets",
+							detail: "Quiet Hours, Battle Pass & friend notifications, Lock Screen Shop reset & Siri"
+						),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.5.1",
 			versionTag: "v2.5.1",
 			releaseTitle: "Profile Studio & Share Cards",

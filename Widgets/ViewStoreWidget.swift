@@ -16,7 +16,7 @@ struct ViewStoreWidget: Widget {
 				.reloadingOnTap(.viewStore)
 		}
 		.reconWidgetConfiguration()
-		.supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+		.supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
 		.configurationDisplayName(Text("Store", comment: "Store Widget: title"))
 		.description(Text("Check your current Valorant storefront and wishlist hits.", comment: "Store Widget: description"))
 	}
@@ -42,6 +42,8 @@ struct StoreEntryView: TimelineEntryView {
 	@ViewBuilder
 	func contents(for info: StorefrontInfo) -> some View {
 		switch widgetFamily {
+		case .accessoryCircular:
+			accessoryCircularContent(for: info)
 		case .accessoryInline:
 			accessoryInlineContent(for: info)
 		case .accessoryRectangular:
@@ -79,6 +81,13 @@ struct StoreEntryView: TimelineEntryView {
 				
 				if showRefreshTime {
 					refreshPill(for: info)
+				}
+				
+				if widgetFamily != .systemSmall {
+					WidgetRefreshButton(
+						kind: .viewStore,
+						accountScope: info.accountID?.rawID.description ?? ""
+					)
 				}
 			}
 		}
@@ -459,6 +468,43 @@ struct StoreEntryView: TimelineEntryView {
 	}
 	
 	@ViewBuilder
+	private func accessoryCircularContent(for info: StorefrontInfo) -> some View {
+		let hits = showWishlistBadges ? info.totalWishlistHits : 0
+		if hits > 0 {
+			ZStack {
+				AccessoryWidgetBackground()
+				VStack(spacing: 1) {
+					Image(systemName: "heart.fill")
+						.font(.system(size: 13, weight: .bold))
+					Text("\(hits)")
+						.font(.system(size: 13, weight: .heavy, design: .rounded).monospacedDigit())
+				}
+			}
+			.widgetLabel {
+				Text("\(hits) Wishlist")
+			}
+		} else {
+			let remaining = max(0, info.nextRefresh.timeIntervalSince(.now))
+			let totalDay: TimeInterval = 24 * 3_600
+			let progress = min(Double(1), max(Double(0), Double(remaining / totalDay)))
+			let hours = Int(remaining) / 3_600
+			let minutes = (Int(remaining) % 3_600) / 60
+			let shortCountdown = remaining <= 0 ? "0m" : (hours > 0 ? "\(hours)h" : "\(max(1, minutes))m")
+			
+			Gauge(value: progress, in: Double(0)...Double(1)) {
+				Image(systemName: "bag.fill")
+			} currentValueLabel: {
+				Text(shortCountdown)
+					.font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+			}
+			.gaugeStyle(.accessoryCircular)
+			.widgetLabel {
+				Text("Shop Reset")
+			}
+		}
+	}
+	
+	@ViewBuilder
 	private func accessoryInlineContent(for info: StorefrontInfo) -> some View {
 		if showWishlistBadges && info.totalWishlistHits > 0 {
 			Label("\(info.totalWishlistHits) Wishlist Hit in Shop", systemImage: "heart.fill")
@@ -474,8 +520,12 @@ struct StoreEntryView: TimelineEntryView {
 	private func accessoryRectangularContent(for info: StorefrontInfo) -> some View {
 		let isExpired = info.isStale || info.nextRefresh <= .now
 		let ordered = orderedSkinsForAccessory(info)
-		let displayed = Array(ordered.prefix(2))
-		let extraCount = max(0, ordered.count - displayed.count)
+		let accountScope = info.accountID?.rawID.description ?? ""
+		let hasSecondPage = ordered.count > 2
+		let page = hasSecondPage ? WidgetInteractiveState.storeAccessoryPage(for: accountScope) : 0
+		let startIndex = page * 2
+		let displayed = Array(ordered.dropFirst(startIndex).prefix(2))
+		let pageLabel = page == 0 ? "1–2" : "3–\(min(4, ordered.count))"
 		
 		return VStack(alignment: .leading, spacing: 2) {
 			HStack(spacing: 4) {
@@ -488,7 +538,16 @@ struct StoreEntryView: TimelineEntryView {
 						.font(.caption2.weight(.bold).monospacedDigit())
 				}
 				Spacer(minLength: 2)
-				if showRefreshTime {
+				if hasSecondPage, #available(iOS 17.0, *) {
+					Button(intent: StepStoreAccessoryPageIntent(accountScope: accountScope)) {
+						Text(pageLabel)
+							.font(.system(size: 9, weight: .bold, design: .rounded).monospacedDigit())
+							.padding(.horizontal, 4)
+							.padding(.vertical, 1)
+							.background(Color.secondary.opacity(Double(0.22)), in: Capsule())
+					}
+					.buttonStyle(.plain)
+				} else if showRefreshTime {
 					if isExpired {
 						Text("Outdated")
 							.font(.caption2.weight(.semibold))
@@ -508,22 +567,13 @@ struct StoreEntryView: TimelineEntryView {
 					.font(.caption2)
 					.foregroundStyle(.secondary)
 			} else {
-				ForEach(Array(displayed.enumerated()), id: \.offset) { index, skin in
+				ForEach(Array(displayed.enumerated()), id: \.offset) { _, skin in
 					let prefix = (showWishlistBadges && skin.isWishlisted) ? "♥ " : ""
-					HStack(spacing: 4) {
-						Text("\(prefix)\(skin.name)")
-							.font(.caption2.weight(skin.isWishlisted ? .bold : .medium))
-							.lineLimit(1)
-							.minimumScaleFactor(0.75)
-							.allowsTightening(true)
-						if index == displayed.count - 1 && extraCount > 0 {
-							Spacer(minLength: 2)
-							Text("+\(extraCount)")
-								.font(.caption2.monospacedDigit())
-								.foregroundStyle(.secondary)
-								.fixedSize(horizontal: true, vertical: false)
-						}
-					}
+					Text("\(prefix)\(skin.name)")
+						.font(.caption2.weight(skin.isWishlisted ? .bold : .medium))
+						.lineLimit(1)
+						.minimumScaleFactor(0.75)
+						.allowsTightening(true)
 				}
 			}
 		}

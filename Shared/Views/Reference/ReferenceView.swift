@@ -4,11 +4,13 @@ import ValorantAPI
 struct ReferenceView: View {
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var wishlistManager: WishlistManager
+	@EnvironmentObject private var favoritesManager: FavoritesManager
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var isShowingSeasonGoalsDeepLink = false
 	@State private var isShowingTopAgentsDeepLink = false
 	@State private var isShowingGroupStatsDeepLink = false
 	@State private var isShowingFriendsDeepLink = false
+	@State private var cachedOwnedSkinCount: Int?
 	
 	private let quickColumns = [
 		GridItem(.flexible(), spacing: 10),
@@ -26,7 +28,7 @@ struct ReferenceView: View {
 				LazyVStack(alignment: .leading, spacing: 20) {
 					socialHeroGrid
 					
-					encyclopediaShowcase(in: assets)
+					encyclopediaShowcase(in: assets, userID: userID)
 					
 					analyticsGrid(userID: userID)
 					
@@ -124,7 +126,7 @@ struct ReferenceView: View {
 	
 	// MARK: - Visual Encyclopedia
 	
-	private func encyclopediaShowcase(in assets: AssetCollection) -> some View {
+	private func encyclopediaShowcase(in assets: AssetCollection, userID: User.ID?) -> some View {
 		let playableAgents = assets.agents.values
 			.filter(\.isPlayableCharacter)
 			.sorted(on: \.displayName)
@@ -157,7 +159,68 @@ struct ReferenceView: View {
 				}
 				.buttonStyle(.reconCardPress)
 			}
+			
+			NavigationLink {
+				CollectionView(userID: userID)
+			} label: {
+				collectionShowcaseBanner(ownedCount: cachedOwnedSkinCount)
+			}
+			.buttonStyle(.reconCardPress)
+			.task(id: "\(userID?.description ?? "none")|\(favoritesManager.inventory(for: userID) != nil)|\(assets.version)") {
+				guard let userID, let inv = favoritesManager.inventory(for: userID) else {
+					cachedOwnedSkinCount = nil
+					return
+				}
+				cachedOwnedSkinCount = await Task.detached(priority: .utility) {
+					var total = 0
+					for weapon in assets.weapons.values {
+						for skin in weapon.skins where !skin.themeID.isFree {
+							if skin.levels.contains(where: { inv.owns($0.id) }) {
+								total += 1
+							}
+						}
+					}
+					return total
+				}.value
+			}
 		}
+	}
+	
+	private func collectionShowcaseBanner(ownedCount: Int?) -> some View {
+		
+		return HStack(spacing: 12) {
+			Image(systemName: "square.stack.3d.up.fill")
+				.font(.system(size: 16, weight: .bold))
+				.foregroundStyle(Color.orange)
+				.frame(width: 36, height: 36)
+				.background(Color.orange.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text("Collection")
+					.font(.headline.weight(.bold))
+					.foregroundStyle(.primary)
+				Text("Owned Skins & Value")
+					.font(.caption.weight(.medium))
+					.foregroundStyle(.secondary)
+			}
+			
+			Spacer()
+			
+			if let ownedCount {
+				Text("\(ownedCount) Skins")
+					.font(.caption2.weight(.bold).monospacedDigit())
+					.foregroundStyle(Color.orange)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 4)
+					.background(Color.orange.opacity(Double(0.16)), in: Capsule())
+			}
+			
+			Image(systemName: "chevron.right")
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.tertiary)
+		}
+		.padding(14)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .orange)
 	}
 	
 	private func agentsShowcaseBanner(agents: [AgentInfo], totalCount: Int) -> some View {

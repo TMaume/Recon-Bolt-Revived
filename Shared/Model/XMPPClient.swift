@@ -1,6 +1,6 @@
 import Foundation
 import Network
-import ValorantAPI
+@preconcurrency import ValorantAPI
 
 struct XMPPRegion {
 	var affinity: String

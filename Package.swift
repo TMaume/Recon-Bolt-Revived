@@ -48,6 +48,9 @@ let package = Package(
 			resources: [
 				.process("Strings"),
 				.copy("BundledAssets"),
+			],
+			linkerSettings: [
+				.linkedLibrary("sqlite3"),
 			]
 		),
 		.target(

@@ -1,10 +1,15 @@
 import SwiftUI
 import CGeometry
 
-struct EventMap: View {
+struct EventMap: View, Animatable {
 	let matchData: MatchViewData
-	let roundData: RoundData
+	var roundData: RoundData
 	let magnificationScale = 3.0
+	
+	var animatableData: Double {
+		get { roundData.currentPosition }
+		set { roundData.currentPosition = newValue }
+	}
 	
 	@State var isZoomedIn = false
 	

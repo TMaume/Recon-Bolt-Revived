@@ -30,6 +30,14 @@ struct AgentSelectView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.scenePhase) private var scenePhase
+	@Environment(\.assets) private var assets
+	
+	private var pregameActivityKey: String {
+		let teamKey = pregameInfo.team.players
+			.map { "\($0.agentID?.rawID.description ?? ""):\($0.isLockedIn)" }
+			.joined(separator: ",")
+		return "\(pregameInfo.id.rawID)|\(pregameInfo.state.rawValue)|\(pregameInfo.enemyTeamLockCount)|\(teamKey)"
+	}
 	
 	private var teammateAgentIDs: [Agent.ID] {
 		pregameInfo.team.players
@@ -187,7 +195,6 @@ struct AgentSelectView: View {
 			}
 		}
 		.disabled(hasEnded)
-		.overlay(alignment: .top) { infoBox }
 		.navigationTitle("Agent Select")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -238,6 +245,15 @@ struct AgentSelectView: View {
 			guard !Task.isCancelled else { return }
 			draftCompStatus = computed.0
 			draftRecommendations = computed.1
+		}
+		.task(id: pregameActivityKey) {
+			let accountName = LocalDataProvider.shared.userManager.loadedObject(for: userID)?.gameName
+			LiveMatchActivityManager.shared.updateFromPregame(
+				pregameInfo,
+				userID: userID,
+				assets: assets,
+				accountName: accountName
+			)
 		}
 		.task(id: scenePhase) {
 			guard scenePhase == .active, !hasEnded, pregameInfo.state != .provisioned else { return }
@@ -290,17 +306,28 @@ struct AgentSelectView: View {
 		.symbolVariant(.fill)
 	}
 	
-	private let heroHeight: CGFloat = 150
+	private let heroHeight: CGFloat = 176
 	
 	@ViewBuilder
 	private var hero: some View {
-		MapImage.splash(pregameInfo.mapID)
-			.aspectRatio(contentMode: .fill)
-			.frame(height: heroHeight)
-			.clipped()
-			// TODO: this doesn't do anything—probably a bug?
-			//.ignoresSafeArea()
-			.overlay(MapImage.Label(mapID: pregameInfo.mapID).padding(6))
+		ZStack {
+			MapImage.splash(pregameInfo.mapID)
+				.aspectRatio(contentMode: .fill)
+				.frame(maxWidth: .infinity)
+				.frame(height: heroHeight)
+				.clipped()
+				.ignoresSafeArea(edges: .horizontal)
+				.overlay {
+					LinearGradient(
+						colors: [Color.black.opacity(Double(0.28)), Color.black.opacity(Double(0.10))],
+						startPoint: .bottom,
+						endPoint: .top
+					)
+				}
+				.overlay(MapImage.Label(mapID: pregameInfo.mapID).padding(6))
+			
+			infoBox
+		}
 	}
 	
 	@ViewBuilder

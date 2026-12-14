@@ -364,6 +364,8 @@ struct MatchDetailsView: View {
 					resolvedUsers: resolvedUsers
 				)
 			} else if KillBreakdownView.canDisplay(for: focusedData) {
+				KeyRoundHighlightsBar(data: focusedData, focusedPlayer: focusedPlayer)
+				
 				KillBreakdownView(data: focusedData, highlight: $highlight)
 					.padding(.horizontal, -16) // KillBreakdownView handles its own horizontal insets
 				
@@ -1428,6 +1430,133 @@ private struct MatchShareSheet: View {
 		
 		renderedImage = ShareCardRenderer.render(snapshot)
 		isRendering = false
+	}
+}
+
+private struct KeyRoundHighlightsBar: View {
+	enum FilterKind: String, CaseIterable, Identifiable {
+		case all = "Key Rounds"
+		case multiKill = "3K+"
+		case firstBlood = "First Blood"
+		case clutch = "Clutch"
+		
+		var id: String { rawValue }
+	}
+	
+	struct HighlightRound: Identifiable {
+		let roundIndex: Int
+		let tag: String
+		let isMultiKill: Bool
+		let isFirstBlood: Bool
+		let isClutch: Bool
+		var id: Int { roundIndex }
+	}
+	
+	let data: MatchViewData
+	let focusedPlayer: Player
+	
+	@State private var filter: FilterKind = .all
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private var highlights: [HighlightRound] {
+		let roundKills = data.details.killsByRound()
+		let teammates = Set(data.details.players.filter { $0.teamID == focusedPlayer.teamID }.map(\.id))
+		let rounds = data.details.roundResults
+		var items: [HighlightRound] = []
+		
+		for idx in rounds.indices {
+			let kills = idx < roundKills.count ? roundKills[idx] : []
+			let playerKills = kills.count(where: { $0.killer == focusedPlayer.id })
+			let isMultiKill = playerKills >= 3
+			let isFirstBlood = kills.first?.killer == focusedPlayer.id
+			let roundWon = rounds[idx].winningTeam == focusedPlayer.teamID
+			let deadTeammates = Set(kills.map(\.victim)).intersection(teammates)
+			let playerDied = kills.contains(where: { $0.victim == focusedPlayer.id })
+			let isClutch = roundWon && !playerDied && playerKills >= 1 && deadTeammates.count >= max(1, teammates.count - 1)
+			
+			guard isMultiKill || isFirstBlood || isClutch else { continue }
+			let tag: String
+			if playerKills >= 5 {
+				tag = "ACE"
+			} else if isMultiKill {
+				tag = "\(playerKills)K"
+			} else if isClutch {
+				tag = "Clutch"
+			} else {
+				tag = "FB"
+			}
+			items.append(HighlightRound(
+				roundIndex: idx,
+				tag: tag,
+				isMultiKill: isMultiKill,
+				isFirstBlood: isFirstBlood,
+				isClutch: isClutch
+			))
+		}
+		return items
+	}
+	
+	private var filteredHighlights: [HighlightRound] {
+		highlights.filter { item in
+			switch filter {
+			case .all: return true
+			case .multiKill: return item.isMultiKill
+			case .firstBlood: return item.isFirstBlood
+			case .clutch: return item.isClutch
+			}
+		}
+	}
+	
+	var body: some View {
+		if !highlights.isEmpty {
+			VStack(alignment: .leading, spacing: 10) {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 6) {
+						ForEach(FilterKind.allCases) { kind in
+							let isActive = filter == kind
+							Button {
+								filter = kind
+							} label: {
+								Text(kind.rawValue)
+									.font(.caption2.weight(.semibold))
+									.foregroundStyle(isActive ? .white : .secondary)
+									.padding(.horizontal, 10)
+									.padding(.vertical, 5)
+									.background(
+										isActive ? Color.accentColor : Color.secondary.opacity(Double(0.14)),
+										in: Capsule()
+									)
+							}
+							.buttonStyle(.plain)
+						}
+					}
+				}
+				
+				if !filteredHighlights.isEmpty {
+					ScrollView(.horizontal, showsIndicators: false) {
+						HStack(spacing: 8) {
+							ForEach(filteredHighlights) { item in
+								NavigationLink {
+									RoundInfoContainer(matchData: data, roundNumber: item.roundIndex)
+								} label: {
+									HStack(spacing: 5) {
+										Text("R\(item.roundIndex + 1)")
+											.font(.caption.weight(.bold).monospacedDigit())
+										Text("· \(item.tag)")
+											.font(.caption.weight(.semibold))
+											.foregroundStyle(Color.accentColor)
+									}
+									.padding(.horizontal, 10)
+									.padding(.vertical, 6)
+									.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme)
+								}
+								.buttonStyle(.reconCardPress)
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }
 

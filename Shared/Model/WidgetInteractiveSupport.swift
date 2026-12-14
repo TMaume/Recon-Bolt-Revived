@@ -53,6 +53,16 @@ public enum WidgetInteractiveState {
 		defaults.set(Date().timeIntervalSince1970, forKey: lastInteractionKey(scope: scope))
 	}
 	
+	public static func clearRecentInteraction(for scope: String) {
+		defaults.removeObject(forKey: lastInteractionKey(scope: scope))
+	}
+	
+	public static func clearAllStoreRecentInteractions() {
+		for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("WidgetInteractive.lastInteraction.store.") {
+			defaults.removeObject(forKey: key)
+		}
+	}
+	
 	public static func wasRecentlyInteracted(for scope: String, within seconds: TimeInterval = 12) -> Bool {
 		let ts = defaults.double(forKey: lastInteractionKey(scope: scope))
 		guard ts > 0 else { return false }
@@ -90,6 +100,22 @@ public enum WidgetInteractiveState {
 		let next = topAgentSort(for: scope).next
 		defaults.set(next.rawValue, forKey: topAgentSortKey(scope: scope))
 		markInteracted(for: "topAgent.\(scope)")
+		return next
+	}
+	
+	private static func storeAccessoryPageKey(scope: String) -> String {
+		"WidgetInteractive.storeAccessoryPage.\(scope)"
+	}
+	
+	public static func storeAccessoryPage(for scope: String) -> Int {
+		max(0, defaults.integer(forKey: storeAccessoryPageKey(scope: scope))) % 2
+	}
+	
+	@discardableResult
+	public static func toggleStoreAccessoryPage(for scope: String) -> Int {
+		let next = (storeAccessoryPage(for: scope) + 1) % 2
+		defaults.set(next, forKey: storeAccessoryPageKey(scope: scope))
+		markInteracted(for: "store.\(scope)")
 		return next
 	}
 }

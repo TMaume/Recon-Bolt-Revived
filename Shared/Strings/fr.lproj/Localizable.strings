@@ -1318,3 +1318,128 @@ Round Details: killed by unknown/unspecified weapon */
 
 /* Login Form */
 "signing in…" = "Connexion en cours…";
+
+/* Added in Recon Bolt Revived */
+"Live Activity & Dynamic Island" = "Activité en direct & Dynamic Island";
+
+/* Added in Recon Bolt Revived */
+"Compare" = "Comparer";
+
+/* Added in Recon Bolt Revived */
+"Compare Crosshairs" = "Comparer les viseurs";
+
+/* Added in Recon Bolt Revived */
+"Side by Side" = "Côte à côte";
+
+/* Added in Recon Bolt Revived */
+"Overlay" = "Superposition";
+
+/* Added in Recon Bolt Revived */
+"Swap" = "Inverser";
+
+/* Added in Recon Bolt Revived */
+"Only Differences" = "Différences uniquement";
+
+/* Added in Recon Bolt Revived */
+"Copy Comparison Image" = "Copier l'image comparative";
+
+/* Added in Recon Bolt Revived */
+"Share Image" = "Partager l'image";
+
+/* Added in Recon Bolt Revived */
+"Choose Crosshair" = "Choisir un viseur";
+
+/* Added in Recon Bolt Revived */
+"Paste" = "Coller";
+
+/* Added in Recon Bolt Revived */
+"Hold to solo B" = "Maintenir pour afficher B";
+
+/* Added in Recon Bolt Revived */
+"Battle Pass Ending" = "Fin du Passe de combat";
+
+/* Added in Recon Bolt Revived */
+"Quiet Hours" = "Heures calmes";
+
+/* Added in Recon Bolt Revived */
+"Enable Quiet Hours" = "Activer les heures calmes";
+
+/* Added in Recon Bolt Revived */
+"Start" = "Début";
+
+/* Added in Recon Bolt Revived */
+"End" = "Fin";
+
+/* Added in Recon Bolt Revived */
+"Purchase Pending" = "Achat en attente";
+
+/* Added in Recon Bolt Revived */
+"Your purchase is waiting for approval (such as Ask to Buy). Recon Bolt Pro will unlock automatically once approved." = "Votre achat est en attente d'approbation (par exemple Demander l'autorisation). Recon Bolt Pro sera débloqué automatiquement dès validation.";
+
+/* Added in Recon Bolt Revived */
+"Open Agent Select" = "Ouvrir la sélection d'agent";
+
+/* Added in Recon Bolt Revived */
+"Open Live Match" = "Ouvrir le match en direct";
+
+"Dynamic Island Style" = "Style Dynamic Island";
+
+"Full" = "Complet";
+
+"Compact" = "Compact";
+
+"Score Priority" = "Priorité au score";
+
+"Include Accessories" = "Inclure les accessoires";
+
+"Pinned Friends Online" = "Amis épinglés en ligne";
+
+"Sort Wishlist" = "Trier la Wishlist";
+
+"Default Order" = "Ordre par défaut";
+
+"Rarity" = "Rareté";
+
+"Longest Absent" = "Absent depuis le plus longtemps";
+
+"Unique Skins" = "Skins uniques";
+
+"Wishlist Hits" = "Wishlist apparus";
+
+"Most Seen" = "Le plus vu";
+
+"Key Rounds" = "Rounds clés";
+
+"First Blood" = "Premier sang";
+
+"Clutch" = "Clutch";
+
+"Center Dot" = "Point central";
+
+"No Outlines" = "Sans contours";
+
+"Thin" = "Fin";
+
+"Collection" = "Collection";
+
+"Owned Skins & Value" = "Skins possédés & valeur";
+
+"All Weapons" = "Toutes les armes";
+
+"All Tiers" = "Toutes les raretés";
+
+"Filter by Rarity" = "Filtrer par rareté";
+
+"Sort Collection" = "Trier la collection";
+
+"No matching owned skins." = "Aucun skin possédé correspondant.";
+
+"Sign in to view your collection" = "Connectez-vous pour voir votre collection";
+
+"Loading your inventory..." = "Chargement de votre inventaire…";
+
+"No Purchased Skins Found" = "Aucun skin acheté trouvé";
+
+"Pull to refresh to sync your owned VALORANT skins." = "Tirez vers le bas pour synchroniser vos skins VALORANT.";
+
+"Est. Wishlist Total" = "Total estimé Wishlist";

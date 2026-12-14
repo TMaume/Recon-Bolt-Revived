@@ -203,18 +203,17 @@ struct MatchListView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.background {
 			if isRootCareerTab {
-				NavigationLink(
-					"",
-					isActive: Binding(
-						get: { deepLinkedPlayerID != nil },
-						set: { if !$0 { deepLinkedPlayerID = nil } }
-					)
-				) {
-					if let deepLinkedPlayerID {
-						MatchListView(userID: deepLinkedPlayerID)
+				Color.clear
+					.navigationDestination(
+						isPresented: Binding(
+							get: { deepLinkedPlayerID != nil },
+							set: { if !$0 { deepLinkedPlayerID = nil } }
+						)
+					) {
+						if let deepLinkedPlayerID {
+							MatchListView(userID: deepLinkedPlayerID)
+						}
 					}
-				}
-				.hidden()
 				
 				TransparentNavigationLink(
 					isActive: Binding(
@@ -228,14 +227,12 @@ struct MatchListView: View {
 				} label: {
 					EmptyView()
 				}
-				.hidden()
 				
 				TransparentNavigationLink(isActive: $isShowingSessionRecapDeepLink) {
 					HubSessionRecapLoaderView(userID: userID)
 				} label: {
 					EmptyView()
 				}
-				.hidden()
 			}
 		}
 		.deepLinkHandler { link in

@@ -72,20 +72,16 @@ struct PartyInfoBox: View {
 			
 			bottomControlsBar
 		}
-		.background(
-			NavigationLink(
-				"",
-				isActive: Binding(
-					get: { selectedProfileMemberID != nil },
-					set: { if !$0 { selectedProfileMemberID = nil } }
-				)
-			) {
-				if let selectedProfileMemberID {
-					MatchListView(userID: selectedProfileMemberID)
-				}
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedProfileMemberID != nil },
+				set: { if !$0 { selectedProfileMemberID = nil } }
+			)
+		) {
+			if let selectedProfileMemberID {
+				MatchListView(userID: selectedProfileMemberID)
 			}
-			.hidden()
-		)
+		}
 		.sheet(isPresented: $showingSettings) {
 			PartySettingsView(
 				party: $party,

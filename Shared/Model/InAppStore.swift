@@ -16,6 +16,8 @@ public final class InAppStore: ObservableObject {
 	
 	@Published
 	private(set) var proVersion = ResolvableProduct(id: "ReconBolt.Pro")
+	@Published
+	var isPurchasePending = false
 	
 	public var ownsProVersion: Bool { true }
 	
@@ -71,7 +73,7 @@ public final class InAppStore: ObservableObject {
 			update(from: transaction)
 			await transaction.finish()
 		case .pending:
-			break // TODO: dialog?
+			isPurchasePending = true
 		case .userCancelled:
 			break
 		@unknown default:

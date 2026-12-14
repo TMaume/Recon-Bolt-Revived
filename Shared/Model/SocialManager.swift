@@ -1,5 +1,6 @@
 import Foundation
-import ValorantAPI
+import UserNotifications
+@preconcurrency import ValorantAPI
 
 enum FriendChangeKind: String, Codable, Sendable {
 	case acceptedRequest
@@ -242,6 +243,7 @@ final class SocialManager: ObservableObject {
 	private var refreshResetTask: Task<Void, Never>?
 	private var pendingPresenceUpdates: [XMPPPresenceUpdate] = []
 	private var presenceFlushTask: Task<Void, Never>?
+	private var lastFriendOnlineNotificationAt: [String: Date] = [:]
 	private var hydrateCardsTask: Task<Void, Never>?
 	private var historyTimeoutTasks: [String: Task<Void, Never>] = [:]
 	private var friendsWidgetSaveTask: Task<Void, Never>?
@@ -1195,6 +1197,9 @@ final class SocialManager: ObservableObject {
 			if let tier = best.competitiveTier { friend.competitiveTier = tier }
 			if let level = best.accountLevel { friend.accountLevel = level }
 			if let card = best.playerCardID { friend.playerCardID = card }
+			if !wasOnline, original != nil, isPinned(jid: friend.jid) {
+				maybeNotifyPinnedFriendOnline(friend, now: now)
+			}
 		} else {
 			friend.status = .offline
 			friend.gameTitle = nil
@@ -1216,6 +1221,34 @@ final class SocialManager: ObservableObject {
 		guard friend != original else { return false }
 		friends[update.jid] = friend
 		return true
+	}
+	
+	private func maybeNotifyPinnedFriendOnline(_ friend: XMPPFriend, now: Date) {
+		let defaults = UserDefaults.standard
+		guard defaults.bool(forKey: AppSettings.NotificationKeys.pinnedFriendsOnline) else { return }
+		if defaults.bool(forKey: AppSettings.NotificationKeys.quietHoursEnabled) {
+			let start = defaults.object(forKey: AppSettings.NotificationKeys.quietHoursStartHour) as? Int ?? 23
+			let end = defaults.object(forKey: AppSettings.NotificationKeys.quietHoursEndHour) as? Int ?? 8
+			if StoreNotificationScheduleMath.isWithinQuietHours(now, enabled: true, startHour: start, endHour: end) {
+				return
+			}
+		}
+		let key = canonicalJID(for: friend.jid)
+		if let lastSent = lastFriendOnlineNotificationAt[key], now.timeIntervalSince(lastSent) < 1_800 {
+			return
+		}
+		lastFriendOnlineNotificationAt[key] = now
+		
+		let content = UNMutableNotificationContent()
+		content.title = "\(friend.displayName) is online"
+		content.body = friend.status == .inGame ? "Playing VALORANT" : "Online in VALORANT"
+		content.sound = .default
+		let request = UNNotificationRequest(
+			identifier: "reconbolt.friend.online.\(key)",
+			content: content,
+			trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+		)
+		UNUserNotificationCenter.current().add(request)
 	}
 	
 	private static func newerDate(_ lhs: Date?, _ rhs: Date?) -> Date? {

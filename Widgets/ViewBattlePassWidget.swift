@@ -44,12 +44,17 @@ struct BattlePassEntryView: TimelineEntryView {
 			default:
 				VStack(spacing: isSmall ? 7 : 8) {
 					WidgetHeaderBar(icon: "star.circle.fill", title: isSmall ? "Pass" : LocalizedStringKey(snapshot.title)) {
-						if snapshot.daysRemaining > 0 {
-							WidgetBadgePill(
-								text: isSmall ? "\(snapshot.daysRemaining)d" : "\(snapshot.daysRemaining)d left",
-								icon: "clock",
-								color: .secondary
-							)
+						HStack(spacing: 4) {
+							if snapshot.daysRemaining > 0 {
+								WidgetBadgePill(
+									text: isSmall ? "\(snapshot.daysRemaining)d" : "\(snapshot.daysRemaining)d left",
+									icon: "clock",
+									color: .secondary
+								)
+							}
+							if !isSmall {
+								WidgetRefreshButton(kind: .viewBattlePass)
+							}
 						}
 					}
 					

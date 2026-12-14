@@ -181,11 +181,8 @@ struct LiveGameBox: View {
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 
-				NavigationLink(tag: activeMatch, selection: $shownMatch) {
-					LiveGameContainer(
-						userID: userID,
-						activeMatch: activeMatch
-					)
+				Button {
+					shownMatch = activeMatch
 				} label: {
 					HStack(spacing: 8) {
 						if activeMatch.inPregame {
@@ -204,6 +201,17 @@ struct LiveGameBox: View {
 					.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 				}
 				.buttonStyle(.tactileRow)
+				.navigationDestination(
+					isPresented: Binding(
+						get: { shownMatch == activeMatch },
+						set: { if !$0 && shownMatch == activeMatch { shownMatch = nil } }
+					)
+				) {
+					LiveGameContainer(
+						userID: userID,
+						activeMatch: activeMatch
+					)
+				}
 			}
 			.frame(maxWidth: .infinity)
 			.padding(14)

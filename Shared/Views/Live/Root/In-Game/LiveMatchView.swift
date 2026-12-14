@@ -6,6 +6,7 @@ struct LiveMatchView: View {
 	let gameInfo: LiveGameInfo
 	let userID: User.ID
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
+	var xmppPresence: XMPPPresenceUpdate? = nil
 	
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
@@ -50,6 +51,16 @@ struct LiveMatchView: View {
 					lobbyIntel: lobbyIntel
 				)
 			}
+		}
+		.task(id: "\(gameInfo.id.rawID)|\(xmppPresence?.allyScore ?? -1)-\(xmppPresence?.enemyScore ?? -1)") {
+			let accountName = LocalDataProvider.shared.userManager.loadedObject(for: userID)?.gameName
+			LiveMatchActivityManager.shared.updateFromLiveGame(
+				gameInfo,
+				userID: userID,
+				assets: assets,
+				presence: xmppPresence,
+				accountName: accountName
+			)
 		}
 	}
 	
