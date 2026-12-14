@@ -8,19 +8,37 @@ struct LineupsView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
-	@State private var selectedMapName: String? = nil
-	@State private var selectedAgentName: String? = nil
-	@State private var side: LineupSide = .all
+	@State private var selectedMapName: String?
+	@State private var selectedAgentName: String?
+	@State private var side: LineupSide
 	@State private var sort: LineupSort = .top
+	@State private var displayMode: LineupsDisplayMode
 	@State private var favoritesOnly = false
 	@State private var search = ""
 	@State private var reloadToken = 0
+	@State private var mapSelectedGuide: LineupGuide?
+
+	init(
+		initialMapName: String? = nil,
+		initialAgentName: String? = nil,
+		initialSide: LineupSide = .all,
+		initialViewMode: LineupsDisplayMode = .list
+	) {
+		let normalizedMap = LineupsManager.canonicalTricksMapName(for: initialMapName) ?? initialMapName
+		let startMode = initialViewMode
+		let effectiveMap = startMode == .map && normalizedMap == nil ? "Ascent" : normalizedMap
+		self._selectedMapName = State(initialValue: effectiveMap)
+		self._selectedAgentName = State(initialValue: initialAgentName)
+		self._side = State(initialValue: initialSide)
+		self._displayMode = State(initialValue: startMode)
+	}
 	
 	private struct FilterKey: Equatable {
 		let map: String?
 		let agent: String?
 		let side: LineupSide
 		let favoritesOnly: Bool
+		let fetchFullMap: Bool
 		let reloadToken: Int
 	}
 	
@@ -30,74 +48,45 @@ struct LineupsView: View {
 			agent: selectedAgentName,
 			side: side,
 			favoritesOnly: favoritesOnly,
+			fetchFullMap: displayMode == .map || selectedMapName != nil,
 			reloadToken: reloadToken
 		)
 	}
 	
 	var body: some View {
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 16) {
-				filterSection
-				
-				if favoritesOnly {
-					guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
-				} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
-					VStack(spacing: 10) {
-						ProgressView()
-						Text("Loading line-ups...")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
+		Group {
+			if displayMode == .map {
+				VStack(spacing: 12) {
+					modeAndFilterHeader
+					mapModeContent
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
+			} else {
+				ScrollView {
+					LazyVStack(alignment: .leading, spacing: 16) {
+						modeAndFilterHeader
+						listModeContent
 					}
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 32)
-					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-				} else if let errorMessage = lineupsManager.errorMessage {
-					VStack(alignment: .leading, spacing: 12) {
-						HStack(spacing: 10) {
-							Image(systemName: "exclamationmark.triangle.fill")
-								.foregroundStyle(.orange)
-							Text("Unable to Load Guides")
-								.font(.headline)
-						}
-						
-						Text(errorMessage)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-						
-						HStack(spacing: 10) {
-							Button {
-								reloadToken &+= 1
-							} label: {
-								Text("Retry")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.white)
-									.padding(.horizontal, 14)
-									.padding(.vertical, 8)
-									.background(Color.accentColor, in: Capsule())
-							}
-							.buttonStyle(.reconCardPress)
-							
-							Link(destination: LineupGuide.siteURL) {
-								Text("Open on Tricks.gg")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
-									.padding(.horizontal, 14)
-									.padding(.vertical, 8)
-									.background(Color.accentColor.opacity(0.14), in: Capsule())
-							}
-							.buttonStyle(.reconCardPress)
-						}
-					}
-					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(16)
-					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .orange)
-				} else {
-					guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 				}
 			}
-			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
+		.background {
+			TransparentNavigationLink(
+				isActive: Binding(
+					get: { mapSelectedGuide != nil },
+					set: { if !$0 { mapSelectedGuide = nil } }
+				)
+			) {
+				if let mapSelectedGuide {
+					LineupPlayerView(guide: mapSelectedGuide)
+				}
+			} label: {
+				EmptyView()
+			}
+		}
 		.searchable(text: $search, prompt: Text("Search line-ups, agents, or abilities"))
 		.navigationTitle("Line-Ups")
 		.navigationBarTitleDisplayMode(.inline)
@@ -121,121 +110,82 @@ struct LineupsView: View {
 		.onChange(of: sort) { newSort in
 			lineupsManager.sortGuides(by: newSort)
 		}
-	}
-	
-	@ViewBuilder
-	private var filterSection: some View {
-		let maps = (assets?.maps.values.map(\.displayName) ?? []).uniqued().sorted()
-		let agents = (assets?.agents.values.map(\.displayName) ?? []).uniqued().sorted()
-		
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 8) {
-				Menu {
-					Picker("Map", selection: $selectedMapName) {
-						Text("All Maps").tag(String?.none)
-						ForEach(maps, id: \.self) { name in
-							Text(name).tag(Optional(name))
-						}
-					}
-				} label: {
-					filterPill(
-						title: selectedMapName ?? String(localized: "All Maps"),
-						systemImage: "map",
-						isActive: selectedMapName != nil
-					)
-				}
-				
-				Menu {
-					Picker("Agent", selection: $selectedAgentName) {
-						Text("All Agents").tag(String?.none)
-						ForEach(agents, id: \.self) { name in
-							Text(name).tag(Optional(name))
-						}
-					}
-				} label: {
-					filterPill(
-						title: selectedAgentName ?? String(localized: "All Agents"),
-						systemImage: "person.fill",
-						isActive: selectedAgentName != nil
-					)
-				}
-				
-				Menu {
-					Picker("Side", selection: $side) {
-						ForEach(LineupSide.allCases) { s in
-							Text(s.displayName).tag(s)
-						}
-					}
-				} label: {
-					filterPill(
-						title: side.displayName,
-						systemImage: "arrow.left.arrow.right",
-						isActive: side != .all
-					)
-				}
-				
-				Menu {
-					Picker("Sort", selection: $sort) {
-						ForEach(LineupSort.allCases) { s in
-							Text(s.displayName).tag(s)
-						}
-					}
-				} label: {
-					filterPill(
-						title: sort.displayName,
-						systemImage: "arrow.up.arrow.down",
-						isActive: false
-					)
-				}
-				
-				if selectedMapName != nil || selectedAgentName != nil || side != .all {
-					Button {
-						selectedMapName = nil
-						selectedAgentName = nil
-						side = .all
-					} label: {
-						Label("Reset", systemImage: "xmark.circle.fill")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.padding(.horizontal, 10)
-							.padding(.vertical, 7)
-							.background(Color.secondaryGroupedBackground, in: Capsule())
-							.overlay {
-								Capsule()
-									.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
-							}
-					}
-					.buttonStyle(.reconCardPress)
-				}
+		.onChange(of: displayMode) { newMode in
+			if newMode == .map && selectedMapName == nil {
+				selectedMapName = "Ascent"
 			}
-			.padding(.vertical, 2)
+		}
+		.onChange(of: selectedMapName) { newMap in
+			if newMap == nil && displayMode == .map {
+				displayMode = .list
+			}
 		}
 	}
-	
-	private func filterPill(title: String, systemImage: String, isActive: Bool) -> some View {
-		HStack(spacing: 5) {
-			Image(systemName: systemImage)
-				.font(.caption2)
-			Text(title)
-				.lineLimit(1)
-			Image(systemName: "chevron.down")
-				.font(.caption2.weight(.semibold))
-				.foregroundStyle(isActive ? Color.accentColor.opacity(0.8) : .secondary)
+
+	@ViewBuilder
+	private var modeAndFilterHeader: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSegmentedBar(
+				options: LineupsDisplayMode.allCases,
+				selection: $displayMode,
+				label: { $0.rawValue },
+				icon: { $0.icon }
+			)
+
+			LineupFilterBar(
+				displayMode: displayMode,
+				selectedMapName: $selectedMapName,
+				selectedAgentName: $selectedAgentName,
+				side: $side,
+				sort: $sort
+			)
 		}
-		.font(.caption.weight(.semibold))
-		.foregroundStyle(isActive ? Color.accentColor : Color.primary)
-		.padding(.horizontal, 11)
-		.padding(.vertical, 7)
-		.background(
-			isActive ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
-			in: Capsule()
-		)
-		.overlay {
-			Capsule()
-				.strokeBorder(
-					isActive ? Color.accentColor.opacity(0.35) : Color.cardBorder(for: colorScheme),
-					lineWidth: 0.75
-				)
+	}
+
+	@ViewBuilder
+	private var mapModeContent: some View {
+		let activeMap = LineupsManager.canonicalTricksMapName(for: selectedMapName) ?? selectedMapName ?? "Ascent"
+		let source = favoritesOnly
+			? lineupsManager.favorites.filter { ($0.map ?? "").localizedCaseInsensitiveCompare(activeMap) == .orderedSame }
+			: lineupsManager.guides
+
+		if let errorMessage = lineupsManager.errorMessage, !favoritesOnly, source.isEmpty {
+			LineupsErrorStateCard(errorMessage: errorMessage) {
+				reloadToken &+= 1
+			}
+		} else {
+			LineupsMapView(
+				mapName: activeMap,
+				guides: filtered(source),
+				isLoading: lineupsManager.isLoading && !favoritesOnly,
+				onSelectGuide: { guide in
+					mapSelectedGuide = guide
+				}
+			)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+		}
+	}
+
+	@ViewBuilder
+	private var listModeContent: some View {
+		if favoritesOnly {
+			guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
+		} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
+			VStack(spacing: 10) {
+				ProgressView()
+				Text("Loading line-ups...")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			}
+			.frame(maxWidth: .infinity)
+			.padding(.vertical, 32)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		} else if let errorMessage = lineupsManager.errorMessage {
+			LineupsErrorStateCard(errorMessage: errorMessage) {
+				reloadToken &+= 1
+			}
+		} else {
+			guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 		}
 	}
 	
@@ -264,85 +214,7 @@ struct LineupsView: View {
 						NavigationLink {
 							LineupPlayerView(guide: guide)
 						} label: {
-							HStack(spacing: 12) {
-								if let url = guide.listThumbnailURL {
-									AsyncImage(url: url) { phase in
-										switch phase {
-										case .success(let image):
-											image.resizable().scaledToFill()
-										default:
-											Color.tertiaryGroupedBackground
-										}
-									}
-									.frame(width: 96, height: 60)
-									.clipShape(RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-									.overlay {
-										Image(systemName: "play.circle.fill")
-											.font(.title3)
-											.foregroundStyle(.white)
-											.shadow(color: .black.opacity(Double(0.5)), radius: 4, y: 1)
-									}
-								}
-								
-								VStack(alignment: .leading, spacing: 5) {
-									Text(guide.title)
-										.font(.subheadline.weight(.bold))
-										.foregroundStyle(.primary)
-										.lineLimit(2)
-										.multilineTextAlignment(.leading)
-									
-									HStack(spacing: 6) {
-										if let agent = guide.agent {
-											Text(agent.capitalized)
-												.font(.caption2.weight(.semibold))
-												.padding(.horizontal, 6)
-												.padding(.vertical, 2)
-												.background(Color.tertiaryGroupedBackground, in: Capsule())
-										}
-										if let side = guide.side {
-											let isAtk = side.localizedCaseInsensitiveContains("attack")
-											Text(side.capitalized)
-												.font(.caption2.weight(.bold))
-												.foregroundStyle(isAtk ? Color.valorantRed : Color.valorantPositive)
-												.padding(.horizontal, 6)
-												.padding(.vertical, 2)
-												.background((isAtk ? Color.valorantRed : Color.valorantPositive).opacity(0.14), in: Capsule())
-										}
-										if let ability = guide.ability {
-											Text(ability.capitalized)
-												.font(.caption2)
-												.foregroundStyle(.secondary)
-												.lineLimit(1)
-										}
-									}
-									
-									HStack(spacing: 8) {
-										if let views = guide.views {
-											Text("\(views.formatted()) views")
-										}
-										if let votes = guide.votes {
-											Text("· \(votes.formatted()) votes")
-										}
-									}
-									.font(.caption2.monospacedDigit())
-									.foregroundStyle(.tertiary)
-								}
-								
-								Spacer(minLength: 4)
-								
-								VStack(alignment: .trailing, spacing: 8) {
-									if lineupsManager.isFavorite(guide) {
-										Image(systemName: "heart.fill")
-											.font(.caption)
-											.foregroundStyle(Color.accentColor)
-									}
-									Image(systemName: "chevron.right")
-										.font(.caption2.weight(.semibold))
-										.foregroundStyle(.tertiary)
-								}
-							}
-							.padding(12)
-							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+							LineupGuideRowCard(guide: guide, isFavorite: lineupsManager.isFavorite(guide))
 						}
 						.buttonStyle(.reconCardPress)
 					}
@@ -364,11 +236,13 @@ struct LineupsView: View {
 	}
 	
 	private func reload() async {
+		let shouldFetchFullMap = displayMode == .map || selectedMapName != nil
 		await lineupsManager.fetchGuides(
 			mapKey: selectedMapName,
 			agentKey: selectedAgentName,
 			side: side,
-			sort: sort
+			sort: sort,
+			limit: shouldFetchFullMap ? 500 : nil
 		)
 	}
 }
@@ -446,6 +320,8 @@ struct LineupPlayerView: View {
 				if let imageURL = guide.imageURL {
 					lineupImageSection(url: imageURL)
 				}
+
+				LineupTrajectoryMiniMapCard(guide: guide)
 				
 				Link(destination: guide.pageURL) {
 					HStack {
@@ -1065,12 +941,5 @@ private struct ZoomableLineupImageSheet: View {
 			width: min(max(raw.width, -maxX), maxX),
 			height: min(max(raw.height, -maxY), maxY)
 		)
-	}
-}
-
-private extension Array where Element: Hashable {
-	func uniqued() -> [Element] {
-		var seen = Set<Element>()
-		return filter { seen.insert($0).inserted }
 	}
 }

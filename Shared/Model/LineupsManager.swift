@@ -41,6 +41,11 @@ enum LineupSort: String, CaseIterable, Identifiable {
 	}
 }
 
+struct LineupPoint: Codable, Equatable, Hashable, Sendable {
+	var x: Double
+	var y: Double
+}
+
 struct LineupGuide: Identifiable, Codable, Equatable {
 	var id: String
 	var title: String
@@ -54,6 +59,10 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 	var views: Int?
 	var votes: Int?
 	var createdAt: Date?
+	var startPosition: LineupPoint?
+	var endPosition: LineupPoint?
+	var pathPoints: [LineupPoint] = []
+	var lineupType: String?
 	
 	static let siteURL = URL(string: "https://tricks.gg/lineups")!
 	
@@ -122,6 +131,14 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 		case views
 		case voteCount
 		case createdAt
+		case startPosition
+		case endPosition
+		case pathPoints
+		case type
+	}
+	
+	private struct RawPathNode: Decodable {
+		var position: LineupPoint?
 	}
 	
 	init(from decoder: Decoder) throws {
@@ -144,6 +161,10 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 		views = try container.decodeIfPresent(Int.self, forKey: .views)
 		votes = try container.decodeIfPresent(Int.self, forKey: .voteCount)
 		createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt).flatMap(Self.date(from:))
+		startPosition = Self.decodePoint(from: container, forKey: .startPosition)
+		endPosition = Self.decodePoint(from: container, forKey: .endPosition)
+		pathPoints = Self.decodePathPoints(from: container, forKey: .pathPoints)
+		lineupType = try container.decodeIfPresent(String.self, forKey: .type)
 	}
 	
 	func encode(to encoder: Encoder) throws {
@@ -160,6 +181,48 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 		try container.encodeIfPresent(views, forKey: .views)
 		try container.encodeIfPresent(votes, forKey: .voteCount)
 		try container.encodeIfPresent(createdAt?.formatted(.iso8601), forKey: .createdAt)
+		try container.encodeIfPresent(startPosition, forKey: .startPosition)
+		try container.encodeIfPresent(endPosition, forKey: .endPosition)
+		if !pathPoints.isEmpty {
+			try container.encode(pathPoints, forKey: .pathPoints)
+		}
+		try container.encodeIfPresent(lineupType, forKey: .type)
+	}
+	
+	private static func decodePoint(
+		from container: KeyedDecodingContainer<CodingKeys>,
+		forKey key: CodingKeys
+	) -> LineupPoint? {
+		if let direct = try? container.decodeIfPresent(LineupPoint.self, forKey: key),
+		   direct.x.isFinite, direct.y.isFinite {
+			return direct
+		}
+		if let rawJSON = try? container.decodeIfPresent(String.self, forKey: key),
+		   let data = rawJSON.data(using: .utf8),
+		   let parsed = try? JSONDecoder().decode(LineupPoint.self, from: data),
+		   parsed.x.isFinite, parsed.y.isFinite {
+			return parsed
+		}
+		return nil
+	}
+	
+	private static func decodePathPoints(
+		from container: KeyedDecodingContainer<CodingKeys>,
+		forKey key: CodingKeys
+	) -> [LineupPoint] {
+		if let direct = try? container.decodeIfPresent([LineupPoint].self, forKey: key) {
+			return direct.filter { $0.x.isFinite && $0.y.isFinite }
+		}
+		if let rawJSON = try? container.decodeIfPresent(String.self, forKey: key),
+		   let data = rawJSON.data(using: .utf8) {
+			if let wrapped = try? JSONDecoder().decode([RawPathNode].self, from: data) {
+				return wrapped.compactMap(\.position).filter { $0.x.isFinite && $0.y.isFinite }
+			}
+			if let flat = try? JSONDecoder().decode([LineupPoint].self, from: data) {
+				return flat.filter { $0.x.isFinite && $0.y.isFinite }
+			}
+		}
+		return []
 	}
 	
 	private static func absoluteURL(_ string: String) -> URL? {
@@ -333,6 +396,33 @@ final class LineupsManager: ObservableObject {
 		}
 	}
 	
+	static let supportedTricksMaps: [String] = [
+		"Abyss", "Ascent", "Bind", "Breeze", "Corrode", "Fracture",
+		"Haven", "Icebox", "Lotus", "Pearl", "Split", "Summit", "Sunset",
+	]
+	
+	static func canonicalTricksMapName(for rawName: String?) -> String? {
+		guard let rawName else { return nil }
+		let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !trimmed.isEmpty else { return nil }
+		if let exact = supportedTricksMaps.first(where: { $0.localizedCaseInsensitiveCompare(trimmed) == .orderedSame }) {
+			return exact
+		}
+		return supportedTricksMaps.first { trimmed.localizedCaseInsensitiveContains($0) }
+	}
+	
+	static func tricksMapSVGURL(for mapKey: String) -> URL? {
+		let canonical = canonicalTricksMapName(for: mapKey) ?? mapKey
+		let encoded = canonical.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? canonical
+		return URL(string: "https://tricks.gg/maps/\(encoded).svg")
+	}
+	
+	static func tricksMapPNGFallbackURL(for mapKey: String) -> URL? {
+		let canonical = canonicalTricksMapName(for: mapKey) ?? mapKey
+		let encoded = canonical.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? canonical
+		return URL(string: "https://tricks.gg/maps/\(encoded).png")
+	}
+	
 	func sortGuides(by sort: LineupSort) {
 		guides = Self.sorted(guides, by: sort)
 	}
@@ -341,7 +431,8 @@ final class LineupsManager: ObservableObject {
 		mapKey: String?,
 		agentKey: String?,
 		side: LineupSide,
-		sort: LineupSort
+		sort: LineupSort,
+		limit: Int? = nil
 	) async {
 		activeFetchTask?.cancel()
 		fetchGeneration += 1
@@ -361,13 +452,17 @@ final class LineupsManager: ObservableObject {
 		
 		var queryItems: [URLQueryItem] = []
 		if let mapKey, !mapKey.isEmpty {
-			queryItems.append(.init(name: "map", value: mapKey))
+			let resolvedMap = Self.canonicalTricksMapName(for: mapKey) ?? mapKey
+			queryItems.append(.init(name: "map", value: resolvedMap))
 		}
 		if let agent = agentKey.flatMap(Self.queryAgentName) {
 			queryItems.append(.init(name: "agent", value: agent))
 		}
 		if let sideValue = side.queryValue {
 			queryItems.append(.init(name: "side", value: sideValue))
+		}
+		if let limit, limit > 0 {
+			queryItems.append(.init(name: "limit", value: String(limit)))
 		}
 		components.queryItems = queryItems.isEmpty ? nil : queryItems
 		
