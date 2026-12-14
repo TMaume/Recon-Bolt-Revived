@@ -3,7 +3,7 @@ import ValorantAPI
 
 // MARK: - Crosshair Color Preset
 
-enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifiable {
+public enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifiable, Sendable {
 	case white = 0
 	case green = 1
 	case yellowGreen = 2
@@ -14,9 +14,9 @@ enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifiable {
 	case red = 7
 	case custom = 8
 	
-	var id: Int { rawValue }
+	public var id: Int { rawValue }
 	
-	var displayName: String {
+	public var displayName: String {
 		switch self {
 		case .white: return "White"
 		case .green: return "Green"
@@ -30,7 +30,7 @@ enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifiable {
 		}
 	}
 	
-	var defaultHexRGBA: String {
+	public var defaultHexRGBA: String {
 		switch self {
 		case .white: return "FFFFFFFF"
 		case .green: return "00FF00FF"
@@ -44,31 +44,31 @@ enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifiable {
 		}
 	}
 	
-	var color: Color {
+	public var color: Color {
 		Color(rgbaHex: defaultHexRGBA) ?? .white
 	}
 }
 
 // MARK: - Crosshair Line Settings
 
-struct CrosshairLineSettings: Codable, Equatable, Hashable {
-	var isShown: Bool
-	var thickness: Double
-	var length: Double
-	var verticalLength: Double
-	var independentLength: Bool
-	var offset: Double
-	var opacity: Double
-	var movementError: Bool
-	var movementErrorMultiplier: Double
-	var firingError: Bool
-	var firingErrorMultiplier: Double
+public struct CrosshairLineSettings: Codable, Equatable, Hashable, Sendable {
+	public var isShown: Bool
+	public var thickness: Double
+	public var length: Double
+	public var verticalLength: Double
+	public var independentLength: Bool
+	public var offset: Double
+	public var opacity: Double
+	public var movementError: Bool
+	public var movementErrorMultiplier: Double
+	public var firingError: Bool
+	public var firingErrorMultiplier: Double
 	
-	var effectiveVerticalLength: Double {
+	public var effectiveVerticalLength: Double {
 		independentLength ? verticalLength : length
 	}
 	
-	static let defaultInner = CrosshairLineSettings(
+	public static let defaultInner = CrosshairLineSettings(
 		isShown: true,
 		thickness: Double(2),
 		length: Double(6),
@@ -82,7 +82,7 @@ struct CrosshairLineSettings: Codable, Equatable, Hashable {
 		firingErrorMultiplier: Double(1)
 	)
 	
-	static let defaultOuter = CrosshairLineSettings(
+	public static let defaultOuter = CrosshairLineSettings(
 		isShown: true,
 		thickness: Double(2),
 		length: Double(2),
@@ -99,29 +99,29 @@ struct CrosshairLineSettings: Codable, Equatable, Hashable {
 
 // MARK: - Crosshair Layer Settings
 
-struct CrosshairLayerSettings: Codable, Equatable, Hashable {
-	var colorPreset: CrosshairColorPreset
-	var customColorHex: String
-	var outlinesEnabled: Bool
-	var outlineThickness: Double
-	var outlineOpacity: Double
-	var centerDotEnabled: Bool
-	var centerDotThickness: Double
-	var centerDotOpacity: Double
-	var fadeWithFiringError: Bool
-	var showSpectatedCrosshair: Bool
-	var overrideFiringErrorOffset: Bool
-	var innerLines: CrosshairLineSettings
-	var outerLines: CrosshairLineSettings
+public struct CrosshairLayerSettings: Codable, Equatable, Hashable, Sendable {
+	public var colorPreset: CrosshairColorPreset
+	public var customColorHex: String
+	public var outlinesEnabled: Bool
+	public var outlineThickness: Double
+	public var outlineOpacity: Double
+	public var centerDotEnabled: Bool
+	public var centerDotThickness: Double
+	public var centerDotOpacity: Double
+	public var fadeWithFiringError: Bool
+	public var showSpectatedCrosshair: Bool
+	public var overrideFiringErrorOffset: Bool
+	public var innerLines: CrosshairLineSettings
+	public var outerLines: CrosshairLineSettings
 	
-	var resolvedColor: Color {
+	public var resolvedColor: Color {
 		if colorPreset == .custom {
 			return Color(rgbaHex: customColorHex) ?? .white
 		}
 		return colorPreset.color
 	}
 	
-	var resolvedColorName: String {
+	public var resolvedColorName: String {
 		if colorPreset == .custom {
 			let hex = customColorHex.uppercased()
 			return "#\(String(hex.prefix(6)))"
@@ -129,7 +129,7 @@ struct CrosshairLayerSettings: Codable, Equatable, Hashable {
 		return colorPreset.displayName
 	}
 	
-	static let `default` = CrosshairLayerSettings(
+	public static let `default` = CrosshairLayerSettings(
 		colorPreset: .white,
 		customColorHex: "FFFFFFFF",
 		outlinesEnabled: true,
@@ -148,16 +148,16 @@ struct CrosshairLayerSettings: Codable, Equatable, Hashable {
 
 // MARK: - Crosshair Profile
 
-struct CrosshairProfile: Identifiable, Codable, Equatable, Hashable {
-	var id: UUID
-	var name: String
-	var primary: CrosshairLayerSettings
-	var ads: CrosshairLayerSettings?
-	var usePrimaryForADS: Bool
-	var overrideAllPrimary: Bool
-	var useAdvancedOptions: Bool
+public struct CrosshairProfile: Identifiable, Codable, Equatable, Hashable, Sendable {
+	public var id: UUID
+	public var name: String
+	public var primary: CrosshairLayerSettings
+	public var ads: CrosshairLayerSettings?
+	public var usePrimaryForADS: Bool
+	public var overrideAllPrimary: Bool
+	public var useAdvancedOptions: Bool
 	
-	init(
+	public init(
 		id: UUID = UUID(),
 		name: String = "Crosshair",
 		primary: CrosshairLayerSettings = .default,
@@ -175,14 +175,14 @@ struct CrosshairProfile: Identifiable, Codable, Equatable, Hashable {
 		self.useAdvancedOptions = useAdvancedOptions
 	}
 	
-	var shareCode: String {
+	public var shareCode: String {
 		CrosshairCodeCodec.encode(self)
 	}
 }
 
 // MARK: - Curated Presets
 
-extension CrosshairProfile {
+public extension CrosshairProfile {
 	static let presets: [CrosshairProfile] = {
 		let specs: [(name: String, code: String)] = [
 			("TenZ Cyan", "0;s;1;P;c;5;h;0;m;1;0l;4;0o;2;0a;1;0f;0;1b;0"),
@@ -204,8 +204,8 @@ extension CrosshairProfile {
 
 // MARK: - Crosshair Code Codec
 
-enum CrosshairCodeCodec {
-	static func parse(_ rawCode: String) -> CrosshairProfile? {
+public enum CrosshairCodeCodec {
+	public static func parse(_ rawCode: String) -> CrosshairProfile? {
 		let trimmed = rawCode.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !trimmed.isEmpty else { return nil }
 		
@@ -364,7 +364,7 @@ enum CrosshairCodeCodec {
 		}
 	}
 	
-	static func encode(_ profile: CrosshairProfile) -> String {
+	public static func encode(_ profile: CrosshairProfile) -> String {
 		var parts = ["0"]
 		if profile.useAdvancedOptions {
 			parts += ["s", "1"]
@@ -546,8 +546,9 @@ extension Color {
 // MARK: - Local Saved Crosshair Store
 
 @MainActor
-final class SavedCrosshairStore: ObservableObject {
-	private static let filename = "saved_crosshairs.json"
+public final class SavedCrosshairStore: ObservableObject {
+	public static let storageFilename = "saved_crosshairs.json"
+	private static let filename = SavedCrosshairStore.storageFilename
 	
 	@Published private(set) var savedCrosshairs: [CrosshairProfile] = []
 	
@@ -641,22 +642,34 @@ struct CrosshairDatabaseEntry: Codable, Identifiable, Hashable, Sendable {
 		case id, name, code, tags, copied
 	}
 	
+	init(id: Int, name: String, code: String, tags: [String], copied: Int) {
+		self.id = id
+		self.name = name
+		self.code = code
+		self.tags = tags
+		self.copied = copied
+		let tagString = tags.joined(separator: " ")
+		self.searchableText = "\(name) \(tagString) \(code)".lowercased()
+		self.formattedCopies = Self.formatCopies(copied)
+	}
+	
 	init(from decoder: Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
-		id = try container.decode(Int.self, forKey: .id)
-		name = try container.decode(String.self, forKey: .name)
-		code = try container.decode(String.self, forKey: .code)
-		tags = try container.decode([String].self, forKey: .tags)
-		copied = try container.decode(Int.self, forKey: .copied)
-		
-		let tagString = tags.joined(separator: " ")
-		searchableText = "\(name) \(tagString) \(code)".lowercased()
+		let decodedID = try container.decode(Int.self, forKey: .id)
+		let decodedName = try container.decode(String.self, forKey: .name)
+		let decodedCode = try container.decode(String.self, forKey: .code)
+		let decodedTags = try container.decode([String].self, forKey: .tags)
+		let decodedCopied = try container.decode(Int.self, forKey: .copied)
+		self.init(id: decodedID, name: decodedName, code: decodedCode, tags: decodedTags, copied: decodedCopied)
+	}
+	
+	private static func formatCopies(_ copied: Int) -> String {
 		if copied >= 1_000_000 {
-			formattedCopies = String(format: "%.1fM", Double(copied) / Double(1_000_000))
+			return String(format: "%.1fM", Double(copied) / Double(1_000_000))
 		} else if copied >= 1_000 {
-			formattedCopies = "\(copied / 1_000)K"
+			return "\(copied / 1_000)K"
 		} else {
-			formattedCopies = "\(copied)"
+			return "\(copied)"
 		}
 	}
 	
@@ -679,11 +692,15 @@ enum CrosshairDatabaseFilter: String, CaseIterable, Identifiable {
 final class CrosshairDatabaseStore: ObservableObject {
 	static let shared = CrosshairDatabaseStore()
 	
-	@Published private(set) var entries: [CrosshairDatabaseEntry] = []
-	@Published private(set) var teamEntries: [CrosshairDatabaseEntry] = []
-	@Published private(set) var funEntries: [CrosshairDatabaseEntry] = []
+	@Published private(set) var totalCount = 0
+	@Published private(set) var teamCount = 0
+	@Published private(set) var funCount = 0
 	@Published private(set) var isLoaded = false
 	
+	private var sqliteReader: CrosshairSQLiteReader?
+	private var fallbackEntries: [CrosshairDatabaseEntry] = []
+	private var fallbackTeamEntries: [CrosshairDatabaseEntry] = []
+	private var fallbackFunEntries: [CrosshairDatabaseEntry] = []
 	private var profileCache: [Int: CrosshairProfile] = [:]
 	private var loadTask: Task<Void, Never>?
 	
@@ -694,22 +711,45 @@ final class CrosshairDatabaseStore: ObservableObject {
 			return
 		}
 		let task = Task {
-			let result: ([CrosshairDatabaseEntry], [CrosshairDatabaseEntry], [CrosshairDatabaseEntry]) = await Task.detached(priority: .userInitiated) {
+			enum LoadOutcome {
+				case sqlite(CrosshairSQLiteReader, CrosshairSQLiteReader.Counts)
+				case json([CrosshairDatabaseEntry], [CrosshairDatabaseEntry], [CrosshairDatabaseEntry])
+				case empty
+			}
+			let outcome: LoadOutcome = await Task.detached(priority: .userInitiated) {
 				guard let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) else {
-					return ([], [], [])
+					return .empty
 				}
-				let fileURL = baseURL.appendingPathComponent("vcrdb_crosshairs.json")
-				guard let data = try? Data(contentsOf: fileURL),
-					  let decoded = try? JSONDecoder().decode([CrosshairDatabaseEntry].self, from: data) else {
-					return ([], [], [])
+				let sqliteURL = baseURL.appendingPathComponent("vcrdb_crosshairs.sqlite")
+				if let reader = CrosshairSQLiteReader(url: sqliteURL) {
+					return .sqlite(reader, reader.counts())
 				}
-				let team = decoded.filter { $0.tags.contains("team") }
-				let fun = decoded.filter { $0.tags.contains("fun") }
-				return (decoded, team, fun)
+				let jsonURL = baseURL.appendingPathComponent("vcrdb_crosshairs.json")
+				if let data = try? Data(contentsOf: jsonURL),
+				   let decoded = try? JSONDecoder().decode([CrosshairDatabaseEntry].self, from: data) {
+					let team = decoded.filter { $0.tags.contains("team") }
+					let fun = decoded.filter { $0.tags.contains("fun") }
+					return .json(decoded, team, fun)
+				}
+				return .empty
 			}.value
-			self.entries = result.0
-			self.teamEntries = result.1
-			self.funEntries = result.2
+			
+			switch outcome {
+			case .sqlite(let reader, let counts):
+				self.sqliteReader = reader
+				self.totalCount = counts.all
+				self.teamCount = counts.team
+				self.funCount = counts.fun
+			case .json(let all, let team, let fun):
+				self.fallbackEntries = all
+				self.fallbackTeamEntries = team
+				self.fallbackFunEntries = fun
+				self.totalCount = all.count
+				self.teamCount = team.count
+				self.funCount = fun.count
+			case .empty:
+				break
+			}
 			self.isLoaded = true
 			self.loadTask = nil
 		}
@@ -717,29 +757,52 @@ final class CrosshairDatabaseStore: ObservableObject {
 		await task.value
 	}
 	
+	func count(for filter: CrosshairDatabaseFilter) -> Int {
+		switch filter {
+		case .all: return totalCount
+		case .team: return teamCount
+		case .fun: return funCount
+		}
+	}
+	
 	func profile(for entry: CrosshairDatabaseEntry) -> CrosshairProfile? {
 		if let cached = profileCache[entry.id] {
 			return cached
 		}
 		guard let parsed = entry.toProfile() else { return nil }
-		if profileCache.count > 1_000 {
+		if profileCache.count > 300 {
 			profileCache.removeAll(keepingCapacity: true)
 		}
 		profileCache[entry.id] = parsed
 		return parsed
 	}
 	
-	func filterAsync(query: String, filter: CrosshairDatabaseFilter) async -> [CrosshairDatabaseEntry] {
-		let source: [CrosshairDatabaseEntry]
-		switch filter {
-		case .all: source = entries
-		case .team: source = teamEntries
-		case .fun: source = funEntries
+	func queryPage(
+		query: String,
+		filter: CrosshairDatabaseFilter,
+		traits: Set<CrosshairTraitFilter> = [],
+		limit: Int,
+		offset: Int
+	) async -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
+		if let reader = sqliteReader {
+			return await Task.detached(priority: .userInitiated) {
+				reader.queryPage(query: query, filter: filter, traits: traits, limit: limit, offset: offset)
+			}.value
+		}
+		let source: [CrosshairDatabaseEntry] = switch filter {
+		case .all: fallbackEntries
+		case .team: fallbackTeamEntries
+		case .fun: fallbackFunEntries
 		}
 		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-		guard !trimmed.isEmpty else { return source }
 		return await Task.detached(priority: .userInitiated) {
-			source.filter { $0.searchableText.contains(trimmed) }
+			let filtered = source.filter { entry in
+				(trimmed.isEmpty || entry.searchableText.contains(trimmed))
+					&& traits.allSatisfy { $0.matches(code: entry.code) }
+			}
+			guard offset < filtered.count else { return ([], filtered.count) }
+			let end = min(filtered.count, offset + max(0, limit))
+			return (Array(filtered[offset..<end]), filtered.count)
 		}.value
 	}
 }

@@ -124,6 +124,7 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 		@State private var isShowingErrorAlert = false
 		@State private var reloadToken = 0
 		@State private var forceRetry = false
+		@State private var wasCancelled = false
 		
 		private struct TaskKey: Equatable {
 			let image: AssetImage
@@ -220,12 +221,24 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 						}
 				}
 			}
+			.onAppear {
+				guard loadedImage == nil else { return }
+				if let cached = manager.cachedImage(for: image, bucket: bucket, outlineRadius: outlineRadius) {
+					loadedImage = cached
+					wasCancelled = false
+				} else if wasCancelled, !isDownloading {
+					wasCancelled = false
+					reloadToken &+= 1
+				}
+			}
 			.task(id: taskKey) {
 				let shouldRetry = forceRetry
 				if shouldRetry {
 					forceRetry = false
 				}
-				if !shouldRetry, manager.cachedImage(for: image, bucket: bucket, outlineRadius: outlineRadius) != nil {
+				if !shouldRetry, let cached = manager.cachedImage(for: image, bucket: bucket, outlineRadius: outlineRadius) {
+					loadedImage = cached
+					wasCancelled = false
 					manager.scheduleRevalidationIfNeeded(for: image)
 					return
 				}
@@ -241,16 +254,27 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 							}
 						}
 					)
-					guard !Task.isCancelled else { return }
+					guard !Task.isCancelled else {
+						wasCancelled = true
+						isDownloading = false
+						return
+					}
 					loadedImage = result
 					isDownloading = false
 					loadError = nil
+					wasCancelled = false
 				} catch is CancellationError {
 					isDownloading = false
+					wasCancelled = true
 				} catch {
-					guard !Task.isCancelled else { return }
+					guard !Task.isCancelled else {
+						wasCancelled = true
+						isDownloading = false
+						return
+					}
 					isDownloading = false
 					loadError = error
+					wasCancelled = false
 				}
 			}
 			.onReceive(manager.imageDidUpdate) { updated in
@@ -338,16 +362,19 @@ struct AssetImageClient {
 		return Protolayer.urlSession(URLSession(configuration: config))
 	}()
 	
-	// TODO: use a hash instead
-	func sizeOfImage(at url: URL) async throws -> Int? {
+	func remoteMetadata(at url: URL) async throws -> (size: Int?, etag: String?) {
 		let request = URLRequest(url: url) <- {
 			$0.httpMethod = "HEAD"
 		}
 		let response = try await networkLayer.send(request)
-		guard let expected = response.httpMetadata?.expectedContentLength, expected > 0 else {
-			return nil
-		}
-		return Int(expected)
+		let expected = response.httpMetadata?.expectedContentLength
+		let size = (expected ?? 0) > 0 ? Int(expected!) : nil
+		let etag = (response.httpMetadata?.value(forHTTPHeaderField: "ETag"))?.trimmingCharacters(in: .whitespacesAndNewlines)
+		return (size, etag?.isEmpty == true ? nil : etag)
+	}
+	
+	func sizeOfImage(at url: URL) async throws -> Int? {
+		try await remoteMetadata(at: url).size
 	}
 	
 	func imageData(at url: URL) async throws -> Data {

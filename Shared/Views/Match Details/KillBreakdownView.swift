@@ -219,7 +219,7 @@ private struct Round: Identifiable {
 	let killsByTeam: [[Kill]]
 }
 
-private extension MatchDetails {
+extension MatchDetails {
 	func validKills() -> [Kill] {
 		let teams = Dictionary(uniqueKeysWithValues: players.map { ($0.id, $0.teamID) })
 		

@@ -152,7 +152,7 @@ struct ContentView: View {
 			tab = .career
 		case .store:
 			tab = .store
-		case .missions, .battlePass:
+		case .live, .missions, .battlePass:
 			tab = .live
 		case .seasonGoal, .topAgents, .groupStats, .friends:
 			tab = .reference
@@ -176,11 +176,16 @@ struct ContentView: View {
 	
 	private func consumeNotificationRouteIfNeeded() {
 		guard let route = StoreNotificationManager.shared.consumePendingRoute() else { return }
-		if let accountID = route.accountID,
-		   accountManager.storedAccounts.contains(accountID) {
-			try? accountManager.setActive(accountID)
+		switch route.target {
+		case .store:
+			if let accountID = route.accountID,
+			   accountManager.storedAccounts.contains(accountID) {
+				try? accountManager.setActive(accountID)
+			}
+			handle(InAppLink.store(expandNightMarket: route.expandNightMarket))
+		case .battlePass:
+			handle(WidgetLink(account: route.accountID, destination: .battlePass))
 		}
-		handle(InAppLink.store(expandNightMarket: route.expandNightMarket))
 	}
 	
 	private func handleWithDelay(_ link: DeepLink) {

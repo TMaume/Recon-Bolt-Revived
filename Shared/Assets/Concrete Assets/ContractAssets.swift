@@ -30,7 +30,7 @@ public struct ContractInfo: AssetItem, Codable, Identifiable {
 		public var chapters: [Chapter]
 		@SpecialOptional(.negativeOne)
 		public var premiumVPCost: Int?
-		// TODO: premiumRewardScheduleUuid
+		public var premiumRewardScheduleID: String?
 		
 		public var agentID: Agent.ID? {
 			guard relationType == .agent else { return nil }
@@ -47,6 +47,7 @@ public struct ContractInfo: AssetItem, Codable, Identifiable {
 			case relationID = "relationUuid"
 			case chapters
 			case premiumVPCost
+			case premiumRewardScheduleID = "premiumRewardScheduleUuid"
 		}
 	}
 	

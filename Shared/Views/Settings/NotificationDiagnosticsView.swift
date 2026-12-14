@@ -57,7 +57,7 @@ struct NotificationDiagnosticsView: View {
 								.font(.caption.weight(.semibold))
 								.foregroundStyle(.tint)
 							
-							Text("Alert Type")
+							Text("Notification Type")
 								.font(.caption.weight(.medium))
 								.foregroundStyle(.secondary)
 						}

@@ -81,6 +81,16 @@ struct BundleHistoryEntry: Identifiable {
 	}
 }
 
+struct NightMarketHistoryEntry: Identifiable {
+	var id: String
+	var accountID: User.ID?
+	var levelIDs: [Weapon.Skin.Level.ID]
+	var prices: [Weapon.Skin.Level.ID: Int]?
+	var firstSeenDate: Date
+	var lastSeenDate: Date
+	var daysRecorded: Int
+}
+
 struct ShopCalendarIndex {
 	var daysByID: [String: ShopHistoryDay]
 	var bundlesByDayID: [String: [RecordedBundle]]
@@ -758,6 +768,89 @@ final class ShopHistoryStore: ObservableObject {
 		
 		bundleHistoryCache = entries
 		return entries
+	}
+	
+	func nightMarketHistory(for accountID: User.ID?) -> [NightMarketHistoryEntry] {
+		struct GroupKey: Hashable {
+			var accountID: User.ID?
+			var sortedLevelIDs: [String]
+		}
+		
+		struct Accumulator {
+			var accountID: User.ID?
+			var levelIDs: [Weapon.Skin.Level.ID]
+			var prices: [Weapon.Skin.Level.ID: Int]?
+			var firstSeenDate: Date
+			var lastSeenDate: Date
+			var dayIDs: Set<String>
+		}
+		
+		let maxEventGap: TimeInterval = 30 * 24 * 60 * 60
+		let chronological = days(for: accountID)
+			.filter { !($0.nightMarketLevelIDs ?? []).isEmpty }
+			.sorted { lhs, rhs in
+				if lhs.rotationDisplayDate != rhs.rotationDisplayDate {
+					return lhs.rotationDisplayDate < rhs.rotationDisplayDate
+				}
+				return lhs.date < rhs.date
+			}
+		
+		var activeByKey: [GroupKey: Int] = [:]
+		var accumulators: [Accumulator] = []
+		
+		for day in chronological {
+			guard let nmLevels = day.nightMarketLevelIDs, !nmLevels.isEmpty else { continue }
+			let displayDate = day.rotationDisplayDate
+			let key = GroupKey(
+				accountID: day.accountID,
+				sortedLevelIDs: nmLevels.map(\.description).sorted()
+			)
+			
+			if let existingIndex = activeByKey[key],
+			   displayDate.timeIntervalSince(accumulators[existingIndex].lastSeenDate) <= maxEventGap {
+				accumulators[existingIndex].dayIDs.insert(day.id)
+				if displayDate < accumulators[existingIndex].firstSeenDate {
+					accumulators[existingIndex].firstSeenDate = displayDate
+				}
+				if displayDate > accumulators[existingIndex].lastSeenDate {
+					accumulators[existingIndex].lastSeenDate = displayDate
+				}
+				if let prices = day.nightMarketPrices, !prices.isEmpty {
+					accumulators[existingIndex].prices = prices
+				}
+			} else {
+				let newIndex = accumulators.count
+				accumulators.append(Accumulator(
+					accountID: day.accountID,
+					levelIDs: nmLevels,
+					prices: day.nightMarketPrices,
+					firstSeenDate: displayDate,
+					lastSeenDate: displayDate,
+					dayIDs: [day.id]
+				))
+				activeByKey[key] = newIndex
+			}
+		}
+		
+		return accumulators.map { acc in
+			let signature = acc.levelIDs.map(\.description).sorted().joined(separator: ",")
+			let accountToken = acc.accountID?.description ?? "all"
+			return NightMarketHistoryEntry(
+				id: "\(accountToken)-\(Int(acc.firstSeenDate.timeIntervalSince1970))-\(signature)",
+				accountID: acc.accountID,
+				levelIDs: acc.levelIDs,
+				prices: acc.prices,
+				firstSeenDate: acc.firstSeenDate,
+				lastSeenDate: acc.lastSeenDate,
+				daysRecorded: acc.dayIDs.count
+			)
+		}
+		.sorted { lhs, rhs in
+			if lhs.lastSeenDate != rhs.lastSeenDate {
+				return lhs.lastSeenDate > rhs.lastSeenDate
+			}
+			return lhs.firstSeenDate > rhs.firstSeenDate
+		}
 	}
 	
 	func bundles(forDayID dayID: String, preferredAccountID: User.ID?) -> [RecordedBundle] {

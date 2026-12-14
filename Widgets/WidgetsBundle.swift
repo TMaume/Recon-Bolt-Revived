@@ -26,5 +26,10 @@ struct WidgetsBundle: WidgetBundle {
 		ViewSquadSynergyWidget()
 		ViewWalletWidget()
 		ViewFriendsWidget()
+		#if canImport(ActivityKit)
+		if #available(iOS 16.1, *) {
+			LiveMatchLiveActivity()
+		}
+		#endif
 	}
 }

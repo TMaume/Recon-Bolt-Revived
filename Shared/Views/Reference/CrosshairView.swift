@@ -228,6 +228,57 @@ struct CrosshairStageBackground: View {
 	}
 }
 
+extension CrosshairPreviewBackground {
+	static let quickSwitcherCases: [CrosshairPreviewBackground] = [
+		.dark,
+		.light,
+		.vcrdbDefault,
+		.vcrdbYellow,
+		.vcrdbGrass,
+		.vcrdbSky,
+	]
+}
+
+struct CrosshairQuickBackgroundStrip: View {
+	@Binding var selectedBackground: CrosshairPreviewBackground
+	var onOpenAll: () -> Void
+	
+	var body: some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 6) {
+				ForEach(CrosshairPreviewBackground.quickSwitcherCases) { bg in
+					let isActive = selectedBackground == bg
+					Button {
+						selectedBackground = bg
+					} label: {
+						Text(bg.rawValue)
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(isActive ? Color.white : Color.accentColor)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 6)
+							.background(
+								isActive ? Color.accentColor : Color.accentColor.opacity(Double(0.13)),
+								in: Capsule()
+							)
+					}
+					.buttonStyle(.plain)
+				}
+				
+				Button(action: onOpenAll) {
+					Label("All", systemImage: "photo.on.rectangle")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 6)
+						.background(Color.tertiaryGroupedBackground, in: Capsule())
+				}
+				.buttonStyle(.plain)
+			}
+			.padding(.vertical, 2)
+		}
+	}
+}
+
 struct CrosshairBackgroundPickerSheet: View {
 	@Binding var selectedBackground: CrosshairPreviewBackground
 	let previewLayer: CrosshairLayerSettings

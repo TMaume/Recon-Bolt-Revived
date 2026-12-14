@@ -132,7 +132,7 @@ struct SheetCloseButton: View {
 	}
 }
 
-extension AVPlayer: Identifiable {}
+extension AVPlayer: @retroactive Identifiable {}
 
 extension AVPlayer {
 	convenience init(url: URL, autoplay: Bool = false) {

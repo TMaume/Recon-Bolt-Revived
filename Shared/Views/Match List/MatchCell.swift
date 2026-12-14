@@ -142,18 +142,15 @@ struct MatchCell: View {
 	}
 	
 	private func broadcastCard(mapID: MapID, cardHeight: CGFloat) -> some View {
-		let myself = matchDetails?.players.firstElement(withID: userID)
-		let isGauntlet = matchDetails.map { GauntletMatchAnalytics.isGauntletMatch($0) } ?? false
-		let isTDM = matchDetails.map { TeamDeathmatchAnalytics.isTeamDeathmatchMatch($0) } ?? false
-		let isDM = matchDetails.map { DeathmatchAnalytics.isDeathmatchMatch($0) } ?? false
+		let metrics = matchDetails.map { MatchCellMetricsCache.metrics(for: $0, userID: userID) }
+		let myself = metrics?.myself
+		let isGauntlet = metrics?.isGauntlet ?? false
+		let isTDM = metrics?.isTDM ?? false
+		let isDM = metrics?.isDM ?? false
 		let agentID = myself?.agentID
-		let isOVariant = (myself != nil && matchDetails != nil) ? Team.ID.isGauntletOVariant(
-			for: myself!.id,
-			teamID: myself!.teamID,
-			in: matchDetails!.players
-		) : true
-		let outcomeColor = matchOutcomeColor(details: matchDetails)
-		let mvpTitle = mvpBadgeTitle(for: myself)
+		let isOVariant = metrics?.isOVariant ?? true
+		let outcomeColor = metrics?.outcomeColor ?? fallbackRankedOutcomeColor()
+		let mvpTitle = metrics?.mvpTitle
 		let portraitSize: CGFloat = isCompact ? 40 : 52
 		let portraitRadius: CGFloat = isCompact ? 10 : 12
 		
@@ -259,8 +256,8 @@ struct MatchCell: View {
 							}
 						}
 						
-						if isGauntlet {
-							GauntletPowerUpTilesRow(build: GauntletMatchAnalytics.buildPlayerBuild(for: myself))
+						if isGauntlet, let build = metrics?.gauntletBuild {
+							GauntletPowerUpTilesRow(build: build)
 								.padding(.top, 1)
 						}
 					}
@@ -271,11 +268,16 @@ struct MatchCell: View {
 				
 				HStack(spacing: 8) {
 					VStack(alignment: .trailing, spacing: 2) {
-						if let matchDetails, let myself {
+						if let matchDetails, let myself, let metrics {
 							if isGauntlet {
-								gauntletHeroSummary(details: matchDetails, ownTeamID: myself.teamID)
+								gauntletHeroSummary(metrics: metrics)
 							} else {
-								heroMatchScore(teams: matchDetails.teams, players: matchDetails.players, ownTeamID: myself.teamID)
+								heroMatchScore(
+									scorePair: metrics.scorePair,
+									teams: matchDetails.teams,
+									players: matchDetails.players,
+									ownTeamID: myself.teamID
+								)
 									.font(.system(size: isCompact ? 17 : 20, weight: .heavy, design: .rounded))
 									.monospacedDigit()
 									.lineLimit(1)
@@ -342,16 +344,14 @@ struct MatchCell: View {
 	}()
 	
 	@ViewBuilder
-	private func gauntletHeroSummary(details: MatchDetails, ownTeamID: Team.ID) -> some View {
-		let ranked = details.rankedTeams()
-		let placement = (ranked.firstIndex(where: { $0.id == ownTeamID }) ?? 0) + 1
-		let ownTeam = ranked.first(where: { $0.id == ownTeamID })
-		let wonMatch = (ownTeam?.won == true) || placement == 1
+	private func gauntletHeroSummary(metrics: MatchCellDerivedMetrics) -> some View {
+		let placement = metrics.gauntletPlacement ?? 1
+		let wonMatch = metrics.gauntletWon
 		let teamColor: Color = wonMatch ? .valorantPositive : (placement <= 3 ? .valorantGold : .white)
 		
 		VStack(alignment: .trailing, spacing: 3) {
 			HStack(spacing: 5) {
-				if let mascot = ownTeamID.gauntletMascotAssetName {
+				if let mascot = metrics.myself?.teamID.gauntletMascotAssetName {
 					Image.bundledAsset(mascot)
 						.resizable()
 						.scaledToFit()
@@ -365,7 +365,7 @@ struct MatchCell: View {
 					.fixedSize(horizontal: true, vertical: false)
 			}
 			
-			if wonMatch, let endHP = ownTeam?.health?.ending {
+			if wonMatch, let endHP = metrics.gauntletEndHP {
 				HStack(spacing: 3) {
 					Image(systemName: "heart.fill")
 						.font(.system(size: 8.5, weight: .bold))
@@ -378,7 +378,7 @@ struct MatchCell: View {
 				.padding(.vertical, 2)
 				.background(Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)).opacity(Double(0.18)), in: Capsule())
 				.fixedSize(horizontal: true, vertical: false)
-			} else if let roundsWon = ownTeam?.roundsWon {
+			} else if let roundsWon = metrics.gauntletRoundsWon {
 				Text("\(roundsWon)W")
 					.font(.caption2.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.white.opacity(Double(0.68)))
@@ -388,27 +388,25 @@ struct MatchCell: View {
 	}
 	
 	@ViewBuilder
-	private func heroMatchScore(teams: [Team], players: [Player], ownTeamID: Team.ID) -> some View {
-		if teams.count > 2 {
-			ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
-		} else {
-			let sorted = teams.sorted(on: \.pointCount)
-				.reversed()
-				.movingToFront { $0.id == ownTeamID }
-			if sorted.count >= 2 {
-				HStack(spacing: 3) {
-					Text(verbatim: "\(sorted[0].pointCount)")
-						.foregroundStyle(Color.valorantBlue)
-					Text("–")
-						.foregroundStyle(.white.opacity(0.42))
-					Text(verbatim: "\(sorted[1].pointCount)")
-						.foregroundStyle(Color.valorantRed)
-				}
-				.lineLimit(1)
-				.fixedSize(horizontal: true, vertical: false)
-			} else {
-				ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
+	private func heroMatchScore(
+		scorePair: (ally: Int, enemy: Int)?,
+		teams: [Team],
+		players: [Player],
+		ownTeamID: Team.ID
+	) -> some View {
+		if let scorePair {
+			HStack(spacing: 3) {
+				Text(verbatim: "\(scorePair.ally)")
+					.foregroundStyle(Color.valorantBlue)
+				Text("–")
+					.foregroundStyle(.white.opacity(0.42))
+				Text(verbatim: "\(scorePair.enemy)")
+					.foregroundStyle(Color.valorantRed)
 			}
+			.lineLimit(1)
+			.fixedSize(horizontal: true, vertical: false)
+		} else {
+			ScoreSummaryView(teams: teams, players: players, ownTeamID: ownTeamID)
 		}
 	}
 	
@@ -418,65 +416,11 @@ struct MatchCell: View {
 			: .white.opacity(0.72)
 	}
 	
-	private func matchOutcomeColor(details: MatchDetails?) -> Color? {
-		if let details, let myself = details.players.firstElement(withID: userID) {
-			guard let winner = details.teams.first(where: \.won) else {
-				return .secondary.opacity(0.45)
-			}
-			return winner.id == myself.teamID ? .valorantPositive : .valorantRed
-		}
+	private func fallbackRankedOutcomeColor() -> Color? {
 		guard match.isRanked else { return nil }
 		if match.ratingEarned > 0 { return .valorantPositive }
 		if match.ratingEarned < 0 { return .valorantRed }
 		return .secondary.opacity(0.45)
-	}
-	
-	@ViewBuilder
-	private func outcomePill(matchDetails: MatchDetails, myself: Player) -> some View {
-		let winner = matchDetails.teams.first(where: \.won)
-		let title: String = {
-			guard let winner else { return "DRAW" }
-			return winner.id == myself.teamID ? "VICTORY" : "DEFEAT"
-		}()
-		let bg: Color = {
-			guard let winner else { return .secondary }
-			return winner.id == myself.teamID ? .valorantPositive : .valorantRed
-		}()
-		Text(title)
-			.font(.caption2.weight(.heavy))
-			.foregroundStyle(.white)
-			.padding(.horizontal, 10)
-			.padding(.vertical, 5)
-			.background(bg, in: Capsule())
-	}
-	
-	private func mvpBadgeTitle(for myself: Player?) -> String? {
-		guard let matchDetails, let myself, let myStats = myself.stats, myStats.roundsPlayed > 0 else {
-			return nil
-		}
-		if DeathmatchAnalytics.isDeathmatchMatch(matchDetails) {
-			return DeathmatchAnalytics.rankedPlayers(in: matchDetails).first?.id == myself.id ? "Match MVP" : nil
-		}
-		let myACS = Double(myStats.score) / Double(myStats.roundsPlayed)
-		let maxAll = matchDetails.players.compactMap { p -> Double? in
-			guard let s = p.stats, s.roundsPlayed > 0 else { return nil }
-			return Double(s.score) / Double(s.roundsPlayed)
-		}.max() ?? Double(0)
-		if myACS >= maxAll - Double(0.01) {
-			return "Match MVP"
-		}
-		let teammates = matchDetails.players.filter { $0.teamID == myself.teamID && $0.teamID != .neutral }
-		guard teammates.count > 1 else {
-			return nil
-		}
-		let teamMax = teammates.compactMap { p -> Double? in
-			guard let s = p.stats, s.roundsPlayed > 0 else { return nil }
-			return Double(s.score) / Double(s.roundsPlayed)
-		}.max() ?? Double(0)
-		if myACS >= teamMax - Double(0.01) {
-			return "Team MVP"
-		}
-		return nil
 	}
 	
 	private var changeInfo: some View {
@@ -519,6 +463,124 @@ extension MatchCell {
 			isCompact: isCompact,
 			matchDetails: .init(id: match.id)
 		)
+	}
+}
+
+private struct MatchCellDerivedMetrics {
+	let myself: Player?
+	let isGauntlet: Bool
+	let isTDM: Bool
+	let isDM: Bool
+	let isOVariant: Bool
+	let outcomeColor: Color?
+	let mvpTitle: String?
+	let scorePair: (ally: Int, enemy: Int)?
+	let gauntletPlacement: Int?
+	let gauntletWon: Bool
+	let gauntletEndHP: Int?
+	let gauntletRoundsWon: Int?
+	let gauntletBuild: GauntletPlayerBuild?
+}
+
+@MainActor
+private enum MatchCellMetricsCache {
+	private static var cache: [String: MatchCellDerivedMetrics] = [:]
+	
+	static func metrics(for details: MatchDetails, userID: User.ID) -> MatchCellDerivedMetrics {
+		let key = "\(details.id.rawID)|\(userID.rawID)"
+		if let cached = cache[key] {
+			return cached
+		}
+		if cache.count >= 250 {
+			cache.removeAll(keepingCapacity: true)
+		}
+		let computed = buildMetrics(for: details, userID: userID)
+		cache[key] = computed
+		return computed
+	}
+	
+	private static func buildMetrics(for details: MatchDetails, userID: User.ID) -> MatchCellDerivedMetrics {
+		let myself = details.players.firstElement(withID: userID)
+		let isGauntlet = GauntletMatchAnalytics.isGauntletMatch(details)
+		let isTDM = TeamDeathmatchAnalytics.isTeamDeathmatchMatch(details)
+		let isDM = DeathmatchAnalytics.isDeathmatchMatch(details)
+		let isOVariant = myself.map {
+			Team.ID.isGauntletOVariant(for: $0.id, teamID: $0.teamID, in: details.players)
+		} ?? true
+		
+		let outcomeColor: Color? = myself.map { player in
+			guard let winner = details.teams.first(where: \.won) else {
+				return .secondary.opacity(Double(0.45))
+			}
+			return winner.id == player.teamID ? .valorantPositive : .valorantRed
+		}
+		
+		let mvpTitle = computeMVPTitle(details: details, myself: myself, isDM: isDM)
+		
+		let scorePair: (ally: Int, enemy: Int)? = {
+			guard !isGauntlet, let myself, details.teams.count <= 2 else { return nil }
+			let sorted = details.teams.sorted(on: \.pointCount)
+				.reversed()
+				.movingToFront { $0.id == myself.teamID }
+			guard sorted.count >= 2 else { return nil }
+			return (ally: sorted[0].pointCount, enemy: sorted[1].pointCount)
+		}()
+		
+		var gauntletPlacement: Int?
+		var gauntletWon = false
+		var gauntletEndHP: Int?
+		var gauntletRoundsWon: Int?
+		var gauntletBuild: GauntletPlayerBuild?
+		
+		if isGauntlet, let myself {
+			let ranked = details.rankedTeams()
+			let placement = (ranked.firstIndex(where: { $0.id == myself.teamID }) ?? 0) + 1
+			let ownTeam = ranked.first(where: { $0.id == myself.teamID })
+			gauntletPlacement = placement
+			gauntletWon = (ownTeam?.won == true) || placement == 1
+			gauntletEndHP = ownTeam?.health?.ending
+			gauntletRoundsWon = ownTeam?.roundsWon
+			gauntletBuild = GauntletMatchAnalytics.buildPlayerBuild(for: myself)
+		}
+		
+		return MatchCellDerivedMetrics(
+			myself: myself,
+			isGauntlet: isGauntlet,
+			isTDM: isTDM,
+			isDM: isDM,
+			isOVariant: isOVariant,
+			outcomeColor: outcomeColor,
+			mvpTitle: mvpTitle,
+			scorePair: scorePair,
+			gauntletPlacement: gauntletPlacement,
+			gauntletWon: gauntletWon,
+			gauntletEndHP: gauntletEndHP,
+			gauntletRoundsWon: gauntletRoundsWon,
+			gauntletBuild: gauntletBuild
+		)
+	}
+	
+	private static func computeMVPTitle(details: MatchDetails, myself: Player?, isDM: Bool) -> String? {
+		guard let myself, let myStats = myself.stats, myStats.roundsPlayed > 0 else { return nil }
+		if isDM {
+			return DeathmatchAnalytics.rankedPlayers(in: details).first?.id == myself.id ? "Match MVP" : nil
+		}
+		let myACS = Double(myStats.score) / Double(myStats.roundsPlayed)
+		var maxAll = Double(0)
+		var teamMax = Double(0)
+		var teammateCount = 0
+		for player in details.players {
+			guard let stats = player.stats, stats.roundsPlayed > 0 else { continue }
+			let acs = Double(stats.score) / Double(stats.roundsPlayed)
+			if acs > maxAll { maxAll = acs }
+			if player.teamID == myself.teamID && player.teamID != .neutral {
+				teammateCount += 1
+				if acs > teamMax { teamMax = acs }
+			}
+		}
+		if myACS >= maxAll - Double(0.01) { return "Match MVP" }
+		if teammateCount > 1, myACS >= teamMax - Double(0.01) { return "Team MVP" }
+		return nil
 	}
 }
 

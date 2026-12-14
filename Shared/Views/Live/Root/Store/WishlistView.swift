@@ -12,10 +12,21 @@ struct WishlistView: View {
 	@State private var isCheckingShop = false
 	@State private var checkFeedback: String?
 	@State private var fullscreenImages: AssetImageCollection?
+	@State private var sortOption: WishlistSortOption = .addedOrder
 	@State private var cachedResolvedItems: [ResolvedWishlistItem] = []
 	@State private var cachedAppearanceTextByID: [String: String] = [:]
+	@State private var cachedAppearanceDatesByID: [String: Date] = [:]
+	@State private var cachedEstimatedSkinsVP = 0
 	@State private var cachedInShopNowItems: [InShopNowItem] = []
 	@State private var cachedActiveShopExpiry: Date?
+	
+	private enum WishlistSortOption: String, CaseIterable, Identifiable {
+		case addedOrder = "Default Order"
+		case rarity = "Rarity"
+		case longestAbsent = "Longest Absent"
+		
+		var id: String { rawValue }
+	}
 	
 	private struct InShopNowItem: Identifiable {
 		var item: ResolvedWishlistItem
@@ -125,6 +136,9 @@ struct WishlistView: View {
 				if cachedResolvedItems.isEmpty {
 					emptyStateCard
 				} else {
+					if cachedEstimatedSkinsVP > 0 {
+						wishlistBudgetSummaryCard
+					}
 					categorizedWishlistSections
 				}
 			}
@@ -143,19 +157,49 @@ struct WishlistView: View {
 			let items = buildResolvedItems()
 			cachedResolvedItems = items
 			let accountID = accountManager.activeAccount?.id
-			cachedAppearanceTextByID = Dictionary(uniqueKeysWithValues: items.map { item in
+			var texts: [String: String] = [:]
+			var dates: [String: Date] = [:]
+			var estimatedVP = 0
+			for item in items {
 				let stats = shopHistoryStore.appearanceStats(
 					for: item.entry,
 					accountID: accountID,
 					assets: assets
 				)
-				return (item.id, formattedAppearanceText(stats))
-			})
+				texts[item.id] = formattedAppearanceText(stats)
+				if let lastSeen = stats.lastSeenDate {
+					dates[item.id] = lastSeen
+				}
+				if case .skin(_, let skin, let weapon) = item {
+					let tier = skin.contentTierID.flatMap { assets?.contentTiers[$0] }
+					estimatedVP += ContentTier.estimatedVP(for: tier, isMelee: weapon.category == .melee)
+				}
+			}
+			cachedAppearanceTextByID = texts
+			cachedAppearanceDatesByID = dates
+			cachedEstimatedSkinsVP = estimatedVP
 			updateInShopNow(items: items, accountID: accountID)
 		}
 		.lightbox(for: $fullscreenImages)
 		.toolbar {
-			ToolbarItem(placement: .primaryAction) {
+			ToolbarItemGroup(placement: .primaryAction) {
+				Menu {
+					ForEach(WishlistSortOption.allCases) { option in
+						Button {
+							sortOption = option
+						} label: {
+							if sortOption == option {
+								Label(option.rawValue, systemImage: "checkmark")
+							} else {
+								Text(option.rawValue)
+							}
+						}
+					}
+				} label: {
+					Image(systemName: "arrow.up.arrow.down")
+				}
+				.accessibilityLabel("Sort Wishlist")
+				
 				Button {
 					showingPicker = true
 				} label: {
@@ -173,6 +217,24 @@ struct WishlistView: View {
 					}
 			}
 		}
+	}
+	
+	private var wishlistBudgetSummaryCard: some View {
+		HStack(spacing: 10) {
+			Image(systemName: "wallet.pass.fill")
+				.font(.subheadline.weight(.semibold))
+				.foregroundStyle(Color.accentColor)
+			Text("Est. Wishlist Total")
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.secondary)
+			Spacer()
+			Text("~\(cachedEstimatedSkinsVP.formatted()) VP")
+				.font(.subheadline.weight(.bold).monospacedDigit())
+				.foregroundStyle(.primary)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 11)
+		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	private var dailyCheckCard: some View {
@@ -227,6 +289,32 @@ struct WishlistView: View {
 		}
 		.padding(16)
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: lastCheck != nil ? .valorantPositive : .accentColor)
+	}
+	
+	private func sortedWishlistItems(_ items: [ResolvedWishlistItem]) -> [ResolvedWishlistItem] {
+		switch sortOption {
+		case .addedOrder:
+			return items
+		case .rarity:
+			return items.sorted { lhs, rhs in
+				tierRank(for: lhs) > tierRank(for: rhs)
+			}
+		case .longestAbsent:
+			return items.sorted { lhs, rhs in
+				let leftDate = cachedAppearanceDatesByID[lhs.id] ?? .distantPast
+				let rightDate = cachedAppearanceDatesByID[rhs.id] ?? .distantPast
+				return leftDate < rightDate
+			}
+		}
+	}
+	
+	private func tierRank(for item: ResolvedWishlistItem) -> Int {
+		guard case .skin(_, let skin, _) = item,
+			  let tierID = skin.contentTierID,
+			  let tier = assets?.contentTiers[tierID] else {
+			return -1
+		}
+		return tier.rank
 	}
 	
 	private var emptyStateCard: some View {
@@ -305,7 +393,7 @@ struct WishlistView: View {
 						}
 						
 						LazyVGrid(columns: columns, spacing: 12) {
-							ForEach(items) { item in
+							ForEach(sortedWishlistItems(items)) { item in
 								wishlistCard(for: item)
 							}
 						}

@@ -350,6 +350,6 @@ public final class StoredAccount: ObservableObject, Identifiable {
 	}
 }
 
-extension ObjectID: DefaultsValueConvertible where RawID: Codable {
+extension ObjectID: @retroactive DefaultsValueConvertible where RawID: Codable {
 	public typealias DefaultsRepresentation = Data // use codable
 }

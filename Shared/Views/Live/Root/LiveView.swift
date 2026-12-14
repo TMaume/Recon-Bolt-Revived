@@ -32,6 +32,7 @@ struct LiveView: View {
 	@State private var isRefreshingLoadout = false
 	
 	@StateObject private var liveSession = LivePartySession()
+	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
 	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .contracts
 	@AppStorage("LiveGameBox.shouldAutoShow") private var shouldAutoShowMatch = false
 	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
@@ -135,6 +136,20 @@ struct LiveView: View {
 				AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
 				UINotificationFeedbackGenerator().notificationOccurred(.success)
 			}
+			if previousMatch != nil, newMatch == nil {
+				activityManager.endAllActivities()
+			}
+		}
+		.task(id: liveSession.activeMatch) {
+			guard let activeMatch = liveSession.activeMatch else {
+				activityManager.updateFromParty(liveSession.party, assets: assets, accountName: user?.gameName)
+				return
+			}
+			await load { await syncLiveActivity(for: activeMatch, using: $0) }
+		}
+		.onChange(of: liveSession.party) { newParty in
+			guard liveSession.activeMatch == nil else { return }
+			activityManager.updateFromParty(newParty, assets: assets, accountName: user?.gameName)
 		}
 		.task(id: SegmentLoadTrigger(segment: selectedSegment, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
@@ -194,6 +209,30 @@ struct LiveView: View {
 					
 					Spacer(minLength: 8)
 					
+					if activityManager.isEnabledInSettings {
+						Button {
+							if activityManager.isActivityActive {
+								activityManager.endAllActivities(immediately: true)
+							} else {
+								Task { await load { await syncLiveActivity(for: activeMatch, using: $0) } }
+							}
+						} label: {
+							HStack(spacing: 4) {
+								Image(systemName: "platter.filled.top.iphone")
+								Text(activityManager.isActivityActive ? "Dynamic Island On" : "Pin Island")
+							}
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(activityManager.isActivityActive ? tint : Color.secondary)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 4)
+							.background(
+								(activityManager.isActivityActive ? tint : Color.secondary).opacity(Double(0.14)),
+								in: Capsule()
+							)
+						}
+						.buttonStyle(.plain)
+					}
+					
 					refresher
 						.contentShape(Rectangle())
 						.onTapGesture {
@@ -201,8 +240,8 @@ struct LiveView: View {
 						}
 				}
 				
-				NavigationLink(tag: activeMatch, selection: $liveSession.shownMatch) {
-					LiveGameContainer(userID: userID, activeMatch: activeMatch)
+				Button {
+					liveSession.shownMatch = activeMatch
 				} label: {
 					HStack(spacing: 8) {
 						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
@@ -215,6 +254,14 @@ struct LiveView: View {
 					.background(tint, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
 				.buttonStyle(.reconCardPress)
+				.navigationDestination(
+					isPresented: Binding(
+						get: { liveSession.shownMatch == activeMatch },
+						set: { if !$0 && liveSession.shownMatch == activeMatch { liveSession.shownMatch = nil } }
+					)
+				) {
+					LiveGameContainer(userID: userID, activeMatch: activeMatch)
+				}
 			}
 			.padding(14)
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tint)
@@ -502,7 +549,31 @@ struct LiveView: View {
 				fetchDate: .now
 			) {
 				WidgetSnapshotStore.saveBattlePass(bpSnap, reloadWidget: true)
+				await StoreNotificationManager.shared.processObservedBattlePass(
+					name: bpSnap.title,
+					endDate: bpSnap.actEndDate,
+					currentTier: bpSnap.currentLevel,
+					totalTiers: bpSnap.totalLevels
+				)
 			}
+		}
+	}
+	
+	private func syncLiveActivity(for activeMatch: ActiveMatch, using client: ValorantClient) async {
+		guard activityManager.isEnabledInSettings else { return }
+		let accountName = user?.gameName
+		if activeMatch.inPregame {
+			if let info = try? await client.getLivePregameInfo(activeMatch.id) {
+				activityManager.updateFromPregame(info, userID: userID, assets: assets, accountName: accountName)
+			}
+		} else if let info = try? await client.getLiveGameInfo(activeMatch.id) {
+			activityManager.updateFromLiveGame(
+				info,
+				userID: userID,
+				assets: assets,
+				presence: nil,
+				accountName: accountName
+			)
 		}
 	}
 	

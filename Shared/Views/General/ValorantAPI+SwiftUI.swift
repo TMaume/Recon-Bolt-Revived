@@ -158,7 +158,7 @@ enum PlacementFormatter {
 	}
 }
 
-extension Location: Identifiable {
+extension Location: @retroactive Identifiable {
 	public var id: String { "\(shard):\(region)" }
 }
 
@@ -185,7 +185,7 @@ public extension Location {
 	}
 }
 
-extension APIError: LocalizedError {
+extension APIError: @retroactive LocalizedError {
 	public var errorDescription: String? {
 		switch self {
 		case .unauthorized:

@@ -462,7 +462,7 @@ private extension Statistics.HitDistribution.Tally {
 }
 
 @available(iOS 16.0, *)
-extension Match.ID: Plottable {
+extension Match.ID: @retroactive Plottable {
 	public var primitivePlottable: String {
 		description
 	}

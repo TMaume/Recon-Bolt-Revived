@@ -19,7 +19,8 @@ struct TransparentNavigationLink<Destination: View, Label: View>: View {
 		}
 		
 		if let isActive {
-			NavigationLink(isActive: isActive, destination: newDestination, label: label)
+			label()
+				.navigationDestination(isPresented: isActive, destination: newDestination)
 		} else {
 			NavigationLink(destination: newDestination, label: label)
 		}

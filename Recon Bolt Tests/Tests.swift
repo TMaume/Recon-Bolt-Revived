@@ -24,7 +24,7 @@ final class Tests: XCTestCase {
 		let encoder = JSONEncoder() <- { $0.outputFormatting = .prettyPrinted }
 		let encoded = try encoder.encode(assetCollection)
 		// for debugging:
-		//print(String(bytes: encoded, encoding: .utf8)!)
+		// print(String(bytes: encoded, encoding: .utf8)!)
 		XCTAssertNoThrow(try JSONDecoder().decode(AssetCollection.self, from: encoded))
 	}
 	
