@@ -77,6 +77,10 @@ final class LiveLobbyIntelligence: ObservableObject {
 	@Published private(set) var isDetectingParties = false
 	@Published private(set) var overviewStates: [Player.ID: OverviewLoadState] = [:]
 	@Published private(set) var loadoutsState: LoadoutsLoadState = .idle
+	@Published private(set) var isScoutingLobby = false
+	@Published private(set) var scoutProgress: (done: Int, total: Int)? = nil
+	@Published private(set) var cachedTagsByPlayer: [Player.ID: [LobbyPlayerTag]] = [:]
+	@Published private(set) var cachedThreatByPlayer: [Player.ID: LobbyThreatLevel] = [:]
 	
 	private var detectedMatchID: Match.ID?
 	private var detectedMatchKey: String?
@@ -90,6 +94,24 @@ final class LiveLobbyIntelligence: ObservableObject {
 	
 	func overviewState(for playerID: Player.ID) -> OverviewLoadState {
 		overviewStates[playerID] ?? .idle
+	}
+	
+	func playerTags(for playerID: Player.ID) -> [LobbyPlayerTag] {
+		cachedTagsByPlayer[playerID] ?? []
+	}
+	
+	func playerThreat(for playerID: Player.ID) -> LobbyThreatLevel? {
+		cachedThreatByPlayer[playerID]
+	}
+	
+	func setScoutingState(active: Bool, progress: (done: Int, total: Int)?) {
+		isScoutingLobby = active
+		scoutProgress = progress
+	}
+	
+	func storeCachedIntel(tags: [Player.ID: [LobbyPlayerTag]], threats: [Player.ID: LobbyThreatLevel]) {
+		cachedTagsByPlayer = tags
+		cachedThreatByPlayer = threats
 	}
 	
 	func loadout(for playerID: Player.ID) -> LivePlayerLoadout? {

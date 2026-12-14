@@ -10,31 +10,85 @@ struct AgentSelectView: View {
 		let id: Player.ID
 	}
 	
+	private struct DraftComputeKey: Equatable {
+		var mapID: MapID
+		var teammateAgents: [Agent.ID]
+		var takenAgents: Set<Agent.ID>
+		var ownedCount: Int
+		var historyCount: Int
+		var assetsVersion: AssetVersion?
+	}
+	
 	@State var hasEnded = false
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	@State private var inspectedPlayer: InspectedPlayerSelection?
+	@State private var historyIndex = DraftAgentHistoryIndex.empty
+	@State private var draftCompStatus: TeamCompStatus?
+	@State private var draftRecommendations: [DraftRecommendation] = []
 	
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.scenePhase) private var scenePhase
 	
+	private var teammateAgentIDs: [Agent.ID] {
+		pregameInfo.team.players
+			.filter { $0.id != userID }
+			.compactMap(\.agentID)
+	}
+	
+	private var takenAgentIDs: Set<Agent.ID> {
+		let isVotingBased = assets?.gameModes[pregameInfo.modeID]?.gameRuleOverride(for: .majorityVoteAgents) == true
+		guard !isVotingBased else { return [] }
+		return Set(
+			pregameInfo.team.players
+				.filter { $0.isLockedIn && $0.id != userID }
+				.compactMap(\.agentID)
+		)
+	}
+	
+	private var accountLevelsByPlayer: [Player.ID: Int] {
+		Dictionary(uniqueKeysWithValues: pregameInfo.team.players.map { ($0.id, $0.identity.accountLevel) })
+	}
+	
 	var body: some View {
+		let ownPlayer = pregameInfo.team.players.firstElement(withID: userID)
+		let draftKey = DraftComputeKey(
+			mapID: pregameInfo.mapID,
+			teammateAgents: teammateAgentIDs,
+			takenAgents: takenAgentIDs,
+			ownedCount: inventory.agents.count,
+			historyCount: historyIndex.totalMatchesAnalyzed,
+			assetsVersion: assets?.version
+		)
+		
 		ScrollView {
 			VStack(spacing: 0) {
 				hero
 				
 				VStack {
 					VStack(spacing: 10) {
-						if lobbyIntel.isDetectingParties {
-							HStack(spacing: 6) {
-								ProgressView()
-									.controlSize(.mini)
-								Text("Detecting queued parties...")
-									.font(.caption2.weight(.medium))
-									.foregroundStyle(.secondary)
-								Spacer()
+						LobbyScoutHeaderCard(
+							lobbyIntel: lobbyIntel,
+							playerIDs: pregameInfo.team.players.map(\.id),
+							enemyIDs: [],
+							allyIDs: pregameInfo.team.players.map(\.id),
+							accountLevels: accountLevelsByPlayer
+						) { force in
+							let ids = pregameInfo.team.players.map(\.id)
+							let levels = accountLevelsByPlayer
+							let assetsSnapshot = assets
+							Task {
+								await load { client in
+									await lobbyIntel.scoutLobby(
+										playerIDs: ids,
+										accountLevels: levels,
+										assets: assetsSnapshot,
+										using: client,
+										force: force
+									)
+								}
 							}
-							.padding(.horizontal, 4)
 						}
 						
 						ForEach(pregameInfo.team.players) { player in
@@ -43,6 +97,8 @@ struct AgentSelectView: View {
 								userID: userID,
 								partyGroup: lobbyIntel.partyGroup(for: player.id),
 								overviewState: lobbyIntel.overviewState(for: player.id),
+								tags: lobbyIntel.playerTags(for: player.id),
+								threatLevel: lobbyIntel.playerThreat(for: player.id),
 								isExpanded: expandedPlayerIDs.contains(player.id),
 								onToggleExpand: {
 									withAnimation(.easeInOut(duration: Double(0.2))) {
@@ -57,9 +113,16 @@ struct AgentSelectView: View {
 									withAnimation(.easeInOut(duration: Double(0.2))) {
 										_ = expandedPlayerIDs.insert(player.id)
 									}
+									let levels = accountLevelsByPlayer
+									let assetsSnapshot = assets
 									Task {
 										await load { client in
 											await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
+											lobbyIntel.recomputeTagsBatch(
+												for: [player.id],
+												accountLevels: levels,
+												assets: assetsSnapshot
+											)
 										}
 									}
 								},
@@ -70,6 +133,24 @@ struct AgentSelectView: View {
 						}
 					}
 					.padding()
+					
+					if let draftCompStatus {
+						DraftCoachCardView(
+							mapID: pregameInfo.mapID,
+							compStatus: draftCompStatus,
+							recommendations: draftRecommendations,
+							isLockedIn: ownPlayer?.isLockedIn == true,
+							isAgentSelectActive: pregameInfo.state == .agentSelectActive
+						) { agentID in
+							Task {
+								await load { client in
+									pregameInfo = try await client.pickAgent(agentID, in: pregameInfo.id)
+								}
+							}
+						}
+						.padding(.horizontal)
+						.padding(.bottom, 8)
+					}
 					
 					Divider()
 					
@@ -127,6 +208,36 @@ struct AgentSelectView: View {
 				selectedPlayerID: selection.id,
 				lobbyIntel: lobbyIntel
 			)
+		}
+		.task(id: userID) {
+			guard let matchList = await LocalDataProvider.shared.matchListManager.cachedObject(for: userID) else { return }
+			let recentIDs = Array(matchList.matches.prefix(60).map(\.id))
+			let cachedMatches = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: recentIDs)
+			let uid = userID
+			let built = await Task.detached(priority: .userInitiated) {
+				DraftAgentHistoryIndex.build(userID: uid, matches: cachedMatches)
+			}.value
+			guard !Task.isCancelled else { return }
+			historyIndex = built
+		}
+		.task(id: draftKey) {
+			let input = DraftCoachCalculator.Input(
+				mapID: draftKey.mapID,
+				teammateAgentIDs: draftKey.teammateAgents,
+				takenAgentIDs: draftKey.takenAgents,
+				ownedAgentIDs: inventory.agents,
+				history: historyIndex,
+				assets: assets
+			)
+			let computed = await Task.detached(priority: .userInitiated) {
+				(
+					DraftCoachCalculator.analyzeTeamComp(agentIDs: input.teammateAgentIDs, assets: input.assets),
+					DraftCoachCalculator.recommendPicks(input: input)
+				)
+			}.value
+			guard !Task.isCancelled else { return }
+			draftCompStatus = computed.0
+			draftRecommendations = computed.1
 		}
 		.task(id: scenePhase) {
 			guard scenePhase == .active, !hasEnded, pregameInfo.state != .provisioned else { return }
@@ -234,6 +345,8 @@ struct AgentSelectView: View {
 		let userID: User.ID
 		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
 		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
+		var tags: [LobbyPlayerTag] = []
+		var threatLevel: LobbyThreatLevel? = nil
 		var isExpanded: Bool = false
 		var onToggleExpand: () -> Void = {}
 		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
@@ -250,6 +363,8 @@ struct AgentSelectView: View {
 			userID: User.ID,
 			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
 			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
+			tags: [LobbyPlayerTag] = [],
+			threatLevel: LobbyThreatLevel? = nil,
 			isExpanded: Bool = false,
 			onToggleExpand: @escaping () -> Void = {},
 			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
@@ -259,6 +374,8 @@ struct AgentSelectView: View {
 			self.userID = userID
 			self.partyGroup = partyGroup
 			self.overviewState = overviewState
+			self.tags = tags
+			self.threatLevel = threatLevel
 			self.isExpanded = isExpanded
 			self.onToggleExpand = onToggleExpand
 			self.onLoadOverview = onLoadOverview
@@ -305,6 +422,10 @@ struct AgentSelectView: View {
 							} else {
 								Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
 									.foregroundColor(.secondary)
+							}
+							
+							if !isExpanded {
+								LobbyPlayerInlineTagsRow(tags: tags)
 							}
 						}
 						.frame(maxWidth: .infinity, alignment: .leading)
@@ -353,6 +474,8 @@ struct AgentSelectView: View {
 							playerID: player.id,
 							partyGroup: partyGroup,
 							overviewState: overviewState,
+							tags: tags,
+							threatLevel: threatLevel,
 							onRequestLoad: onLoadOverview
 						)
 					}

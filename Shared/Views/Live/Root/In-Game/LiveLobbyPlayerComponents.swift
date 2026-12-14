@@ -98,10 +98,45 @@ struct LiveLobbyPlayerMenuButton: View {
 	}
 }
 
+struct LobbyPlayerTagBadge: View {
+	let tag: LobbyPlayerTag
+	
+	var body: some View {
+		HStack(spacing: 3) {
+			Image(systemName: tag.icon)
+				.font(.system(size: 8.5, weight: .bold))
+			Text(tag.title)
+				.font(.system(size: 9.5, weight: .bold))
+				.lineLimit(1)
+		}
+		.foregroundStyle(tag.tint)
+		.padding(.horizontal, 6)
+		.padding(.vertical, 2)
+		.background(tag.tint.opacity(Double(0.14)), in: Capsule())
+		.fixedSize(horizontal: true, vertical: false)
+	}
+}
+
+struct LobbyPlayerInlineTagsRow: View {
+	let tags: [LobbyPlayerTag]
+	
+	var body: some View {
+		if !tags.isEmpty {
+			HStack(spacing: 4) {
+				ForEach(tags.prefix(2)) { tag in
+					LobbyPlayerTagBadge(tag: tag)
+				}
+			}
+		}
+	}
+}
+
 struct LiveLobbyPlayerDrawer: View {
 	let playerID: Player.ID
 	let partyGroup: LiveLobbyIntelligence.PartyGroup?
 	let overviewState: LiveLobbyIntelligence.OverviewLoadState
+	var tags: [LobbyPlayerTag] = []
+	var threatLevel: LobbyThreatLevel? = nil
 	let onRequestLoad: (_ force: Bool) -> Void
 	
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
@@ -110,6 +145,24 @@ struct LiveLobbyPlayerDrawer: View {
 		VStack(alignment: .leading, spacing: 10) {
 			if let partyGroup {
 				partySection(group: partyGroup)
+			}
+			
+			if !tags.isEmpty || threatLevel == .high || threatLevel == .moderate {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 5) {
+						if let threatLevel, threatLevel != .low {
+							Text(threatLevel.label)
+								.font(.system(size: 9.5, weight: .heavy))
+								.foregroundStyle(threatLevel.tint)
+								.padding(.horizontal, 7)
+								.padding(.vertical, 2)
+								.background(threatLevel.tint.opacity(Double(0.16)), in: Capsule())
+						}
+						ForEach(tags) { tag in
+							LobbyPlayerTagBadge(tag: tag)
+						}
+					}
+				}
 			}
 			
 			overviewSection

@@ -12,8 +12,13 @@ struct LiveMatchView: View {
 	}
 	
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.assets) private var assets
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	@State private var inspectedPlayer: InspectedPlayerSelection?
+	
+	private var accountLevelsByPlayer: [Player.ID: Int] {
+		Dictionary(uniqueKeysWithValues: gameInfo.players.map { ($0.id, $0.identity.accountLevel) })
+	}
 	
 	var body: some View {
 		ScrollView {
@@ -87,16 +92,29 @@ struct LiveMatchView: View {
 			)
 			
 			VStack(spacing: 10) {
-				if lobbyIntel.isDetectingParties {
-					HStack(spacing: 6) {
-						ProgressView()
-							.controlSize(.mini)
-						Text("Detecting queued parties...")
-							.font(.caption2.weight(.medium))
-							.foregroundStyle(.secondary)
-						Spacer()
+				let enemyIDs = enemyTeams.flatMap { $0.value.map(\.id) }
+				let allyIDs = allyTeam.map(\.id)
+				LobbyScoutHeaderCard(
+					lobbyIntel: lobbyIntel,
+					playerIDs: allyIDs + enemyIDs,
+					enemyIDs: enemyIDs,
+					allyIDs: allyIDs,
+					accountLevels: accountLevelsByPlayer
+				) { force in
+					let ids = allyIDs + enemyIDs
+					let levels = accountLevelsByPlayer
+					let assetsSnapshot = assets
+					Task {
+						await load { client in
+							await lobbyIntel.scoutLobby(
+								playerIDs: ids,
+								accountLevels: levels,
+								assets: assetsSnapshot,
+								using: client,
+								force: force
+							)
+						}
 					}
-					.padding(.horizontal, 4)
 				}
 				
 				ForEach(Array(allyTeam.enumerated()), id: \.element.id) { index, player in
@@ -139,6 +157,8 @@ struct LiveMatchView: View {
 			isOVariant: isOVariant,
 			partyGroup: lobbyIntel.partyGroup(for: player.id),
 			overviewState: lobbyIntel.overviewState(for: player.id),
+			tags: lobbyIntel.playerTags(for: player.id),
+			threatLevel: lobbyIntel.playerThreat(for: player.id),
 			isExpanded: expandedPlayerIDs.contains(player.id),
 			onToggleExpand: {
 				withAnimation(.easeInOut(duration: Double(0.2))) {
@@ -153,9 +173,16 @@ struct LiveMatchView: View {
 				withAnimation(.easeInOut(duration: Double(0.2))) {
 					_ = expandedPlayerIDs.insert(player.id)
 				}
+				let levels = accountLevelsByPlayer
+				let assetsSnapshot = assets
 				Task {
 					await load { client in
 						await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
+						lobbyIntel.recomputeTagsBatch(
+							for: [player.id],
+							accountLevels: levels,
+							assets: assetsSnapshot
+						)
 					}
 				}
 			},
@@ -172,6 +199,8 @@ struct LiveMatchView: View {
 		var isOVariant = true
 		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
 		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
+		var tags: [LobbyPlayerTag] = []
+		var threatLevel: LobbyThreatLevel? = nil
 		var isExpanded: Bool = false
 		var onToggleExpand: () -> Void = {}
 		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
@@ -190,6 +219,8 @@ struct LiveMatchView: View {
 			isOVariant: Bool = true,
 			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
 			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
+			tags: [LobbyPlayerTag] = [],
+			threatLevel: LobbyThreatLevel? = nil,
 			isExpanded: Bool = false,
 			onToggleExpand: @escaping () -> Void = {},
 			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
@@ -201,6 +232,8 @@ struct LiveMatchView: View {
 			self.isOVariant = isOVariant
 			self.partyGroup = partyGroup
 			self.overviewState = overviewState
+			self.tags = tags
+			self.threatLevel = threatLevel
 			self.isExpanded = isExpanded
 			self.onToggleExpand = onToggleExpand
 			self.onLoadOverview = onLoadOverview
@@ -256,6 +289,10 @@ struct LiveMatchView: View {
 									.fontWeight(.semibold)
 									.lineLimit(1)
 							}
+							
+							if !isExpanded {
+								LobbyPlayerInlineTagsRow(tags: tags)
+							}
 						}
 						
 						Spacer()
@@ -304,6 +341,8 @@ struct LiveMatchView: View {
 							playerID: player.id,
 							partyGroup: partyGroup,
 							overviewState: overviewState,
+							tags: tags,
+							threatLevel: threatLevel,
 							onRequestLoad: onLoadOverview
 						)
 					}
