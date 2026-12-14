@@ -880,7 +880,7 @@ struct StatisticsView: View {
 	}
 }
 
-extension QueueID: DefaultsValueConvertible {}
+extension QueueID: @retroactive DefaultsValueConvertible {}
 
 extension Agent.ID: FilterableID {
 	static func knownIDs(assets: AssetCollection?) -> [Self] {

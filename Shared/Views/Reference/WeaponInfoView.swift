@@ -343,7 +343,7 @@ struct WeaponInfoView_Previews: PreviewProvider, PreviewProviderWithAssets {
 		WeaponInfoView(weapon: assets.weapons[.bucky]!)
 			.withToolbar()
 		
-		NavigationLink("Example" as String, isActive: .constant(true)) {
+		NavigationStack {
 			WeaponInfoView(weapon: assets.weapons[.phantom]!)
 		}
 		.withToolbar()

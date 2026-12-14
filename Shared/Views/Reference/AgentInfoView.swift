@@ -294,10 +294,8 @@ struct AgentInfoView: View {
 #if DEBUG
 struct AgentInfoView_Previews: PreviewProvider, PreviewProviderWithAssets {
 	static func previews(assets: AssetCollection) -> some View {
-		NavigationView {
-			NavigationLink("Example" as String, isActive: .constant(true)) {
-				AgentInfoView(agent: assets.agents[.harbor]!)
-			}
+		NavigationStack {
+			AgentInfoView(agent: assets.agents[.harbor]!)
 		}
 	}
 }
