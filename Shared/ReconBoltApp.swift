@@ -170,7 +170,6 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 	
 	@Environment(\.scenePhase) private var scenePhase
 	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
-	@ObservedObject private var debugSimulator = LiveDebugSimulator.shared
 	@State private var lastPhase: ScenePhase?
 	
 	func body(content: Content) -> some View {
@@ -183,18 +182,6 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 					assets: assetManager.assets,
 					accountName: accountName
 				)
-			}
-			.onReceive(debugSimulator.$revision.dropFirst()) { _ in
-				guard debugSimulator.isEnabled, let client = accountManager.activeAccount?.client else { return }
-				let accountName = LocalDataProvider.shared.userManager.loadedObject(for: client.userID)?.gameName
-				Task {
-					await LiveMatchActivityManager.shared.syncFromClient(
-						client,
-						assets: assetManager.assets,
-						presence: socialManager.myPresence,
-						accountName: accountName
-					)
-				}
 			}
 			.task(id: activityManager.isActivityActive) {
 				guard activityManager.isActivityActive else { return }

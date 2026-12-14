@@ -506,19 +506,6 @@ struct SettingsView: View {
 					settingsRow(icon: "slider.horizontal.3", tint: .indigo, title: "Advanced Settings")
 				}
 				.buttonStyle(.reconCardPress)
-
-				SettingsRowDivider(leadingInset: 58)
-
-				NavigationLink {
-					LiveDebugSimulatorView()
-				} label: {
-					settingsRow(icon: "ladybug.fill", tint: .green, title: "Live Game Simulator") {
-						Text(LiveDebugSimulator.shared.isEnabled ? "ON" : "OFF")
-							.font(.caption.weight(.bold))
-							.foregroundColor(LiveDebugSimulator.shared.isEnabled ? .green : .secondary)
-					}
-				}
-				.buttonStyle(.reconCardPress)
 			}
 		}
 	}

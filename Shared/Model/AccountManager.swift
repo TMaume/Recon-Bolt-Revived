@@ -289,7 +289,6 @@ public final class StoredAccount: ObservableObject, Identifiable {
 		$0.httpAdditionalHeaders = ["User-Agent": ""]
 		$0.timeoutIntervalForRequest = 20
 		$0.timeoutIntervalForResource = 60
-		$0.protocolClasses = [LiveDebugURLProtocol.self] + ($0.protocolClasses ?? [])
 	})
 
 	public private(set) lazy var client = ValorantClient(
