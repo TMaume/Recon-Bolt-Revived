@@ -6,6 +6,7 @@ struct LookupCell: View {
 	@State var tagLine = ""
 	@State var isLoading = false
 	@ObservedObject var history: LookupHistory
+	var onLookup: ((LookupHistory.Entry) -> Void)? = nil
 	
 	@FocusState private var focusedField: Field?
 	
@@ -115,6 +116,7 @@ struct LookupCell: View {
 				}
 				dispatchPrecondition(condition: .onQueue(.main))
 				history.lookedUp(result.user.id, location: result.location)
+				onLookup?(LookupHistory.Entry(user: result.user.id, location: result.location))
 			}
 		}
 	}

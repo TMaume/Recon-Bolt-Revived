@@ -5,7 +5,7 @@ import UserDefault
 
 @MainActor
 final class LookupHistory: ObservableObject {
-	private static let maxCount = 3
+	private static let maxCount = 50
 	static let didImportNotification = Notification.Name("ReconBolt.LookupHistory.didImport")
 	
 	@UserDefault("LookupHistory.stored")

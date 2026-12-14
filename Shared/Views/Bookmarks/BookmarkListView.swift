@@ -5,12 +5,17 @@ struct BookmarkListView: View {
 	let userID: User.ID
 	@AppStorage("BookmarkListView.shouldAutoUpdateRanks")
 	var shouldAutoUpdateRanks = true
+	@AppStorage("BookmarkListView.isBookmarksCollapsed")
+	private var isBookmarksCollapsed = false
+	@AppStorage("BookmarkListView.isHistoryCollapsed")
+	private var isHistoryCollapsed = false
 	
 	@EnvironmentObject private var bookmarkList: BookmarkList
 	@StateObject var history = LookupHistory()
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var isEditing = false
+	@State private var latestLookupResult: LookupHistory.Entry?
 	
 	var body: some View {
 		ScrollView {
@@ -18,10 +23,23 @@ struct BookmarkListView: View {
 				VStack(alignment: .leading, spacing: 8) {
 					ReconSectionHeader("Lookup Player", systemImage: "magnifyingglass")
 					
-					LookupCell(history: history)
-						.padding(14)
-						.frame(maxWidth: .infinity)
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					LookupCell(history: history) { entry in
+						withAnimation(.easeInOut(duration: Double(0.2))) {
+							latestLookupResult = entry
+						}
+					}
+					.padding(14)
+					.frame(maxWidth: .infinity)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					
+					if let latestLookupResult {
+						UserCell(
+							userID: latestLookupResult.user,
+							shouldAutoUpdate: shouldAutoUpdateRanks,
+							usesCardSurface: true
+						)
+						.environment(\.location, latestLookupResult.location)
+					}
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -83,15 +101,30 @@ struct BookmarkListView: View {
 	
 	private var bookmarksSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Bookmarks", systemImage: "bookmark.fill") {
-				if !bookmarkList.bookmarks.isEmpty {
-					Text("\(bookmarkList.bookmarks.count)")
-						.font(.caption.weight(.bold).monospacedDigit())
-						.foregroundStyle(.secondary)
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					isBookmarksCollapsed.toggle()
 				}
+			} label: {
+				ReconSectionHeader("Bookmarks", systemImage: "bookmark.fill") {
+					HStack(spacing: 6) {
+						if !bookmarkList.bookmarks.isEmpty {
+							Text("\(bookmarkList.bookmarks.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						
+						Image(systemName: isBookmarksCollapsed ? "chevron.right" : "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+					}
+				}
+				.contentShape(Rectangle())
 			}
+			.buttonStyle(.plain)
 			
-			if bookmarkList.bookmarks.isEmpty {
+			if !isBookmarksCollapsed {
+				if bookmarkList.bookmarks.isEmpty {
 				HStack(spacing: 12) {
 					Image(systemName: "bookmark")
 						.font(.title3)
@@ -165,15 +198,35 @@ struct BookmarkListView: View {
 				.font(.footnote)
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
+				}
 			}
 		}
 	}
 	
 	private func recentLookupsSection(entries: [LookupHistory.Entry]) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Recent Lookups", systemImage: "clock.arrow.circlepath")
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					isHistoryCollapsed.toggle()
+				}
+			} label: {
+				ReconSectionHeader("Recent Lookups", systemImage: "clock.arrow.circlepath") {
+					HStack(spacing: 6) {
+						Text("\(entries.count)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+						
+						Image(systemName: isHistoryCollapsed ? "chevron.right" : "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+					}
+				}
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
 			
-			VStack(spacing: 10) {
+			if !isHistoryCollapsed {
+				VStack(spacing: 10) {
 				ForEach(entries) { entry in
 					HStack(spacing: 10) {
 						if isEditing {
@@ -204,6 +257,7 @@ struct BookmarkListView: View {
 						}
 					}
 				}
+			}
 			}
 		}
 	}
