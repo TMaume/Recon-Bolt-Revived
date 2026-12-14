@@ -419,6 +419,8 @@ struct ReferenceView: View {
 						quickCard(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
 					}
 					.buttonStyle(.reconCardPress)
+
+					HubActWrappedTile(userID: userID)
 				}
 				
 				let accountCount = accountManager.allKnownAccountIDs.count
@@ -679,6 +681,51 @@ struct ReferenceView: View {
 	
 	private func showcaseWeapon(in assets: AssetCollection) -> WeaponInfo? {
 		assets.weapons[.vandal] ?? assets.weapons.values.sorted(on: \.displayName).first
+	}
+}
+
+private struct HubActWrappedTile: View {
+	let userID: User.ID
+	@Environment(\.colorScheme) private var colorScheme
+
+	var body: some View {
+		NavigationLink {
+			HubActWrappedLoaderView(userID: userID)
+		} label: {
+			VStack(alignment: .leading, spacing: 10) {
+				HStack {
+					Image(systemName: "sparkles")
+						.font(.system(size: 14, weight: .semibold))
+						.foregroundStyle(Color.valorantRed)
+						.frame(width: 30, height: 30)
+						.background(Color.valorantRed.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+
+					Spacer(minLength: 4)
+
+					Text("STORY")
+						.font(.system(size: 9, weight: .black))
+						.foregroundStyle(Color.valorantRed)
+						.padding(.horizontal, 6)
+						.padding(.vertical, 2)
+						.background(Color.valorantRed.opacity(Double(0.14)), in: Capsule())
+				}
+
+				HStack(spacing: 4) {
+					Text("Act Wrapped")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+					Spacer(minLength: 2)
+					Image(systemName: "chevron.right")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(.tertiary)
+				}
+			}
+			.padding(12)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
+		}
+		.buttonStyle(.reconCardPress)
 	}
 }
 

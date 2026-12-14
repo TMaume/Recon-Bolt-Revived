@@ -285,6 +285,13 @@ struct CareerBentoInsightRailView: View {
 			HStack(spacing: 10) {
 				CareerThisActTile(summary: summary, currentAct: currentAct)
 
+				CareerActWrappedTile(
+					userID: userID,
+					currentAct: currentAct,
+					shownMatches: shownMatches,
+					cachedDetailsSnapshot: cachedDetailsSnapshot
+				)
+
 				CareerSessionRecapTile(
 					userID: userID,
 					shownMatches: shownMatches,
@@ -365,6 +372,33 @@ private struct CareerThisActTile: View {
 		}
 		.buttonStyle(.reconCardPress)
 		.disabled(summary == nil)
+	}
+}
+
+private struct CareerActWrappedTile: View {
+	let userID: User.ID
+	let currentAct: Act?
+	let shownMatches: [CompetitiveUpdate]
+	let cachedDetailsSnapshot: [MatchDetails]
+
+	var body: some View {
+		NavigationLink {
+			ActWrappedView(
+				userID: userID,
+				initialMatches: shownMatches,
+				initialDetailsByID: Dictionary(cachedDetailsSnapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+			)
+		} label: {
+			CareerInsightTile(icon: "sparkles", tint: .accentColor, title: "Act Wrapped") {
+				Text("Story Recap")
+					.font(.title3.weight(.heavy))
+					.foregroundStyle(.primary)
+				Text(currentAct?.shortDisplayLabel ?? "6 Chapters")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+			}
+		}
+		.buttonStyle(.reconCardPress)
 	}
 }
 
