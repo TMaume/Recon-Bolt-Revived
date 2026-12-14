@@ -619,44 +619,48 @@ struct SettingsView: View {
 					Text(info.title)
 						.font(.body.weight(.medium))
 						.foregroundStyle(.primary)
+						.lineLimit(1)
 					
 					Text(info.subtitle)
 						.font(.caption)
 						.foregroundStyle(.secondary)
-						.lineLimit(2)
+						.lineLimit(1)
+						.minimumScaleFactor(Double(0.85))
 				}
 				
-				Spacer(minLength: 8)
+				Spacer(minLength: 6)
 				
-				Link(destination: info.releaseURL) {
-					HStack(spacing: 4) {
-						Text(info.linkLabel)
-						Image(systemName: "arrow.up.right")
+				HStack(spacing: 8) {
+					Link(destination: info.releaseURL) {
+						HStack(spacing: 4) {
+							Text(info.linkLabel)
+							Image(systemName: "arrow.up.right")
+						}
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(info.color)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 4)
+						.background(info.color.opacity(Double(0.14)), in: Capsule())
 					}
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(info.color)
-					.padding(.horizontal, 9)
-					.padding(.vertical, 5)
-					.background(info.color.opacity(Double(0.14)), in: Capsule())
-				}
-				
-				Button {
-					Task {
-						await updateChecker.forceCheck()
+					
+					Button {
+						Task {
+							await updateChecker.forceCheck()
+						}
+					} label: {
+						Image(systemName: "arrow.clockwise")
+							.font(.system(size: 12, weight: .semibold))
+							.foregroundStyle(.secondary)
+							.frame(width: 28, height: 28)
+							.background(Color.secondary.opacity(Double(0.12)), in: Circle())
 					}
-				} label: {
-					Image(systemName: "arrow.clockwise")
-						.font(.system(size: 13, weight: .semibold))
-						.foregroundStyle(.secondary)
-						.frame(width: 30, height: 30)
-						.background(Color.secondary.opacity(Double(0.12)), in: Circle())
+					.buttonStyle(.plain)
+					.disabled(updateChecker.status == .checking)
+					.accessibilityLabel("Check for updates")
 				}
-				.buttonStyle(.plain)
-				.disabled(updateChecker.status == .checking)
-				.accessibilityLabel("Check for updates")
 			}
 			.padding(.horizontal, 14)
-			.padding(.vertical, 12)
+			.padding(.vertical, 10)
 		}
 	}
 	
@@ -672,7 +676,7 @@ struct SettingsView: View {
 			return (
 				color: .secondary,
 				title: "Checking for updates…",
-				subtitle: "Installed \(updateChecker.currentVersion) · GitHub",
+				subtitle: "Installed \(updateChecker.currentVersion)",
 				linkLabel: "Releases",
 				releaseURL: updateChecker.fallbackReleasesURL
 			)
@@ -680,7 +684,7 @@ struct SettingsView: View {
 			return (
 				color: .green,
 				title: "Up to date",
-				subtitle: "Installed \(updateChecker.currentVersion) · Latest \(latestVersion)",
+				subtitle: "Installed \(updateChecker.currentVersion)",
 				linkLabel: latestVersion,
 				releaseURL: releaseURL
 			)
@@ -688,7 +692,7 @@ struct SettingsView: View {
 			return (
 				color: .orange,
 				title: "Update available",
-				subtitle: "Installed \(updateChecker.currentVersion) → \(latestVersion)",
+				subtitle: "\(updateChecker.currentVersion) → \(latestVersion)",
 				linkLabel: "Download",
 				releaseURL: releaseURL
 			)
