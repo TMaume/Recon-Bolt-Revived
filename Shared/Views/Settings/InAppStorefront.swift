@@ -125,6 +125,17 @@ I would still be grateful for your support if you do purchase it! But it's at yo
 			}
 			.buttonStyle(.reconCardPress)
 			.alert(Text("Purchase Failed!", comment: "Pro Store: error alert title"), for: $purchaseError)
+			.alert(
+				Text("Purchase Pending", comment: "Pro Store: pending approval alert title"),
+				isPresented: $store.isPurchasePending
+			) {
+				Button("OK", role: .cancel) {}
+			} message: {
+				Text(
+					"Your purchase is waiting for approval (such as Ask to Buy). Recon Bolt Pro will unlock automatically once approved.",
+					comment: "Pro Store: pending approval alert body"
+				)
+			}
 		} else {
 			HStack {
 				Text("Loading Store Info…", comment: "Pro Store")

@@ -141,6 +141,12 @@ public final class ImageManager: @unchecked Sendable {
 		for agent in assets.agents.values {
 			appendIfNew(agent.displayIcon, bucket: .icon)
 		}
+		for currency in assets.currencies.values {
+			appendIfNew(currency.displayIcon, bucket: .icon)
+		}
+		for tier in assets.contentTiers.values {
+			appendIfNew(tier.displayIcon, bucket: .icon)
+		}
 		if let latestAct = assets.seasons.actsInOrder.last {
 			for tier in assets.seasons.tiers(in: latestAct).tiers.values {
 				appendIfNew(tier.icon, bucket: .icon)
