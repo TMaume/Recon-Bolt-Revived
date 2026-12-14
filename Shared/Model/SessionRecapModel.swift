@@ -69,6 +69,15 @@ struct PlaySession: Identifiable {
 }
 
 enum SessionRecapBuilder {
+	static let standardBombQueues: Set<QueueID> = [.competitive, .unrated, .swiftplay]
+
+	static func isStandardBombMatch(_ details: MatchDetails) -> Bool {
+		if let queue = details.matchInfo.queueID {
+			return standardBombQueues.contains(queue)
+		}
+		return details.matchInfo.modeID == .standard || details.matchInfo.modeID == .swiftplay
+	}
+
 	struct LatestSessionPreview: Equatable {
 		var startTime: Date
 		var matchCount: Int
@@ -82,7 +91,7 @@ enum SessionRecapBuilder {
 		maxGap: TimeInterval = 3 * 3600
 	) -> LatestSessionPreview? {
 		let resolved: [SessionMatchItem] = matches.compactMap { update in
-			guard let details = detailsByID[update.id] else { return nil }
+			guard let details = detailsByID[update.id], isStandardBombMatch(details) else { return nil }
 			return SessionMatchItem(details: details, update: update)
 		}
 		.sorted { $0.details.matchInfo.gameStart > $1.details.matchInfo.gameStart }
@@ -115,7 +124,7 @@ enum SessionRecapBuilder {
 		maxGap: TimeInterval = 3 * 3600
 	) -> [PlaySession] {
 		let resolved: [SessionMatchItem] = matches.compactMap { update in
-			guard let details = detailsByID[update.id] else { return nil }
+			guard let details = detailsByID[update.id], isStandardBombMatch(details) else { return nil }
 			return SessionMatchItem(details: details, update: update)
 		}
 		.sorted { $0.details.matchInfo.gameStart > $1.details.matchInfo.gameStart }

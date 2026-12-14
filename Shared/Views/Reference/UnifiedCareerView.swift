@@ -3,9 +3,9 @@ import ValorantAPI
 
 struct UnifiedCareerView: View {
 	private enum BreakdownTab: String, CaseIterable, Identifiable {
+		case matches = "Matches"
 		case agents = "Agents"
 		case maps = "Maps"
-		case matches = "Matches"
 		var id: String { rawValue }
 	}
 	
@@ -26,7 +26,7 @@ struct UnifiedCareerView: View {
 	@State private var selectedAccountIDs: Set<User.ID> = []
 	@State private var hasSeededSelection = false
 	@State private var queueFilter: UnifiedQueueFilter = .all
-	@State private var breakdownTab: BreakdownTab = .agents
+	@State private var breakdownTab: BreakdownTab = .matches
 	@State private var visibleMatchLimit = 50
 	@State private var report: UnifiedCareerReport?
 	@State private var isLoadingDisk = true
@@ -66,11 +66,11 @@ struct UnifiedCareerView: View {
 					if let report {
 						UnifiedCareerHeroCard(report: report)
 						
+						breakdownSection(report)
+						
 						storeRadarBanner(accountCount: accountIDs.count)
 						
 						accountsBreakdownSection(report)
-						
-						breakdownSection(report)
 					} else if isLoadingDisk {
 						loadingCard
 					}
@@ -84,7 +84,7 @@ struct UnifiedCareerView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("All Accounts")
+		.navigationTitle("Merged Career")
 		.navigationBarTitleDisplayMode(.inline)
 		.onAppear {
 			seedFromCacheIfAvailable(accountIDs: accountIDs)

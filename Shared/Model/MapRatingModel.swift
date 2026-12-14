@@ -248,7 +248,6 @@ enum MapRatingCalculator {
 		guard let assets else { return [] }
 		return assets.maps.values
 			.filter { map in
-				if playedMapIDs.contains(map.id) { return true }
 				if map.id == .range || map.id == .rangeV2 || map.id == .gauntlet { return false }
 				let raw = map.id.rawValue.lowercased()
 				if raw.contains("hurm")
@@ -259,6 +258,7 @@ enum MapRatingCalculator {
 					|| raw.contains("poveglia") {
 					return false
 				}
+				if playedMapIDs.contains(map.id) { return true }
 				return !(map.callouts ?? []).isEmpty && map.displayIcon != nil
 			}
 			.sorted { lhs, rhs in

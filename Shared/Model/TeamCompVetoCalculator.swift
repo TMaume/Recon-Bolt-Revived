@@ -193,6 +193,15 @@ enum TeamCompVetoCalculator {
 		}
 	}
 	
+	private static let standardBombQueues: Set<QueueID> = [.competitive, .unrated, .swiftplay]
+
+	private static func isStandardBombEntry(_ entry: CachedGroupMatchSummary) -> Bool {
+		if let queue = entry.queueID {
+			return standardBombQueues.contains(queue)
+		}
+		return entry.modeID == .standard || entry.modeID == .swiftplay
+	}
+
 	private static func filterEntries(
 		_ entries: [CachedGroupMatchSummary],
 		actID: Season.ID?,
@@ -200,6 +209,7 @@ enum TeamCompVetoCalculator {
 	) -> [CachedGroupMatchSummary] {
 		entries.filter { entry in
 			entry.isCompleted
+				&& isStandardBombEntry(entry)
 				&& (actID == nil || entry.seasonID == actID)
 				&& scope.accepts(queueID: entry.queueID, modeID: entry.modeID)
 		}

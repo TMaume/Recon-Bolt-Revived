@@ -207,7 +207,7 @@ enum TiltFatigueAnalyzer {
 				id: "loss_streak",
 				title: "\(lossStreak)-Game Losing Streak",
 				detail: "Momentum has stalled across your last \(lossStreak) matches — reset before re-queuing.",
-				icon: "flame.slash.fill",
+				icon: "flame.fill",
 				tint: .valorantRed,
 				weight: 3
 			))
@@ -334,15 +334,15 @@ enum TiltFatigueAnalyzer {
 			}
 		}
 		
-		if let dayWR = baseline.dayWinRate, let nightWR = baseline.nightWinRate, dayWR - nightWR >= Double(12) {
-			let endsLate = chronological.last.map { isLateNightHour($0.startHour) } ?? false
+		let endsLate = chronological.last.map { isLateNightHour($0.startHour) } ?? false
+		if endsLate, let dayWR = baseline.dayWinRate, let nightWR = baseline.nightWinRate, dayWR - nightWR >= Double(12) {
 			signals.append(TiltSignal(
 				id: "late_night_dip",
 				title: "Late-Night Queue Dip",
 				detail: "Win rate drops from \(Int(dayWR.rounded()))% (daytime) to \(Int(nightWR.rounded()))% after 23:00.",
 				icon: "moon.zzz.fill",
-				tint: endsLate ? .orange : .secondary,
-				weight: endsLate ? 2 : 1
+				tint: .orange,
+				weight: 2
 			))
 		}
 		return dropoffIndex

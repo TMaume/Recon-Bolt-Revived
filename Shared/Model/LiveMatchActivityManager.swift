@@ -345,4 +345,33 @@ public final class LiveMatchActivityManager: ObservableObject {
 		default: return nil
 		}
 	}
+
+	func syncFromClient(
+		_ client: ValorantClient,
+		assets: AssetCollection?,
+		presence: XMPPPresenceUpdate? = nil,
+		accountName: String? = nil
+	) async {
+		guard isEnabledInSettings else {
+			endAllActivities(immediately: true)
+			return
+		}
+		if let activeMatch = try? await client.getActiveMatch() {
+			if activeMatch.inPregame, let info = try? await client.getLivePregameInfo(activeMatch.id) {
+				updateFromPregame(info, userID: client.userID, assets: assets, accountName: accountName)
+				return
+			}
+			if !activeMatch.inPregame, let info = try? await client.getLiveGameInfo(activeMatch.id) {
+				updateFromLiveGame(info, userID: client.userID, assets: assets, presence: presence, accountName: accountName)
+				return
+			}
+		}
+		if let party = try? await client.getPartyInfo() {
+			updateFromParty(party, assets: assets, accountName: accountName)
+			return
+		}
+		if isActivityActive {
+			endAllActivities()
+		}
+	}
 }

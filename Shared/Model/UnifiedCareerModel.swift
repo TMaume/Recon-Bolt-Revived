@@ -21,7 +21,10 @@ enum UnifiedQueueFilter: String, CaseIterable, Identifiable, Hashable, Sendable 
 	func accepts(queueID: QueueID?, modeID: GameMode.ID) -> Bool {
 		switch self {
 		case .all:
-			return modeID != .practice && modeID != .onboarding
+			if let queueID {
+				return queueID == .competitive || queueID == .unrated || queueID == .swiftplay
+			}
+			return modeID == .standard || modeID == .swiftplay
 		case .competitive:
 			return queueID == .competitive || queueID == .premier
 		case .unrated:

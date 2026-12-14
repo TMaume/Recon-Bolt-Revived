@@ -124,6 +124,16 @@ struct LiveView: View {
 		.refreshable {
 			await refreshActiveSegment(force: true)
 		}
+		.navigationDestination(
+			isPresented: Binding(
+				get: { liveSession.shownMatch != nil },
+				set: { if !$0 { liveSession.shownMatch = nil } }
+			)
+		) {
+			if let match = liveSession.shownMatch {
+				LiveGameContainer(userID: userID, activeMatch: match)
+			}
+		}
 		.deepLinkHandler { handle($0) }
 		.withLocalData($user, id: userID)
 		.id(userID)
@@ -224,18 +234,21 @@ struct LiveView: View {
 						} label: {
 							HStack(spacing: 4) {
 								Image(systemName: "platter.filled.top.iphone")
-								Text(activityManager.isActivityActive ? "Dynamic Island On" : "Pin Island")
+								Text(activityManager.isActivityActive ? "Island On" : "Pin Island")
+									.lineLimit(1)
 							}
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(activityManager.isActivityActive ? tint : Color.secondary)
-							.padding(.horizontal, 8)
-							.padding(.vertical, 4)
+							.padding(.horizontal, 9)
+							.padding(.vertical, 5)
 							.background(
 								(activityManager.isActivityActive ? tint : Color.secondary).opacity(Double(0.14)),
 								in: Capsule()
 							)
+							.fixedSize(horizontal: true, vertical: false)
 						}
 						.buttonStyle(.plain)
+						.layoutPriority(1)
 					}
 					
 					refresher
@@ -245,8 +258,8 @@ struct LiveView: View {
 						}
 				}
 				
-				Button {
-					liveSession.shownMatch = activeMatch
+				NavigationLink {
+					LiveGameContainer(userID: userID, activeMatch: activeMatch)
 				} label: {
 					HStack(spacing: 8) {
 						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
@@ -259,14 +272,6 @@ struct LiveView: View {
 					.background(tint, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
 				.buttonStyle(.reconCardPress)
-				.navigationDestination(
-					isPresented: Binding(
-						get: { liveSession.shownMatch == activeMatch },
-						set: { if !$0 && liveSession.shownMatch == activeMatch { liveSession.shownMatch = nil } }
-					)
-				) {
-					LiveGameContainer(userID: userID, activeMatch: activeMatch)
-				}
 			}
 			.padding(14)
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tint)

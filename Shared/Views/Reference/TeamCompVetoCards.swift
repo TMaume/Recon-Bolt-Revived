@@ -25,8 +25,11 @@ struct SquadRosterSelectorCard: View {
 			
 			VStack(alignment: .leading, spacing: 10) {
 				if !squads.isEmpty {
-					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 6) {
+					VStack(alignment: .leading, spacing: 6) {
+						Text("Saved Stacks")
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.secondary)
+						LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: 6)], alignment: .leading, spacing: 6) {
 							ForEach(squads) { squad in
 								let squadIDs = Array(squad.memberIDs.prefix(4))
 								let isActive = Set(squadIDs) == Set(selectedTeammateIDs)
@@ -35,15 +38,17 @@ struct SquadRosterSelectorCard: View {
 										selectedTeammateIDs = squadIDs
 									}
 								} label: {
-									HStack(spacing: 5) {
+									HStack(spacing: 4) {
 										Image(systemName: "bolt.fill")
 											.font(.system(size: 9.5, weight: .bold))
 										Text("\(squad.stackLabel) · \(squad.stats.matches)G")
 											.font(.caption2.weight(.bold).monospacedDigit())
+											.lineLimit(1)
 									}
+									.frame(maxWidth: .infinity)
 									.foregroundStyle(isActive ? .white : Color.accentColor)
-									.padding(.horizontal, 10)
-									.padding(.vertical, 5)
+									.padding(.horizontal, 8)
+									.padding(.vertical, 6)
 									.background(
 										isActive ? Color.accentColor : Color.accentColor.opacity(Double(0.12)),
 										in: Capsule()
@@ -66,37 +71,37 @@ struct SquadRosterSelectorCard: View {
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				} else {
-					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 6) {
-							ForEach(candidates, id: \.id) { mate in
-								let isSelected = selectedTeammateIDs.contains(mate.id)
-								Button {
-									toggleMate(mate.id)
-								} label: {
-									HStack(spacing: 5) {
-										Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
-											.font(.caption2.weight(.bold))
-										Text(mate.name)
-											.font(.caption.weight(.semibold))
-											.lineLimit(1)
-										if mate.matches > 0 {
-											Text("\(mate.matches)G")
-												.font(.caption2.monospacedDigit())
-												.foregroundStyle(isSelected ? .white.opacity(Double(0.8)) : .secondary)
-										}
+					LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+						ForEach(candidates, id: \.id) { mate in
+							let isSelected = selectedTeammateIDs.contains(mate.id)
+							Button {
+								toggleMate(mate.id)
+							} label: {
+								HStack(spacing: 5) {
+									Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
+										.font(.caption2.weight(.bold))
+									Text(mate.name)
+										.font(.caption.weight(.semibold))
+										.lineLimit(1)
+										.truncationMode(.tail)
+									Spacer(minLength: 2)
+									if mate.matches > 0 {
+										Text("\(mate.matches)G")
+											.font(.caption2.monospacedDigit())
+											.foregroundStyle(isSelected ? .white.opacity(Double(0.8)) : .secondary)
 									}
-									.foregroundStyle(isSelected ? .white : .primary)
-									.padding(.horizontal, 10)
-									.padding(.vertical, 6)
-									.background(
-										isSelected ? Color.accentColor : Color.tertiaryGroupedBackground,
-										in: Capsule()
-									)
 								}
-								.buttonStyle(.plain)
-								.disabled(!isSelected && selectedTeammateIDs.count >= 4)
-								.opacity(!isSelected && selectedTeammateIDs.count >= 4 ? Double(0.45) : Double(1))
+								.foregroundStyle(isSelected ? .white : .primary)
+								.padding(.horizontal, 10)
+								.padding(.vertical, 7)
+								.background(
+									isSelected ? Color.accentColor : Color.tertiaryGroupedBackground,
+									in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+								)
 							}
+							.buttonStyle(.plain)
+							.disabled(!isSelected && selectedTeammateIDs.count >= 4)
+							.opacity(!isSelected && selectedTeammateIDs.count >= 4 ? Double(0.45) : Double(1))
 						}
 					}
 				}
@@ -158,37 +163,37 @@ struct MapVetoPlanCard: View {
 						.font(.caption2.weight(.semibold))
 						.foregroundStyle(.secondary)
 					
-					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 6) {
-							ForEach(plan.mapRecommendations) { rec in
-								let isBanned = enemyBannedMaps.contains(rec.mapID)
-								let mapName = assets?.maps[rec.mapID]?.displayName ?? rec.mapID.rawValue
-								Button {
-									withAnimation(.easeInOut(duration: Double(0.16))) {
-										if isBanned {
-											enemyBannedMaps.remove(rec.mapID)
-										} else {
-											enemyBannedMaps.insert(rec.mapID)
-										}
+					LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)], alignment: .leading, spacing: 6) {
+						ForEach(plan.mapRecommendations) { rec in
+							let isBanned = enemyBannedMaps.contains(rec.mapID)
+							let mapName = assets?.maps[rec.mapID]?.displayName ?? rec.mapID.rawValue
+							Button {
+								withAnimation(.easeInOut(duration: Double(0.16))) {
+									if isBanned {
+										enemyBannedMaps.remove(rec.mapID)
+									} else {
+										enemyBannedMaps.insert(rec.mapID)
 									}
-								} label: {
-									HStack(spacing: 4) {
-										Image(systemName: isBanned ? "xmark.circle.fill" : rec.vetoTier.iconName)
-											.font(.system(size: 10, weight: .bold))
-										Text(mapName)
-											.font(.caption2.weight(.bold))
-											.strikethrough(isBanned)
-									}
-									.foregroundStyle(isBanned ? Color.valorantRed : rec.vetoTier.tint)
-									.padding(.horizontal, 9)
-									.padding(.vertical, 5)
-									.background(
-										(isBanned ? Color.valorantRed : rec.vetoTier.tint).opacity(Double(0.13)),
-										in: Capsule()
-									)
 								}
-								.buttonStyle(.plain)
+							} label: {
+								HStack(spacing: 4) {
+									Image(systemName: isBanned ? "xmark.circle.fill" : rec.vetoTier.iconName)
+										.font(.system(size: 10, weight: .bold))
+									Text(mapName)
+										.font(.caption2.weight(.bold))
+										.lineLimit(1)
+										.strikethrough(isBanned)
+								}
+								.frame(maxWidth: .infinity)
+								.foregroundStyle(isBanned ? Color.valorantRed : rec.vetoTier.tint)
+								.padding(.horizontal, 8)
+								.padding(.vertical, 6)
+								.background(
+									(isBanned ? Color.valorantRed : rec.vetoTier.tint).opacity(Double(0.13)),
+									in: Capsule()
+								)
 							}
+							.buttonStyle(.plain)
 						}
 					}
 				}
@@ -201,6 +206,7 @@ struct MapVetoPlanCard: View {
 	private func vetoStepRow(_ step: VetoStep) -> some View {
 		let mapName = assets?.maps[step.mapID]?.displayName ?? step.mapID.rawValue
 		let tint: Color = step.isBan ? .valorantRed : .valorantPositive
+		let isSelected = selectedMapID == step.mapID
 		
 		return Button {
 			withAnimation(.easeInOut(duration: Double(0.18))) {
@@ -228,14 +234,23 @@ struct MapVetoPlanCard: View {
 				
 				Spacer(minLength: 4)
 				
-				Image(systemName: "chevron.right")
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.tertiary)
+				if isSelected {
+					Text("VIEWING")
+						.font(.system(size: 9, weight: .bold))
+						.foregroundStyle(Color.accentColor)
+						.padding(.horizontal, 6)
+						.padding(.vertical, 2)
+						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+				}
 			}
 			.padding(8)
 			.background(
-				Color.tertiaryGroupedBackground.opacity(Double(0.6)),
+				(isSelected ? Color.accentColor.opacity(Double(0.10)) : Color.tertiaryGroupedBackground.opacity(Double(0.6))),
 				in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+			)
+			.overlay(
+				RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+					.stroke(isSelected ? Color.accentColor.opacity(Double(0.5)) : .clear, lineWidth: 1)
 			)
 		}
 		.buttonStyle(.plain)
@@ -263,38 +278,38 @@ struct MapCompDetailCard: View {
 					.foregroundStyle(Color.accentColor)
 			}
 			
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 6) {
-					ForEach(plan.mapRecommendations) { rec in
-						let isSelected = rec.mapID == recommendation.mapID
-						let title = assets?.maps[rec.mapID]?.displayName ?? rec.mapID.rawValue
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.18))) {
-								selectedMapID = rec.mapID
-							}
-						} label: {
-							HStack(spacing: 5) {
-								Circle()
-									.fill(rec.vetoTier.tint)
-									.frame(width: 6, height: 6)
-								Text(title)
-									.font(.caption.weight(isSelected ? .bold : .medium))
-								if let wr = rec.combinedMapWinRate {
-									Text("\(Int((wr * Double(100)).rounded()))%")
-										.font(.caption2.monospacedDigit())
-										.foregroundStyle(isSelected ? .white.opacity(Double(0.85)) : .secondary)
-								}
-							}
-							.foregroundStyle(isSelected ? .white : .primary)
-							.padding(.horizontal, 10)
-							.padding(.vertical, 6)
-							.background(
-								isSelected ? Color.accentColor : Color.secondaryGroupedBackground,
-								in: Capsule()
-							)
+			LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], alignment: .leading, spacing: 6) {
+				ForEach(plan.mapRecommendations) { rec in
+					let isSelected = rec.mapID == recommendation.mapID
+					let title = assets?.maps[rec.mapID]?.displayName ?? rec.mapID.rawValue
+					Button {
+						withAnimation(.easeInOut(duration: Double(0.18))) {
+							selectedMapID = rec.mapID
 						}
-						.buttonStyle(.plain)
+					} label: {
+						HStack(spacing: 4) {
+							Circle()
+								.fill(rec.vetoTier.tint)
+								.frame(width: 6, height: 6)
+							Text(title)
+								.font(.caption.weight(isSelected ? .bold : .medium))
+								.lineLimit(1)
+							Spacer(minLength: 2)
+							if let wr = rec.combinedMapWinRate {
+								Text("\(Int((wr * Double(100)).rounded()))%")
+									.font(.caption2.monospacedDigit())
+									.foregroundStyle(isSelected ? .white.opacity(Double(0.85)) : .secondary)
+							}
+						}
+						.foregroundStyle(isSelected ? .white : .primary)
+						.padding(.horizontal, 9)
+						.padding(.vertical, 6)
+						.background(
+							isSelected ? Color.accentColor : Color.secondaryGroupedBackground,
+							in: Capsule()
+						)
 					}
+					.buttonStyle(.plain)
 				}
 			}
 			

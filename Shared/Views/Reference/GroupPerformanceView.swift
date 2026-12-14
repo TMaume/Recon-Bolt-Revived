@@ -229,7 +229,7 @@ struct GroupPerformanceView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("Group Performance")
+		.navigationTitle("Squads")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -376,83 +376,85 @@ struct GroupPerformanceView: View {
 	}
 	
 	private var filterControlsRow: some View {
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 8) {
-				Menu {
-					Button {
-						selectedActID = nil
-					} label: {
-						HStack {
-							Text("All Acts")
-							if selectedActID == nil { Image(systemName: "checkmark") }
-						}
-					}
-					
-					if let acts = seasons?.collection.actsInOrder.reversed() {
-						ForEach(Array(acts.prefix(12))) { act in
-							Button {
-								selectedActID = act.id
-							} label: {
-								HStack {
-									Text(act.nameWithEpisode)
-									if selectedActID == act.id { Image(systemName: "checkmark") }
-								}
-							}
-						}
-					}
+		HStack(spacing: 6) {
+			Menu {
+				Button {
+					selectedActID = nil
 				} label: {
-					filterPill(
-						title: selectedActTitle,
-						systemImage: "calendar",
-						isActive: selectedActID != nil
-					)
+					HStack {
+						Text("All Acts")
+						if selectedActID == nil { Image(systemName: "checkmark") }
+					}
 				}
 				
-				Menu {
-					ForEach(GroupPerformanceQueueScope.allCases) { scope in
+				if let acts = seasons?.collection.actsInOrder.reversed() {
+					ForEach(Array(acts.prefix(12))) { act in
 						Button {
-							queueScope = scope
+							selectedActID = act.id
 						} label: {
 							HStack {
-								Text(scope.title)
-								if queueScope == scope { Image(systemName: "checkmark") }
+								Text(act.nameWithEpisode)
+								if selectedActID == act.id { Image(systemName: "checkmark") }
 							}
 						}
 					}
-				} label: {
-					filterPill(
-						title: queueScope.title,
-						systemImage: "line.3.horizontal.decrease.circle",
-						isActive: queueScope != .allTeamModes
-					)
 				}
-				
-				Menu {
-					Picker("Sort By", selection: $sortOrder) {
-						ForEach(GroupPerformanceSort.allCases) { option in
-							Label(option.title, systemImage: option.icon)
-								.tag(option)
+			} label: {
+				filterPill(
+					title: selectedActTitle,
+					systemImage: "calendar",
+					isActive: selectedActID != nil
+				)
+			}
+			.frame(maxWidth: .infinity)
+			
+			Menu {
+				ForEach(GroupPerformanceQueueScope.allCases) { scope in
+					Button {
+						queueScope = scope
+					} label: {
+						HStack {
+							Text(scope.title)
+							if queueScope == scope { Image(systemName: "checkmark") }
 						}
 					}
-				} label: {
-					filterPill(
-						title: sortOrder.title,
-						systemImage: sortOrder.icon,
-						isActive: true
-					)
 				}
+			} label: {
+				filterPill(
+					title: queueScope.title,
+					systemImage: "line.3.horizontal.decrease.circle",
+					isActive: queueScope != .allTeamModes
+				)
 			}
+			.frame(maxWidth: .infinity)
+			
+			Menu {
+				Picker("Sort By", selection: $sortOrder) {
+					ForEach(GroupPerformanceSort.allCases) { option in
+						Label(option.title, systemImage: option.icon)
+							.tag(option)
+					}
+				}
+			} label: {
+				filterPill(
+					title: sortOrder.title,
+					systemImage: sortOrder.icon,
+					isActive: true
+				)
+			}
+			.frame(maxWidth: .infinity)
 		}
 	}
 	
 	private func filterPill(title: String, systemImage: String, isActive: Bool = false) -> some View {
-		HStack(spacing: 6) {
+		HStack(spacing: 4) {
 			Image(systemName: systemImage)
-				.font(.caption.weight(.semibold))
+				.font(.caption2.weight(.semibold))
 				.foregroundStyle(isActive ? Color.accentColor : .secondary)
 			Text(title)
 				.font(.caption.weight(.bold))
 				.lineLimit(1)
+				.minimumScaleFactor(Double(0.75))
 			Image(systemName: "chevron.down")
 				.font(.caption2.weight(.bold))
 				.foregroundStyle(isActive ? Color.accentColor.opacity(0.8) : .secondary)

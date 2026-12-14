@@ -255,6 +255,10 @@ struct UnifiedMatchRowView: View {
 			MatchDetailsContainer(matchID: item.update.id, userID: item.accountID)
 		} label: {
 			HStack(spacing: 10) {
+				RoundedRectangle(cornerRadius: 2, style: .continuous)
+					.fill(!hasWinner ? Color.secondary.opacity(Double(0.4)) : (won ? Color.valorantPositive : Color.valorantRed))
+					.frame(width: 3.5, height: 36)
+				
 				if let agentID = player?.agentID {
 					AgentImage.icon(agentID, outlineRadius: 1.5)
 						.frame(width: 36, height: 36)
@@ -272,6 +276,12 @@ struct UnifiedMatchRowView: View {
 						Text(mapName)
 							.font(.subheadline.weight(.bold))
 							.foregroundStyle(.primary)
+						if let myTeam = item.details?.teams.first(where: { $0.id == player?.teamID }),
+						   let enemyTeam = item.details?.teams.first(where: { $0.id != player?.teamID }) {
+							Text("\(myTeam.roundsWon)–\(enemyTeam.roundsWon)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(!hasWinner ? .secondary : (won ? Color.valorantPositive : Color.valorantRed))
+						}
 						Text(item.accountShortName)
 							.font(.system(size: 9.5, weight: .bold))
 							.foregroundStyle(tint)
@@ -282,7 +292,10 @@ struct UnifiedMatchRowView: View {
 					}
 					
 					if let stats = player?.stats {
-						Text("\(stats.kills)/\(stats.deaths)/\(stats.assists) · \(item.update.startTime.formatted(.dateTime.day().month(.abbreviated)))")
+						let acs = stats.roundsPlayed > 0
+							? Int((Double(stats.score) / Double(stats.roundsPlayed)).rounded())
+							: 0
+						Text("\(stats.kills)/\(stats.deaths)/\(stats.assists) · \(acs) ACS · \(item.update.startTime.formatted(.dateTime.day().month(.abbreviated)))")
 							.font(.caption2.monospacedDigit())
 							.foregroundStyle(.secondary)
 					} else {
