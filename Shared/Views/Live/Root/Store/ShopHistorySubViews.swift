@@ -656,6 +656,8 @@ struct ShopHistoryDaySummary: Identifiable {
 	var bundleNames: [String]
 	var hasNightMarket: Bool
 	var accessoryCount: Int
+	var formattedDate: String
+	var searchableText: String
 	
 	var id: String { "\(day.accountID.rawID)-\(day.id)" }
 	
@@ -687,13 +689,19 @@ struct ShopHistoryDaySummary: Identifiable {
 		}
 		let bundles = (day.bundles?.isEmpty == false) ? (day.bundles ?? []) : fallbackBundles
 		let bundleNames = bundles.compactMap { assets?.bundles[$0.assetID]?.displayName }
+		let formattedDate = day.rotationDisplayDate.formatted(date: .abbreviated, time: .omitted)
+		let searchableText = (skins.flatMap { [$0.skinName, $0.weaponName] } + bundleNames)
+			.joined(separator: "\n")
+			.lowercased()
 		return ShopHistoryDaySummary(
 			day: day,
 			fallbackBundles: fallbackBundles,
 			skins: skins,
 			bundleNames: bundleNames,
 			hasNightMarket: !(day.nightMarketLevelIDs ?? []).isEmpty,
-			accessoryCount: day.accessoryOffers?.count ?? 0
+			accessoryCount: day.accessoryOffers?.count ?? 0,
+			formattedDate: formattedDate,
+			searchableText: searchableText
 		)
 	}
 }
@@ -708,7 +716,7 @@ struct ShopHistoryCompactDayRow: View {
 		} label: {
 			VStack(alignment: .leading, spacing: 10) {
 				HStack(spacing: 6) {
-					Text(summary.day.rotationDisplayDate.formatted(date: .abbreviated, time: .omitted))
+					Text(summary.formattedDate)
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.primary)
 					
@@ -803,8 +811,13 @@ struct ShopHistoryDailyListView: View {
 					.padding(28)
 					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				} else {
-					ForEach(visible) { summary in
+					ForEach(Array(visible.enumerated()), id: \.element.id) { index, summary in
 						ShopHistoryCompactDayRow(summary: summary)
+							.onAppear {
+								if index >= visible.count - 6, filteredSummaries.count > displayLimit {
+									displayLimit += 30
+								}
+							}
 					}
 					
 					if filteredSummaries.count > displayLimit {
@@ -846,25 +859,23 @@ struct ShopHistoryDailyListView: View {
 			}
 			applyFilter()
 		}
-		.onChange(of: search) { _ in
+		.task(id: search) {
+			if !search.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				if Task.isCancelled { return }
+			}
 			displayLimit = 30
 			applyFilter()
 		}
 	}
 	
 	private func applyFilter() {
-		guard !search.isEmpty else {
+		let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+		guard !needle.isEmpty else {
 			filteredSummaries = allSummaries
 			return
 		}
-		filteredSummaries = allSummaries.filter { summary in
-			summary.skins.contains {
-				$0.skinName.localizedCaseInsensitiveContains(search)
-					|| $0.weaponName.localizedCaseInsensitiveContains(search)
-			} || summary.bundleNames.contains {
-				$0.localizedCaseInsensitiveContains(search)
-			}
-		}
+		filteredSummaries = allSummaries.filter { $0.searchableText.contains(needle) }
 	}
 }
 
@@ -1569,12 +1580,21 @@ struct ShopHistoryNightMarketsView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
-	@State private var entries: [(day: ShopHistoryDay, tiles: [ResolvedShopSkinTile])] = []
+	@State private var entries: [(market: NightMarketHistoryEntry, tiles: [ResolvedShopSkinTile])] = []
 	
 	private struct BuildKey: Equatable {
 		var revision: Int
 		var accountID: User.ID?
 		var assetVersion: AssetVersion?
+	}
+	
+	private func dateRangeLabel(for market: NightMarketHistoryEntry) -> String {
+		if Calendar.current.isDate(market.firstSeenDate, inSameDayAs: market.lastSeenDate) {
+			return market.lastSeenDate.formatted(date: .complete, time: .omitted)
+		}
+		let start = market.firstSeenDate.formatted(date: .abbreviated, time: .omitted)
+		let end = market.lastSeenDate.formatted(date: .abbreviated, time: .omitted)
+		return "\(start) – \(end)"
 	}
 	
 	var body: some View {
@@ -1592,10 +1612,10 @@ struct ShopHistoryNightMarketsView: View {
 					.padding(24)
 					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				} else {
-					ForEach(entries, id: \.day.id) { entry in
+					ForEach(entries, id: \.market.id) { entry in
 						VStack(alignment: .leading, spacing: 10) {
 							HStack {
-								Text(entry.day.rotationDisplayDate.formatted(date: .complete, time: .omitted))
+								Text(dateRangeLabel(for: entry.market))
 									.font(.subheadline.weight(.semibold))
 								Spacer()
 								Text("\(entry.tiles.count) offers")
@@ -1626,15 +1646,14 @@ struct ShopHistoryNightMarketsView: View {
 			accountID: accountManager.activeAccount?.id,
 			assetVersion: assets?.version
 		)) {
-			let accountDays = shopHistoryStore.days(for: accountManager.activeAccount?.id)
-			entries = accountDays.compactMap { day in
-				guard let nm = day.nightMarketLevelIDs, !nm.isEmpty else { return nil }
+			let markets = shopHistoryStore.nightMarketHistory(for: accountManager.activeAccount?.id)
+			entries = markets.compactMap { market in
 				let tiles = ResolvedShopSkinTile.resolve(
-					levelIDs: nm,
-					prices: day.nightMarketPrices,
+					levelIDs: market.levelIDs,
+					prices: market.prices,
 					assets: assets
 				)
-				return tiles.isEmpty ? nil : (day: day, tiles: tiles)
+				return tiles.isEmpty ? nil : (market: market, tiles: tiles)
 			}
 		}
 	}

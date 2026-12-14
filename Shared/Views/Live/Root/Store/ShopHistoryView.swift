@@ -4,6 +4,7 @@ import ValorantAPI
 struct ShopHistoryView: View {
 	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
 	@EnvironmentObject private var accountManager: AccountManager
+	@EnvironmentObject private var wishlistManager: WishlistManager
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
@@ -22,6 +23,7 @@ struct ShopHistoryView: View {
 	
 	@State private var cachedMatchingBundles: [BundleHistoryEntry] = []
 	@State private var cachedMatchingFrequencies: [SkinFrequencyStat] = []
+	@State private var cachedMatchingSkinModels: [SkinSeenRowModel] = []
 	@State private var cachedMatchingDays: [ShopHistoryDaySummary] = []
 	
 	private struct ScopeKey: Equatable {
@@ -90,6 +92,10 @@ struct ShopHistoryView: View {
 			search: search,
 			assetVersion: assets?.version
 		)) {
+			if !search.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				if Task.isCancelled { return }
+			}
 			recomputeState()
 		}
 	}
@@ -109,7 +115,7 @@ struct ShopHistoryView: View {
 			cachedAllFrequencies = shopHistoryStore.skinFrequencies(for: accountID, assets: assets)
 			cachedAccessorySeenCount = shopHistoryStore.accessoryFrequencies(for: accountID, assets: assets).count
 			cachedBundles = shopHistoryStore.bundleHistory()
-			cachedNightMarketCount = history.count { !($0.nightMarketLevelIDs ?? []).isEmpty }
+			cachedNightMarketCount = shopHistoryStore.nightMarketHistory(for: accountID).count
 			
 			let calendarIndex = shopHistoryStore.calendarIndex(for: accountID)
 			cachedDaySummaries = history.map { day in
@@ -137,9 +143,11 @@ struct ShopHistoryView: View {
 			}
 		}
 		
-		guard !search.isEmpty else {
+		let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+		guard !needle.isEmpty else {
 			cachedMatchingBundles = []
 			cachedMatchingFrequencies = []
+			cachedMatchingSkinModels = []
 			cachedMatchingDays = []
 			return
 		}
@@ -153,19 +161,16 @@ struct ShopHistoryView: View {
 			return false
 		}
 		
-		cachedMatchingFrequencies = cachedAllFrequencies.filter { stat in
+		let freqMatches = cachedAllFrequencies.filter { stat in
 			stat.skin.displayName.localizedCaseInsensitiveContains(search)
 				|| stat.weapon.displayName.localizedCaseInsensitiveContains(search)
 		}
-		
-		cachedMatchingDays = cachedDaySummaries.filter { summary in
-			summary.skins.contains {
-				$0.skinName.localizedCaseInsensitiveContains(search)
-					|| $0.weaponName.localizedCaseInsensitiveContains(search)
-			} || summary.bundleNames.contains {
-				$0.localizedCaseInsensitiveContains(search)
-			}
+		cachedMatchingFrequencies = freqMatches
+		cachedMatchingSkinModels = freqMatches.prefix(12).map { stat in
+			SkinSeenRowModel.build(from: stat, isWishlisted: false)
 		}
+		
+		cachedMatchingDays = cachedDaySummaries.filter { $0.searchableText.contains(needle) }
 	}
 	
 	private var emptyStateCard: some View {
@@ -195,31 +200,79 @@ struct ShopHistoryView: View {
 			parts.append("\(cachedBundles.count) bundle\(cachedBundles.count == 1 ? "" : "s")")
 		}
 		if cachedNightMarketCount > 0 {
-			parts.append("\(cachedNightMarketCount) night market")
+			parts.append("\(cachedNightMarketCount) night market\(cachedNightMarketCount == 1 ? "" : "s")")
 		}
 		
-		return HStack(spacing: 14) {
-			Image(systemName: "clock.arrow.circlepath")
-				.font(.system(size: 18, weight: .bold))
-				.foregroundStyle(Color.accentColor)
-				.frame(width: 42, height: 42)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-			
-			VStack(alignment: .leading, spacing: 3) {
-				Text("\(cachedHistory.count) shop\(cachedHistory.count == 1 ? "" : "s") recorded")
-					.font(.title3.weight(.bold).monospacedDigit())
-					.foregroundStyle(.primary)
+		let wishlistSeenCount = cachedAllFrequencies.count(where: { wishlistManager.contains($0.skin.id) })
+		let topFrequency = cachedAllFrequencies.first
+		
+		return VStack(alignment: .leading, spacing: 12) {
+			HStack(spacing: 14) {
+				Image(systemName: "clock.arrow.circlepath")
+					.font(.system(size: 18, weight: .bold))
+					.foregroundStyle(Color.accentColor)
+					.frame(width: 42, height: 42)
+					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				
-				if let firstDate, !parts.isEmpty {
-					Text("Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(parts.joined(separator: " · "))")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+				VStack(alignment: .leading, spacing: 3) {
+					Text("\(cachedHistory.count) shop\(cachedHistory.count == 1 ? "" : "s") recorded")
+						.font(.title3.weight(.bold).monospacedDigit())
+						.foregroundStyle(.primary)
+					
+					if let firstDate, !parts.isEmpty {
+						Text("Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(parts.joined(separator: " · "))")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+				}
+			}
+			
+			if !cachedAllFrequencies.isEmpty {
+				HStack(spacing: 8) {
+					historyStatPill(
+						title: "Unique Skins",
+						value: "\(cachedAllFrequencies.count)",
+						icon: "square.grid.2x2.fill"
+					)
+					historyStatPill(
+						title: "Wishlist Hits",
+						value: "\(wishlistSeenCount)",
+						icon: "heart.fill"
+					)
+					if let topFrequency {
+						historyStatPill(
+							title: "Most Seen",
+							value: "\(topFrequency.count)×",
+							icon: "flame.fill"
+						)
+					}
 				}
 			}
 		}
 		.frame(maxWidth: .infinity, alignment: .leading)
 		.padding(16)
 		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+	}
+	
+	private func historyStatPill(title: LocalizedStringKey, value: String, icon: String) -> some View {
+		VStack(alignment: .leading, spacing: 2) {
+			HStack(spacing: 4) {
+				Image(systemName: icon)
+					.font(.caption2)
+					.foregroundStyle(Color.accentColor)
+				Text(title)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+			Text(value)
+				.font(.subheadline.weight(.bold).monospacedDigit())
+				.foregroundStyle(.primary)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.padding(.horizontal, 10)
+		.padding(.vertical, 8)
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private func latestShopSection(day: ShopHistoryDay) -> some View {
@@ -464,9 +517,8 @@ struct ShopHistoryView: View {
 					}
 					
 					LazyVStack(spacing: 8) {
-						let displayed = Array(cachedMatchingFrequencies.prefix(12))
-						ForEach(displayed) { stat in
-							SkinSeenRow(model: SkinSeenRowModel.build(from: stat, isWishlisted: false))
+						ForEach(cachedMatchingSkinModels) { model in
+							SkinSeenRow(model: model)
 						}
 					}
 				}
@@ -501,6 +553,15 @@ private struct FromYourWishlistSection: View {
 	@State private var previewingCard: PlayerCardInfo?
 	@State private var inspectingBuddy: BuddyLevel?
 	@State private var previewingTitle: PlayerTitleInfo?
+	@State private var cachedMatches: [MatchedWishlistOffer] = []
+	
+	private struct MatchKey: Equatable {
+		var dayID: String
+		var revision: Int
+		var wishlistCount: Int
+		var accountID: User.ID?
+		var assetVersion: AssetVersion?
+	}
 	
 	private enum MatchedWishlistOffer: Identifiable {
 		case skin(resolved: ResolvedLevel, count: Int)
@@ -522,7 +583,7 @@ private struct FromYourWishlistSection: View {
 		}
 	}
 	
-	private var matchedOffers: [MatchedWishlistOffer] {
+	private func computeMatchedOffers() -> [MatchedWishlistOffer] {
 		guard let assets else { return [] }
 		let accountID = accountManager.activeAccount?.id
 		var items: [MatchedWishlistOffer] = []
@@ -610,33 +671,43 @@ private struct FromYourWishlistSection: View {
 	}
 	
 	var body: some View {
-		let matches = matchedOffers
-		if !matches.isEmpty {
-			VStack(alignment: .leading, spacing: 8) {
-				ReconSectionHeader("From Your Wishlist", systemImage: "heart.fill")
-				
-				VStack(spacing: 0) {
-					ForEach(Array(matches.enumerated()), id: \.element.id) { index, match in
-						matchedRow(for: match)
-						
-						if index < matches.count - 1 {
-							Divider()
-								.opacity(Double(0.25))
-								.padding(.leading, 82)
+		Group {
+			if !cachedMatches.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("From Your Wishlist", systemImage: "heart.fill")
+					
+					VStack(spacing: 0) {
+						ForEach(Array(cachedMatches.enumerated()), id: \.element.id) { index, match in
+							matchedRow(for: match)
+							
+							if index < cachedMatches.count - 1 {
+								Divider()
+									.opacity(Double(0.25))
+									.padding(.leading, 82)
+							}
 						}
 					}
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.sheet(item: $previewingCard) { card in
+					PlayerCardFormatsPreviewSheet(card: card)
+				}
+				.sheet(item: $inspectingBuddy) { level in
+					BuddyInspectorSheet(buddy: level.buddy, level: level)
+				}
+				.sheet(item: $previewingTitle) { title in
+					PlayerTitlePreviewSheet(title: title)
+				}
 			}
-			.sheet(item: $previewingCard) { card in
-				PlayerCardFormatsPreviewSheet(card: card)
-			}
-			.sheet(item: $inspectingBuddy) { level in
-				BuddyInspectorSheet(buddy: level.buddy, level: level)
-			}
-			.sheet(item: $previewingTitle) { title in
-				PlayerTitlePreviewSheet(title: title)
-			}
+		}
+		.task(id: MatchKey(
+			dayID: day.id,
+			revision: shopHistoryStore.revision,
+			wishlistCount: wishlistManager.entries.count,
+			accountID: accountManager.activeAccount?.id,
+			assetVersion: assets?.version
+		)) {
+			cachedMatches = computeMatchedOffers()
 		}
 	}
 	
