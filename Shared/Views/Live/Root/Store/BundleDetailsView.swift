@@ -8,6 +8,7 @@ struct BundleDetailsView: View {
 	let fallbackTotalCost: Int?
 	let fallbackBaseTotal: Int?
 	var historyContextText: String? = nil
+	var wallet: StoreWallet? = nil
 	
 	@State var fullscreenImages: AssetImageCollection?
 	@State private var isRefreshingAssets = false
@@ -16,17 +17,22 @@ struct BundleDetailsView: View {
 	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
 	
-	init(bundle: StoreBundle) {
-		self.init(recordedBundle: RecordedBundle(from: bundle))
+	init(bundle: StoreBundle, wallet: StoreWallet? = nil) {
+		self.init(recordedBundle: RecordedBundle(from: bundle), wallet: wallet)
 	}
 	
-	init(recordedBundle: RecordedBundle, historyContextText: String? = nil) {
+	init(recordedBundle: RecordedBundle, historyContextText: String? = nil, wallet: StoreWallet? = nil) {
 		self.assetID = recordedBundle.assetID
 		self.currencyID = recordedBundle.currencyID
 		self.items = recordedBundle.items
 		self.fallbackTotalCost = recordedBundle.totalPrice
 		self.fallbackBaseTotal = recordedBundle.baseTotalPrice
 		self.historyContextText = historyContextText
+		self.wallet = wallet
+	}
+	
+	private var bundleTotalCost: Int {
+		items.isEmpty ? (fallbackTotalCost ?? 0) : items.lazy.map(\.discountedPrice).reduce(0, +)
 	}
 	
 	var body: some View {
@@ -35,6 +41,7 @@ struct BundleDetailsView: View {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 18) {
 						heroBanner(for: info)
+						walletBudgetNote(totalCost: bundleTotalCost)
 						if !items.isEmpty {
 							includedItemsSection
 						}
@@ -49,6 +56,7 @@ struct BundleDetailsView: View {
 				ScrollView {
 					VStack(alignment: .leading, spacing: 18) {
 						unknownBundleCard
+						walletBudgetNote(totalCost: bundleTotalCost)
 						if !items.isEmpty {
 							includedItemsSection
 						}
@@ -68,6 +76,46 @@ struct BundleDetailsView: View {
 		}
 	}
 	
+	@ViewBuilder
+	private func walletBudgetNote(totalCost: Int) -> some View {
+		if let wallet, totalCost > 0 {
+			let balance = wallet[currencyID]
+			let missing = max(0, totalCost - balance)
+			let unit = currencyShortLabel(for: currencyID)
+			HStack(spacing: 8) {
+				Image(systemName: missing == 0 ? "checkmark.circle.fill" : "wallet.pass")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(missing == 0 ? Color.valorantPositive : .secondary)
+				if missing == 0 {
+					Text("Wallet: \(balance.formatted()) \(unit) · Covered by your balance")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				} else {
+					Text("Wallet: \(balance.formatted()) \(unit) · \(missing.formatted()) \(unit) needed")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+			}
+			.padding(.horizontal, 12)
+			.padding(.vertical, 9)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+		}
+	}
+	
+	private func currencyShortLabel(for currencyID: Currency.ID) -> String {
+		switch currencyID {
+		case .valorantPoints:
+			return "VP"
+		case .kingdomCredits:
+			return "KC"
+		case .radianitePoints:
+			return "RP"
+		default:
+			return assets?.currencies[currencyID]?.displayNamePlural ?? "VP"
+		}
+	}
+	
 	private var includedItemsSection: some View {
 		VStack(alignment: .leading, spacing: 10) {
 			ReconSectionHeader("Included Items", systemImage: "bag.fill") {
@@ -78,7 +126,12 @@ struct BundleDetailsView: View {
 			
 			LazyVStack(spacing: 10) {
 				ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-					StoreItemView(item: item, fullscreenImages: $fullscreenImages) {
+					StoreItemView(
+						item: item,
+						fullscreenImages: $fullscreenImages,
+						offerPriceVP: item.currencyID == .valorantPoints ? item.discountedPrice : nil,
+						walletVP: wallet?[.valorantPoints]
+					) {
 						HStack(spacing: 6) {
 							if item.discountedPrice != item.basePrice {
 								Text(item.basePrice.formatted())

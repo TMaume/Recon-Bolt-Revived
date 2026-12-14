@@ -5,6 +5,8 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 	var item: Item
 	@Binding var fullscreenImages: AssetImageCollection?
 	var usesCardSurface: Bool = true
+	var offerPriceVP: Int? = nil
+	var walletVP: Int? = nil
 	
 	@ViewBuilder var priceLabel: PriceLabel
 	
@@ -38,7 +40,7 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 			
 			NavigationLink {
 				if let resolved {
-					SkinDetailsView(skin: resolved.skin)
+					SkinDetailsView(skin: resolved.skin, offerPriceVP: offerPriceVP, walletVP: walletVP)
 				}
 			} label: {
 				VStack(alignment: .leading, spacing: 10) {

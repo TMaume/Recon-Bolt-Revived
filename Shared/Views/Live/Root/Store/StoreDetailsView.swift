@@ -274,7 +274,7 @@ struct StoreDetailsView: View {
 		VStack(spacing: 18) {
 			ForEach(storefront.featuredBundle.bundles) { bundle in
 				NavigationLink {
-					BundleDetailsView(bundle: bundle)
+					BundleDetailsView(bundle: bundle, wallet: wallet)
 				} label: {
 					bundleCell(for: bundle)
 				}
@@ -289,7 +289,8 @@ struct StoreDetailsView: View {
 			if let offers = storefront.accessoryStore.offers {
 				NavigationLink {
 					AccessoryStoreView(
-						accessoryStore: storefront.accessoryStore
+						accessoryStore: storefront.accessoryStore,
+						wallet: wallet
 					) {
 						HStack {
 							remainingTimeLabel(storefront.accessoryStore.remainingDuration)
@@ -813,6 +814,7 @@ struct OfferCell: View {
 
 struct AccessoryStoreView<Footer: View>: View {
 	var accessoryStore: Storefront.AccessoryStore
+	var wallet: StoreWallet? = nil
 	@ViewBuilder var footer: Footer
 	@State var fullscreenImages: AssetImageCollection?
 	
@@ -829,6 +831,24 @@ struct AccessoryStoreView<Footer: View>: View {
 							.font(.caption.weight(.bold).monospacedDigit())
 							.foregroundStyle(.secondary)
 					}
+				}
+				
+				if let wallet {
+					HStack(spacing: 8) {
+						Image(systemName: "wallet.pass")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+						Text("Kingdom Credits Balance")
+							.font(.caption.weight(.medium))
+							.foregroundStyle(.secondary)
+						Spacer()
+						CurrencyLabel(amount: wallet[.kingdomCredits], currencyID: .kingdomCredits)
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+					}
+					.padding(.horizontal, 12)
+					.padding(.vertical, 9)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 				}
 				
 				LazyVStack(spacing: 10) {
@@ -853,7 +873,37 @@ struct AccessoryStoreView<Footer: View>: View {
 		let offer = accessoryOffer.offer
 		StoreItemView(item: offer.rewards.first!, fullscreenImages: $fullscreenImages) {
 			let (currency, amount) = offer.cost.first!
-			CurrencyLabel(amount: amount, currencyID: currency)
+			VStack(alignment: .trailing, spacing: 3) {
+				CurrencyLabel(amount: amount, currencyID: currency)
+					.font(.subheadline.weight(.bold))
+					.foregroundStyle(.primary)
+				if let balance = wallet?[currency] {
+					let missing = max(0, amount - balance)
+					let unit = accessoryCurrencyUnit(for: currency)
+					if missing == 0 {
+						HStack(spacing: 3) {
+							Image(systemName: "checkmark.circle.fill")
+							Text("Covered")
+						}
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(Color.valorantPositive)
+					} else {
+						Text("\(missing.formatted()) \(unit) needed")
+							.font(.caption2.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+				}
+			}
+			.fixedSize(horizontal: true, vertical: false)
+		}
+	}
+	
+	private func accessoryCurrencyUnit(for currencyID: Currency.ID) -> String {
+		switch currencyID {
+		case .kingdomCredits: return "KC"
+		case .valorantPoints: return "VP"
+		case .radianitePoints: return "RP"
+		default: return ""
 		}
 	}
 }
