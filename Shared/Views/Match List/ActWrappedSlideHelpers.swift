@@ -25,15 +25,17 @@ func wrappedStatChip(title: String, value: String, tint: Color) -> some View {
 	VStack(alignment: .leading, spacing: 3) {
 		Text(title)
 			.font(.system(size: 10, weight: .bold))
-			.tracking(0.8)
+			.tracking(0.6)
 			.foregroundStyle(.white.opacity(Double(0.55)))
+			.lineLimit(1)
+			.minimumScaleFactor(0.72)
 		Text(value)
 			.font(.headline.weight(.black).monospacedDigit())
 			.foregroundStyle(tint)
 			.lineLimit(1)
-			.minimumScaleFactor(0.75)
+			.minimumScaleFactor(0.7)
 	}
-	.frame(maxWidth: .infinity, alignment: .leading)
+	.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 	.padding(11)
 	.background(Color.white.opacity(Double(0.07)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 	.overlay {
@@ -46,21 +48,24 @@ func wrappedMetricTile(title: String, value: String, subtitle: String? = nil, ti
 	VStack(alignment: .leading, spacing: 4) {
 		Text(title.uppercased())
 			.font(.system(size: 10, weight: .bold))
-			.tracking(0.8)
+			.tracking(0.6)
 			.foregroundStyle(.white.opacity(Double(0.55)))
+			.lineLimit(1)
+			.minimumScaleFactor(0.75)
 		Text(value)
 			.font(.title3.weight(.black).monospacedDigit())
 			.foregroundStyle(tint)
 			.lineLimit(1)
-			.minimumScaleFactor(0.7)
+			.minimumScaleFactor(0.65)
 		if let subtitle {
 			Text(subtitle)
 				.font(.caption2)
 				.foregroundStyle(.white.opacity(Double(0.6)))
 				.lineLimit(2)
+				.minimumScaleFactor(0.85)
 		}
 	}
-	.frame(maxWidth: .infinity, alignment: .leading)
+	.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 	.padding(12)
 	.background(Color.white.opacity(Double(0.07)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 	.overlay {

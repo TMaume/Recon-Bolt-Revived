@@ -176,13 +176,15 @@ struct ActWrappedOverviewSlide: View {
 								.font(.caption.weight(.bold))
 								.foregroundStyle(.white)
 								.lineLimit(1)
+								.minimumScaleFactor(0.78)
 						}
 						Text(badge.detail(for: tone))
 							.font(.caption2)
 							.foregroundStyle(.white.opacity(Double(0.68)))
 							.lineLimit(2)
+							.minimumScaleFactor(0.85)
 					}
-					.frame(maxWidth: .infinity, alignment: .leading)
+					.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 					.padding(10)
 					.background(tint.opacity(Double(0.11)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 					.overlay {

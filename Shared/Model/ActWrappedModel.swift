@@ -448,6 +448,16 @@ struct ActWrappedStoreSummary: Equatable {
 	let topWishlistedSeenCount: Int
 }
 
+struct ActWrappedReconStats: Equatable {
+	let totalShopsRecorded: Int
+	let totalNightMarketsRecorded: Int
+	let profilesVisitedCount: Int
+	let yourCachedMatchesCount: Int
+	let globalCachedMatchesCount: Int
+	let wishlistItemsCount: Int
+	let linkedAccountsCount: Int
+}
+
 struct ActWrappedBadge: Identifiable, Equatable {
 	let id: String
 	let title: String
@@ -508,7 +518,9 @@ struct ActWrappedBuildInput {
 	let summariesByUser: [User.ID: CareerSummary]
 	let seasons: SeasonCollection.Accessor?
 	let storeSummary: ActWrappedStoreSummary
+	let reconStats: ActWrappedReconStats
 	let seasonGoal: SeasonGoal?
+	let resolvedPlayerNames: [User.ID: String]
 	let mapCalloutsByMap: [MapID: [ActWrappedMapCalloutRef]]
 	let normalizedConverter: @Sendable (MapID, Position) -> CGPoint?
 	let vandalID: Weapon.ID?
@@ -567,6 +579,7 @@ struct ActWrappedReport: Equatable {
 	let narrative: ActWrappedNarrative
 	let social: ActWrappedSocial
 	let store: ActWrappedStoreSummary
+	let reconStats: ActWrappedReconStats
 	let badges: [ActWrappedBadge]
 	let allTimeRecords: ActWrappedAllTimeRecords
 	let weaponQuiz: ActWrappedQuizQuestion?

@@ -426,6 +426,9 @@ struct ActWrappedView: View {
 			namesSnapshot[userID] = user?.gameName ?? "Main"
 		}
 
+		let resolvedNames = await resolveParticipantNames()
+		let reconStats = await buildReconStats(yourMatchCount: detailsByID.count)
+
 		let input = ActWrappedBuildInput(
 			primaryUserID: userID,
 			targetUserIDs: targetIDs,
@@ -436,7 +439,9 @@ struct ActWrappedView: View {
 			summariesByUser: summariesSnapshot,
 			seasons: seasons,
 			storeSummary: storeSummary,
+			reconStats: reconStats,
 			seasonGoal: goal,
+			resolvedPlayerNames: resolvedNames,
 			mapCalloutsByMap: calloutsByMap,
 			normalizedConverter: converter,
 			vandalID: vandalID,
@@ -453,6 +458,61 @@ struct ActWrappedView: View {
 		}.value
 		guard !Task.isCancelled else { return }
 		report = built
+	}
+
+	@MainActor
+	private func resolveParticipantNames() async -> [User.ID: String] {
+		var resolved: [User.ID: String] = extraAccountNames
+		for (uid, records) in UsernameHistoryStore.shared.recordsByPlayer {
+			if let latest = records.last, !latest.gameName.isEmpty {
+				resolved[uid] = latest.gameName
+			}
+		}
+		var unresolvedIDs: Set<User.ID> = []
+		for match in detailsByID.values {
+			for player in match.players {
+				if !player.gameName.isEmpty {
+					resolved[player.id] = player.gameName
+				} else if resolved[player.id] == nil {
+					unresolvedIDs.insert(player.id)
+				}
+			}
+		}
+		if !unresolvedIDs.isEmpty {
+			let diskUsers = await LocalDataProvider.shared.userManager.loadFromDiskOnly(for: Array(unresolvedIDs))
+			for diskUser in diskUsers where !diskUser.gameName.isEmpty {
+				resolved[diskUser.id] = diskUser.gameName
+			}
+		}
+		return resolved
+	}
+
+	@MainActor
+	private func buildReconStats(yourMatchCount: Int) async -> ActWrappedReconStats {
+		let totalShops = shopHistoryStore?.days.count ?? 0
+		let totalNM = shopHistoryStore?.days.count { !($0.nightMarketLevelIDs ?? []).isEmpty } ?? 0
+		let historyProfiles = UsernameHistoryStore.shared.recordsByPlayer.count
+		let wishlistCount = wishlistManager?.entries.count ?? 0
+		let accountsCount = max(1, accountManager.storedAccounts.count)
+
+		let matchFolder = LocalDataProvider.shared.matchDetailsManager.folderURL
+		let userFolder = LocalDataProvider.shared.userManager.folderURL
+		let diskCounts = await Task.detached(priority: .utility) {
+			let fm = FileManager.default
+			let matchFiles = (try? fm.contentsOfDirectory(atPath: matchFolder.path).count) ?? 0
+			let userFiles = (try? fm.contentsOfDirectory(atPath: userFolder.path).count) ?? 0
+			return (matchFiles, userFiles)
+		}.value
+
+		return ActWrappedReconStats(
+			totalShopsRecorded: totalShops,
+			totalNightMarketsRecorded: totalNM,
+			profilesVisitedCount: max(historyProfiles, diskCounts.1),
+			yourCachedMatchesCount: yourMatchCount,
+			globalCachedMatchesCount: max(yourMatchCount, diskCounts.0),
+			wishlistItemsCount: wishlistCount,
+			linkedAccountsCount: accountsCount
+		)
 	}
 
 	@MainActor

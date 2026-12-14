@@ -377,31 +377,49 @@ extension ActWrappedAnalytics {
 			acc.stacks[stackSize] = sAcc
 
 			for mate in partyMates where mate.id != me.id && !input.targetUserIDs.contains(mate.id) {
-				let label = mate.gameName.isEmpty ? "Teammate" : mate.gameName
-				var fAcc = acc.friends[mate.id] ?? (label, 0, 0)
+				let resolvedName = !mate.gameName.isEmpty
+					? mate.gameName
+					: (input.resolvedPlayerNames[mate.id] ?? "Teammate")
+				var fAcc = acc.friends[mate.id] ?? (resolvedName, 0, 0)
 				fAcc.matches += 1
 				if won { fAcc.wins += 1 }
-				if !mate.gameName.isEmpty { fAcc.name = mate.gameName }
+				if !mate.gameName.isEmpty {
+					fAcc.name = mate.gameName
+				} else if fAcc.name == "Teammate", let known = input.resolvedPlayerNames[mate.id] {
+					fAcc.name = known
+				}
 				acc.friends[mate.id] = fAcc
 			}
-			recordSynergyAndRivals(match: match, me: me, acc: &acc)
+			recordSynergyAndRivals(match: match, me: me, resolvedNames: input.resolvedPlayerNames, acc: &acc)
 		}
 		return finalizeSocial(acc)
 	}
 
-	private static func recordSynergyAndRivals(match: MatchDetails, me: Player, acc: inout SocialAccum) {
+	private static func recordSynergyAndRivals(
+		match: MatchDetails,
+		me: Player,
+		resolvedNames: [User.ID: String],
+		acc: inout SocialAccum
+	) {
 		let playersByID = Dictionary(match.players.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+		func playerName(_ player: Player, fallback: String) -> String {
+			if !player.gameName.isEmpty { return player.gameName }
+			return resolvedNames[player.id] ?? fallback
+		}
+
 		for kill in match.kills {
 			if kill.killer == me.id && kill.victim != me.id {
 				for aID in kill.assistants where aID != me.id {
 					if let ally = playersByID[aID] {
-						var syn = acc.synergy[aID] ?? (ally.gameName.isEmpty ? "Ally" : ally.gameName, 0, 0)
+						var syn = acc.synergy[aID] ?? (playerName(ally, fallback: "Ally"), 0, 0)
+						if !ally.gameName.isEmpty { syn.name = ally.gameName }
 						syn.givenToYou += 1
 						acc.synergy[aID] = syn
 					}
 				}
 				if let enemy = playersByID[kill.victim], enemy.teamID != me.teamID {
-					var rAcc = acc.rivals[enemy.id] ?? (enemy.gameName.isEmpty ? "Rival" : enemy.gameName, [], 0, 0)
+					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: "Rival"), [], 0, 0)
+					if !enemy.gameName.isEmpty { rAcc.name = enemy.gameName }
 					rAcc.matches.insert(match.id)
 					rAcc.youKilled += 1
 					acc.rivals[enemy.id] = rAcc
@@ -409,13 +427,15 @@ extension ActWrappedAnalytics {
 			} else if kill.victim == me.id {
 				if let killerID = kill.killer, let enemy = playersByID[killerID], enemy.teamID != me.teamID {
 					if let agentID = enemy.agentID { acc.enemyAgentDeaths[agentID, default: 0] += 1 }
-					var rAcc = acc.rivals[enemy.id] ?? (enemy.gameName.isEmpty ? "Rival" : enemy.gameName, [], 0, 0)
+					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: "Rival"), [], 0, 0)
+					if !enemy.gameName.isEmpty { rAcc.name = enemy.gameName }
 					rAcc.matches.insert(match.id)
 					rAcc.killedYou += 1
 					acc.rivals[enemy.id] = rAcc
 				}
 			} else if kill.assistants.contains(me.id), let killerID = kill.killer, let ally = playersByID[killerID], ally.teamID == me.teamID {
-				var syn = acc.synergy[ally.id] ?? (ally.gameName.isEmpty ? "Ally" : ally.gameName, 0, 0)
+				var syn = acc.synergy[ally.id] ?? (playerName(ally, fallback: "Ally"), 0, 0)
+				if !ally.gameName.isEmpty { syn.name = ally.gameName }
 				syn.youGave += 1
 				acc.synergy[ally.id] = syn
 			}

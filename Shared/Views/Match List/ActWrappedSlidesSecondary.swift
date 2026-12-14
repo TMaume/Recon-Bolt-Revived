@@ -537,7 +537,7 @@ struct ActWrappedLegacySlide: View {
 						wrappedSectionLabel("Store & Wishlist Radar", tint: Color.valorantGold)
 						HStack(spacing: 8) {
 							wrappedStatChip(title: "SHOPS", value: "\(report.store.dailyShopsChecked)d", tint: .white)
-							wrappedStatChip(title: "WISHLIST HITS", value: "\(report.store.wishlistHitsCount)", tint: Color.valorantGold)
+							wrappedStatChip(title: "WISHLIST", value: "\(report.store.wishlistHitsCount)", tint: Color.valorantGold)
 							wrappedStatChip(title: "NIGHT MKT", value: "\(report.store.nightMarketsChecked)d", tint: .accentColor)
 						}
 						if let topWish = report.store.topWishlistedSeenName {
@@ -545,6 +545,21 @@ struct ActWrappedLegacySlide: View {
 								.font(.caption)
 								.foregroundStyle(Color.valorantPositive)
 						}
+					}
+				}
+
+				wrappedCard {
+					VStack(alignment: .leading, spacing: 8) {
+						wrappedSectionLabel("Recon Bolt Archive", tint: .accentColor)
+						LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+							wrappedStatChip(title: "SHOPS SAVED", value: "\(report.reconStats.totalShopsRecorded)", tint: Color.valorantGold)
+							wrappedStatChip(title: "PROFILES VISITED", value: "\(report.reconStats.profilesVisitedCount)", tint: .white)
+							wrappedStatChip(title: "YOUR MATCHES", value: "\(report.reconStats.yourCachedMatchesCount)", tint: Color.valorantPositive)
+							wrappedStatChip(title: "GLOBAL CACHED", value: "\(report.reconStats.globalCachedMatchesCount)", tint: .accentColor)
+						}
+						Text("\(report.reconStats.wishlistItemsCount) wishlist items · \(report.reconStats.totalNightMarketsRecorded) Night Markets · \(report.reconStats.linkedAccountsCount) linked account\(report.reconStats.linkedAccountsCount == 1 ? "" : "s")")
+							.font(.caption2)
+							.foregroundStyle(.white.opacity(Double(0.68)))
 					}
 				}
 

@@ -138,6 +138,7 @@ enum ActWrappedBuilder {
 			narrative: narrative,
 			social: social,
 			store: input.storeSummary,
+			reconStats: input.reconStats,
 			badges: badges,
 			allTimeRecords: records,
 			weaponQuiz: weaponQuiz,
@@ -765,7 +766,7 @@ private extension ActWrappedBuilder {
 		   solo.matches >= max(3, combat.wins + combat.losses - 2) {
 			list.append(ActWrappedBadge(
 				id: "soloq",
-				title: "Otage de la SoloQ",
+				title: "SoloQ Hostage",
 				hypeDetail: "\(solo.matches) games braved solo",
 				roastDetail: "No duo? \(solo.matches) games in pure solo chaos",
 				icon: "person.fill",
@@ -775,7 +776,7 @@ private extension ActWrappedBuilder {
 		if highlights.clutches >= 3 {
 			list.append(ActWrappedBadge(
 				id: "clutch",
-				title: "Ministère du Clutch",
+				title: "Clutch Minister",
 				hypeDetail: "\(highlights.clutches) rounds saved (1v\(highlights.biggestClutch) max)",
 				roastDetail: "Everyone died and left you to clean up \(highlights.clutches)x",
 				icon: "shield.checkered",
@@ -785,7 +786,7 @@ private extension ActWrappedBuilder {
 		if economy.defusesCount >= 4 || economy.plantsCount >= 8 {
 			list.append(ActWrappedBadge(
 				id: "spike",
-				title: "Démineur Fou",
+				title: "Spike Specialist",
 				hypeDetail: "\(economy.plantsCount) plants · \(economy.defusesCount) defuses",
 				roastDetail: "Spike carrier duties: \(economy.plantsCount) plants, \(economy.defusesCount) defuses",
 				icon: "bolt.circle.fill",
@@ -795,7 +796,7 @@ private extension ActWrappedBuilder {
 		if let longest = economy.longestMatch, longest.overtimeRounds >= 2 {
 			list.append(ActWrappedBadge(
 				id: "overtime",
-				title: "Roi de l'Overtime",
+				title: "Overtime King",
 				hypeDetail: "\(longest.finalScore) marathon (\(longest.overtimeRounds) OT)",
 				roastDetail: "Refused to go home in a \(longest.finalScore) sweatfest",
 				icon: "clock.arrow.2.circlepath",
@@ -815,7 +816,7 @@ private extension ActWrappedBuilder {
 		if mechanics.firstBloods >= 10 && mechanics.firstBloods > mechanics.firstDeaths {
 			list.append(ActWrappedBadge(
 				id: "entry",
-				title: "Fantôme du First Blood",
+				title: "First Blood Phantom",
 				hypeDetail: "\(mechanics.firstBloods) opening picks vs \(mechanics.firstDeaths) FD",
 				roastDetail: "Dry-peeking paid off \(mechanics.firstBloods) times",
 				icon: "bolt.fill",
@@ -825,7 +826,7 @@ private extension ActWrappedBuilder {
 		if chronotype.nightMatches >= 5 {
 			list.append(ActWrappedBadge(
 				id: "night",
-				title: "Noctambule Létal",
+				title: "Night Owl Demon",
 				hypeDetail: "\(chronotype.nightMatches) games after 22h (\(Int(chronotype.nightWinRate.rounded()))% WR)",
 				roastDetail: "Queued \(chronotype.nightMatches) times past 22h instead of sleeping",
 				icon: "moon.stars.fill",
@@ -835,7 +836,7 @@ private extension ActWrappedBuilder {
 		if mechanics.tradesGotten >= 8 {
 			list.append(ActWrappedBadge(
 				id: "trader",
-				title: "Vengeur Masqué",
+				title: "Trade Avenger",
 				hypeDetail: "\(mechanics.tradesGotten) teammates avenged within 5s",
 				roastDetail: "Baiting or trading? \(mechanics.tradesGotten) fast revenges",
 				icon: "arrow.triangle.swap",
