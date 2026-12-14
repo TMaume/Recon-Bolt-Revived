@@ -33,6 +33,14 @@
       },
       "versions": [
         {
+          "version": "2.5.2",
+          "date": "2026-12-14",
+          "size": 108724322,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5.2/Recon_Bolt-v2.5.2-NoWidgets.ipa",
+          "localizedDescription": "v2.5.2: > [!WARNING] (1 App ID build).",
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "2.5.1",
           "date": "2026-12-08",
           "size": 105759872,
@@ -75,6 +83,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.5.2",
+          "date": "2026-12-14",
+          "size": 222200078,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.5.2/Recon_Bolt-v2.5.2-Widgets.ipa",
+          "localizedDescription": "v2.5.2: > [!WARNING] (2 App IDs build).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.5.1",
           "date": "2026-12-08",
