@@ -82,19 +82,15 @@ struct CrosshairCanvasView: View {
 	
 	private func effectiveOffset(for lines: CrosshairLineSettings, isInner: Bool) -> Double {
 		var offset = lines.offset
-		if lines.movementError {
-			let idleMovement = isInner ? Double(1.5) : Double(2.5)
-			offset += idleMovement * max(Double(0), lines.movementErrorMultiplier)
-			if simulateMovementError {
-				let activeMovement = isInner ? Double(4.0) : Double(6.0)
-				offset += activeMovement * max(Double(0), lines.movementErrorMultiplier)
-			}
+		if simulateMovementError, lines.movementError {
+			let activeMovement = isInner ? Double(4.0) : Double(6.0)
+			offset += activeMovement * max(Double(0), lines.movementErrorMultiplier)
 		}
 		if lines.firingError {
-			let idleFiring = isInner ? Double(2.5) : Double(3.5)
+			let idleFiring = Double(1.5)
 			offset += idleFiring * max(Double(0), lines.firingErrorMultiplier)
 			if simulateFiringError {
-				let activeFiring = isInner ? Double(5.0) : Double(7.0)
+				let activeFiring = isInner ? Double(4.5) : Double(6.5)
 				offset += activeFiring * max(Double(0), lines.firingErrorMultiplier)
 			}
 		}
