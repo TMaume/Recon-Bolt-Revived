@@ -98,12 +98,12 @@ struct LiveLoadoutInspectorSheet: View {
 		("melee", "Melee", [.melee]),
 	]
 	
-	private var selectedPlayer: InspectorPlayer {
-		players.first(where: { $0.id == selectedPlayerID }) ?? players[0]
+	private var selectedPlayer: InspectorPlayer? {
+		players.first(where: { $0.id == selectedPlayerID }) ?? players.first
 	}
 	
 	private var columns: [GridItem] {
-		let count = verticalSizeClass == .compact ? 4 : 2
+		let count = verticalSizeClass == .compact ? 3 : 2
 		return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
 	}
 	
@@ -272,7 +272,7 @@ struct LiveLoadoutInspectorSheet: View {
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 			
 		case .loaded:
-			if let playerLoadout = lobbyIntel.loadout(for: selectedPlayer.id) {
+			if let selectedPlayer, let playerLoadout = lobbyIntel.loadout(for: selectedPlayer.id) {
 				ScrollView {
 					LazyVStack(alignment: .leading, spacing: 18) {
 						PlayerIdentityHeader(

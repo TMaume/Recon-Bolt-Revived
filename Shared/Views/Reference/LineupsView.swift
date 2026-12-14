@@ -90,7 +90,7 @@ struct LineupsView: View {
 							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 						}
 					}
-					.frame(width: 224)
+					.frame(width: 248)
 
 					mapModeContent
 				}

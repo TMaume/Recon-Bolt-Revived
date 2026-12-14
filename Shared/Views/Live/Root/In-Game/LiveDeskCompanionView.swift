@@ -7,11 +7,16 @@ struct LiveDeskCompanionView: View {
 	let details: LiveGameContainer.Details?
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
 	let xmppPresence: XMPPPresenceUpdate?
+	var onPregameUpdated: ((LivePregameInfo) -> Void)? = nil
 	let onDismiss: () -> Void
+
+	private struct InspectedPlayerSelection: Identifiable {
+		let id: Player.ID
+	}
 
 	@State private var keepScreenAwake = true
 	@State private var isShowingLineups = false
-	@State private var inspectedPlayer: Player.ID?
+	@State private var inspectedPlayer: InspectedPlayerSelection?
 
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
@@ -49,32 +54,42 @@ struct LiveDeskCompanionView: View {
 				initialSide: resolvedInitialLineupSide
 			)
 		}
-		.sheet(
-			isPresented: Binding(
-				get: { inspectedPlayer != nil },
-				set: { if !$0 { inspectedPlayer = nil } }
-			)
-		) {
-			loadoutSheetContent
+		.sheet(item: $inspectedPlayer) { selection in
+			loadoutSheetContent(targetID: selection.id)
 		}
 	}
 
 	private func landscapeLayout(width: CGFloat) -> some View {
-		HStack(alignment: .top, spacing: 14) {
-			VStack(spacing: 10) {
-				statusBarView
-				heroCard(isCompactHeight: true)
-				deskIntelSummaryPill
-				quickActionsCard
-				Spacer(minLength: 0)
-			}
-			.frame(width: max(265, min(width * 0.34, 330)))
+		VStack(spacing: 10) {
+			statusBarView
 
-			ScrollView {
-				rostersContent(sideBySide: width >= 640)
-					.padding(.bottom, 8)
+			HStack(alignment: .top, spacing: 12) {
+				ScrollView(showsIndicators: false) {
+					VStack(spacing: 10) {
+						heroCard(isCompactHeight: true)
+						if case .pregame(let pregame, let inventory) = details {
+							DeskAgentPickerBar(
+								pregameInfo: pregame,
+								inventory: inventory,
+								userID: userID,
+								onPregameUpdated: { updated in
+									onPregameUpdated?(updated)
+								}
+							)
+						}
+						deskIntelSummaryPill
+						quickActionsCard
+					}
+					.padding(.bottom, 6)
+				}
+				.frame(width: max(255, min(width * 0.34, 320)))
+
+				ScrollView {
+					rostersContent(sideBySide: width >= 620)
+						.padding(.bottom, 8)
+				}
+				.frame(maxWidth: .infinity, maxHeight: .infinity)
 			}
-			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
 		.padding(.horizontal, 14)
 		.padding(.vertical, 10)
@@ -84,6 +99,16 @@ struct LiveDeskCompanionView: View {
 		VStack(spacing: 12) {
 			statusBarView
 			heroCard(isCompactHeight: false)
+			if case .pregame(let pregame, let inventory) = details {
+				DeskAgentPickerBar(
+					pregameInfo: pregame,
+					inventory: inventory,
+					userID: userID,
+					onPregameUpdated: { updated in
+						onPregameUpdated?(updated)
+					}
+				)
+			}
 			deskIntelSummaryPill
 			quickActionsCard
 
@@ -209,7 +234,7 @@ struct LiveDeskCompanionView: View {
 			mapLabel: resolvedLineupsMapName ?? "Maps",
 			agentLabel: resolvedOwnAgentName,
 			onOpenLineups: { isShowingLineups = true },
-			onOpenLoadouts: { inspectedPlayer = userID }
+			onOpenLoadouts: { inspectedPlayer = InspectedPlayerSelection(id: userID) }
 		)
 	}
 
@@ -229,7 +254,7 @@ struct LiveDeskCompanionView: View {
 						partyGroup: lobbyIntel.partyGroup(for: player.id),
 						overviewState: lobbyIntel.overviewState(for: player.id),
 						tags: lobbyIntel.playerTags(for: player.id),
-						onInspectLoadout: { inspectedPlayer = player.id }
+						onInspectLoadout: { inspectedPlayer = InspectedPlayerSelection(id: player.id) }
 					)
 				}
 			}
@@ -255,7 +280,11 @@ struct LiveDeskCompanionView: View {
 			)
 
 			if sideBySide && !enemies.isEmpty {
-				HStack(alignment: .top, spacing: 10) {
+				LazyVGrid(
+					columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+					alignment: .leading,
+					spacing: 10
+				) {
 					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: true)
 					teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: true)
 				}
@@ -291,7 +320,7 @@ struct LiveDeskCompanionView: View {
 					overviewState: lobbyIntel.overviewState(for: player.id),
 					tags: lobbyIntel.playerTags(for: player.id),
 					isCompact: isCompact,
-					onInspectLoadout: { inspectedPlayer = player.id }
+					onInspectLoadout: { inspectedPlayer = InspectedPlayerSelection(id: player.id) }
 				)
 			}
 		}
@@ -317,28 +346,26 @@ struct LiveDeskCompanionView: View {
 	}
 
 	@ViewBuilder
-	private var loadoutSheetContent: some View {
-		if let targetID = inspectedPlayer {
-			switch details {
-			case .liveGame(let game):
-				if let ownPlayer = game.players.firstElement(withID: userID) {
-					LiveLoadoutInspectorSheet(
-						gameInfo: game,
-						ownPlayer: ownPlayer,
-						selectedPlayerID: targetID,
-						lobbyIntel: lobbyIntel
-					)
-				}
-			case .pregame(let pregame, _):
+	private func loadoutSheetContent(targetID: Player.ID) -> some View {
+		switch details {
+		case .liveGame(let game):
+			if let ownPlayer = game.players.firstElement(withID: userID) {
 				LiveLoadoutInspectorSheet(
-					pregameInfo: pregame,
-					ownPlayerID: userID,
+					gameInfo: game,
+					ownPlayer: ownPlayer,
 					selectedPlayerID: targetID,
 					lobbyIntel: lobbyIntel
 				)
-			case nil:
-				EmptyView()
 			}
+		case .pregame(let pregame, _):
+			LiveLoadoutInspectorSheet(
+				pregameInfo: pregame,
+				ownPlayerID: userID,
+				selectedPlayerID: targetID,
+				lobbyIntel: lobbyIntel
+			)
+		case nil:
+			EmptyView()
 		}
 	}
 

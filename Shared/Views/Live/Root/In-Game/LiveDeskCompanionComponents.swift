@@ -179,6 +179,8 @@ struct DeskPregameHero: View {
 	let isCompactHeight: Bool
 
 	@Environment(\.assets) private var assets
+	@State private var phaseAnchorDate = Date()
+	@State private var phaseAnchorSeconds: TimeInterval = 0
 
 	var body: some View {
 		let allyLocks = pregameInfo.team.players.count(where: \.isLockedIn)
@@ -200,7 +202,7 @@ struct DeskPregameHero: View {
 					)
 				}
 
-			VStack(spacing: isCompactHeight ? 6 : 9) {
+			VStack(spacing: isCompactHeight ? 5 : 8) {
 				HStack(spacing: 6) {
 					pregameInfo.team.id.name
 						.font(.caption.weight(.black))
@@ -219,17 +221,20 @@ struct DeskPregameHero: View {
 						.font(.system(size: isCompactHeight ? 24 : 30, weight: .black, design: .rounded))
 						.foregroundStyle(Color.valorantPositive)
 				} else {
-					let seconds = max(0, Int(pregameInfo.timeRemainingInPhase.rounded()))
-					HStack(spacing: 6) {
-						Image(systemName: "timer")
-						Text("\(seconds)s")
-							.monospacedDigit()
+					TimelineView(.periodic(from: .now, by: Double(1.0))) { context in
+						let elapsed = context.date.timeIntervalSince(phaseAnchorDate)
+						let remaining = max(0, Int((phaseAnchorSeconds - elapsed).rounded()))
+						HStack(spacing: 6) {
+							Image(systemName: "timer")
+							Text("\(remaining)s")
+								.monospacedDigit()
+						}
+						.font(.system(size: isCompactHeight ? 30 : 38, weight: .black, design: .rounded))
+						.foregroundStyle(remaining <= 10 ? Color.valorantRed : .white)
 					}
-					.font(.system(size: isCompactHeight ? 32 : 40, weight: .black, design: .rounded))
-					.foregroundStyle(.white)
 				}
 
-				HStack(spacing: 12) {
+				HStack(spacing: 10) {
 					Label("\(allyLocks)/\(pregameInfo.team.players.count)", systemImage: "lock.fill")
 						.font(.caption.weight(.bold).monospacedDigit())
 						.foregroundStyle(Color.valorantBlue)
@@ -260,14 +265,128 @@ struct DeskPregameHero: View {
 					.background(.black.opacity(Double(0.5)), in: Capsule())
 				}
 			}
-			.padding(12)
+			.padding(10)
 		}
 		.frame(maxWidth: .infinity)
-		.frame(height: isCompactHeight ? 138 : 172)
+		.frame(height: isCompactHeight ? 128 : 168)
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 				.strokeBorder(.white.opacity(Double(0.14)), lineWidth: 0.75)
+		}
+		.onAppear {
+			phaseAnchorDate = Date()
+			phaseAnchorSeconds = pregameInfo.timeRemainingInPhase
+		}
+		.onChange(of: pregameInfo.nanosecondsRemainingInPhase) { newValue in
+			phaseAnchorDate = Date()
+			phaseAnchorSeconds = TimeInterval(newValue) / Double(1e9)
+		}
+	}
+}
+
+struct DeskAgentPickerBar: View {
+	let pregameInfo: LivePregameInfo
+	let inventory: Inventory
+	let userID: User.ID
+	let onPregameUpdated: (LivePregameInfo) -> Void
+
+	@Environment(\.assets) private var assets
+	@Environment(\.valorantLoad) private var load
+	@State private var isSubmitting = false
+
+	var body: some View {
+		let ownPlayer = pregameInfo.team.players.firstElement(withID: userID)
+		let selectedID = ownPlayer?.agentID
+		let isLocked = ownPlayer?.isLockedIn == true
+		let isVoting = assets?.gameModes[pregameInfo.modeID]?.gameRuleOverride(for: .majorityVoteAgents) == true
+		let takenIDs: Set<Agent.ID> = isVoting ? [] : Set(
+			pregameInfo.team.players
+				.filter { $0.isLockedIn && $0.id != userID }
+				.compactMap(\.agentID)
+		)
+		let agents: [AgentInfo] = assets?.agents.values
+			.filter(\.isPlayableCharacter)
+			.sorted(on: \.displayName)
+			.movingToFront { inventory.owns($0.id) } ?? []
+
+		return VStack(spacing: 8) {
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 7) {
+					ForEach(agents) { agent in
+						let owns = inventory.owns(agent.id)
+						let isTaken = takenIDs.contains(agent.id)
+						let isSelected = agent.id == selectedID
+						Button {
+							pickAgent(agent.id)
+						} label: {
+							AgentImage.icon(agent.id, outlineRadius: 1)
+								.frame(width: 34, height: 34)
+								.clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+								.opacity(owns ? (isTaken ? Double(0.35) : Double(1.0)) : Double(0.28))
+								.overlay {
+									RoundedRectangle(cornerRadius: 9, style: .continuous)
+										.strokeBorder(
+											isSelected ? Color.valorantSelf : Color.white.opacity(Double(0.14)),
+											lineWidth: isSelected ? 2 : 0.75
+										)
+								}
+						}
+						.buttonStyle(.plain)
+						.disabled(isLocked || !owns || isTaken || isSubmitting || pregameInfo.state != .agentSelectActive)
+					}
+				}
+				.padding(.horizontal, 2)
+			}
+
+			Button {
+				if let selectedID {
+					lockAgent(selectedID)
+				}
+			} label: {
+				let selectedName = selectedID.flatMap { assets?.agents[$0]?.displayName }
+				HStack(spacing: 6) {
+					Image(systemName: isLocked ? "lock.fill" : "checkmark.shield.fill")
+						.font(.caption.weight(.bold))
+					Text(isLocked ? "Locked: \(selectedName ?? "Agent")" : (selectedName.map { "Lock In \($0)" } ?? "Select an Agent"))
+						.font(.caption.weight(.heavy))
+						.lineLimit(1)
+				}
+				.foregroundStyle(.white)
+				.frame(maxWidth: .infinity)
+				.padding(.vertical, 8)
+				.background(
+					(isLocked ? Color.valorantPositive : Color.valorantBlue)
+						.opacity(selectedID == nil || takenIDs.contains(selectedID!) ? Double(0.35) : Double(1.0)),
+					in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			.disabled(isLocked || selectedID == nil || takenIDs.contains(selectedID!) || isSubmitting || pregameInfo.state != .agentSelectActive)
+		}
+		.padding(8)
+		.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+	}
+
+	private func pickAgent(_ agentID: Agent.ID) {
+		isSubmitting = true
+		Task {
+			defer { isSubmitting = false }
+			await load { client in
+				let updated = try await client.pickAgent(agentID, in: pregameInfo.id)
+				onPregameUpdated(updated)
+			}
+		}
+	}
+
+	private func lockAgent(_ agentID: Agent.ID) {
+		isSubmitting = true
+		Task {
+			defer { isSubmitting = false }
+			await load { client in
+				let updated = try await client.lockInAgent(agentID, in: pregameInfo.id)
+				onPregameUpdated(updated)
+			}
 		}
 	}
 }
@@ -416,7 +535,14 @@ struct DeskCompactPlayerRow: View {
 							}
 
 							if let topTag = tags.first {
-								LobbyPlayerTagBadge(tag: topTag)
+								Text(topTag.title)
+									.font(.system(size: 9, weight: .bold))
+									.foregroundStyle(topTag.tint)
+									.lineLimit(1)
+									.minimumScaleFactor(0.75)
+									.padding(.horizontal, 5)
+									.padding(.vertical, 1.5)
+									.background(topTag.tint.opacity(Double(0.14)), in: Capsule())
 							}
 						}
 					}
@@ -439,6 +565,7 @@ struct DeskCompactPlayerRow: View {
 				}
 				.padding(.horizontal, isCompact ? 8 : 10)
 				.padding(.vertical, isCompact ? 7 : 8)
+				.frame(minHeight: isCompact ? 48 : 54)
 			}
 			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 			.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

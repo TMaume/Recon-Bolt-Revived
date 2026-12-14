@@ -534,11 +534,12 @@ struct LineupFilterBar: View {
 	}
 
 	private func filterPill(title: String, systemImage: String, isActive: Bool, expandWidth: Bool) -> some View {
-		HStack(spacing: 5) {
+		HStack(spacing: expandWidth ? 3 : 5) {
 			Image(systemName: systemImage)
 				.font(.caption2)
 			Text(title)
 				.lineLimit(1)
+				.minimumScaleFactor(0.75)
 			if expandWidth {
 				Spacer(minLength: 2)
 			}
@@ -549,7 +550,7 @@ struct LineupFilterBar: View {
 		.font(.caption.weight(.semibold))
 		.foregroundStyle(isActive ? Color.accentColor : Color.primary)
 		.frame(maxWidth: expandWidth ? .infinity : nil)
-		.padding(.horizontal, 10)
+		.padding(.horizontal, expandWidth ? 8 : 10)
 		.padding(.vertical, 7)
 		.background(
 			isActive ? Color.accentColor.opacity(Double(0.14)) : Color.secondaryGroupedBackground,

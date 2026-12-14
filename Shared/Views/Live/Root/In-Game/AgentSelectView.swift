@@ -7,6 +7,7 @@ struct AgentSelectView: View {
 	@State var pregameInfo: LivePregameInfo
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
 	var onOpenDeskMode: (() -> Void)? = nil
+	var onPregameUpdated: ((LivePregameInfo) -> Void)? = nil
 	var onPregameEnded: (() -> Void)? = nil
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
@@ -270,6 +271,9 @@ struct AgentSelectView: View {
 			if newState == .provisioned {
 				onPregameEnded?()
 			}
+		}
+		.onChange(of: "\(pregameActivityKey)|\(pregameInfo.nanosecondsRemainingInPhase)") { _ in
+			onPregameUpdated?(pregameInfo)
 		}
 		.task(id: scenePhase) {
 			if pregameInfo.state == .provisioned {

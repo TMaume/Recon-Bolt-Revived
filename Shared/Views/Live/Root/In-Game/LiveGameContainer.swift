@@ -30,6 +30,11 @@ struct LiveGameContainer: View {
 					details: details,
 					lobbyIntel: lobbyIntel,
 					xmppPresence: socialManager.myPresence,
+					onPregameUpdated: { updated in
+						if case .pregame(_, let inventory) = details {
+							details = .pregame(updated, inventory)
+						}
+					},
 					onDismiss: { isShowingDeskCompanion = false }
 				)
 			}
@@ -103,6 +108,9 @@ struct LiveGameContainer: View {
 					pregameInfo: pregameInfo,
 					lobbyIntel: lobbyIntel,
 					onOpenDeskMode: { isShowingDeskCompanion = true },
+					onPregameUpdated: { updated in
+						details = .pregame(updated, inventory)
+					},
 					onPregameEnded: {
 						isTransitioningFromPregame = true
 						Task { await refreshActiveMatch() }
@@ -187,7 +195,7 @@ struct LiveGameContainer: View {
 						activeMatch = newMatch
 					}
 					onActiveMatchChanged?(newMatch)
-					if !detailsMatches(newMatch) {
+					if !detailsMatches(newMatch) || (isShowingDeskCompanion && newMatch.inPregame) {
 						pendingDetailsMatch = newMatch
 					}
 				} else {
