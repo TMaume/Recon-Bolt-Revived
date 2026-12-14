@@ -305,11 +305,17 @@ struct ActWrappedView: View {
 		var namesByU: [User.ID: String] = [userID: user?.gameName ?? "Main"]
 
 		var allMatchIDs = Set(activeMatches.map(\.id))
+		for entry in AccoladesCacheStore.shared.cachedEntriesSnapshot(for: userID) {
+			allMatchIDs.insert(entry.id)
+		}
 
 		for uid in targetIDs where uid != userID {
 			if let ml = await LocalDataProvider.shared.matchListManager.loadFromDiskOnly(for: [uid]).first {
 				matchesByU[uid] = ml.matches
 				allMatchIDs.formUnion(ml.matches.map(\.id))
+			}
+			for entry in AccoladesCacheStore.shared.cachedEntriesSnapshot(for: uid) {
+				allMatchIDs.insert(entry.id)
 			}
 			if let sum = await LocalDataProvider.shared.careerSummaryManager.loadFromDiskOnly(for: [uid]).first {
 				summariesByU[uid] = sum

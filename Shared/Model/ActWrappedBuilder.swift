@@ -45,7 +45,7 @@ enum ActWrappedBuilder {
 
 	static func build(_ input: ActWrappedBuildInput) -> ActWrappedReport {
 		let mergedMatches = deduplicatedMatches(from: input.matchesByUser)
-		let actMatches = collectActDetails(act: input.act, detailsByID: input.detailsByID)
+		let actMatches = collectActDetails(act: input.act, targetUserIDs: input.targetUserIDs, detailsByID: input.detailsByID)
 		let actUpdates = collectActUpdates(act: input.act, matches: mergedMatches, detailsByID: input.detailsByID)
 		let uncachedIDs = collectUncachedIDs(act: input.act, matches: mergedMatches, detailsByID: input.detailsByID)
 
@@ -162,8 +162,13 @@ enum ActWrappedBuilder {
 		SessionRecapBuilder.isStandardBombMatch(details) || details.matchInfo.queueID == .premier
 	}
 
-	private static func collectActDetails(act: Act?, detailsByID: [Match.ID: MatchDetails]) -> [MatchDetails] {
+	private static func collectActDetails(
+		act: Act?,
+		targetUserIDs: Set<User.ID>,
+		detailsByID: [Match.ID: MatchDetails]
+	) -> [MatchDetails] {
 		let filtered = detailsByID.values.filter { details in
+			guard details.players.contains(where: { targetUserIDs.contains($0.id) }) else { return false }
 			guard let act else { return true }
 			return details.matchInfo.seasonID == act.id || act.timeSpan.contains(details.matchInfo.gameStart)
 		}
@@ -658,7 +663,7 @@ private extension ActWrappedBuilder {
 		let acts = seasons.collection.actsInOrder
 		guard let idx = acts.firstIndex(where: { $0.id == currentAct.id }), idx > 0 else { return nil }
 		let prevAct = acts[idx - 1]
-		let prevAll = collectActDetails(act: prevAct, detailsByID: input.detailsByID)
+		let prevAll = collectActDetails(act: prevAct, targetUserIDs: input.targetUserIDs, detailsByID: input.detailsByID)
 		let prevStd = prevAll.filter { isEligibleStandardMatch($0) }
 		let prevPool = prevStd.isEmpty ? prevAll : prevStd
 		guard !prevPool.isEmpty else { return nil }
