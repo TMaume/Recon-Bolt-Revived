@@ -54,12 +54,13 @@ struct LobbyScoutHeaderCard: View {
 					Text("Lobby Intelligence")
 						.font(.subheadline.weight(.bold))
 						.foregroundStyle(.primary)
+						.lineLimit(1)
 					Text(subtitleText)
 						.font(.caption2.monospacedDigit())
 						.foregroundStyle(.secondary)
+						.lineLimit(1)
 				}
-				
-				Spacer(minLength: 8)
+				.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 				
 				Button {
 					onScoutLobby(summary.scoutedCount >= playerIDs.count && !playerIDs.isEmpty)
@@ -123,6 +124,7 @@ struct LobbyScoutHeaderCard: View {
 			}
 		}
 		.padding(12)
+		.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 		.task(id: trigger) {
 			refreshSummary()
@@ -190,6 +192,8 @@ struct DraftCoachCardView: View {
 			ReconSectionHeader("Draft Coach", systemImage: "wand.and.stars", tint: .accentColor) {
 				Text(compStatus.readinessLabel)
 					.font(.caption2.weight(.bold))
+					.lineLimit(1)
+					.minimumScaleFactor(Double(0.8))
 					.foregroundStyle(compStatus.isBalanced ? Color.valorantPositive : Color.valorantGold)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
@@ -215,8 +219,10 @@ struct DraftCoachCardView: View {
 				}
 			}
 			.padding(12)
+			.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
+		.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 	}
 	
 	private var roleCoverageStrip: some View {

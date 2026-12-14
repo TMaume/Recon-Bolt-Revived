@@ -388,7 +388,7 @@ struct KDRatioView: View {
 				LazyVStack(spacing: 0) {
 					ForEach(visible.indexed(), id: \.element.id) { index, entry in
 						NavigationLink {
-							MatchDetailsContainer(matchID: entry.id, userID: statistics.userID)
+							MatchDetailsContainer(matchID: entry.id, userID: statistics.subjectID(for: entry.id))
 						} label: {
 							HStack(spacing: 10) {
 								if let agentID = entry.agentID {

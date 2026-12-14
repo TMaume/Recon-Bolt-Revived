@@ -3,6 +3,7 @@ import ValorantAPI
 
 struct SessionRecapView: View {
 	var userID: User.ID
+	var mergedUserIDs: Set<User.ID>?
 	private let lazySource: (matches: [CompetitiveUpdate], detailsByID: [Match.ID: MatchDetails])?
 	
 	@LocalData var user: User?
@@ -18,6 +19,7 @@ struct SessionRecapView: View {
 	
 	init(userID: User.ID, sessions: [PlaySession]) {
 		self.userID = userID
+		self.mergedUserIDs = nil
 		self.lazySource = nil
 		self._sessions = State(initialValue: sessions)
 		self._isBuildingSessions = State(initialValue: false)
@@ -25,13 +27,24 @@ struct SessionRecapView: View {
 		self._identity = .init(id: userID)
 	}
 	
-	init(userID: User.ID, matches: [CompetitiveUpdate], detailsByID: [Match.ID: MatchDetails]) {
+	init(
+		userID: User.ID,
+		mergedUserIDs: Set<User.ID>? = nil,
+		matches: [CompetitiveUpdate],
+		detailsByID: [Match.ID: MatchDetails]
+	) {
 		self.userID = userID
+		self.mergedUserIDs = mergedUserIDs
 		self.lazySource = (matches, detailsByID)
 		self._sessions = State(initialValue: [])
 		self._isBuildingSessions = State(initialValue: true)
 		self._user = .init(id: userID)
 		self._identity = .init(id: userID)
+	}
+
+	private var activeUserIDs: Set<User.ID> {
+		let ids = mergedUserIDs ?? [userID]
+		return ids.isEmpty ? [userID] : ids
 	}
 	
 	private var activeSession: PlaySession? {
@@ -129,13 +142,13 @@ struct SessionRecapView: View {
 		.withLocalData($user, id: userID)
 		.withLocalData($identity, id: userID)
 		.task {
-			let uid = userID
+			let ids = activeUserIDs
 			if let lazySource {
 				let matches = lazySource.matches
 				let detailsByID = lazySource.detailsByID
 				let result = await Task.detached(priority: .userInitiated) {
-					let built = SessionRecapBuilder.buildSessions(userID: uid, matches: matches, detailsByID: detailsByID)
-					let tiltReports = TiltFatigueAnalyzer.analyzeAll(sessions: built, userID: uid)
+					let built = SessionRecapBuilder.buildSessions(userIDs: ids, matches: matches, detailsByID: detailsByID)
+					let tiltReports = TiltFatigueAnalyzer.analyzeAll(sessions: built, userIDs: ids)
 					return (built, tiltReports)
 				}.value
 				guard !Task.isCancelled else { return }
@@ -145,7 +158,7 @@ struct SessionRecapView: View {
 			} else if !sessions.isEmpty && tiltReportsBySessionID.isEmpty {
 				let currentSessions = sessions
 				let tiltReports = await Task.detached(priority: .userInitiated) {
-					TiltFatigueAnalyzer.analyzeAll(sessions: currentSessions, userID: uid)
+					TiltFatigueAnalyzer.analyzeAll(sessions: currentSessions, userIDs: ids)
 				}.value
 				guard !Task.isCancelled else { return }
 				tiltReportsBySessionID = tiltReports
@@ -194,13 +207,14 @@ struct SessionRecapView: View {
 			VStack(spacing: 0) {
 				ForEach(Array(session.items.enumerated()), id: \.element.id) { index, item in
 					let match = item.details
-					let player = match.players.firstElement(withID: userID)
+					let player = match.players.first(where: { activeUserIDs.contains($0.id) })
+					let subjectID = player?.id ?? userID
 					let winner = match.teams.first(where: \.won)
 					let won = winner?.id == player?.teamID
 					let isDraw = winner == nil
 					
 					NavigationLink {
-						MatchDetailsContainer(matchID: match.id, userID: userID)
+						MatchDetailsContainer(matchID: match.id, userID: subjectID)
 					} label: {
 						HStack(spacing: 10) {
 							if let player, let agentID = player.agentID {

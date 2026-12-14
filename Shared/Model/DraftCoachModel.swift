@@ -252,12 +252,23 @@ enum LobbyScoutAnalyzer {
 		stats: LiveLobbyIntelligence.PlayerOverviewStats,
 		accountLevel: Int?
 	) -> Bool {
-		guard stats.matchesAnalyzed >= 3, let level = accountLevel, level > 0, level <= 40 else {
+		guard stats.matchesAnalyzed >= 3,
+			  let level = accountLevel,
+			  level > 0, level <= 40,
+			  stats.avgKD >= Double(1.20),
+			  stats.winRate >= Double(52) else {
 			return false
 		}
-		return stats.avgHSPercent >= Double(28)
-			|| stats.avgKD >= Double(1.35)
-			|| stats.avgACS >= Double(255)
+		if stats.avgKD >= Double(1.45) && stats.avgACS >= Double(250) {
+			return true
+		}
+		if stats.avgKD >= Double(1.30) && stats.avgACS >= Double(235) && stats.winRate >= Double(60) {
+			return true
+		}
+		return level <= 30
+			&& stats.avgHSPercent >= Double(28)
+			&& stats.avgKD >= Double(1.25)
+			&& stats.avgACS >= Double(225)
 	}
 }
 

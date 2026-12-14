@@ -24,6 +24,7 @@ struct StatisticsView: View {
 	
 	var user: User
 	var matchList: MatchList
+	var mergedUserIDs: Set<User.ID>?
 	
 	@State var statistics: Statistics?
 	@State var fetchedMatches: [MatchDetails] = []
@@ -33,12 +34,25 @@ struct StatisticsView: View {
 	init(
 		user: User,
 		matchList: MatchList,
-		statistics: Statistics? = nil
+		statistics: Statistics? = nil,
+		mergedUserIDs: Set<User.ID>? = nil,
+		initialMatches: [MatchDetails]? = nil
 	) {
 		self.user = user
 		self.matchList = matchList
+		self.mergedUserIDs = mergedUserIDs
 		self._statistics = .init(initialValue: statistics)
+		self._fetchedMatches = .init(initialValue: initialMatches ?? [])
 		self._summary = .init(id: user.id)
+	}
+
+	private var activeUserIDs: Set<User.ID> {
+		let ids = mergedUserIDs ?? [user.id]
+		return ids.isEmpty ? [user.id] : ids
+	}
+
+	private var isMergedMode: Bool {
+		activeUserIDs.count > 1
 	}
 	
 	private static let defaultExcludedQueues: Set<QueueID> = [
@@ -80,12 +94,13 @@ struct StatisticsView: View {
 	
 	private var filteredMatches: [MatchDetails] {
 		let cutoff = dateRange.cutoffDate
+		let ids = activeUserIDs
 		return fetchedMatches.filter { match in
 			guard !excludedQueues.contains(match.matchInfo.queueID ?? .custom) else { return false }
 			guard !excludedMaps.contains(match.matchInfo.mapID) else { return false }
 			if let cutoff, match.matchInfo.gameStart < cutoff { return false }
 			if let selectedSeasonID, match.matchInfo.seasonID != selectedSeasonID { return false }
-			guard let player = match.players.firstElement(withID: user.id) else { return false }
+			guard let player = match.players.first(where: { ids.contains($0.id) }) else { return false }
 			guard player.agentID.map(excludedAgents.contains(_:)) != true else { return false }
 			return true
 		}
@@ -107,7 +122,7 @@ struct StatisticsView: View {
 					heroStatsStrip(for: statistics)
 				}
 				
-				if filteredUpdatesForChart.contains(where: \.isRanked) {
+				if !isMergedMode, filteredUpdatesForChart.contains(where: \.isRanked) {
 					VStack(alignment: .leading, spacing: 8) {
 						ReconSectionHeader("Rank Rating Changes", systemImage: "chart.xyaxis.line")
 						
@@ -116,7 +131,7 @@ struct StatisticsView: View {
 					}
 				}
 				
-				if let rankedPreview {
+				if !isMergedMode, let rankedPreview {
 					NavigationLink {
 						RankedAnalysisView(
 							user: user,
@@ -205,7 +220,7 @@ struct StatisticsView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("Statistics")
+		.navigationTitle(isMergedMode ? "Merged Stats" : "Statistics")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -256,6 +271,10 @@ struct StatisticsView: View {
 		}
 		.withLocalData($summary, id: user.id)
 		.task(id: rankedPreviewKey) {
+			guard !isMergedMode else {
+				rankedPreview = nil
+				return
+			}
 			let rankedUpdates = matchList.matches.filter { $0.isRanked && !$0.isDodge }
 			guard !rankedUpdates.isEmpty else {
 				rankedPreview = nil
@@ -295,9 +314,10 @@ struct StatisticsView: View {
 				return
 			}
 			let updates = matchList.matches
-			let userID = user.id
+			let primaryID = user.id
+			let ids = activeUserIDs
 			let stats = await Task.detached(priority: .userInitiated) {
-				Statistics(userID: userID, matches: matches, competitiveUpdates: updates)
+				Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
 			}.value
 			guard !Task.isCancelled else { return }
 			statistics = stats

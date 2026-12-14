@@ -192,6 +192,7 @@ struct AgentSelectView: View {
 					}
 				}
 			}
+			.frame(minWidth: 0, maxWidth: .infinity)
 		}
 		.disabled(hasEnded)
 		.navigationTitle("Agent Select")
@@ -310,12 +311,14 @@ struct AgentSelectView: View {
 	@ViewBuilder
 	private var hero: some View {
 		ZStack {
-			MapImage.splash(pregameInfo.mapID)
-				.aspectRatio(contentMode: .fill)
-				.frame(maxWidth: .infinity)
+			Color.clear
 				.frame(height: heroHeight)
+				.frame(maxWidth: .infinity)
+				.overlay {
+					MapImage.splash(pregameInfo.mapID)
+						.aspectRatio(contentMode: .fill)
+				}
 				.clipped()
-				.ignoresSafeArea(edges: .horizontal)
 				.overlay {
 					LinearGradient(
 						colors: [Color.black.opacity(Double(0.28)), Color.black.opacity(Double(0.10))],
@@ -327,6 +330,7 @@ struct AgentSelectView: View {
 			
 			infoBox
 		}
+		.frame(minWidth: 0, maxWidth: .infinity)
 	}
 	
 	@ViewBuilder
@@ -410,7 +414,7 @@ struct AgentSelectView: View {
 			self._summary = .init(id: player.id)
 		}
 		
-		private let iconSize = 48.0
+		private let iconSize = 44.0
 		
 		var body: some View {
 			let relativeColor = player.id == userID ? Color.valorantSelf : .valorantBlue
@@ -422,78 +426,25 @@ struct AgentSelectView: View {
 						.frame(width: 4)
 				}
 				
-				VStack(spacing: 10) {
-					HStack {
+				VStack(alignment: .leading, spacing: 8) {
+					HStack(spacing: 10) {
 						icon
 						
-						VStack(alignment: .leading, spacing: 4) {
-							if !shouldAnonymize(player.id), let playerUser {
-								HStack(spacing: 4) {
-									Text(playerUser.gameName)
-										.lineLimit(1)
-									Text("#\(playerUser.tagLine)")
-										.fontWeight(.light)
-										.foregroundColor(.secondary)
-										.lineLimit(1)
-								}
-							}
-							
-							if player.isLockedIn, let agentID = player.agentID {
-								let agentName = assets?.agents[agentID]?.displayName
-								UnwrappingView(
-									value: agentName,
-									placeholder: Text("Unknown Agent", comment: "placeholder")
-								)
-								.font(.body.weight(.semibold))
-							} else {
-								Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
-									.foregroundColor(.secondary)
-							}
-							
-							if !isExpanded {
-								LobbyPlayerInlineTagsRow(tags: tags)
-							}
+						VStack(alignment: .leading, spacing: 3) {
+							playerIdentityLabel
+							agentStatusLabel
 						}
-						.frame(maxWidth: .infinity, alignment: .leading)
+						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+						.layoutPriority(1)
 						
-						if let partyGroup {
-							LiveLobbyPartyBadge(group: partyGroup)
-						}
-						
-						if player.id != userID {
-							TransparentNavigationLink {
-								MatchListView(userID: player.id)
-							} label: {
-								Image(systemName: "person.crop.circle.fill")
-									.padding(.horizontal, 2)
-							}
-						}
-						
-						Button {
-							onInspectLoadout()
-						} label: {
-							Image(systemName: "square.grid.2x2")
-								.font(.subheadline.weight(.medium))
-								.foregroundStyle(.secondary)
-								.padding(4)
-								.contentShape(Rectangle())
-						}
-						.buttonStyle(.plain)
-						
-						LiveLobbyPlayerMenuButton(
-							isDrawerExpanded: isExpanded,
-							overviewState: overviewState,
-							onToggleDrawer: onToggleExpand,
-							onLoadOverview: onLoadOverview,
-							onInspectLoadout: onInspectLoadout
-						)
-						
-						RankInfoView(summary: summary, size: iconSize)
+						RankInfoView(summary: summary, size: 40)
 					}
 					.contentShape(Rectangle())
 					.onTapGesture {
 						onToggleExpand()
 					}
+					
+					playerFooterBar
 					
 					if isExpanded {
 						LiveLobbyPlayerDrawer(
@@ -508,12 +459,121 @@ struct AgentSelectView: View {
 				}
 				.padding(10)
 			}
+			.frame(minWidth: 0, maxWidth: .infinity)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 			.accentColor(relativeColor)
 			.withLocalData($playerUser, id: player.id)
 			.withLocalData($summary, id: player.id, shouldAutoUpdate: true)
+		}
+
+		@ViewBuilder
+		private var playerIdentityLabel: some View {
+			if !shouldAnonymize(player.id), let playerUser {
+				if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
+					Text("Hidden Player")
+						.font(.subheadline.weight(.medium))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				} else {
+					HStack(spacing: 4) {
+						Text(playerUser.gameName)
+							.font(.subheadline.weight(.semibold))
+							.lineLimit(1)
+							.truncationMode(.tail)
+						if !playerUser.tagLine.isEmpty {
+							Text("#\(playerUser.tagLine)")
+								.font(.caption)
+								.fontWeight(.light)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+								.fixedSize(horizontal: true, vertical: false)
+						}
+					}
+				}
+			}
+		}
+
+		@ViewBuilder
+		private var agentStatusLabel: some View {
+			if player.isLockedIn, let agentID = player.agentID {
+				let agentName = assets?.agents[agentID]?.displayName
+				UnwrappingView(
+					value: agentName,
+					placeholder: Text("Unknown Agent", comment: "placeholder")
+				)
+				.font(.caption.weight(.semibold))
+				.lineLimit(1)
+			} else if let agentID = player.agentID, let agentName = assets?.agents[agentID]?.displayName {
+				Text("\(agentName) (Hover)")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			} else {
+				Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+
+		private var playerFooterBar: some View {
+			HStack(spacing: 6) {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 5) {
+						if let partyGroup {
+							LiveLobbyPartyBadge(group: partyGroup)
+						}
+						if !isExpanded {
+							ForEach(tags.prefix(3)) { tag in
+								LobbyPlayerTagBadge(tag: tag)
+							}
+						}
+						if partyGroup == nil && (tags.isEmpty || isExpanded) {
+							Text(isExpanded ? "Hide stats" : "Tap for stats")
+								.font(.caption2)
+								.foregroundStyle(.tertiary)
+								.contentShape(Rectangle())
+								.onTapGesture {
+									onToggleExpand()
+								}
+						}
+					}
+				}
+				.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+				HStack(spacing: 4) {
+					if player.id != userID {
+						TransparentNavigationLink {
+							MatchListView(userID: player.id)
+						} label: {
+							Image(systemName: "person.crop.circle.fill")
+								.font(.subheadline)
+								.padding(4)
+						}
+					}
+
+					Button {
+						onInspectLoadout()
+					} label: {
+						Image(systemName: "square.grid.2x2")
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.secondary)
+							.padding(4)
+							.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+
+					LiveLobbyPlayerMenuButton(
+						isDrawerExpanded: isExpanded,
+						overviewState: overviewState,
+						onToggleDrawer: onToggleExpand,
+						onLoadOverview: onLoadOverview,
+						onInspectLoadout: onInspectLoadout
+					)
+				}
+			}
 		}
 		
 		@ViewBuilder

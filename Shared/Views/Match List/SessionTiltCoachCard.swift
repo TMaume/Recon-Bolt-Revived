@@ -47,6 +47,14 @@ struct SessionTiltCoachCard: View {
 						}
 					}
 				}
+				
+				if !report.positiveHighlights.isEmpty {
+					VStack(spacing: 8) {
+						ForEach(report.positiveHighlights) { highlight in
+							signalRow(highlight)
+						}
+					}
+				}
 			}
 			.padding(14)
 			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: report.riskLevel.tint)

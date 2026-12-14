@@ -123,6 +123,16 @@ enum SessionRecapBuilder {
 		detailsByID: [Match.ID: MatchDetails],
 		maxGap: TimeInterval = 3 * 3600
 	) -> [PlaySession] {
+		buildSessions(userIDs: [userID], matches: matches, detailsByID: detailsByID, maxGap: maxGap)
+	}
+
+	/// Groups matches across one or more accounts separated by <= 3 hours into coherent play sessions.
+	static func buildSessions(
+		userIDs: Set<User.ID>,
+		matches: [CompetitiveUpdate],
+		detailsByID: [Match.ID: MatchDetails],
+		maxGap: TimeInterval = 3 * 3600
+	) -> [PlaySession] {
 		let resolved: [SessionMatchItem] = matches.compactMap { update in
 			guard let details = detailsByID[update.id], isStandardBombMatch(details) else { return nil }
 			return SessionMatchItem(details: details, update: update)
@@ -182,7 +192,9 @@ enum SessionRecapBuilder {
 			for item in group {
 				let match = item.details
 				let analytics = MatchAnalytics(details: match)
-				let pStats = analytics.byPlayer[userID]
+				let player = match.players.first(where: { userIDs.contains($0.id) })
+				let subjectID = player?.id
+				let pStats = subjectID.flatMap { analytics.byPlayer[$0] }
 				let mapID = match.matchInfo.mapID
 				mapCounts[mapID, default: 0] += 1
 				
@@ -197,7 +209,7 @@ enum SessionRecapBuilder {
 				}
 				
 				var wonMatch = false
-				if let player = match.players.firstElement(withID: userID) {
+				if let player, let subjectID {
 					if let winner = match.teams.first(where: \.won) {
 						if winner.id == player.teamID {
 							wins += 1
@@ -225,9 +237,9 @@ enum SessionRecapBuilder {
 						rounds += s.roundsPlayed
 					}
 					
-					if analytics.matchMVPID == userID {
+					if analytics.matchMVPID == subjectID {
 						matchMVPs += 1
-					} else if analytics.teamMVPByTeam[player.teamID] == userID {
+					} else if analytics.teamMVPByTeam[player.teamID] == subjectID {
 						teamMVPs += 1
 					}
 				}
@@ -242,9 +254,9 @@ enum SessionRecapBuilder {
 					for (enemyCount, c) in pStats.clutchWonSizes {
 						clutchesByEnemies[enemyCount, default: 0] += c
 					}
-				} else {
+				} else if let subjectID {
 					for round in match.roundResults {
-						guard let ps = round.stats(for: userID) else { continue }
+						guard let ps = round.stats(for: subjectID) else { continue }
 						for d in ps.damageDealt {
 							damage += d.damage
 							head += d.headshots

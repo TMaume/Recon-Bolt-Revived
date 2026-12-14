@@ -7,6 +7,8 @@ final class Statistics {
 	let modeByQueue: [QueueID?: GameMode.ID]
 	
 	let userID: User.ID
+	let userIDs: Set<User.ID>
+	let subjectByMatchID: [Match.ID: User.ID]
 	let matches: [MatchDetails]
 	let playtime: Playtime
 	let hitDistribution: HitDistribution
@@ -14,10 +16,35 @@ final class Statistics {
 	let overview: Overview
 	let kdRatio: KDRatio
 	let economy: Economy
-	
-	init(userID: User.ID, matches: [MatchDetails], competitiveUpdates: [CompetitiveUpdate] = []) {
-		self.userID = userID
+
+	static func subjectID(in match: MatchDetails, among userIDs: Set<User.ID>) -> User.ID? {
+		match.players.first(where: { userIDs.contains($0.id) })?.id
+	}
+
+	func subjectID(for matchID: Match.ID) -> User.ID {
+		subjectByMatchID[matchID] ?? userID
+	}
+
+	convenience init(userID: User.ID, matches: [MatchDetails], competitiveUpdates: [CompetitiveUpdate] = []) {
+		self.init(userIDs: [userID], primaryUserID: userID, matches: matches, competitiveUpdates: competitiveUpdates)
+	}
+
+	init(
+		userIDs: Set<User.ID>,
+		primaryUserID: User.ID,
+		matches: [MatchDetails],
+		competitiveUpdates: [CompetitiveUpdate] = []
+	) {
+		self.userID = primaryUserID
+		self.userIDs = userIDs.isEmpty ? [primaryUserID] : userIDs
+		let effectiveUserIDs = self.userIDs
 		self.matches = matches
+		self.subjectByMatchID = Dictionary(
+			matches.compactMap { match in
+				Self.subjectID(in: match, among: effectiveUserIDs).map { (match.id, $0) }
+			},
+			uniquingKeysWith: { first, _ in first }
+		)
 		
 		modeByQueue = .init(
 			matches.map { ($0.matchInfo.queueID, $0.matchInfo.modeID) },
@@ -28,14 +55,14 @@ final class Statistics {
 			uniqueKeysWithValues: matches.map { ($0.id, MatchAnalytics(details: $0)) }
 		)
 		
-		let playtime = Playtime(userID: userID, matches: matches)
-		let hitDistribution = HitDistribution(userID: userID, matches: matches)
-		let winRate = WinRate(userID: userID, matches: matches)
+		let playtime = Playtime(userIDs: effectiveUserIDs, matches: matches)
+		let hitDistribution = HitDistribution(userIDs: effectiveUserIDs, matches: matches)
+		let winRate = WinRate(userIDs: effectiveUserIDs, matches: matches)
 		self.playtime = playtime
 		self.hitDistribution = hitDistribution
 		self.winRate = winRate
 		self.overview = Overview(
-			userID: userID,
+			userIDs: effectiveUserIDs,
 			matches: matches,
 			competitiveUpdates: competitiveUpdates,
 			analyticsByMatch: analyticsByMatch,
@@ -44,12 +71,12 @@ final class Statistics {
 			hitDistribution: hitDistribution
 		)
 		self.kdRatio = KDRatio(
-			userID: userID,
+			userIDs: effectiveUserIDs,
 			matches: matches,
 			analyticsByMatch: analyticsByMatch,
 			hitDistribution: hitDistribution
 		)
-		self.economy = Economy(userID: userID, matches: matches)
+		self.economy = Economy(userIDs: effectiveUserIDs, matches: matches)
 	}
 	
 	struct Playtime {
@@ -61,18 +88,23 @@ final class Statistics {
 		var byMap: [MapID: Entry] = [:]
 		
 		init(userID: User.ID, matches: [MatchDetails]) {
+			self.init(userIDs: [userID], matches: matches)
+		}
+
+		init(userIDs: Set<User.ID>, matches: [MatchDetails]) {
 			for match in matches {
 				let queue = match.matchInfo.queueID
 				total += match
 				byQueue[queue, default: .init()] += match
 				byMap[match.matchInfo.mapID, default: .init()] += match
 				
-				guard let user = match.players.firstElement(withID: userID) else { continue }
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let user = match.players.firstElement(withID: subjectID) else { continue }
 				if let agentID = user.agentID {
 					byAgent[agentID, default: .init()] += match
 				}
 				for player in match.players {
-					guard player.id != userID else { continue }
+					guard player.id != subjectID else { continue }
 					if player.partyID == user.partyID {
 						byPremade[player.id, default: .init()] += match
 					} else {
@@ -108,43 +140,41 @@ final class Statistics {
 		var byMatch: [(time: Date, tally: Tally)]
 		
 		init(userID: User.ID, matches: [MatchDetails]) {
-			let rounds = matches
-				.lazy
-				.flatMap(\.roundResults)
-			for round in rounds {
-				guard let stats = round.stats(for: userID) else { continue }
-				guard let startingWeapon = stats.economy.weapon else { continue }
-				
-				for damage in stats.damageDealt {
-					overall += damage
-				}
-				
-				// we don't get nearly enough information from the data to say anything with confidence here, so we'll use a heuristic to approximate reality:
-				// we know what weapon the user had at the start of the round, and when they get a kill, we know the weapon or ability used
-				// so we'll track the last known weapon for the user as the round plays out, and assume all damage dealt to an enemy was done with the last known weapon at their time of death or the end of the round
-				var damages: [Player.ID: Tally] = stats.damageDealt.reduce(into: [:]) {
-					$0[$1.receiver, default: .zero] += $1
-				}
-				
-				var lastKnownWeapon = startingWeapon
-				let allKillsInOrder = round.playerStats
-					.lazy
-					.flatMap(\.kills)
-					.sorted(on: \.roundTimeMillis)
-				for kill in allKillsInOrder {
-					// update weapon
-					if kill.killer == userID {
-						lastKnownWeapon = kill.finishingDamage.weapon ?? lastKnownWeapon
+			self.init(userIDs: [userID], matches: matches)
+		}
+
+		init(userIDs: Set<User.ID>, matches: [MatchDetails]) {
+			for match in matches {
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs) else { continue }
+				for round in match.roundResults {
+					guard let stats = round.stats(for: subjectID) else { continue }
+					guard let startingWeapon = stats.economy.weapon else { continue }
+					
+					for damage in stats.damageDealt {
+						overall += damage
 					}
-					// if we've damaged the victim, assume we used the last weapon we're known to have had at the time they died to do all damage to them
-					if let damage = damages.removeValue(forKey: kill.victim) {
+					
+					var damages: [Player.ID: Tally] = stats.damageDealt.reduce(into: [:]) {
+						$0[$1.receiver, default: .zero] += $1
+					}
+					
+					var lastKnownWeapon = startingWeapon
+					let allKillsInOrder = round.playerStats
+						.lazy
+						.flatMap(\.kills)
+						.sorted(on: \.roundTimeMillis)
+					for kill in allKillsInOrder {
+						if kill.killer == subjectID {
+							lastKnownWeapon = kill.finishingDamage.weapon ?? lastKnownWeapon
+						}
+						if let damage = damages.removeValue(forKey: kill.victim) {
+							byWeapon[lastKnownWeapon, default: .zero] += damage
+						}
+					}
+					
+					for damage in damages.values {
 						byWeapon[lastKnownWeapon, default: .zero] += damage
 					}
-				}
-				
-				// assume last known weapon for all damage without a known kill
-				for damage in damages.values {
-					byWeapon[lastKnownWeapon, default: .zero] += damage
 				}
 			}
 			
@@ -153,14 +183,14 @@ final class Statistics {
 			
 			byMatch = matches
 				.lazy
-				.map { (
-					$0.matchInfo.gameStart,
-					$0.roundResults.lazy
-						.compactMap { $0.stats(for: userID) }
+				.compactMap { match -> (time: Date, tally: Tally)? in
+					guard let subjectID = Statistics.subjectID(in: match, among: userIDs) else { return nil }
+					let tally = match.roundResults.lazy
+						.compactMap { $0.stats(for: subjectID) }
 						.flatMap(\.damageDealt)
 						.reduce(into: Tally.zero, +=) as Tally
-				) }
-				.filter { $0.tally != .zero }
+					return tally != .zero ? (match.matchInfo.gameStart, tally) : nil
+				}
 		}
 		
 		struct Tally: Equatable {
@@ -196,8 +226,13 @@ final class Statistics {
 		var roundsByLoadoutDelta: [Int: Tally] = [:]
 		
 		init(userID: User.ID, matches: [MatchDetails]) {
+			self.init(userIDs: [userID], matches: matches)
+		}
+
+		init(userIDs: Set<User.ID>, matches: [MatchDetails]) {
 			for match in matches {
-				guard let player = match.players.firstElement(withID: userID) else { continue }
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let player = match.players.firstElement(withID: subjectID) else { continue }
 				let teamID = player.teamID
 				let winner = match.teams.first(where: \.won)
 				let outcome: Outcome = winner == nil ? .draw
@@ -213,7 +248,7 @@ final class Statistics {
 					byAgent[agentID, default: .zero] += outcome
 				}
 				
-				for teammate in match.players where teammate.id != userID && teammate.partyID == player.partyID {
+				for teammate in match.players where teammate.id != subjectID && teammate.partyID == player.partyID {
 					byPremade[teammate.id, default: .zero] += outcome
 				}
 				
@@ -366,7 +401,7 @@ final class Statistics {
 		}
 		
 		init(
-			userID: User.ID,
+			userIDs: Set<User.ID>,
 			matches: [MatchDetails],
 			competitiveUpdates: [CompetitiveUpdate],
 			analyticsByMatch: [Match.ID: MatchAnalytics],
@@ -405,7 +440,8 @@ final class Statistics {
 			
 			for match in matches {
 				let analytics = analyticsByMatch[match.id]
-				guard let player = match.players.firstElement(withID: userID) else { continue }
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let player = match.players.firstElement(withID: subjectID) else { continue }
 				
 				let winner = match.teams.first(where: \.won)
 				outcomeByMatchID[match.id] = winner == nil ? .draw : (winner?.id == player.teamID ? .win : .loss)
@@ -418,7 +454,7 @@ final class Statistics {
 					totalRoundsPlayed += s.roundsPlayed
 				}
 				
-				if let comp = analytics?.lobbyComparison(for: userID) {
+				if let comp = analytics?.lobbyComparison(for: subjectID) {
 					lobbyACSSum += comp.avgACS
 					lobbyACSCount += 1
 					lobbyPlaceSum += comp.acsRank
@@ -428,7 +464,7 @@ final class Statistics {
 					}
 				}
 				
-				if let pStats = analytics?.byPlayer[userID] {
+				if let pStats = analytics?.byPlayer[subjectID] {
 					damageSum += pStats.totalDamage
 					firstBloods += pStats.firstBloods
 					firstDeaths += pStats.firstDeaths
@@ -441,13 +477,13 @@ final class Statistics {
 						kastWeightedSum += pStats.kastPercent * Double(match.roundResults.count)
 						kastRoundCount += match.roundResults.count
 					}
-					let maxStreakInMatch = Self.maxKillStreak(in: match, userID: userID)
+					let maxStreakInMatch = Self.maxKillStreak(in: match, userID: subjectID)
 					longestKillStreak = max(longestKillStreak, maxStreakInMatch)
 				}
 				
-				if analytics?.matchMVPID == userID {
+				if analytics?.matchMVPID == subjectID {
 					matchMVPs += 1
-				} else if analytics?.teamMVPByTeam[player.teamID] == userID {
+				} else if analytics?.teamMVPByTeam[player.teamID] == subjectID {
 					teamMVPs += 1
 				}
 				
@@ -490,7 +526,8 @@ final class Statistics {
 			var curLossRun = 0
 			var latestOutcomes: [Bool] = []
 			for match in chronological {
-				guard let player = match.players.firstElement(withID: userID),
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let player = match.players.firstElement(withID: subjectID),
 					  let winner = match.teams.first(where: \.won) else { continue }
 				let won = winner.id == player.teamID
 				latestOutcomes.append(won)
@@ -632,15 +669,16 @@ final class Statistics {
 		var byPremade: [User.ID: CombatTally] = [:]
 		
 		init(
-			userID: User.ID,
+			userIDs: Set<User.ID>,
 			matches: [MatchDetails],
 			analyticsByMatch: [Match.ID: MatchAnalytics],
 			hitDistribution: HitDistribution
 		) {
 			for match in matches.sorted(by: { $0.matchInfo.gameStart < $1.matchInfo.gameStart }) {
-				guard let player = match.players.firstElement(withID: userID),
+				guard let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let player = match.players.firstElement(withID: subjectID),
 					  let s = player.stats else { continue }
-				let pStats = analyticsByMatch[match.id]?.byPlayer[userID]
+				let pStats = analyticsByMatch[match.id]?.byPlayer[subjectID]
 				let won = match.teams.first(where: \.won).map { $0.id == player.teamID }
 				let kd = s.deaths > 0 ? Double(s.kills) / Double(s.deaths) : Double(s.kills)
 				let kad = s.deaths > 0 ? Double(s.kills + s.assists) / Double(s.deaths) : Double(s.kills + s.assists)
@@ -680,7 +718,7 @@ final class Statistics {
 				}
 				add(&byMap[match.matchInfo.mapID, default: CombatTally()])
 				
-				for teammate in match.players where teammate.id != userID && teammate.partyID == player.partyID {
+				for teammate in match.players where teammate.id != subjectID && teammate.partyID == player.partyID {
 					add(&byPremade[teammate.id, default: CombatTally()])
 				}
 				
@@ -751,15 +789,16 @@ final class Statistics {
 			totalLoadoutValue > 0 ? Double(totalDamage) * Double(1000) / Double(totalLoadoutValue) : Double(0)
 		}
 		
-		init(userID: User.ID, matches: [MatchDetails]) {
+		init(userIDs: Set<User.ID>, matches: [MatchDetails]) {
 			for match in matches {
 				guard match.teams.count == 2,
-					  let player = match.players.firstElement(withID: userID) else { continue }
+					  let subjectID = Statistics.subjectID(in: match, among: userIDs),
+					  let player = match.players.firstElement(withID: subjectID) else { continue }
 				let halfLength = match.roundStructure?.roundsPerHalf ?? 12
 				let queue = match.matchInfo.queueID
 				
 				for round in match.roundResults where round.outcome != .surrendered {
-					guard let ps = round.stats(for: userID) else { continue }
+					guard let ps = round.stats(for: subjectID) else { continue }
 					let loadout = ps.economy.loadoutValue
 					let spent = ps.economy.spent
 					let dmg = ps.damageDealt.reduce(0) { $0 + $1.damage }

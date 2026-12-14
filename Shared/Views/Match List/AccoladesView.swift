@@ -131,6 +131,17 @@ struct AccoladesView: View {
 	
 	var userID: User.ID
 	var knownMatchIDs: [Match.ID] = []
+	var mergedUserIDs: [User.ID]? = nil
+	var knownMatchIDsByUser: [User.ID: [Match.ID]] = [:]
+
+	private var effectiveUserIDs: [User.ID] {
+		let ids = mergedUserIDs ?? [userID]
+		return ids.isEmpty ? [userID] : ids
+	}
+
+	private var isMergedMode: Bool {
+		effectiveUserIDs.count > 1
+	}
 	
 	@Environment(\.seasons) private var seasons
 	@Environment(\.assets) private var assets
@@ -157,7 +168,11 @@ struct AccoladesView: View {
 	private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
 	
 	var body: some View {
-		let cachedCount = accoladesCache.cachedMatchCount(for: userID)
+		let ids = effectiveUserIDs
+		let cachedCount = isMergedMode
+			? accoladesCache.mergedCachedMatchCount(for: ids)
+			: accoladesCache.cachedMatchCount(for: userID)
+		let ownerMap = isMergedMode ? accoladesCache.matchOwnerMap(for: ids) : [:]
 		let reportKey = ReportKey(
 			userID: userID,
 			scope: scope,
@@ -192,7 +207,8 @@ struct AccoladesView: View {
 							AccoladeDetailView(
 								userID: userID,
 								item: item,
-								totalCachedMatches: cachedCount
+								totalCachedMatches: cachedCount,
+								matchOwnerByID: ownerMap
 							)
 						} label: {
 							accoladeGridCard(item)
@@ -202,27 +218,33 @@ struct AccoladesView: View {
 				}
 				
 				if !computedReport.recentMatches.isEmpty {
-					recentMatchesSection(computedReport.recentMatches)
+					recentMatchesSection(computedReport.recentMatches, ownerMap: ownerMap)
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground)
-		.navigationTitle("Accolades")
+		.navigationTitle(isMergedMode ? "Merged Accolades" : "Accolades")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: reportKey) {
 			let act = scope == .thisAct ? seasons?.currentAct() : nil
 			let seasonsSnapshot = seasons
-			let uid = userID
-			computedReport = accoladesCache.report(
-				for: uid,
-				act: act,
-				seasons: seasonsSnapshot
-			)
+			if isMergedMode {
+				computedReport = accoladesCache.mergedReport(for: ids, act: act, seasons: seasonsSnapshot)
+			} else {
+				computedReport = accoladesCache.report(for: userID, act: act, seasons: seasonsSnapshot)
+			}
 		}
 		.task(id: knownMatchIDs) {
-			await accoladesCache.syncMissingMatches(for: userID, matchIDs: knownMatchIDs)
+			if isMergedMode {
+				for uid in ids {
+					let userMatches = knownMatchIDsByUser[uid] ?? knownMatchIDs
+					await accoladesCache.syncMissingMatches(for: uid, matchIDs: userMatches)
+				}
+			} else {
+				await accoladesCache.syncMissingMatches(for: userID, matchIDs: knownMatchIDs)
+			}
 		}
 	}
 	
@@ -267,7 +289,10 @@ struct AccoladesView: View {
 		.opacity(earned ? 1 : 0.78)
 	}
 	
-	private func recentMatchesSection(_ recentMatches: [AccoladeMatchGroup]) -> some View {
+	private func recentMatchesSection(
+		_ recentMatches: [AccoladeMatchGroup],
+		ownerMap: [Match.ID: User.ID]
+	) -> some View {
 		VStack(alignment: .leading, spacing: 12) {
 			Text("Recent Matches")
 				.font(.title3.bold())
@@ -284,7 +309,7 @@ struct AccoladesView: View {
 					}
 					
 					NavigationLink {
-						MatchDetailsContainer(matchID: entry.matchID, userID: userID)
+						MatchDetailsContainer(matchID: entry.matchID, userID: ownerMap[entry.matchID] ?? userID)
 					} label: {
 						VStack(alignment: .leading, spacing: 10) {
 							HStack {
@@ -342,6 +367,7 @@ struct AccoladeDetailView: View {
 	var userID: User.ID
 	var item: AccoladeSummary
 	var totalCachedMatches: Int
+	var matchOwnerByID: [Match.ID: User.ID] = [:]
 	
 	@Environment(\.assets) private var assets
 	
@@ -515,7 +541,7 @@ struct AccoladeDetailView: View {
 				LazyVStack(spacing: 8) {
 					ForEach(item.allTimeRecords) { record in
 					NavigationLink {
-						MatchDetailsContainer(matchID: record.matchID, userID: userID)
+						MatchDetailsContainer(matchID: record.matchID, userID: matchOwnerByID[record.matchID] ?? userID)
 					} label: {
 						HStack(spacing: 10) {
 							VStack(alignment: .leading, spacing: 3) {

@@ -50,6 +50,7 @@ struct TiltFatigueReport: Equatable {
 	var headline: String
 	var recommendation: String
 	var signals: [TiltSignal]
+	var positiveHighlights: [TiltSignal] = []
 	var currentLossStreak: Int
 	var earlyACS: Int?
 	var lateACS: Int?
@@ -59,38 +60,31 @@ struct TiltFatigueReport: Equatable {
 }
 
 enum TiltFatigueAnalyzer {
-	private struct MatchPerf {
+	struct MatchPerf {
 		var won: Bool?
 		var kills: Int
 		var deaths: Int
+		var rounds: Int
 		var acs: Double
 		var hsPercent: Double
 		var startHour: Int
+		var agentID: Agent.ID?
+		var roundMargin: Int
+		var wasOvertime: Bool
+		var deathsPerRound: Double
 	}
 	
-	private struct BaselineStats {
-		var earlyWins: Int = 0
-		var earlyDecided: Int = 0
-		var game3Wins: Int = 0
-		var game3Decided: Int = 0
-		var lateWins: Int = 0
-		var lateDecided: Int = 0
+	struct GameBucket {
+		var wins: Int = 0
+		var decided: Int = 0
+	}
+	
+	struct BaselineStats {
+		var byGameNumber: [Int: GameBucket] = [:]
 		var dayWins: Int = 0
 		var dayDecided: Int = 0
 		var nightWins: Int = 0
 		var nightDecided: Int = 0
-		
-		var earlyWinRate: Double? {
-			earlyDecided >= 4 ? Double(earlyWins) * Double(100) / Double(earlyDecided) : nil
-		}
-		
-		var game3WinRate: Double? {
-			game3Decided >= 4 ? Double(game3Wins) * Double(100) / Double(game3Decided) : nil
-		}
-		
-		var lateGameWinRate: Double? {
-			lateDecided >= 4 ? Double(lateWins) * Double(100) / Double(lateDecided) : nil
-		}
 		
 		var dayWinRate: Double? {
 			dayDecided >= 4 ? Double(dayWins) * Double(100) / Double(dayDecided) : nil
@@ -102,51 +96,69 @@ enum TiltFatigueAnalyzer {
 	}
 	
 	static func analyzeAll(sessions: [PlaySession], userID: User.ID) -> [Date: TiltFatigueReport] {
+		analyzeAll(sessions: sessions, userIDs: [userID])
+	}
+	
+	static func analyzeAll(sessions: [PlaySession], userIDs: Set<User.ID>) -> [Date: TiltFatigueReport] {
 		guard !sessions.isEmpty else { return [:] }
 		let calendar = Calendar.current
 		
-		// Extract lightweight metrics once per session in chronological order (session.items is newest-first).
 		var chronoBySessionID: [Date: [MatchPerf]] = Dictionary(minimumCapacity: sessions.count)
 		var baseline = BaselineStats()
 		
 		for session in sessions {
-			let chronological = session.items.reversed().map { extractMatchPerf(from: $0, userID: userID, calendar: calendar) }
+			let chronological = session.items.reversed().map {
+				extractMatchPerf(from: $0, userIDs: userIDs, calendar: calendar)
+			}
 			chronoBySessionID[session.id] = chronological
 			accumulateBaseline(&baseline, chronological: chronological)
 		}
 		
+		let cliff = personalDropoffCliff(from: baseline)
 		var reports: [Date: TiltFatigueReport] = Dictionary(minimumCapacity: sessions.count)
 		for session in sessions {
 			let chronological = chronoBySessionID[session.id] ?? []
-			reports[session.id] = buildReport(session: session, chronological: chronological, baseline: baseline)
+			reports[session.id] = buildReport(
+				session: session,
+				chronological: chronological,
+				baseline: baseline,
+				cliff: cliff
+			)
 		}
 		return reports
 	}
 	
 	private static func extractMatchPerf(
 		from item: SessionMatchItem,
-		userID: User.ID,
+		userIDs: Set<User.ID>,
 		calendar: Calendar
 	) -> MatchPerf {
 		let match = item.details
-		let player = match.players.firstElement(withID: userID)
+		let player = match.players.first(where: { userIDs.contains($0.id) })
+		let subjectID = player?.id
 		let won: Bool? = {
 			guard let player, let winner = match.teams.first(where: \.won) else { return nil }
 			return winner.id == player.teamID
 		}()
+		let myTeamRounds = match.teams.first(where: { $0.id == player?.teamID })?.roundsWon ?? 0
+		let enemyTeamRounds = match.teams.filter { $0.id != player?.teamID }.map(\.roundsWon).max() ?? 0
+		let roundMargin = abs(myTeamRounds - enemyTeamRounds)
 		let stats = player?.stats
 		let kills = stats?.kills ?? 0
 		let deaths = stats?.deaths ?? 0
 		let rounds = max(1, stats?.roundsPlayed ?? match.roundResults.count)
 		let acs = Double(stats?.score ?? 0) / Double(rounds)
+		let deathsPerRound = Double(deaths) / Double(rounds)
 		
 		var headshots = 0
 		var totalHits = 0
-		for round in match.roundResults {
-			guard let ps = round.stats(for: userID) else { continue }
-			for dmg in ps.damageDealt {
-				headshots += dmg.headshots
-				totalHits += dmg.headshots + dmg.bodyshots + dmg.legshots
+		if let subjectID {
+			for round in match.roundResults {
+				guard let ps = round.stats(for: subjectID) else { continue }
+				for dmg in ps.damageDealt {
+					headshots += dmg.headshots
+					totalHits += dmg.headshots + dmg.bodyshots + dmg.legshots
+				}
 			}
 		}
 		let hsPercent = totalHits > 0 ? Double(headshots) * Double(100) / Double(totalHits) : Double(0)
@@ -156,9 +168,14 @@ enum TiltFatigueAnalyzer {
 			won: won,
 			kills: kills,
 			deaths: deaths,
+			rounds: rounds,
 			acs: acs,
 			hsPercent: hsPercent,
-			startHour: startHour
+			startHour: startHour,
+			agentID: player?.agentID,
+			roundMargin: roundMargin,
+			wasOvertime: rounds > 24,
+			deathsPerRound: deathsPerRound
 		)
 	}
 	
@@ -166,18 +183,10 @@ enum TiltFatigueAnalyzer {
 		for (index, perf) in chronological.enumerated() {
 			guard let won = perf.won else { continue }
 			let winInt = won ? 1 : 0
-			let gameNumber = index + 1
+			let gameNumber = min(index + 1, 8)
 			
-			if gameNumber <= 2 {
-				baseline.earlyDecided += 1
-				baseline.earlyWins += winInt
-			} else if gameNumber == 3 {
-				baseline.game3Decided += 1
-				baseline.game3Wins += winInt
-			} else {
-				baseline.lateDecided += 1
-				baseline.lateWins += winInt
-			}
+			baseline.byGameNumber[gameNumber, default: GameBucket()].decided += 1
+			baseline.byGameNumber[gameNumber, default: GameBucket()].wins += winInt
 			
 			if isLateNightHour(perf.startHour) {
 				baseline.nightDecided += 1
@@ -189,12 +198,53 @@ enum TiltFatigueAnalyzer {
 		}
 	}
 	
+	private static func personalDropoffCliff(
+		from baseline: BaselineStats
+	) -> (gameIndex: Int, earlyWR: Double, tailWR: Double)? {
+		for idx in 3...8 {
+			var earlyWins = 0
+			var earlyDecided = 0
+			var tailWins = 0
+			var tailDecided = 0
+			for (num, bucket) in baseline.byGameNumber {
+				if num < idx {
+					earlyWins += bucket.wins
+					earlyDecided += bucket.decided
+				} else {
+					tailWins += bucket.wins
+					tailDecided += bucket.decided
+				}
+			}
+			guard earlyDecided >= 5, tailDecided >= 4 else { continue }
+			let earlyWR = Double(earlyWins) * Double(100) / Double(earlyDecided)
+			let tailWR = Double(tailWins) * Double(100) / Double(tailDecided)
+			guard earlyWR - tailWR >= Double(15) else { continue }
+			if let bucketAtN = baseline.byGameNumber[idx], bucketAtN.decided >= 2 {
+				let atNWR = Double(bucketAtN.wins) * Double(100) / Double(bucketAtN.decided)
+				if atNWR >= earlyWR - Double(5) {
+					continue
+				}
+			}
+			return (idx, earlyWR, tailWR)
+		}
+		return nil
+	}
+}
+
+extension TiltFatigueAnalyzer {
+	private struct DropoffCliff {
+		var gameIndex: Int
+		var earlyWR: Double
+		var tailWR: Double
+	}
+	
 	private static func buildReport(
 		session: PlaySession,
 		chronological: [MatchPerf],
-		baseline: BaselineStats
+		baseline: BaselineStats,
+		cliff rawCliff: (gameIndex: Int, earlyWR: Double, tailWR: Double)?
 	) -> TiltFatigueReport {
-		// Current streak is counted from the most recent match backwards (chronological.reversed()).
+		let cliff = rawCliff.map { DropoffCliff(gameIndex: $0.gameIndex, earlyWR: $0.earlyWR, tailWR: $0.tailWR) }
 		var lossStreak = 0
 		for perf in chronological.reversed() {
 			guard perf.won == false else { break }
@@ -202,45 +252,16 @@ enum TiltFatigueAnalyzer {
 		}
 		
 		var signals: [TiltSignal] = []
-		if lossStreak >= 3 {
-			signals.append(TiltSignal(
-				id: "loss_streak",
-				title: "\(lossStreak)-Game Losing Streak",
-				detail: "Momentum has stalled across your last \(lossStreak) matches — reset before re-queuing.",
-				icon: "flame.fill",
-				tint: .valorantRed,
-				weight: 3
-			))
-		} else if lossStreak == 2 && session.items.count >= 3 {
-			signals.append(TiltSignal(
-				id: "mini_slump",
-				title: "Back-to-Back Losses",
-				detail: "2 consecutive losses at the end of this session.",
-				icon: "arrow.down.right.circle.fill",
-				tint: .orange,
-				weight: 1
-			))
-		}
-		
-		let split = computeSplitDecay(chronological: chronological, signals: &signals)
-		let dropoffIndex = appendBaselineDropoffSignals(
+		appendStreakSignal(lossStreak: lossStreak, matchCount: chronological.count, signals: &signals)
+		let split = computeSplitSignals(chronological: chronological, signals: &signals)
+		let dropoffIndex = appendAdaptiveSignals(
+			session: session,
 			chronological: chronological,
 			baseline: baseline,
+			cliff: cliff,
 			signals: &signals
 		)
-		
-		let duration = session.endTime.timeIntervalSince(session.startTime)
-		if chronological.count >= 5 || duration >= Double(3.5 * 3600) {
-			let hours = String(format: "%.1f", duration / Double(3600))
-			signals.append(TiltSignal(
-				id: "session_volume",
-				title: "Extended Session Load",
-				detail: "\(chronological.count) matches over \(hours)h — focus naturally fades without a break.",
-				icon: "clock.badge.exclamationmark.fill",
-				tint: .orange,
-				weight: 1
-			))
-		}
+		let positive = computePositiveHighlights(chronological: chronological, split: split)
 		
 		let totalWeight = signals.reduce(0) { $0 + $1.weight }
 		let riskLevel: TiltFatigueReport.RiskLevel = {
@@ -252,8 +273,7 @@ enum TiltFatigueAnalyzer {
 		let (headline, recommendation) = resolveCopy(
 			riskLevel: riskLevel,
 			lossStreak: lossStreak,
-			dropoffIndex: dropoffIndex,
-			matchCount: chronological.count
+			dropoffIndex: dropoffIndex
 		)
 		
 		return TiltFatigueReport(
@@ -261,6 +281,7 @@ enum TiltFatigueAnalyzer {
 			headline: headline,
 			recommendation: recommendation,
 			signals: signals,
+			positiveHighlights: positive,
 			currentLossStreak: lossStreak,
 			earlyACS: split.earlyACS,
 			lateACS: split.lateACS,
@@ -270,7 +291,29 @@ enum TiltFatigueAnalyzer {
 		)
 	}
 	
-	private static func computeSplitDecay(
+	private static func appendStreakSignal(lossStreak: Int, matchCount: Int, signals: inout [TiltSignal]) {
+		if lossStreak >= 3 {
+			signals.append(TiltSignal(
+				id: "loss_streak",
+				title: "\(lossStreak)-Game Losing Streak",
+				detail: "Momentum has stalled across your last \(lossStreak) matches — reset before re-queuing.",
+				icon: "flame.fill",
+				tint: .valorantRed,
+				weight: 3
+			))
+		} else if lossStreak == 2 && matchCount >= 3 {
+			signals.append(TiltSignal(
+				id: "mini_slump",
+				title: "Back-to-Back Losses",
+				detail: "2 consecutive losses at the end of this session.",
+				icon: "arrow.down.right.circle.fill",
+				tint: .orange,
+				weight: 1
+			))
+		}
+	}
+	
+	private static func computeSplitSignals(
 		chronological: [MatchPerf],
 		signals: inout [TiltSignal]
 	) -> (earlyACS: Int?, lateACS: Int?, earlyHS: Double?, lateHS: Double?) {
@@ -286,52 +329,53 @@ enum TiltFatigueAnalyzer {
 		
 		let acsDropPct = earlyACSVal > Double(0) ? (earlyACSVal - lateACSVal) / earlyACSVal : Double(0)
 		let hsDropPts = earlyHSVal - lateHSVal
-		
 		if acsDropPct >= Double(0.14) || hsDropPts >= Double(4.5) {
-			let earlyACSInt = Int(earlyACSVal.rounded())
-			let lateACSInt = Int(lateACSVal.rounded())
 			signals.append(TiltSignal(
 				id: "mechanical_decay",
 				title: "Aim & Impact Decay",
-				detail: "Later games dipped from \(earlyACSInt) → \(lateACSInt) ACS (\(Int(earlyHSVal.rounded()))% → \(Int(lateHSVal.rounded()))% HS).",
+				detail: "Later games dipped from \(Int(earlyACSVal.rounded())) → \(Int(lateACSVal.rounded())) ACS "
+					+ "(\(Int(earlyHSVal.rounded()))% → \(Int(lateHSVal.rounded()))% HS).",
 				icon: "chart.line.downtrend.xyaxis",
 				tint: acsDropPct >= Double(0.22) ? .valorantRed : .orange,
 				weight: acsDropPct >= Double(0.22) ? 2 : 1
 			))
 		}
+		
+		let earlyDPR = earlySlice.map(\.deathsPerRound).reduce(Double(0), +) / Double(earlySlice.count)
+		let lateDPR = lateSlice.map(\.deathsPerRound).reduce(Double(0), +) / Double(lateSlice.count)
+		if earlyDPR > Double(0), lateDPR >= earlyDPR * Double(1.22), lateDPR >= Double(0.72) {
+			signals.append(TiltSignal(
+				id: "death_spike",
+				title: "Death Rate Spike",
+				detail: "Deaths per round climbed from \(String(format: "%.2f", earlyDPR)) → \(String(format: "%.2f", lateDPR)) later on.",
+				icon: "exclamationmark.shield.fill",
+				tint: .orange,
+				weight: 1
+			))
+		}
+		
 		return (Int(earlyACSVal.rounded()), Int(lateACSVal.rounded()), earlyHSVal, lateHSVal)
 	}
 	
-	private static func appendBaselineDropoffSignals(
+	private static func appendAdaptiveSignals(
+		session: PlaySession,
 		chronological: [MatchPerf],
 		baseline: BaselineStats,
+		cliff: DropoffCliff?,
 		signals: inout [TiltSignal]
 	) -> Int? {
 		var dropoffIndex: Int?
-		if let earlyWR = baseline.earlyWinRate {
-			if let lateWR = baseline.lateGameWinRate, earlyWR - lateWR >= Double(15) {
-				dropoffIndex = 3
-				let isAtRiskNow = chronological.count >= 3
-				signals.append(TiltSignal(
-					id: "historical_dropoff",
-					title: "Game 4+ Win Rate Drop",
-					detail: "Across cached sessions your WR falls from \(Int(earlyWR.rounded()))% (G1–2) to \(Int(lateWR.rounded()))% after game #3.",
-					icon: "gauge.with.dots.needle.33percent",
-					tint: isAtRiskNow ? .valorantRed : .valorantBlue,
-					weight: isAtRiskNow ? 2 : 1
-				))
-			} else if let g3WR = baseline.game3WinRate, earlyWR - g3WR >= Double(18) {
-				dropoffIndex = 2
-				let isAtRiskNow = chronological.count >= 2
-				signals.append(TiltSignal(
-					id: "historical_dropoff_g3",
-					title: "Game 3 Fatigue Pattern",
-					detail: "Your WR drops from \(Int(earlyWR.rounded()))% in games 1–2 to \(Int(g3WR.rounded()))% by game #3.",
-					icon: "gauge.with.dots.needle.33percent",
-					tint: isAtRiskNow ? .orange : .valorantBlue,
-					weight: isAtRiskNow ? 2 : 1
-				))
-			}
+		if let cliff, chronological.count >= cliff.gameIndex {
+			dropoffIndex = cliff.gameIndex
+			signals.append(TiltSignal(
+				id: "historical_dropoff",
+				title: "Game \(cliff.gameIndex)+ Win Rate Drop",
+				detail: "Your WR shifts from \(Int(cliff.earlyWR.rounded()))% (G1–\(cliff.gameIndex - 1)) "
+					+ "to \(Int(cliff.tailWR.rounded()))% from game #\(cliff.gameIndex) onward.",
+				icon: "gauge.with.dots.needle.33percent",
+				tint: .valorantRed,
+				weight: 2
+			))
 		}
 		
 		let endsLate = chronological.last.map { isLateNightHour($0.startHour) } ?? false
@@ -345,14 +389,129 @@ enum TiltFatigueAnalyzer {
 				weight: 2
 			))
 		}
+		
+		let closeLosses = chronological.count { $0.won == false && ($0.roundMargin <= 2 || $0.wasOvertime) }
+		if closeLosses >= 2 {
+			signals.append(TiltSignal(
+				id: "close_loss_drain",
+				title: "Close-Game Mental Drain",
+				detail: "\(closeLosses) razor-thin defeats (OT / ≤2 rounds) — those drain focus faster than stomps.",
+				icon: "heart.text.square.fill",
+				tint: .orange,
+				weight: 1
+			))
+		}
+		
+		let distinctAgents = Set(chronological.compactMap(\.agentID)).count
+		let decidedCount = chronological.count { $0.won != nil }
+		let winCount = chronological.count { $0.won == true }
+		let sessionWR = decidedCount > 0 ? Double(winCount) * Double(100) / Double(decidedCount) : Double(100)
+		if distinctAgents >= 4 && sessionWR < Double(50) {
+			signals.append(TiltSignal(
+				id: "agent_hopping",
+				title: "Role / Agent Hopping",
+				detail: "\(distinctAgents) different agents played while below 50% WR — locking 1–2 comfort picks helps reset.",
+				icon: "arrow.triangle.branch",
+				tint: .orange,
+				weight: 1
+			))
+		}
+		
+		if chronological.count >= 2, let first = chronological.first {
+			let rest = Array(chronological.dropFirst())
+			let restACS = rest.map(\.acs).reduce(Double(0), +) / Double(rest.count)
+			if restACS >= Double(180), first.acs <= restACS * Double(0.72) {
+				signals.append(TiltSignal(
+					id: "cold_start",
+					title: "Cold Opener",
+					detail: "Game #1 (\(Int(first.acs.rounded())) ACS) lagged behind your warmed-up average (\(Int(restACS.rounded())) ACS).",
+					icon: "thermometer.snowflake",
+					tint: .valorantBlue,
+					weight: 1
+				))
+			}
+		}
+		
+		let volumeThreshold = max(5, cliff?.gameIndex ?? 5)
+		let duration = session.endTime.timeIntervalSince(session.startTime)
+		if chronological.count >= volumeThreshold || duration >= Double(3.5 * 3600) {
+			let hours = String(format: "%.1f", duration / Double(3600))
+			signals.append(TiltSignal(
+				id: "session_volume",
+				title: "Extended Session Load",
+				detail: "\(chronological.count) matches over \(hours)h — focus naturally fades without a break.",
+				icon: "clock.badge.exclamationmark.fill",
+				tint: .orange,
+				weight: 1
+			))
+		}
 		return dropoffIndex
+	}
+	
+	private static func computePositiveHighlights(
+		chronological: [MatchPerf],
+		split: (earlyACS: Int?, lateACS: Int?, earlyHS: Double?, lateHS: Double?)
+	) -> [TiltSignal] {
+		var highlights: [TiltSignal] = []
+		var winStreak = 0
+		for perf in chronological.reversed() {
+			guard perf.won == true else { break }
+			winStreak += 1
+		}
+		if winStreak >= 3 {
+			highlights.append(TiltSignal(
+				id: "win_streak",
+				title: "\(winStreak)-Game Win Streak",
+				detail: "Riding strong momentum across your last \(winStreak) matches.",
+				icon: "flame.fill",
+				tint: .valorantPositive,
+				weight: 0
+			))
+		}
+		if let earlyACS = split.earlyACS, let lateACS = split.lateACS, lateACS >= earlyACS + 28 {
+			highlights.append(TiltSignal(
+				id: "heating_up",
+				title: "Heating Up (+\(lateACS - earlyACS) ACS)",
+				detail: "Your impact ramped up from \(earlyACS) → \(lateACS) ACS as the session progressed.",
+				icon: "arrow.up.right.circle.fill",
+				tint: .valorantPositive,
+				weight: 0
+			))
+		}
+		let closeWins = chronological.count { $0.won == true && ($0.roundMargin <= 2 || $0.wasOvertime) }
+		if closeWins >= 2 {
+			highlights.append(TiltSignal(
+				id: "clutch_composure",
+				title: "Clutch Composure",
+				detail: "Closed out \(closeWins) tight OT or ≤2-round finishes.",
+				icon: "checkmark.seal.fill",
+				tint: .valorantPositive,
+				weight: 0
+			))
+		}
+		if chronological.count >= 3 {
+			let totalKills = chronological.map(\.kills).reduce(0, +)
+			let totalDeaths = max(1, chronological.map(\.deaths).reduce(0, +))
+			let maxDPR = chronological.map(\.deathsPerRound).max() ?? Double(1)
+			let kd = Double(totalKills) / Double(totalDeaths)
+			if maxDPR <= Double(0.65) && kd >= Double(1.15) {
+				highlights.append(TiltSignal(
+					id: "disciplined_anchor",
+					title: "Disciplined Positioning",
+					detail: "Kept deaths low (≤0.65/round) with \(String(format: "%.2f", kd)) K/D all session.",
+					icon: "shield.checkered",
+					tint: .valorantPositive,
+					weight: 0
+				))
+			}
+		}
+		return highlights
 	}
 	
 	private static func resolveCopy(
 		riskLevel: TiltFatigueReport.RiskLevel,
 		lossStreak: Int,
-		dropoffIndex: Int?,
-		matchCount: Int
+		dropoffIndex: Int?
 	) -> (String, String) {
 		switch riskLevel {
 		case .high:
@@ -361,16 +520,16 @@ enum TiltFatigueAnalyzer {
 			}
 			return ("Fatigue Limit Reached", "Performance signals are trending down — bank your form and take a breather before queuing.")
 		case .watch:
-			if let dropoffIndex, matchCount >= dropoffIndex {
-				return ("Approaching Drop-Off Zone", "You're past your typical peak window (#\(dropoffIndex) games) — keep next queue intentional.")
+			if let dropoffIndex {
+				return ("Approaching Drop-Off Zone", "You hit your typical drop-off point (#\(dropoffIndex)+ games) — keep next queue intentional.")
 			}
 			return ("Mild Fatigue Signals", "Small dip in recent sharpness. Hydrate, reset your posture, or play one swiftplay.")
 		case .fresh:
-			return ("Sharp Form & Composed", "No fatigue or tilt markers detected across this session.")
+			return ("All Good — Sharp Form", "Everything looks great across this session — no fatigue or tilt signs detected.")
 		}
 	}
 	
 	private static func isLateNightHour(_ hour: Int) -> Bool {
-		hour >= 23 || hour <= 4
+		hour >= 23 || hour < 5
 	}
 }

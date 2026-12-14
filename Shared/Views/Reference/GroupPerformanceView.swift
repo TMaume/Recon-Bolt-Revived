@@ -199,7 +199,7 @@ struct GroupPerformanceView: View {
 				
 				filterControlsRow
 				
-				if !uncachedMatchIDs.isEmpty {
+				if isSyncingMatches {
 					syncMissingMatchesBanner
 				}
 				
@@ -286,6 +286,9 @@ struct GroupPerformanceView: View {
 		}
 		.onAppear {
 			recomputeUncachedMatchIDs()
+			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
+				syncUncachedMatches()
+			}
 		}
 		.task(id: MatchListSyncKey(
 			count: activeMatches.count,
@@ -294,6 +297,11 @@ struct GroupPerformanceView: View {
 		)) {
 			let ids = activeMatches.map(\.id)
 			await cacheStore.syncMissingMatches(for: userID, matchIDs: ids)
+			guard !Task.isCancelled else { return }
+			recomputeUncachedMatchIDs()
+			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
+				syncUncachedMatches()
+			}
 		}
 		.task(id: computeKey) {
 			await recomputeReport()
@@ -303,6 +311,9 @@ struct GroupPerformanceView: View {
 		}
 		.onChange(of: syncCheckKey) { _ in
 			recomputeUncachedMatchIDs()
+			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
+				syncUncachedMatches()
+			}
 		}
 		.onDisappear {
 			syncTask?.cancel()
@@ -1172,6 +1183,7 @@ struct GroupPerformanceView: View {
 	private func recomputeUncachedMatchIDs() {
 		guard !cacheStore.isBackfilling else { return }
 		let selectedAct = selectedActID.flatMap { seasons?.act($0) }
+		let storeUnavailable = cacheStore.unavailableMatchIDs(for: userID)
 		uncachedMatchIDs = activeMatches
 			.filter { match in
 				guard match.mapID != nil else { return false }
@@ -1181,6 +1193,7 @@ struct GroupPerformanceView: View {
 				guard queueScope.acceptsUpdate(match) else { return false }
 				return !cacheStore.hasCachedSummary(for: userID, matchID: match.id)
 					&& !unavailableSyncIDs.contains(match.id)
+					&& !storeUnavailable.contains(match.id)
 			}
 			.map(\.id)
 	}
@@ -1331,6 +1344,7 @@ struct GroupPerformanceView: View {
 						completedCount += 1
 						if !success {
 							unavailableSyncIDs.insert(matchID)
+							cacheStore.markUnavailable(matchID, for: userID)
 						}
 						syncedProgress = (completedCount, toFetch.count)
 						enqueueNext()

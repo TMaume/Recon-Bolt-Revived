@@ -9,45 +9,82 @@ struct UnifiedCareerHeroCard: View {
 	var body: some View {
 		VStack(alignment: .leading, spacing: 14) {
 			HStack(spacing: 12) {
-				VStack(alignment: .leading, spacing: 2) {
-					Text("COMBINED CAREER")
-						.font(.system(size: 10, weight: .bold))
-						.tracking(1.1)
-						.foregroundStyle(.secondary)
-					Text(formatPlaytime(report.totalPlaytime))
-						.font(.system(size: 28, weight: .black, design: .rounded).monospacedDigit())
-						.foregroundStyle(.primary)
-					Text("\(report.totalMatches) matches · \(report.wins)W–\(report.losses)L")
+				VStack(alignment: .leading, spacing: 3) {
+					HStack(spacing: 6) {
+						Text("MERGED PROFILE")
+							.font(.system(size: 10, weight: .bold))
+							.tracking(1.1)
+							.foregroundStyle(.secondary)
+						Text("\(report.breakdown.count) ACCOUNTS")
+							.font(.system(size: 9, weight: .black))
+							.foregroundStyle(Color.accentColor)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 2)
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+					}
+					
+					HStack(alignment: .firstTextBaseline, spacing: 8) {
+						Text("\(Int(report.winRate.rounded()))% WR")
+							.font(.system(size: 26, weight: .black, design: .rounded).monospacedDigit())
+							.foregroundStyle(report.winRate >= Double(50) ? Color.valorantPositive : .primary)
+						Text("· \(formatPlaytime(report.totalPlaytime))")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					Text("\(report.totalMatches) matches · \(report.wins)W–\(report.losses)L · \(report.cachedDetailedMatches) detailed")
 						.font(.caption.monospacedDigit())
 						.foregroundStyle(.secondary)
 				}
 				
 				Spacer()
 				
-				HStack(spacing: 10) {
-					if let currentTier = report.highestCurrentTier {
-						rankPill(label: "TOP RANK", tier: currentTier)
-					}
-					if let peakTier = report.highestPeakTier {
-						rankPill(label: "PEAK", tier: peakTier)
-					}
+				if let peakTier = report.highestPeakTier {
+					rankPill(label: "BEST PEAK", tier: peakTier)
+				} else if let currentTier = report.highestCurrentTier {
+					rankPill(label: "TOP RANK", tier: currentTier)
 				}
 			}
 			
 			HStack(spacing: 0) {
-				heroMetric("WIN %", "\(Int(report.winRate.rounded()))%", tint: report.winRate >= Double(50) ? .valorantPositive : .primary)
+				heroMetric("WIN %", String(format: "%.1f%%", report.winRate), tint: report.winRate >= Double(50) ? .valorantPositive : .primary)
 				heroMetric("K/D", String(format: "%.2f", report.kdRatio), tint: report.kdRatio >= Double(1) ? .valorantBlue : .primary)
 				heroMetric("ACS", "\(report.avgACS)", tint: .primary)
-				heroMetric("HS%", "\(Int(report.hsPercent.rounded()))%", tint: .primary)
+				heroMetric("HS%", String(format: "%.1f%%", report.hsPercent), tint: .primary)
 			}
 			.padding(.vertical, 10)
 			.background(
 				Color.tertiaryGroupedBackground.opacity(Double(0.7)),
 				in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 			)
+
+			if !report.breakdown.isEmpty {
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 8) {
+						ForEach(report.breakdown) { row in
+							HStack(spacing: 6) {
+								CompetitiveTierImage(tier: row.currentTier ?? 0)
+									.frame(width: 22, height: 22)
+								Text(row.shortName)
+									.font(.caption2.weight(.bold))
+									.foregroundStyle(.primary)
+									.lineLimit(1)
+								if let rr = row.currentRR, (row.currentTier ?? 0) >= 3 {
+									Text("\(rr) RR")
+										.font(.caption2.monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+							}
+							.padding(.horizontal, 8)
+							.padding(.vertical, 5)
+							.background(Color.tertiaryGroupedBackground.opacity(Double(0.75)), in: Capsule())
+						}
+					}
+				}
+			}
 		}
 		.padding(16)
-		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .orange)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	private func rankPill(label: String, tier: Int) -> some View {

@@ -6,6 +6,7 @@ struct UnifiedCareerView: View {
 		case matches = "Matches"
 		case agents = "Agents"
 		case maps = "Maps"
+		case accounts = "Accounts"
 		var id: String { rawValue }
 	}
 	
@@ -20,6 +21,7 @@ struct UnifiedCareerView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	@Environment(\.colorScheme) private var colorScheme
+	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
 	
 	@State private var snapshots: [AccountCareerSnapshot] = []
 	@State private var detailsByID: [Match.ID: MatchDetails] = [:]
@@ -66,11 +68,9 @@ struct UnifiedCareerView: View {
 					if let report {
 						UnifiedCareerHeroCard(report: report)
 						
+						mergedToolsGrid(accountCount: accountIDs.count)
+						
 						breakdownSection(report)
-						
-						storeRadarBanner(accountCount: accountIDs.count)
-						
-						accountsBreakdownSection(report)
 					} else if isLoadingDisk {
 						loadingCard
 					}
@@ -97,6 +97,147 @@ struct UnifiedCareerView: View {
 		}
 	}
 	
+	private struct MergedHubContext {
+		var primaryUser: User
+		var orderedIDs: [User.ID]
+		var activeIDSet: Set<User.ID>
+		var mergedUpdates: [CompetitiveUpdate]
+		var mergedDetails: [MatchDetails]
+		var mergedMatchList: MatchList
+		var knownByUser: [User.ID: [Match.ID]]
+		var accoladesReport: AccoladesReport
+	}
+
+	private func buildMergedHubContext() -> MergedHubContext {
+		let activeSnapshots = snapshots.filter {
+			selectedAccountIDs.isEmpty || selectedAccountIDs.contains($0.id)
+		}
+		let orderedIDs = activeSnapshots.map(\.id)
+		let primarySnap = activeSnapshots.first(where: \.isActive) ?? activeSnapshots.first
+		let primaryUser = primarySnap?.user ?? User(
+			id: primarySnap?.id ?? accountManager.activeAccount?.id ?? User.ID(),
+			gameName: "Merged",
+			tagLine: "Career"
+		)
+		var seenUpdateIDs: Set<Match.ID> = []
+		var mergedUpdates: [CompetitiveUpdate] = []
+		for snap in activeSnapshots {
+			for match in snap.matchList?.matches ?? [] where seenUpdateIDs.insert(match.id).inserted {
+				mergedUpdates.append(match)
+			}
+		}
+		mergedUpdates.sort { $0.startTime > $1.startTime }
+		return MergedHubContext(
+			primaryUser: primaryUser,
+			orderedIDs: orderedIDs,
+			activeIDSet: Set(orderedIDs),
+			mergedUpdates: mergedUpdates,
+			mergedDetails: mergedUpdates.compactMap { detailsByID[$0.id] },
+			mergedMatchList: MatchList(userID: primaryUser.id, matches: mergedUpdates),
+			knownByUser: Dictionary(
+				uniqueKeysWithValues: activeSnapshots.map { ($0.id, ($0.matchList?.matches ?? []).map(\.id)) }
+			),
+			accoladesReport: accoladesCache.mergedReport(
+				for: orderedIDs,
+				act: seasons?.currentAct(),
+				seasons: seasons
+			)
+		)
+	}
+
+	private func mergedToolsGrid(accountCount: Int) -> some View {
+		let ctx = buildMergedHubContext()
+		return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+			NavigationLink {
+				StatisticsView(
+					user: ctx.primaryUser,
+					matchList: ctx.mergedMatchList,
+					mergedUserIDs: ctx.activeIDSet,
+					initialMatches: ctx.mergedDetails
+				)
+			} label: {
+				toolTile(
+					title: "Merged Stats",
+					subtitle: "\(ctx.mergedDetails.count) detailed games",
+					icon: "chart.bar.xaxis",
+					tint: .valorantBlue
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			NavigationLink {
+				AccoladesView(
+					userID: ctx.primaryUser.id,
+					knownMatchIDs: ctx.mergedUpdates.map(\.id),
+					mergedUserIDs: ctx.orderedIDs,
+					knownMatchIDsByUser: ctx.knownByUser
+				)
+			} label: {
+				toolTile(
+					title: "Accolades",
+					subtitle: "\(ctx.accoladesReport.totalEarned) earned · \(ctx.accoladesReport.earnedTypesCount) types",
+					icon: "trophy.fill",
+					tint: .valorantGold
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			NavigationLink {
+				SessionRecapView(
+					userID: ctx.primaryUser.id,
+					mergedUserIDs: ctx.activeIDSet,
+					matches: ctx.mergedUpdates,
+					detailsByID: detailsByID
+				)
+			} label: {
+				toolTile(
+					title: "Session Recaps",
+					subtitle: "Coach & fatigue check",
+					icon: "bolt.heart.fill",
+					tint: .valorantPositive
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			
+			NavigationLink {
+				MultiAccountStoreRadarView()
+			} label: {
+				toolTile(
+					title: "Store Radar",
+					subtitle: "\(accountCount) daily shops",
+					icon: "square.stack.3d.up.fill",
+					tint: .accentColor
+				)
+			}
+			.buttonStyle(.reconCardPress)
+		}
+	}
+	
+	private func toolTile(title: String, subtitle: String, icon: String, tint: Color) -> some View {
+		HStack(spacing: 10) {
+			Image(systemName: icon)
+				.font(.system(size: 14, weight: .bold))
+				.foregroundStyle(tint)
+				.frame(width: 32, height: 32)
+				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.caption.weight(.bold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Text(subtitle)
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+			
+			Spacer(minLength: 2)
+		}
+		.padding(10)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
+	}
+	
 	private func seedFromCacheIfAvailable(accountIDs: [User.ID]) {
 		if !hasSeededSelection, !accountIDs.isEmpty {
 			selectedAccountIDs = Set(accountIDs)
@@ -119,6 +260,9 @@ struct UnifiedCareerView: View {
 			snapshots = cached.snapshots
 			detailsByID = cached.detailsByID
 			isLoadingDisk = false
+			for snap in cached.snapshots {
+				await accoladesCache.syncMissingMatches(for: snap.id, matchIDs: (snap.matchList?.matches ?? []).map(\.id))
+			}
 			return
 		}
 		isLoadingDisk = snapshots.isEmpty
@@ -133,6 +277,9 @@ struct UnifiedCareerView: View {
 			snapshots: loaded.snapshots,
 			detailsByID: loaded.detailsByID
 		)
+		for snap in loaded.snapshots {
+			await accoladesCache.syncMissingMatches(for: snap.id, matchIDs: (snap.matchList?.matches ?? []).map(\.id))
+		}
 	}
 	
 	private func recomputeReport(currentActID: Act.ID?) async {
@@ -218,58 +365,9 @@ struct UnifiedCareerView: View {
 			selectedAccountIDs.insert(id)
 		}
 	}
-	
-	private func storeRadarBanner(accountCount: Int) -> some View {
-		NavigationLink {
-			MultiAccountStoreRadarView()
-		} label: {
-			HStack(spacing: 12) {
-				Image(systemName: "square.stack.3d.up.fill")
-					.font(.system(size: 15, weight: .bold))
-					.foregroundStyle(Color.accentColor)
-					.frame(width: 34, height: 34)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-				
-				VStack(alignment: .leading, spacing: 2) {
-					Text("Multi-Account Store Radar")
-						.font(.subheadline.weight(.bold))
-						.foregroundStyle(.primary)
-					Text("Compare daily offers & wishlist hits across \(accountCount) accounts")
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
-				}
-				
-				Spacer()
-				
-				Image(systemName: "chevron.right")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.tertiary)
-			}
-			.padding(12)
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
-		}
-		.buttonStyle(.reconCardPress)
-	}
-	
-	private func accountsBreakdownSection(_ report: UnifiedCareerReport) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Linked Accounts", systemImage: "person.2.fill", tint: .valorantBlue)
-			
-			VStack(spacing: 8) {
-				ForEach(Array(report.breakdown.enumerated()), id: \.element.id) { idx, row in
-					UnifiedAccountBreakdownRowView(
-						row: row,
-						tint: accountTint(for: idx),
-						onSwitchActive: {
-							try? accountManager.setActive(row.id)
-						}
-					)
-				}
-			}
-		}
-	}
-	
+}
+
+extension UnifiedCareerView {
 	private func breakdownSection(_ report: UnifiedCareerReport) -> some View {
 		VStack(alignment: .leading, spacing: 12) {
 			ReconSegmentedBar(
@@ -280,28 +378,6 @@ struct UnifiedCareerView: View {
 			)
 			
 			switch breakdownTab {
-			case .agents:
-				if report.topAgents.isEmpty {
-					emptySectionMessage("Open match details on your accounts to unlock combined agent stats.")
-				} else {
-					LazyVStack(spacing: 8) {
-						ForEach(report.topAgents.prefix(15)) { stat in
-							UnifiedAgentRowView(stat: stat)
-						}
-					}
-				}
-				
-			case .maps:
-				if report.topMaps.isEmpty {
-					emptySectionMessage("Open match details on your accounts to unlock combined map stats.")
-				} else {
-					LazyVStack(spacing: 8) {
-						ForEach(report.topMaps) { stat in
-							UnifiedMapRowView(stat: stat)
-						}
-					}
-				}
-				
 			case .matches:
 				if report.recentMatches.isEmpty {
 					emptySectionMessage("No matches match the current filters.")
@@ -328,6 +404,41 @@ struct UnifiedCareerView: View {
 							}
 							.buttonStyle(.plain)
 						}
+					}
+				}
+				
+			case .agents:
+				if report.topAgents.isEmpty {
+					emptySectionMessage("Open match details on your accounts to unlock combined agent stats.")
+				} else {
+					LazyVStack(spacing: 8) {
+						ForEach(report.topAgents.prefix(15)) { stat in
+							UnifiedAgentRowView(stat: stat)
+						}
+					}
+				}
+				
+			case .maps:
+				if report.topMaps.isEmpty {
+					emptySectionMessage("Open match details on your accounts to unlock combined map stats.")
+				} else {
+					LazyVStack(spacing: 8) {
+						ForEach(report.topMaps) { stat in
+							UnifiedMapRowView(stat: stat)
+						}
+					}
+				}
+				
+			case .accounts:
+				VStack(spacing: 8) {
+					ForEach(Array(report.breakdown.enumerated()), id: \.element.id) { idx, row in
+						UnifiedAccountBreakdownRowView(
+							row: row,
+							tint: accountTint(for: idx),
+							onSwitchActive: {
+								try? accountManager.setActive(row.id)
+							}
+						)
 					}
 				}
 			}

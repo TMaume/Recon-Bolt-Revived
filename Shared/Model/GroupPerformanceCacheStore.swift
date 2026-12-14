@@ -188,6 +188,7 @@ final class GroupPerformanceCacheStore: ObservableObject {
 	@Published private(set) var isBackfilling = false
 	
 	private var byUser: [User.ID: [Match.ID: CachedGroupMatchSummary]] = [:]
+	private var unavailableSyncIDsByUser: [User.ID: Set<Match.ID>] = [:]
 	private var trackedUsers: Set<User.ID> = []
 	private var inFlightMatchIDsByUser: [User.ID: Set<Match.ID>] = [:]
 	private var unavailableDiskIDsByUser: [User.ID: Set<Match.ID>] = [:]
@@ -255,6 +256,14 @@ final class GroupPerformanceCacheStore: ObservableObject {
 	
 	func cachedMatchCount(for userID: User.ID) -> Int {
 		byUser[userID]?.count ?? 0
+	}
+
+	func unavailableMatchIDs(for userID: User.ID) -> Set<Match.ID> {
+		unavailableSyncIDsByUser[userID] ?? []
+	}
+
+	func markUnavailable(_ matchID: Match.ID, for userID: User.ID) {
+		unavailableSyncIDsByUser[userID, default: []].insert(matchID)
 	}
 	
 	/// Backfills cached group summaries from disk-cached `MatchDetails` in small chunks without

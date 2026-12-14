@@ -102,6 +102,38 @@ final class AccoladesCacheStore: ObservableObject {
 	func cachedEntriesSnapshot(for userID: User.ID) -> [CachedMatchAccolades] {
 		Array((byUser[userID] ?? [:]).values)
 	}
+
+	func mergedReport(
+		for userIDs: [User.ID],
+		act: Act?,
+		seasons: SeasonCollection.Accessor? = nil
+	) -> AccoladesReport {
+		var deduplicated: [Match.ID: CachedMatchAccolades] = [:]
+		for uid in userIDs {
+			for entry in (byUser[uid] ?? [:]).values where deduplicated[entry.matchID] == nil {
+				deduplicated[entry.matchID] = entry
+			}
+		}
+		return AccoladesCalculator.buildReport(from: Array(deduplicated.values), act: act, seasons: seasons)
+	}
+
+	func mergedCachedMatchCount(for userIDs: [User.ID]) -> Int {
+		var uniqueIDs: Set<Match.ID> = []
+		for uid in userIDs {
+			uniqueIDs.formUnion((byUser[uid] ?? [:]).keys)
+		}
+		return uniqueIDs.count
+	}
+
+	func matchOwnerMap(for userIDs: [User.ID]) -> [Match.ID: User.ID] {
+		var owners: [Match.ID: User.ID] = [:]
+		for uid in userIDs {
+			for matchID in (byUser[uid] ?? [:]).keys where owners[matchID] == nil {
+				owners[matchID] = uid
+			}
+		}
+		return owners
+	}
 	
 	func ingestLoadedMatches(for userID: User.ID, matchIDs: [Match.ID]) {
 		trackedUsers.insert(userID)
