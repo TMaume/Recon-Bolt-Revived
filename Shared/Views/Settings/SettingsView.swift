@@ -15,6 +15,7 @@ struct SettingsView: View {
 	@State private var showingAccentColorPicker = false
 	@State private var showingWidgetAccentColorPicker = false
 	@State private var isShowingReleaseShareCard = false
+	@StateObject private var updateChecker = GitHubUpdateChecker()
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@Namespace private var storefrontID
@@ -82,6 +83,9 @@ struct SettingsView: View {
 			}
 		}
 		.navigationTitle("Settings")
+		.task {
+			await updateChecker.checkIfNeeded()
+		}
 	}
 	
 	// MARK: - Appearance Studio
@@ -547,6 +551,8 @@ struct SettingsView: View {
 		VStack(alignment: .leading, spacing: 8) {
 			SettingsSectionHeader("GitHub Release")
 			
+			updateStatusBanner
+			
 			SettingsCard {
 				Button {
 					isShowingReleaseShareCard = true
@@ -587,6 +593,113 @@ struct SettingsView: View {
 				}
 				.buttonStyle(.reconCardPress)
 			}
+		}
+	}
+	
+	private var updateStatusBanner: some View {
+		let info = updateBannerInfo
+		return SettingsCard {
+			HStack(spacing: 12) {
+				ZStack {
+					RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+						.fill(info.color.opacity(Double(0.14)))
+						.frame(width: 30, height: 30)
+					
+					if case .checking = updateChecker.status {
+						ProgressView()
+							.controlSize(.small)
+					} else {
+						Circle()
+							.fill(info.color)
+							.frame(width: 10, height: 10)
+					}
+				}
+				
+				VStack(alignment: .leading, spacing: 2) {
+					Text(info.title)
+						.font(.body.weight(.medium))
+						.foregroundStyle(.primary)
+					
+					Text(info.subtitle)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.lineLimit(2)
+				}
+				
+				Spacer(minLength: 8)
+				
+				Link(destination: info.releaseURL) {
+					HStack(spacing: 4) {
+						Text(info.linkLabel)
+						Image(systemName: "arrow.up.right")
+					}
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(info.color)
+					.padding(.horizontal, 9)
+					.padding(.vertical, 5)
+					.background(info.color.opacity(Double(0.14)), in: Capsule())
+				}
+				
+				Button {
+					Task {
+						await updateChecker.forceCheck()
+					}
+				} label: {
+					Image(systemName: "arrow.clockwise")
+						.font(.system(size: 13, weight: .semibold))
+						.foregroundStyle(.secondary)
+						.frame(width: 30, height: 30)
+						.background(Color.secondary.opacity(Double(0.12)), in: Circle())
+				}
+				.buttonStyle(.plain)
+				.disabled(updateChecker.status == .checking)
+				.accessibilityLabel("Check for updates")
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+		}
+	}
+	
+	private var updateBannerInfo: (
+		color: Color,
+		title: String,
+		subtitle: String,
+		linkLabel: String,
+		releaseURL: URL
+	) {
+		switch updateChecker.status {
+		case .checking:
+			return (
+				color: .secondary,
+				title: "Checking for updates…",
+				subtitle: "Installed \(updateChecker.currentVersion) · GitHub",
+				linkLabel: "Releases",
+				releaseURL: updateChecker.fallbackReleasesURL
+			)
+		case .upToDate(let latestVersion, let releaseURL):
+			return (
+				color: .green,
+				title: "Up to date",
+				subtitle: "Installed \(updateChecker.currentVersion) · Latest \(latestVersion)",
+				linkLabel: latestVersion,
+				releaseURL: releaseURL
+			)
+		case .updateAvailable(let latestVersion, let releaseURL):
+			return (
+				color: .orange,
+				title: "Update available",
+				subtitle: "Installed \(updateChecker.currentVersion) → \(latestVersion)",
+				linkLabel: "Download",
+				releaseURL: releaseURL
+			)
+		case .error(let message, let releaseURL):
+			return (
+				color: .red,
+				title: "Update check failed",
+				subtitle: message,
+				linkLabel: "Releases",
+				releaseURL: releaseURL
+			)
 		}
 	}
 	
