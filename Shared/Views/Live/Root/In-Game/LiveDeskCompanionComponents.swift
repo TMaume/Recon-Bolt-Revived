@@ -3,45 +3,28 @@ import ValorantAPI
 
 struct DeskStatusBar: View {
 	let isPregame: Bool
-	let mapID: MapID
-	let queueID: QueueID?
 	@Binding var keepScreenAwake: Bool
 	let isScouting: Bool
 	let scoutProgress: (done: Int, total: Int)?
 	let onScoutLobby: () -> Void
 	let onClose: () -> Void
 
-	@Environment(\.assets) private var assets
-
 	var body: some View {
-		HStack(spacing: 10) {
-			HStack(spacing: 7) {
+		HStack(spacing: 8) {
+			HStack(spacing: 6) {
 				Circle()
 					.fill(isPregame ? Color.valorantGold : Color.valorantPositive)
-					.frame(width: 8, height: 8)
-				Text(isPregame ? "AGENT SELECT" : "LIVE MATCH")
+					.frame(width: 7, height: 7)
+				Text(isPregame ? "PICKING" : "LIVE")
 					.font(.system(size: 10.5, weight: .black))
 					.tracking(0.8)
 					.foregroundStyle(.white)
 					.lineLimit(1)
 			}
+			.fixedSize(horizontal: true, vertical: false)
 			.padding(.horizontal, 9)
-			.padding(.vertical, 5)
+			.frame(height: 30)
 			.background(Color.white.opacity(Double(0.08)), in: Capsule())
-
-			if let mapName = assets?.maps[mapID]?.displayName {
-				Text(mapName)
-					.font(.caption.weight(.bold))
-					.foregroundStyle(.white.opacity(Double(0.85)))
-					.lineLimit(1)
-			}
-
-			if let queueID {
-				QueueLabel(queue: queueID)
-					.font(.caption2.weight(.semibold))
-					.foregroundStyle(.white.opacity(Double(0.55)))
-					.lineLimit(1)
-			}
 
 			Spacer(minLength: 4)
 
@@ -50,13 +33,15 @@ struct DeskStatusBar: View {
 			} label: {
 				HStack(spacing: 4) {
 					Image(systemName: keepScreenAwake ? "sun.max.fill" : "moon.zzz.fill")
-						.font(.caption.weight(.bold))
+						.font(.system(size: 11, weight: .bold))
 					Text(keepScreenAwake ? "Awake" : "Auto-Lock")
-						.font(.caption2.weight(.semibold))
+						.font(.system(size: 11, weight: .semibold))
+						.lineLimit(1)
 				}
-				.foregroundStyle(keepScreenAwake ? Color.valorantGold : .white.opacity(Double(0.6)))
-				.padding(.horizontal, 9)
-				.padding(.vertical, 6)
+				.fixedSize(horizontal: true, vertical: false)
+				.foregroundStyle(keepScreenAwake ? Color.valorantGold : .white.opacity(Double(0.65)))
+				.padding(.horizontal, 10)
+				.frame(height: 30)
 				.background(Color.white.opacity(Double(0.09)), in: Capsule())
 			}
 			.buttonStyle(.plain)
@@ -71,29 +56,32 @@ struct DeskStatusBar: View {
 							.tint(.white)
 					} else {
 						Image(systemName: "binoculars.fill")
-							.font(.caption.weight(.bold))
+							.font(.system(size: 11, weight: .bold))
 					}
 					if let scoutProgress {
 						Text("\(scoutProgress.done)/\(scoutProgress.total)")
-							.font(.caption2.weight(.bold).monospacedDigit())
+							.font(.system(size: 11, weight: .bold).monospacedDigit())
+							.lineLimit(1)
 					} else {
 						Text("Scout")
-							.font(.caption2.weight(.bold))
+							.font(.system(size: 11, weight: .bold))
+							.lineLimit(1)
 					}
 				}
+				.fixedSize(horizontal: true, vertical: false)
 				.foregroundStyle(.white)
-				.padding(.horizontal, 9)
-				.padding(.vertical, 6)
-				.background(Color.accentColor.opacity(Double(0.24)), in: Capsule())
+				.padding(.horizontal, 10)
+				.frame(height: 30)
+				.background(Color.accentColor.opacity(Double(0.28)), in: Capsule())
 			}
 			.buttonStyle(.plain)
 			.disabled(isScouting)
 
 			Button(action: onClose) {
 				Image(systemName: "xmark")
-					.font(.caption.weight(.bold))
+					.font(.system(size: 12, weight: .bold))
 					.foregroundStyle(.white)
-					.frame(width: 28, height: 28)
+					.frame(width: 30, height: 30)
 					.background(Color.white.opacity(Double(0.14)), in: Circle())
 			}
 			.buttonStyle(.plain)
@@ -348,6 +336,7 @@ struct DeskCompactPlayerRow: View {
 	let partyGroup: LiveLobbyIntelligence.PartyGroup?
 	let overviewState: LiveLobbyIntelligence.OverviewLoadState
 	let tags: [LobbyPlayerTag]
+	var isCompact: Bool = false
 	let onInspectLoadout: () -> Void
 
 	@LocalData var playerUser: User?
@@ -365,6 +354,7 @@ struct DeskCompactPlayerRow: View {
 		partyGroup: LiveLobbyIntelligence.PartyGroup?,
 		overviewState: LiveLobbyIntelligence.OverviewLoadState,
 		tags: [LobbyPlayerTag],
+		isCompact: Bool = false,
 		onInspectLoadout: @escaping () -> Void
 	) {
 		self.playerID = playerID
@@ -377,6 +367,7 @@ struct DeskCompactPlayerRow: View {
 		self.partyGroup = partyGroup
 		self.overviewState = overviewState
 		self.tags = tags
+		self.isCompact = isCompact
 		self.onInspectLoadout = onInspectLoadout
 		self._playerUser = .init(id: playerID)
 		self._summary = .init(id: playerID)
@@ -384,6 +375,8 @@ struct DeskCompactPlayerRow: View {
 
 	var body: some View {
 		let borderColor = isSelf ? Color.valorantSelf : teamColor
+		let avatarSize: CGFloat = isCompact ? 30 : 34
+		let rankSize: CGFloat = isCompact ? 30 : 34
 
 		Button(action: onInspectLoadout) {
 			HStack(spacing: 0) {
@@ -393,54 +386,54 @@ struct DeskCompactPlayerRow: View {
 						.frame(width: 4)
 				}
 
-				HStack(spacing: 9) {
-					agentAvatar(borderColor: borderColor)
+				HStack(spacing: isCompact ? 7 : 9) {
+					agentAvatar(borderColor: borderColor, size: avatarSize)
 
 					VStack(alignment: .leading, spacing: 2) {
+						Text(playerName)
+							.font(.system(size: isCompact ? 13 : 14.5, weight: .bold))
+							.foregroundStyle(.white)
+							.lineLimit(1)
+							.minimumScaleFactor(0.82)
+
 						HStack(spacing: 5) {
-							Text(playerName)
-								.font(.subheadline.weight(.bold))
-								.foregroundStyle(.white)
-								.lineLimit(1)
-
-							if let partyGroup {
-								Text("P\(partyGroup.id)")
-									.font(.system(size: 9.5, weight: .black))
-									.foregroundStyle(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
-									.padding(.horizontal, 5)
-									.padding(.vertical, 1)
-									.background(
-										LiveLobbyPartyPalette.color(for: partyGroup.colorIndex).opacity(Double(0.18)),
-										in: Capsule()
-									)
-							}
-						}
-
-						HStack(spacing: 6) {
 							Text(agentLabel)
 								.font(.caption2.weight(.semibold))
 								.foregroundStyle(.white.opacity(Double(0.65)))
 								.lineLimit(1)
 
+							if let partyGroup {
+								Text("P\(partyGroup.id)")
+									.font(.system(size: 9, weight: .black))
+									.foregroundStyle(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
+									.padding(.horizontal, 4)
+									.padding(.vertical, 1)
+									.background(
+										LiveLobbyPartyPalette.color(for: partyGroup.colorIndex).opacity(Double(0.18)),
+										in: Capsule()
+									)
+									.fixedSize(horizontal: true, vertical: false)
+							}
+
 							if case .loaded(let stats) = overviewState {
-								Text("· \(String(format: "%.2f", stats.avgKD)) KD · \(Int((stats.winRate * Double(100)).rounded()))% WR")
+								Text("· \(String(format: "%.2f", stats.avgKD)) · \(Int((stats.winRate * Double(100)).rounded()))%")
 									.font(.caption2.weight(.semibold).monospacedDigit())
 									.foregroundStyle(.white.opacity(Double(0.75)))
 									.lineLimit(1)
 							}
 
-							if let topTag = tags.first {
+							if !isCompact, let topTag = tags.first {
 								LobbyPlayerTagBadge(tag: topTag)
 							}
 						}
 					}
 
-					Spacer(minLength: 4)
+					Spacer(minLength: 2)
 
-					RankInfoView(summary: summary, size: 34, lineWidth: 3)
+					RankInfoView(summary: summary, size: rankSize, lineWidth: isCompact ? 2.5 : 3)
 				}
-				.padding(.horizontal, 10)
-				.padding(.vertical, 8)
+				.padding(.horizontal, isCompact ? 8 : 10)
+				.padding(.vertical, isCompact ? 7 : 8)
 			}
 			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 			.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -470,17 +463,17 @@ struct DeskCompactPlayerRow: View {
 	}
 
 	@ViewBuilder
-	private func agentAvatar(borderColor: Color) -> some View {
+	private func agentAvatar(borderColor: Color, size: CGFloat) -> some View {
 		if let agentID {
 			AgentImage.icon(agentID, outlineRadius: 1.5, teamID: teamID, isOVariant: isOVariant)
-				.frame(width: 34, height: 34)
+				.frame(width: size, height: size)
 				.clipShape(Circle())
 				.overlay(Circle().strokeBorder(borderColor, lineWidth: isLockedIn ? 1.8 : 1))
 				.opacity(isLockedIn ? Double(1.0) : Double(0.7))
 		} else {
 			Circle()
 				.fill(Color.white.opacity(Double(0.08)))
-				.frame(width: 34, height: 34)
+				.frame(width: size, height: size)
 				.overlay {
 					Image(systemName: "questionmark")
 						.font(.caption.weight(.bold))

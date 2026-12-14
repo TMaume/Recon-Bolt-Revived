@@ -63,15 +63,16 @@ struct LiveDeskCompanionView: View {
 		HStack(alignment: .top, spacing: 14) {
 			VStack(spacing: 12) {
 				statusBarView
+				Spacer(minLength: 0)
 				heroCard(isCompactHeight: true)
 				quickActionsCard
 				Spacer(minLength: 0)
 			}
-			.frame(width: max(270, min(width * 0.38, 390)))
+			.frame(width: max(265, min(width * 0.34, 330)))
 
 			ScrollView {
-				rostersContent(sideBySide: width >= 680)
-					.padding(.bottom, 12)
+				rostersContent(sideBySide: width >= 640)
+					.padding(.bottom, 8)
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
@@ -97,22 +98,18 @@ struct LiveDeskCompanionView: View {
 	@ViewBuilder
 	private var statusBarView: some View {
 		switch details {
-		case .pregame(let pregame, _):
+		case .pregame:
 			DeskStatusBar(
 				isPregame: true,
-				mapID: pregame.mapID,
-				queueID: pregame.queueID,
 				keepScreenAwake: $keepScreenAwake,
 				isScouting: lobbyIntel.isScoutingLobby,
 				scoutProgress: lobbyIntel.scoutProgress,
 				onScoutLobby: triggerScout,
 				onClose: onDismiss
 			)
-		case .liveGame(let game):
+		case .liveGame:
 			DeskStatusBar(
 				isPregame: false,
-				mapID: game.mapID,
-				queueID: game.queueID,
 				keepScreenAwake: $keepScreenAwake,
 				isScouting: lobbyIntel.isScoutingLobby,
 				scoutProgress: lobbyIntel.scoutProgress,
@@ -212,14 +209,14 @@ struct LiveDeskCompanionView: View {
 
 			if sideBySide && !enemies.isEmpty {
 				HStack(alignment: .top, spacing: 10) {
-					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors)
-					teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors)
+					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: true)
+					teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: true)
 				}
 			} else {
 				VStack(alignment: .leading, spacing: 10) {
-					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors)
+					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: false)
 					if !enemies.isEmpty {
-						teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors)
+						teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: false)
 					}
 				}
 			}
@@ -230,7 +227,8 @@ struct LiveDeskCompanionView: View {
 		title: LocalizedStringKey,
 		players: [LiveGameInfo.PlayerInfo],
 		tint: Color,
-		teamColors: [Team.ID: Color]
+		teamColors: [Team.ID: Color],
+		isCompact: Bool
 	) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
 			teamHeader(title: title, count: players.count, tint: tint)
@@ -245,6 +243,7 @@ struct LiveDeskCompanionView: View {
 					partyGroup: lobbyIntel.partyGroup(for: player.id),
 					overviewState: lobbyIntel.overviewState(for: player.id),
 					tags: lobbyIntel.playerTags(for: player.id),
+					isCompact: isCompact,
 					onInspectLoadout: { inspectedPlayer = player.id }
 				)
 			}
