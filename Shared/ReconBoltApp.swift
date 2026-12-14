@@ -171,6 +171,29 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 	@Environment(\.scenePhase) private var scenePhase
 	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
 	@State private var lastPhase: ScenePhase?
+	@State private var backgroundSyncTask: Task<Void, Never>?
+	@State private var backgroundTaskToken = BackgroundTaskToken()
+	
+	private final class BackgroundTaskToken: @unchecked Sendable {
+		private let lock = NSLock()
+		private var identifier: UIBackgroundTaskIdentifier = .invalid
+		
+		func set(_ id: UIBackgroundTaskIdentifier) {
+			lock.lock()
+			identifier = id
+			lock.unlock()
+		}
+		
+		@MainActor
+		func endIfNeeded() {
+			lock.lock()
+			let id = identifier
+			identifier = .invalid
+			lock.unlock()
+			guard id != .invalid else { return }
+			UIApplication.shared.endBackgroundTask(id)
+		}
+	}
 	
 	func body(content: Content) -> some View {
 		content
@@ -195,7 +218,7 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 							accountName: accountName
 						)
 					}
-					try? await Task.sleep(nanoseconds: 4_000_000_000)
+					try? await Task.sleep(nanoseconds: 2_000_000_000)
 				}
 			}
 			.task(id: scenePhase) {
@@ -205,13 +228,16 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 					if scenePhase == .background {
 						socialManager.handleDidEnterBackground()
 						notificationManager.handleDidEnterBackground()
+						startBackgroundGraceSync()
 					}
 					return
 				}
 				if scenePhase == .background {
 					socialManager.handleDidEnterBackground()
 					notificationManager.handleDidEnterBackground()
+					startBackgroundGraceSync()
 				} else if scenePhase == .active, previous != .active {
+					stopBackgroundGraceSync()
 					await notificationManager.refreshStatus()
 					await socialManager.handleSceneActivation(using: accountManager.activeAccount?.client)
 					if let client = accountManager.activeAccount?.client {
@@ -225,6 +251,42 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 					}
 				}
 			}
+	}
+	
+	private func startBackgroundGraceSync() {
+		stopBackgroundGraceSync()
+		guard activityManager.isActivityActive, accountManager.activeAccount?.client != nil else { return }
+		
+		let token = backgroundTaskToken
+		let taskID = UIApplication.shared.beginBackgroundTask(withName: "LiveMatchActivitySync") {
+			Task { @MainActor in
+				token.endIfNeeded()
+			}
+		}
+		guard taskID != .invalid else { return }
+		token.set(taskID)
+		
+		backgroundSyncTask = Task { @MainActor in
+			defer { token.endIfNeeded() }
+			while !Task.isCancelled && activityManager.isActivityActive {
+				if let client = accountManager.activeAccount?.client {
+					let accountName = LocalDataProvider.shared.userManager.loadedObject(for: client.userID)?.gameName
+					await LiveMatchActivityManager.shared.syncFromClient(
+						client,
+						assets: assetManager.assets,
+						presence: socialManager.myPresence,
+						accountName: accountName
+					)
+				}
+				try? await Task.sleep(nanoseconds: 3_000_000_000)
+			}
+		}
+	}
+	
+	private func stopBackgroundGraceSync() {
+		backgroundSyncTask?.cancel()
+		backgroundSyncTask = nil
+		backgroundTaskToken.endIfNeeded()
 	}
 }
 
