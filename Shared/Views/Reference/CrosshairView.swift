@@ -36,6 +36,8 @@ struct CrosshairCanvasView: View {
 	let layer: CrosshairLayerSettings
 	var scale: CGFloat = 2.5
 	var autoFit: Bool = true
+	var simulateMovementError: Bool = false
+	var simulateFiringError: Bool = false
 	
 	var body: some View {
 		Canvas { context, size in
@@ -59,6 +61,7 @@ struct CrosshairCanvasView: View {
 					in: &context,
 					center: center,
 					lines: layer.innerLines,
+					isInner: true,
 					color: color,
 					scale: effectiveScale
 				)
@@ -69,6 +72,7 @@ struct CrosshairCanvasView: View {
 					in: &context,
 					center: center,
 					lines: layer.outerLines,
+					isInner: false,
 					color: color,
 					scale: effectiveScale
 				)
@@ -76,18 +80,33 @@ struct CrosshairCanvasView: View {
 		}
 	}
 	
+	private func effectiveOffset(for lines: CrosshairLineSettings, isInner: Bool) -> Double {
+		var offset = lines.offset
+		if simulateMovementError, lines.movementError {
+			let baseSpread = isInner ? Double(4.0) : Double(6.0)
+			offset += baseSpread * max(Double(0), lines.movementErrorMultiplier)
+		}
+		if simulateFiringError, lines.firingError {
+			let baseSpread = isInner ? Double(5.0) : Double(7.0)
+			offset += baseSpread * max(Double(0), lines.firingErrorMultiplier)
+		}
+		return offset
+	}
+	
 	private func computedScale(for size: CGSize) -> CGFloat {
 		guard autoFit else { return scale }
 		var maxExtent: CGFloat = 1
 		if layer.innerLines.isShown {
-			let h = CGFloat(layer.innerLines.offset + layer.innerLines.length)
-			let v = CGFloat(layer.innerLines.offset + layer.innerLines.effectiveVerticalLength)
+			let innerOffset = effectiveOffset(for: layer.innerLines, isInner: true)
+			let h = CGFloat(innerOffset + layer.innerLines.length)
+			let v = CGFloat(innerOffset + layer.innerLines.effectiveVerticalLength)
 			let t = CGFloat(layer.innerLines.thickness) / 2
 			maxExtent = max(maxExtent, h, v, t)
 		}
 		if layer.outerLines.isShown {
-			let h = CGFloat(layer.outerLines.offset + layer.outerLines.length)
-			let v = CGFloat(layer.outerLines.offset + layer.outerLines.effectiveVerticalLength)
+			let outerOffset = effectiveOffset(for: layer.outerLines, isInner: false)
+			let h = CGFloat(outerOffset + layer.outerLines.length)
+			let v = CGFloat(outerOffset + layer.outerLines.effectiveVerticalLength)
 			let t = CGFloat(layer.outerLines.thickness) / 2
 			maxExtent = max(maxExtent, h, v, t)
 		}
@@ -106,13 +125,14 @@ struct CrosshairCanvasView: View {
 		in context: inout GraphicsContext,
 		center: CGPoint,
 		lines: CrosshairLineSettings,
+		isInner: Bool,
 		color: Color,
 		scale: CGFloat
 	) {
 		let thickness = CGFloat(lines.thickness) * scale
 		let hLength = CGFloat(lines.length) * scale
 		let vLength = CGFloat(lines.effectiveVerticalLength) * scale
-		let offset = CGFloat(lines.offset) * scale
+		let offset = CGFloat(effectiveOffset(for: lines, isInner: isInner)) * scale
 		let fillColor = color.opacity(lines.opacity)
 		
 		if hLength > 0, thickness > 0 {
@@ -145,7 +165,10 @@ struct CrosshairCanvasView: View {
 				width: thickness,
 				height: vLength
 			)
-			drawBox(top, in: &context, color: fillColor, scale: scale)
+			let topColor = (isInner && simulateFiringError && layer.fadeWithFiringError)
+				? fillColor.opacity(Double(0.2))
+				: fillColor
+			drawBox(top, in: &context, color: topColor, scale: scale)
 			drawBox(bottom, in: &context, color: fillColor, scale: scale)
 		}
 	}

@@ -46,6 +46,7 @@ enum PlayerSettingsDocumentError: Error, LocalizedError {
 	case invalidJSON
 	case noFreeCrosshairSlots
 	case invalidSlotIndex
+	case cannotDeleteLastCrosshair
 	
 	var errorDescription: String? {
 		switch self {
@@ -59,6 +60,8 @@ enum PlayerSettingsDocumentError: Error, LocalizedError {
 			return "All 15 in-game crosshair slots are full. Choose an existing slot to replace."
 		case .invalidSlotIndex:
 			return "Selected crosshair slot is out of range."
+		case .cannotDeleteLastCrosshair:
+			return "VALORANT requires at least one in-game crosshair profile."
 		}
 	}
 }
@@ -218,6 +221,47 @@ enum PlayerSettingsPayloadCodec {
 		let encoded = try encodeRawJSON(root, format: wireFormat)
 		_ = try decodeRawJSON(from: encoded)
 		return (encoded, wireFormat, targetIndex)
+	}
+	
+	static func removingCrosshair(at slotIndex: Int, from rawData: String) throws -> String {
+		var (root, wireFormat) = try decodeRawJSONWithFormat(from: rawData)
+		var stringSettings = (root["stringSettings"] as? [[String: Any]]) ?? []
+		guard let existingIndex = stringSettings.firstIndex(where: { ($0["settingEnum"] as? String) == savedCrosshairSettingKey }),
+			  let jsonStr = stringSettings[existingIndex]["value"] as? String,
+			  let data = jsonStr.data(using: .utf8),
+			  var crosshairRoot = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+			  var profiles = crosshairRoot["profiles"] as? [[String: Any]] else {
+			throw PlayerSettingsDocumentError.invalidJSON
+		}
+		guard slotIndex >= 0, slotIndex < profiles.count else {
+			throw PlayerSettingsDocumentError.invalidSlotIndex
+		}
+		guard profiles.count > 1 else {
+			throw PlayerSettingsDocumentError.cannotDeleteLastCrosshair
+		}
+		
+		profiles.remove(at: slotIndex)
+		let current = (crosshairRoot["currentProfile"] as? NSNumber)?.intValue ?? 0
+		if current == slotIndex {
+			crosshairRoot["currentProfile"] = max(0, min(slotIndex, profiles.count - 1))
+		} else if current > slotIndex {
+			crosshairRoot["currentProfile"] = current - 1
+		}
+		crosshairRoot["profiles"] = profiles
+		
+		let updatedCrosshairData = try JSONSerialization.data(
+			withJSONObject: crosshairRoot,
+			options: [.withoutEscapingSlashes]
+		)
+		guard let updatedCrosshairString = String(data: updatedCrosshairData, encoding: .utf8) else {
+			throw PlayerSettingsDocumentError.invalidJSON
+		}
+		stringSettings[existingIndex]["value"] = updatedCrosshairString
+		root["stringSettings"] = stringSettings
+		
+		let encoded = try encodeRawJSON(root, format: wireFormat)
+		_ = try decodeRawJSON(from: encoded)
+		return encoded
 	}
 	
 	// MARK: - Compression & JSON

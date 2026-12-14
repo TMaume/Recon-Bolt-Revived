@@ -18,6 +18,8 @@ struct CrosshairStudioView: View {
 	@State private var selectedCrosshair: CrosshairProfile = CrosshairProfile.presets.first ?? CrosshairProfile(name: "Default")
 	@State private var previewBackground: CrosshairPreviewBackground = .dark
 	@State private var isShowingBackgroundPicker = false
+	@State private var simulateMovementError = false
+	@State private var simulateFiringError = false
 	@State private var copiedCode = false
 	@State private var statusBanner: String?
 	@State private var errorBanner: String?
@@ -31,6 +33,7 @@ struct CrosshairStudioView: View {
 	@State private var isShowingImportAlert = false
 	@State private var importCodeText = ""
 	@State private var slotPickerTarget: CrosshairProfile?
+	@State private var pendingCloudDelete: (index: Int, profile: CrosshairProfile)?
 	@State private var isUploadingToCloud = false
 	@State private var copiedTileID: String?
 	
@@ -176,6 +179,24 @@ struct CrosshairStudioView: View {
 				}
 			}
 		}
+		.alert(
+			"Delete In-Game Crosshair?",
+			isPresented: Binding(
+				get: { pendingCloudDelete != nil },
+				set: { if !$0 { pendingCloudDelete = nil } }
+			),
+			presenting: pendingCloudDelete
+		) { target in
+			Button("Delete", role: .destructive) {
+				pendingCloudDelete = nil
+				Task { await deleteCloudCrosshair(at: target.index, name: target.profile.name) }
+			}
+			Button("Cancel", role: .cancel) {
+				pendingCloudDelete = nil
+			}
+		} message: { target in
+			Text("Remove \"\(target.profile.name)\" (Slot \(target.index + 1)) from Riot Cloud. Close VALORANT on PC first so the game doesn't overwrite it.")
+		}
 		.alert("Import Crosshair Code", isPresented: $isShowingImportAlert) {
 			TextField("0;P;c;5;...", text: $importCodeText)
 			Button("Import") {
@@ -206,7 +227,12 @@ struct CrosshairStudioView: View {
 			ZStack(alignment: .topTrailing) {
 				CrosshairStageBackground(style: previewBackground)
 					.zIndex(0)
-				CrosshairCanvasView(layer: selectedCrosshair.primary, scale: 3.2)
+				CrosshairCanvasView(
+					layer: selectedCrosshair.primary,
+					scale: 3.2,
+					simulateMovementError: simulateMovementError,
+					simulateFiringError: simulateFiringError
+				)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 					.zIndex(1)
 				
@@ -235,6 +261,19 @@ struct CrosshairStudioView: View {
 			
 			CrosshairQuickBackgroundStrip(selectedBackground: $previewBackground) {
 				isShowingBackgroundPicker = true
+			}
+			
+			HStack(spacing: 8) {
+				errorPreviewPill(
+					title: "Move Error",
+					icon: "figure.walk",
+					isActive: $simulateMovementError
+				)
+				errorPreviewPill(
+					title: "Fire Error",
+					icon: "flame.fill",
+					isActive: $simulateFiringError
+				)
 			}
 			
 			HStack {
@@ -311,6 +350,28 @@ struct CrosshairStudioView: View {
 		}
 		.padding(14)
 		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+	}
+	
+	private func errorPreviewPill(title: LocalizedStringKey, icon: String, isActive: Binding<Bool>) -> some View {
+		Button {
+			withAnimation(.easeInOut(duration: Double(0.15))) {
+				isActive.wrappedValue.toggle()
+			}
+		} label: {
+			HStack(spacing: 5) {
+				Image(systemName: icon)
+				Text(title)
+			}
+			.font(.caption2.weight(.semibold))
+			.foregroundStyle(isActive.wrappedValue ? .white : .secondary)
+			.padding(.horizontal, 10)
+			.padding(.vertical, 6)
+			.background(
+				isActive.wrappedValue ? Color.accentColor : Color.secondary.opacity(Double(0.14)),
+				in: Capsule()
+			)
+		}
+		.buttonStyle(.plain)
 	}
 	
 	// MARK: - Quick Actions
@@ -411,6 +472,13 @@ struct CrosshairStudioView: View {
 									openComparison(with: profile)
 								} label: {
 									Label("Compare with Selected", systemImage: "square.split.2x1")
+								}
+								if parsedCloud.crosshairProfiles.count > 1 {
+									Button(role: .destructive) {
+										pendingCloudDelete = (index: index, profile: profile)
+									} label: {
+										Label("Delete from In-Game", systemImage: "trash")
+									}
 								}
 							}
 						}
@@ -848,6 +916,29 @@ struct CrosshairStudioView: View {
 			}
 		}
 	}
+	
+	private func deleteCloudCrosshair(at slotIndex: Int, name: String) async {
+		guard let account = accountManager.activeAccount,
+			  let rawData = cloudSettings?.data else {
+			errorBanner = "Cloud settings not loaded."
+			return
+		}
+		isUploadingToCloud = true
+		errorBanner = nil
+		defer { isUploadingToCloud = false }
+		
+		do {
+			let updatedData = try PlayerSettingsPayloadCodec.removingCrosshair(at: slotIndex, from: rawData)
+			try await account.client.savePlayerSettings(updatedData)
+			let updatedSettings = PlayerSettings(data: updatedData)
+			cloudSettings = updatedSettings
+			parsedCloud = try PlayerSettingsPayloadCodec.parse(updatedData)
+			cloudCache.save(updatedSettings, for: account.id)
+			statusBanner = "Deleted \"\(name)\" (Slot \(slotIndex + 1)) from Riot Cloud."
+		} catch {
+			errorBanner = error.localizedDescription
+		}
+	}
 }
 
 // MARK: - In-Game Crosshair Creator
@@ -866,6 +957,8 @@ struct CrosshairCreatorView: View {
 	@State private var importCodeText = ""
 	@State private var isShowingAddToGame = false
 	@State private var isShowingBackgroundPicker = false
+	@State private var simulateMovementError = false
+	@State private var simulateFiringError = false
 	@State private var cloudSettings: PlayerSettings?
 	@State private var parsedCloud: ParsedPlayerSettings?
 	@State private var statusMessage: String?
@@ -1053,7 +1146,12 @@ struct CrosshairCreatorView: View {
 			ZStack(alignment: .topTrailing) {
 				CrosshairStageBackground(style: previewBackground)
 					.zIndex(0)
-				CrosshairCanvasView(layer: profile.primary, scale: 3.0)
+				CrosshairCanvasView(
+					layer: profile.primary,
+					scale: 3.0,
+					simulateMovementError: simulateMovementError,
+					simulateFiringError: simulateFiringError
+				)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 					.zIndex(1)
 				
@@ -1075,7 +1173,44 @@ struct CrosshairCreatorView: View {
 			}
 			.frame(width: 190, height: 190)
 			.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.padding(.vertical, 10)
+			.padding(.top, 10)
+			
+			HStack(spacing: 8) {
+				Button {
+					withAnimation(.easeInOut(duration: Double(0.15))) {
+						simulateMovementError.toggle()
+					}
+				} label: {
+					Label("Move Error", systemImage: "figure.walk")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(simulateMovementError ? .white : .secondary)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 6)
+						.background(
+							simulateMovementError ? Color.accentColor : Color.secondary.opacity(Double(0.14)),
+							in: Capsule()
+						)
+				}
+				.buttonStyle(.plain)
+				
+				Button {
+					withAnimation(.easeInOut(duration: Double(0.15))) {
+						simulateFiringError.toggle()
+					}
+				} label: {
+					Label("Fire Error", systemImage: "flame.fill")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(simulateFiringError ? .white : .secondary)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 6)
+						.background(
+							simulateFiringError ? Color.accentColor : Color.secondary.opacity(Double(0.14)),
+							in: Capsule()
+						)
+				}
+				.buttonStyle(.plain)
+			}
+			.padding(.bottom, 8)
 		}
 		.frame(maxWidth: .infinity)
 		.background(Color.groupedBackground)
