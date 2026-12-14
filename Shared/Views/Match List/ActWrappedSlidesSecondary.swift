@@ -1,329 +1,588 @@
 import SwiftUI
 import ValorantAPI
 
-// MARK: - Slide 4: Maps Spotlight
+// MARK: - Slide 4: Spatial Heatmap & Attack/Defense
 
-struct ActWrappedMapsSlide: View {
+struct ActWrappedSpatialSlide: View {
 	let report: ActWrappedReport
+	let tone: ActWrappedTone
+
 	@Environment(\.assets) private var assets
+	@Environment(\.seasons) private var seasons
+	@State private var isMapQuizRevealed = false
+	@State private var showKillsLayer = true
+	@State private var showDeathsLayer = true
+
+	var body: some View {
+		let spatial = report.spatial
+		ScrollView(showsIndicators: false) {
+			VStack(alignment: .leading, spacing: 16) {
+				VStack(alignment: .leading, spacing: 4) {
+					wrappedSectionLabel("Maps & Heatmap", tint: Color.valorantPositive)
+					Text("Territory & Side Split")
+						.font(.system(size: 28, weight: .black, design: .rounded))
+						.foregroundStyle(.white)
+				}
+
+				if let topMapID = spatial.topMapID {
+					heatmapCard(mapID: topMapID, spatial: spatial)
+				}
+
+				if let quiz = report.mapQuiz {
+					ActWrappedQuizCard(question: quiz, isRevealed: $isMapQuizRevealed) {
+						bestWorstMapsRow
+					}
+				} else {
+					bestWorstMapsRow
+				}
+
+				attackDefenseCard(spatial)
+			}
+			.padding(.horizontal, 20)
+			.padding(.vertical, 12)
+		}
+	}
+
+	private func heatmapCard(mapID: MapID, spatial: ActWrappedSpatial) -> some View {
+		let mapName = assets?.maps[mapID]?.displayName ?? "Top Map"
+		return wrappedCard {
+			VStack(alignment: .leading, spacing: 10) {
+				HStack {
+					VStack(alignment: .leading, spacing: 2) {
+						wrappedSectionLabel("Heatmap · \(mapName) (\(spatial.topMapMatches)G)", tint: .accentColor)
+						if let cem = spatial.cemeteryCallout {
+							Text(tone == .hype
+								? "Hotspot: \(spatial.topKillCallout ?? mapName) · Cemetery: \(cem)"
+								: "Your personal cemetery: died \(spatial.cemeteryDeathCount)x near \(cem).")
+								.font(.caption)
+								.foregroundStyle(.white.opacity(Double(0.76)))
+						}
+					}
+					Spacer()
+				}
+
+				ActWrappedHeatmapCanvas(
+					mapID: mapID,
+					killPoints: spatial.killPoints,
+					deathPoints: spatial.deathPoints,
+					showKills: showKillsLayer,
+					showDeaths: showDeathsLayer
+				)
+				.aspectRatio(1, contentMode: .fit)
+				.frame(maxHeight: 230)
+				.frame(maxWidth: .infinity)
+
+				HStack(spacing: 10) {
+					Button {
+						showKillsLayer.toggle()
+					} label: {
+						Label("Kills (\(spatial.killPoints.count))", systemImage: "scope")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(showKillsLayer ? Color.valorantPositive : .white.opacity(Double(0.45)))
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color.white.opacity(Double(showKillsLayer ? 0.14 : 0.05)), in: Capsule())
+					}
+					.buttonStyle(.plain)
+
+					Button {
+						showDeathsLayer.toggle()
+					} label: {
+						Label("Cemetery (\(spatial.deathPoints.count))", systemImage: "xmark.circle")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(showDeathsLayer ? Color.valorantRed : .white.opacity(Double(0.45)))
+							.padding(.horizontal, 10)
+							.padding(.vertical, 5)
+							.background(Color.white.opacity(Double(showDeathsLayer ? 0.14 : 0.05)), in: Capsule())
+					}
+					.buttonStyle(.plain)
+				}
+			}
+		}
+	}
+
+	private var bestWorstMapsRow: some View {
+		HStack(spacing: 10) {
+			if let best = report.bestMap {
+				wrappedMetricTile(
+					title: "Best Map",
+					value: assets?.maps[best.mapID]?.displayName ?? best.mapID.rawValue,
+					subtitle: "\(Int(best.winRate.rounded()))% WR · \(best.wins)W–\(best.losses)L",
+					tint: Color.valorantPositive
+				)
+			}
+			if let worst = report.worstMap {
+				wrappedMetricTile(
+					title: "Toughest Map",
+					value: assets?.maps[worst.mapID]?.displayName ?? worst.mapID.rawValue,
+					subtitle: "\(Int(worst.winRate.rounded()))% WR · \(worst.wins)W–\(worst.losses)L",
+					tint: Color.valorantRed
+				)
+			}
+		}
+	}
+
+	private func attackDefenseCard(_ spatial: ActWrappedSpatial) -> some View {
+		wrappedCard {
+			VStack(alignment: .leading, spacing: 10) {
+				wrappedSectionLabel("Attack vs Defense Split", tint: Color.valorantGold)
+				HStack(spacing: 10) {
+					VStack(alignment: .leading, spacing: 2) {
+						Text("ATTACK")
+							.font(.system(size: 10, weight: .black))
+							.foregroundStyle(Color.valorantRed)
+						Text("\(Int(spatial.attackWinRate.rounded()))% WR")
+							.font(.title3.weight(.black).monospacedDigit())
+							.foregroundStyle(.white)
+						Text("\(String(format: "%.2f", spatial.attackKD)) K/D · \(spatial.attackRounds) rds")
+							.font(.caption2)
+							.foregroundStyle(.white.opacity(Double(0.65)))
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+
+					VStack(alignment: .trailing, spacing: 2) {
+						Text("DEFENSE")
+							.font(.system(size: 10, weight: .black))
+							.foregroundStyle(Color.valorantPositive)
+						Text("\(Int(spatial.defenseWinRate.rounded()))% WR")
+							.font(.title3.weight(.black).monospacedDigit())
+							.foregroundStyle(.white)
+						Text("\(String(format: "%.2f", spatial.defenseKD)) K/D · \(spatial.defenseRounds) rds")
+							.font(.caption2)
+							.foregroundStyle(.white.opacity(Double(0.65)))
+					}
+					.frame(maxWidth: .infinity, alignment: .trailing)
+				}
+
+				if !report.mapBreakdown.isEmpty {
+					Divider().overlay(.white.opacity(Double(0.12)))
+					ForEach(report.mapBreakdown.prefix(4)) { m in
+						let name = assets?.maps[m.mapID]?.displayName ?? m.mapID.rawValue
+						HStack {
+							Text(name)
+								.font(.caption.weight(.bold))
+								.foregroundStyle(.white)
+							Spacer()
+							Text("ATK \(Int(m.attackWinRate.rounded()))% · DEF \(Int(m.defenseWinRate.rounded()))%")
+								.font(.caption2.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.white.opacity(Double(0.72)))
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// MARK: - Slide 5: Economy, Clutches & Wild Scenarios
+
+struct ActWrappedEconomySlide: View {
+	let report: ActWrappedReport
+	let tone: ActWrappedTone
+
+	@Environment(\.assets) private var assets
+	@Environment(\.seasons) private var seasons
+
+	var body: some View {
+		let eco = report.economy
+		ScrollView(showsIndicators: false) {
+			VStack(alignment: .leading, spacing: 16) {
+				VStack(alignment: .leading, spacing: 4) {
+					wrappedSectionLabel("Economy & Clutch", tint: Color.valorantGold)
+					Text("Nerves of Steel")
+						.font(.system(size: 28, weight: .black, design: .rounded))
+						.foregroundStyle(.white)
+				}
+
+				HStack(spacing: 10) {
+					let pistolName = eco.favoritePistolID.flatMap { assets?.weapons[$0]?.displayName }
+					wrappedMetricTile(
+						title: "Pistol Rounds",
+						value: "\(Int(eco.pistolWinRate.rounded()))% WR",
+						subtitle: pistolName.map { "\($0) · \(eco.pistolWins)/\(eco.pistolTotal)" } ?? "\(eco.pistolWins)/\(eco.pistolTotal) won",
+						tint: eco.pistolWinRate >= Double(50) ? Color.valorantPositive : Color.valorantRed
+					)
+					wrappedMetricTile(
+						title: "Clutches",
+						value: "\(report.clutchesCount)",
+						subtitle: report.biggestClutchSize > 0 ? "Best: 1v\(report.biggestClutchSize)" : "Rounds saved",
+						tint: Color.valorantGold
+					)
+				}
+
+				wrappedCard {
+					VStack(alignment: .leading, spacing: 10) {
+						wrappedSectionLabel("Buy Tier Impact", tint: .accentColor)
+						HStack(spacing: 8) {
+							wrappedStatChip(title: "ECO / THRIFTY", value: "\(Int(eco.ecoWinRate.rounded()))%", tint: Color.valorantGold)
+							wrappedStatChip(title: "FULL BUY", value: "\(Int(eco.fullBuyWinRate.rounded()))%", tint: Color.valorantPositive)
+						}
+						HStack(spacing: 8) {
+							wrappedStatChip(title: "5v4 CONVERT", value: "\(Int(eco.fiveVFourRate.rounded()))%", tint: Color.valorantPositive)
+							wrappedStatChip(title: "4v5 SAVED", value: "\(Int(eco.fourVFiveRate.rounded()))%", tint: Color.valorantRed)
+						}
+					}
+				}
+
+				wrappedCard {
+					VStack(alignment: .leading, spacing: 6) {
+						wrappedSectionLabel("Spike Master", tint: Color.valorantPositive)
+						HStack {
+							Text("\(eco.plantsCount) Plants · \(eco.defusesCount) Defuses")
+								.font(.subheadline.weight(.bold))
+								.foregroundStyle(.white)
+							Spacer()
+							if let site = eco.topPlantSite {
+								Text("Fav: Site \(site)")
+									.font(.caption.weight(.black))
+									.foregroundStyle(Color.valorantGold)
+							}
+						}
+						if eco.postPlantTotal > 0 {
+							Text("Post-plant win rate: \(Int(eco.postPlantWinRate.rounded()))% (\(eco.postPlantWins)/\(eco.postPlantTotal))")
+								.font(.caption)
+								.foregroundStyle(.white.opacity(Double(0.72)))
+						}
+					}
+				}
+
+				if let comeback = eco.biggestComeback {
+					let mapName = assets?.maps[comeback.mapID]?.displayName ?? comeback.mapID.rawValue
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 4) {
+							wrappedSectionLabel("Biggest Comeback · \(mapName)", tint: Color.valorantPositive)
+							Text("Down \(comeback.scoreAtDeficit) → Won \(comeback.finalScore)")
+								.font(.headline.weight(.black))
+								.foregroundStyle(.white)
+							Text("Overcame a \(comeback.maxDeficit)-round deficit.")
+								.font(.caption)
+								.foregroundStyle(.white.opacity(Double(0.72)))
+						}
+					}
+				}
+
+				if let longest = eco.longestMatch {
+					let mapName = assets?.maps[longest.mapID]?.displayName ?? longest.mapID.rawValue
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 4) {
+							wrappedSectionLabel("Longest Match · \(mapName)", tint: Color.valorantGold)
+							Text("\(longest.finalScore) (\(longest.totalRounds) rounds · \(wrappedFormatDuration(longest.durationSeconds)))")
+								.font(.headline.weight(.bold))
+								.foregroundStyle(.white)
+							Text(longest.won ? "Endured to take the win." : (tone == .hype ? "Fought to the bitter end." : "All that overtime just to lose."))
+								.font(.caption)
+								.foregroundStyle(.white.opacity(Double(0.72)))
+						}
+					}
+				}
+			}
+			.padding(.horizontal, 20)
+			.padding(.vertical, 12)
+		}
+	}
+}
+
+// MARK: - Slide 6: Season Narrative & Comparison
+
+struct ActWrappedNarrativeSlide: View {
+	let report: ActWrappedReport
+	let tone: ActWrappedTone
+
+	@Environment(\.assets) private var assets
+	@Environment(\.seasons) private var seasons
+
+	var body: some View {
+		let nar = report.narrative
+		ScrollView(showsIndicators: false) {
+			VStack(alignment: .leading, spacing: 16) {
+				VStack(alignment: .leading, spacing: 4) {
+					wrappedSectionLabel("Season Narrative", tint: .accentColor)
+					Text("The Climb & Momentum")
+						.font(.system(size: 28, weight: .black, design: .rounded))
+						.foregroundStyle(.white)
+				}
+
+				if let journey = report.rankJourney {
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 10) {
+							HStack {
+								VStack(alignment: .leading, spacing: 2) {
+									Text("RANK JOURNEY")
+										.font(.system(size: 10, weight: .black))
+										.foregroundStyle(Color.valorantGold)
+									Text(wrappedRankName(for: journey.currentTier, seasons: seasons, actID: report.actID))
+										.font(.title3.weight(.black))
+										.foregroundStyle(.white)
+									if let peak = journey.peakTier {
+										Text("Peak: \(wrappedRankName(for: peak, seasons: seasons, actID: report.actID)) · Net \(journey.netRR >= 0 ? "+" : "")\(journey.netRR) RR")
+											.font(.caption)
+											.foregroundStyle(.white.opacity(Double(0.72)))
+									}
+								}
+								Spacer()
+								if let tier = journey.currentTier {
+									CompetitiveTierImage(tier: tier)
+										.frame(width: 48, height: 48)
+								}
+							}
+							if nar.rrTimeline.count >= 2 {
+								ActWrappedRRChart(points: nar.rrTimeline)
+								Text("Green dots: Promotions · Red dots: Deranks")
+									.font(.caption2)
+									.foregroundStyle(.white.opacity(Double(0.55)))
+							}
+						}
+					}
+				}
+
+				HStack(spacing: 10) {
+					wrappedMetricTile(
+						title: "Streaks",
+						value: "\(nar.longestWinStreak)W / \(nar.longestLossStreak)L",
+						subtitle: nar.bounceBackTotal > 0 ? "Bounce-back: \(Int(nar.bounceBackRate.rounded()))%" : "Best & worst runs",
+						tint: Color.valorantGold
+					)
+					wrappedMetricTile(
+						title: "Stolen vs Carried",
+						value: "\(nar.stolenLosses) / \(nar.carriedWins)",
+						subtitle: tone == .hype ? "MVP losses vs team carries" : "\(nar.stolenLosses) robbed · \(nar.carriedWins) backpacked",
+						tint: nar.stolenLosses > nar.carriedWins ? Color.valorantRed : Color.valorantPositive
+					)
+				}
+
+				if let delta = nar.previousActDelta {
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 8) {
+							wrappedSectionLabel("vs \(delta.previousActLabel)", tint: Color.valorantPositive)
+							HStack(spacing: 8) {
+								wrappedStatChip(
+									title: "HS %",
+									value: String(format: "%+.1f%%", delta.hsDelta),
+									tint: delta.hsDelta >= Double(0) ? Color.valorantPositive : Color.valorantRed
+								)
+								wrappedStatChip(
+									title: "ACS",
+									value: "\(delta.acsDelta >= 0 ? "+" : "")\(delta.acsDelta)",
+									tint: delta.acsDelta >= 0 ? Color.valorantPositive : Color.valorantRed
+								)
+								wrappedStatChip(
+									title: "WIN RATE",
+									value: String(format: "%+.1f%%", delta.winRateDelta),
+									tint: delta.winRateDelta >= Double(0) ? Color.valorantPositive : Color.valorantRed
+								)
+							}
+						}
+					}
+				}
+
+				if let goal = nar.goalSummary {
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 8) {
+							HStack {
+								wrappedSectionLabel("Season Goal", tint: goal.isReached ? Color.valorantPositive : Color.valorantGold)
+								Spacer()
+								Text("\(Int((goal.progress * Double(100)).rounded()))%")
+									.font(.caption.weight(.black).monospacedDigit())
+									.foregroundStyle(goal.isReached ? Color.valorantPositive : Color.valorantGold)
+							}
+							Text(goal.isReached
+								? "Goal Reached: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))!"
+								: "Target: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))")
+								.font(.subheadline.weight(.bold))
+								.foregroundStyle(.white)
+							ProgressView(value: goal.progress)
+								.tint(goal.isReached ? Color.valorantPositive : Color.valorantGold)
+						}
+					}
+				}
+			}
+			.padding(.horizontal, 20)
+			.padding(.vertical, 12)
+		}
+	}
+}
+
+// MARK: - Slide 7: Social, Stack & Nemesis
+
+struct ActWrappedSocialSlide: View {
+	let report: ActWrappedReport
+	let tone: ActWrappedTone
+
+	@Environment(\.assets) private var assets
+	@Environment(\.seasons) private var seasons
+
+	var body: some View {
+		let social = report.social
+		ScrollView(showsIndicators: false) {
+			VStack(alignment: .leading, spacing: 16) {
+				VStack(alignment: .leading, spacing: 4) {
+					wrappedSectionLabel("Squad & Nemesis", tint: .accentColor)
+					Text("Who Built Your Act")
+						.font(.system(size: 28, weight: .black, design: .rounded))
+						.foregroundStyle(.white)
+				}
+
+				if !social.stackBreakdown.isEmpty {
+					wrappedCard {
+						VStack(alignment: .leading, spacing: 8) {
+							wrappedSectionLabel("Solo vs Squad", tint: Color.valorantGold)
+							ForEach(social.stackBreakdown) { stack in
+								HStack {
+									Text(stack.label)
+										.font(.subheadline.weight(.bold))
+										.foregroundStyle(.white)
+									Spacer()
+									Text("\(stack.matches)G · \(Int(stack.winRate.rounded()))% WR · \(String(format: "%.2f", stack.kd)) K/D")
+										.font(.caption.weight(.semibold).monospacedDigit())
+										.foregroundStyle(stack.winRate >= Double(50) ? Color.valorantPositive : Color.valorantRed)
+								}
+							}
+						}
+					}
+				}
+
+				if social.luckyCharm != nil || social.jinxFriend != nil {
+					HStack(spacing: 10) {
+						if let charm = social.luckyCharm {
+							wrappedMetricTile(
+								title: "Lucky Charm",
+								value: charm.displayName,
+								subtitle: "\(Int(charm.winRate.rounded()))% WR (\(charm.matches)G)",
+								tint: Color.valorantPositive
+							)
+						}
+						if let jinx = social.jinxFriend {
+							wrappedMetricTile(
+								title: "Cursed Duo",
+								value: jinx.displayName,
+								subtitle: "\(Int(jinx.winRate.rounded()))% WR (\(jinx.matches)G)",
+								tint: Color.valorantRed
+							)
+						}
+					}
+				}
+
+				if let syn = social.bestSynergy {
+					wrappedCard {
+						HStack {
+							VStack(alignment: .leading, spacing: 2) {
+								wrappedSectionLabel("Best Synergy", tint: .accentColor)
+								Text(syn.displayName)
+									.font(.headline.weight(.bold))
+									.foregroundStyle(.white)
+								Text("\(syn.assistsGivenToYou) assists for you · \(syn.assistsYouGave) returned")
+									.font(.caption)
+									.foregroundStyle(.white.opacity(Double(0.72)))
+							}
+							Spacer()
+							Image(systemName: "hands.sparkles.fill")
+								.font(.title2)
+								.foregroundStyle(Color.accentColor)
+						}
+					}
+				}
+
+				if let nemesisAgent = social.nemesisAgentID {
+					let agentName = assets?.agents[nemesisAgent]?.displayName ?? "Enemy Agent"
+					wrappedCard {
+						HStack(spacing: 12) {
+							AgentImage.icon(nemesisAgent)
+								.frame(width: 48, height: 48)
+								.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+							VStack(alignment: .leading, spacing: 2) {
+								wrappedSectionLabel("Act Nemesis", tint: Color.valorantRed)
+								Text("\(agentName) eliminated you \(social.nemesisAgentDeaths)x")
+									.font(.subheadline.weight(.bold))
+									.foregroundStyle(.white)
+								if let rival = social.nemesisPlayer {
+									Text("Repeat rival: \(rival.displayName) (\(rival.matchesFaced) games · \(rival.timesKilledYou)–\(rival.timesYouKilled))")
+										.font(.caption)
+										.foregroundStyle(.white.opacity(Double(0.72)))
+								}
+							}
+						}
+					}
+				}
+			}
+			.padding(.horizontal, 20)
+			.padding(.vertical, 12)
+		}
+	}
+}
+
+// MARK: - Slide 8: Store, Records & Custom Share
+
+struct ActWrappedLegacySlide: View {
+	let report: ActWrappedReport
+	let tone: ActWrappedTone
+	let onShareKind: (ActWrappedShareKind) -> Void
 
 	var body: some View {
 		ScrollView(showsIndicators: false) {
 			VStack(alignment: .leading, spacing: 16) {
 				VStack(alignment: .leading, spacing: 4) {
-					Text("BATTLEGROUNDS")
-						.font(.system(size: 11, weight: .black))
-						.tracking(1.3)
-						.foregroundStyle(Color.valorantPositive)
-					Text("Where You Dominated")
-						.font(.title.weight(.black))
+					wrappedSectionLabel("Store & Legacy", tint: Color.valorantGold)
+					Text("\(report.actTitle) Complete")
+						.font(.system(size: 30, weight: .black, design: .rounded))
 						.foregroundStyle(.white)
+					Text(tone == .hype
+						? "Pick a custom card to export and flex your Act."
+						: "Export the receipts — even the cursed ones.")
+						.font(.subheadline)
+						.foregroundStyle(.white.opacity(Double(0.75)))
 				}
 
-				if let best = report.bestMap {
-					mapSpotlightCard(label: "YOUR PLAYGROUND", mapStat: best, tint: .valorantPositive)
-				}
-
-				if let worst = report.worstMap {
-					mapSpotlightCard(label: "KRYPTONITE MAP", mapStat: worst, tint: .valorantRed)
-				}
-
-				if report.mapBreakdown.count > 2 {
+				wrappedCard {
 					VStack(alignment: .leading, spacing: 8) {
-						Text("FULL ROTATION")
-							.font(.system(size: 10.5, weight: .black))
-							.tracking(1.1)
-							.foregroundStyle(.white.opacity(Double(0.6)))
-
-						ForEach(report.mapBreakdown.prefix(5)) { stat in
-							mapBarRow(stat)
+						wrappedSectionLabel("Store & Wishlist Radar", tint: Color.valorantGold)
+						HStack(spacing: 8) {
+							wrappedStatChip(title: "SHOPS", value: "\(report.store.dailyShopsChecked)d", tint: .white)
+							wrappedStatChip(title: "WISHLIST HITS", value: "\(report.store.wishlistHitsCount)", tint: Color.valorantGold)
+							wrappedStatChip(title: "NIGHT MKT", value: "\(report.store.nightMarketsChecked)d", tint: .accentColor)
+						}
+						if let topWish = report.store.topWishlistedSeenName {
+							Text("Top wishlist sighting: \(topWish) (\(report.store.topWishlistedSeenCount)x)")
+								.font(.caption)
+								.foregroundStyle(Color.valorantPositive)
 						}
 					}
 				}
-			}
-			.padding(.horizontal, 20)
-			.padding(.vertical, 12)
-		}
-	}
 
-	private func mapSpotlightCard(label: String, mapStat: ActWrappedMapStat, tint: Color) -> some View {
-		let name = assets?.maps[mapStat.mapID]?.displayName ?? "Map"
-		return ZStack(alignment: .bottomLeading) {
-			MapImage.splash(mapStat.mapID)
-				.scaledToFill()
-				.frame(height: 118)
-				.frame(maxWidth: .infinity)
-				.clipped()
-				.overlay {
-					LinearGradient(
-						colors: [.black.opacity(Double(0.25)), .black.opacity(Double(0.88))],
-						startPoint: .top,
-						endPoint: .bottom
-					)
-				}
-
-			HStack(alignment: .bottom) {
-				VStack(alignment: .leading, spacing: 2) {
-					Text(label)
-						.font(.system(size: 10, weight: .black))
-						.tracking(1.1)
-						.foregroundStyle(tint)
-					Text(name)
-						.font(.title2.weight(.black))
-						.foregroundStyle(.white)
-					Text("\(mapStat.wins)W–\(mapStat.losses)L · \(mapStat.avgACS) avg ACS")
-						.font(.caption.weight(.semibold).monospacedDigit())
-						.foregroundStyle(.white.opacity(Double(0.8)))
-				}
-				Spacer()
-				Text(String(format: "%.0f%% WR", mapStat.winRate))
-					.font(.title3.weight(.black).monospacedDigit())
-					.foregroundStyle(tint)
-			}
-			.padding(14)
-		}
-		.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-		.overlay {
-			RoundedRectangle(cornerRadius: 18, style: .continuous)
-				.strokeBorder(tint.opacity(Double(0.35)), lineWidth: 0.9)
-		}
-	}
-
-	private func mapBarRow(_ stat: ActWrappedMapStat) -> some View {
-		let name = assets?.maps[stat.mapID]?.displayName ?? "Map"
-		return HStack(spacing: 10) {
-			Text(name)
-				.font(.caption.weight(.bold))
-				.foregroundStyle(.white)
-				.frame(width: 74, alignment: .leading)
-				.lineLimit(1)
-
-			GeometryReader { proxy in
-				let fraction = min(max(CGFloat(stat.winRate) / 100, 0.06), 1)
-				ZStack(alignment: .leading) {
-					Capsule().fill(Color.white.opacity(Double(0.1)))
-					Capsule()
-						.fill(stat.winRate >= Double(50) ? Color.valorantPositive : Color.valorantRed)
-						.frame(width: proxy.size.width * fraction)
-				}
-			}
-			.frame(height: 8)
-
-			Text(String(format: "%.0f%%", stat.winRate))
-				.font(.caption.weight(.bold).monospacedDigit())
-				.foregroundStyle(.white.opacity(Double(0.85)))
-				.frame(width: 40, alignment: .trailing)
-		}
-	}
-}
-
-// MARK: - Slide 5: Highlights & Best Duo
-
-struct ActWrappedHighlightsSlide: View {
-	let report: ActWrappedReport
-
-	var body: some View {
-		ScrollView(showsIndicators: false) {
-			VStack(alignment: .leading, spacing: 18) {
-				VStack(alignment: .leading, spacing: 4) {
-					Text("HIGHLIGHT REEL")
-						.font(.system(size: 11, weight: .black))
-						.tracking(1.3)
-						.foregroundStyle(Color.valorantGold)
-					Text("Moments That Defined Your Act")
-						.font(.title.weight(.black))
-						.foregroundStyle(.white)
-				}
-
-				LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-					highlightTile(icon: "crown.fill", title: "Aces", value: "\(report.acesCount)", tint: .valorantGold)
-					highlightTile(
-						icon: "shield.checkered",
-						title: "Clutches Won",
-						value: report.biggestClutchSize >= 2 ? "\(report.clutchesCount) (1v\(report.biggestClutchSize))" : "\(report.clutchesCount)",
-						tint: .valorantPositive
-					)
-					highlightTile(icon: "star.circle.fill", title: "Match MVPs", value: "\(report.mvpCount)", tint: .valorantBlue)
-					highlightTile(icon: "bolt.fill", title: "First Bloods", value: "\(report.firstBloodsCount)", tint: .valorantRed)
-				}
-
-				if report.longestWinStreak >= 2 {
-					HStack(spacing: 12) {
-						Image(systemName: "flame.fill")
-							.font(.title2.weight(.bold))
-							.foregroundStyle(.orange)
-						VStack(alignment: .leading, spacing: 2) {
-							Text("HOTTEST STREAK")
-								.font(.system(size: 10, weight: .black))
-								.tracking(1.1)
-								.foregroundStyle(.orange)
-							Text("\(report.longestWinStreak) Wins in a Row")
-								.font(.headline.weight(.heavy))
-								.foregroundStyle(.white)
-						}
-						Spacer()
-					}
-					.wrappedFrostedCard(tint: .orange)
-				}
-
-				duoCard
-			}
-			.padding(.horizontal, 20)
-			.padding(.vertical, 12)
-		}
-	}
-
-	private func highlightTile(icon: String, title: String, value: String, tint: Color) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			Image(systemName: icon)
-				.font(.subheadline.weight(.bold))
-				.foregroundStyle(tint)
-			Text(value)
-				.font(.title2.weight(.black).monospacedDigit())
-				.foregroundStyle(.white)
-				.minimumScaleFactor(0.7)
-				.lineLimit(1)
-			Text(title)
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.white.opacity(Double(0.68)))
-		}
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.wrappedFrostedCard(tint: tint)
-	}
-
-	private var duoCard: some View {
-		HStack(spacing: 14) {
-			Image(systemName: report.bestDuo != nil ? "person.2.fill" : "person.fill")
-				.font(.title2.weight(.bold))
-				.foregroundStyle(Color.valorantBlue)
-				.frame(width: 46, height: 46)
-				.background(Color.valorantBlue.opacity(Double(0.18)), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-
-			VStack(alignment: .leading, spacing: 2) {
-				Text(report.bestDuo != nil ? "MOST TRUSTED DUO" : "SOLO QUEUE WARRIOR")
-					.font(.system(size: 10, weight: .black))
-					.tracking(1.1)
-					.foregroundStyle(Color.valorantBlue)
-
-				if let duo = report.bestDuo {
-					Text(duo.displayName)
-						.font(.headline.weight(.heavy))
-						.foregroundStyle(.white)
-					Text("\(duo.matches) games together · \(String(format: "%.0f%%", duo.winRate)) WR")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.white.opacity(Double(0.75)))
-				} else {
-					Text("Solo Queue Grinder")
-						.font(.headline.weight(.heavy))
-						.foregroundStyle(.white)
-					Text("You queued without a fixed party this Act.")
-						.font(.caption)
-						.foregroundStyle(.white.opacity(Double(0.75)))
-				}
-			}
-			Spacer(minLength: 0)
-		}
-		.wrappedFrostedCard(tint: .valorantBlue)
-	}
-}
-
-// MARK: - Slide 6: Rank Journey & Share CTA
-
-struct ActWrappedSummarySlide: View {
-	let report: ActWrappedReport
-	let onShare: () -> Void
-
-	@Environment(\.seasons) private var seasons
-
-	var body: some View {
-		ScrollView(showsIndicators: false) {
-			VStack(alignment: .leading, spacing: 18) {
-				VStack(alignment: .leading, spacing: 4) {
-					Text("RANK JOURNEY")
-						.font(.system(size: 11, weight: .black))
-						.tracking(1.3)
-						.foregroundStyle(Color.accentColor)
-					Text("Your \(report.actTitle) Legacy")
-						.font(.title.weight(.black))
-						.foregroundStyle(.white)
-				}
-
-				if let journey = report.rankJourney {
-					rankJourneyCard(journey)
-				}
-
-				summaryPosterPreview
-
-				Button(action: onShare) {
-					Label("Share 9:16 Story Card", systemImage: "square.and.arrow.up")
-						.font(.headline.weight(.bold))
-						.foregroundStyle(.white)
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 15)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-				}
-				.buttonStyle(.reconCardPress)
-			}
-			.padding(.horizontal, 20)
-			.padding(.vertical, 12)
-		}
-	}
-
-	private func rankJourneyCard(_ journey: ActWrappedRankJourney) -> some View {
-		let actObj = report.actID.flatMap { seasons?.act($0) }
-		let displayTier = journey.currentTier ?? journey.peakTier ?? 0
-		let tierInfo = seasons?.tierInfo(number: displayTier, in: actObj)
-		let peakInfo = journey.peakTier.flatMap { seasons?.tierInfo(number: $0, in: actObj) }
-
-		return HStack(spacing: 14) {
-			CompetitiveTierImage(tier: displayTier, tierInfo: tierInfo, act: actObj)
-				.frame(width: 58, height: 58)
-
-			VStack(alignment: .leading, spacing: 4) {
-				Text(tierInfo?.name ?? "Unranked")
-					.font(.title3.weight(.black))
-					.foregroundStyle(.white)
-				if let rr = journey.currentRR, displayTier > 0 {
-					Text("\(rr) RR · Net \(journey.netRR >= 0 ? "+\(journey.netRR)" : "\(journey.netRR)") RR")
-						.font(.caption.weight(.bold).monospacedDigit())
-						.foregroundStyle(journey.netRR >= 0 ? Color.valorantPositive : Color.valorantRed)
-				}
-				HStack(spacing: 8) {
-					Text("\(journey.competitiveWins)W / \(journey.competitiveGames)G")
-					if let peakInfo, peakInfo.number != displayTier {
-						Text("· Peak \(peakInfo.name)")
+				VStack(alignment: .leading, spacing: 8) {
+					wrappedSectionLabel("Export 9:16 Cards", tint: .accentColor)
+					LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+						shareTile(kind: .fullPoster, title: "Full Poster", icon: "sparkles.rectangle.stack.fill")
+						shareTile(kind: .topAgent, title: "Top Agent", icon: "person.crop.rectangle.fill")
+						shareTile(kind: .bestDuo, title: "Best Duo", icon: "person.2.fill")
+						shareTile(kind: .heatmap, title: "Map Heatmap", icon: "map.fill")
 					}
 				}
-				.font(.caption.monospacedDigit())
-				.foregroundStyle(.white.opacity(Double(0.7)))
 			}
-			Spacer(minLength: 0)
+			.padding(.horizontal, 20)
+			.padding(.vertical, 12)
 		}
-		.wrappedFrostedCard(tint: tierInfo?.color ?? .accentColor)
 	}
 
-	private var summaryPosterPreview: some View {
-		VStack(alignment: .leading, spacing: 10) {
-			HStack {
-				Text("\(report.actTitle.uppercased()) RECAP")
-					.font(.system(size: 10.5, weight: .black))
-					.tracking(1.2)
-					.foregroundStyle(Color.valorantGold)
-				Spacer()
-				Text(report.persona.title)
-					.font(.caption2.weight(.bold))
+	private func shareTile(kind: ActWrappedShareKind, title: String, icon: String) -> some View {
+		Button {
+			onShareKind(kind)
+		} label: {
+			HStack(spacing: 8) {
+				Image(systemName: icon)
+					.font(.subheadline.weight(.bold))
+					.foregroundStyle(Color.accentColor)
+				Text(title)
+					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
-					.padding(.horizontal, 8)
-					.padding(.vertical, 3)
-					.background(Color.white.opacity(Double(0.12)), in: Capsule())
+				Spacer()
 			}
-
-			HStack(spacing: 10) {
-				wrappedStatChip(title: "HOURS", value: String(format: "%.1f", report.totalHours), tint: .white)
-				wrappedStatChip(title: "K/D", value: String(format: "%.2f", report.kd), tint: .valorantBlue)
-				wrappedStatChip(title: "ACS", value: "\(report.averageACS)", tint: .valorantGold)
+			.padding(12)
+			.background(Color.white.opacity(Double(0.08)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: 14, style: .continuous)
+					.strokeBorder(.white.opacity(Double(0.14)), lineWidth: 0.75)
 			}
 		}
-		.wrappedFrostedCard()
+		.buttonStyle(.plain)
 	}
 }

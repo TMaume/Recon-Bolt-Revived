@@ -15,22 +15,34 @@ struct ActWrappedView: View {
 	@Environment(\.seasons) private var seasons
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
+	@Environment(\.wishlistManagerRef) private var wishlistManager
+	@Environment(\.backupStores) private var backupStores
+	@EnvironmentObject private var accountManager: AccountManager
 
 	@State private var detailsByID: [Match.ID: MatchDetails] = [:]
+	@State private var extraMatchesByUser: [User.ID: [CompetitiveUpdate]] = [:]
+	@State private var extraSummariesByUser: [User.ID: CareerSummary] = [:]
+	@State private var extraAccountNames: [User.ID: String] = [:]
 	@State private var actOptions: [ActWrappedActOption] = []
 	@State private var selectedActID: Act.ID?
 	@State private var report: ActWrappedReport?
 	@State private var isLoading = true
 	@State private var isSyncingMissing = false
 	@State private var currentSlide = 0
+	@State private var tone: ActWrappedTone = .hype
+	@State private var isMergedAccounts = false
 	@State private var isShowingShareSheet = false
+	@State private var shareKind: ActWrappedShareKind = .fullPoster
 
 	private let slideTitles = [
 		"Overview",
-		"Combat",
+		"Rhythm",
+		"Mechanics",
 		"Agents",
-		"Maps",
-		"Highlights",
+		"Heatmap",
+		"Clutch & Eco",
+		"Season",
+		"Social",
 		"Legacy",
 	]
 
@@ -80,12 +92,19 @@ struct ActWrappedView: View {
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItemGroup(placement: .topBarTrailing) {
+				toneToggleButton
+
+				if accountManager.storedAccounts.count > 1 {
+					mergeToggleButton
+				}
+
 				if !actOptions.isEmpty {
 					actSelectorMenu
 				}
 
 				if report != nil {
 					Button {
+						shareKind = .fullPoster
 						isShowingShareSheet = true
 					} label: {
 						Image(systemName: "square.and.arrow.up")
@@ -96,14 +115,20 @@ struct ActWrappedView: View {
 		}
 		.sheet(isPresented: $isShowingShareSheet) {
 			if let report {
-				ActWrappedShareSheet(report: report, user: user, cardID: identity?.cardID)
+				ActWrappedShareSheet(
+					report: report,
+					user: user,
+					cardID: identity?.cardID,
+					initialKind: shareKind,
+					tone: tone
+				)
 			}
 		}
 		.withLocalData($user, id: userID)
 		.withLocalData($identity, id: userID)
 		.withLocalData($summary, id: userID, shouldAutoUpdate: true)
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
-		.task(id: "\(userID)|\(activeMatches.count)|\(seasons?.currentAct()?.id.description ?? "")") {
+		.task(id: "\(userID)|\(activeMatches.count)|\(seasons?.currentAct()?.id.description ?? "")|\(isMergedAccounts)") {
 			await loadDiskAndBuild()
 		}
 		.onChange(of: selectedActID) { _ in
@@ -111,6 +136,36 @@ struct ActWrappedView: View {
 				await rebuildCurrentAct()
 			}
 		}
+	}
+
+	private var toneToggleButton: some View {
+		Button {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				tone = (tone == .hype) ? .roast : .hype
+			}
+		} label: {
+			Label(tone.label, systemImage: tone.icon)
+				.font(.caption.weight(.bold))
+				.foregroundStyle(tone == .hype ? Color.valorantGold : Color.valorantRed)
+				.padding(.horizontal, 8)
+				.padding(.vertical, 5)
+				.background(Color.white.opacity(Double(0.11)), in: Capsule())
+		}
+		.buttonStyle(.plain)
+	}
+
+	private var mergeToggleButton: some View {
+		Button {
+			isMergedAccounts.toggle()
+		} label: {
+			Image(systemName: isMergedAccounts ? "person.2.fill" : "person.2")
+				.font(.caption.weight(.bold))
+				.foregroundStyle(isMergedAccounts ? Color.valorantGold : .white.opacity(Double(0.75)))
+				.padding(6)
+				.background(Color.white.opacity(Double(isMergedAccounts ? 0.18 : 0.1)), in: Circle())
+		}
+		.buttonStyle(.plain)
+		.accessibilityLabel("Merge all accounts")
 	}
 
 	private var actSelectorMenu: some View {
@@ -149,22 +204,29 @@ struct ActWrappedView: View {
 			}
 
 			TabView(selection: $currentSlide) {
-				ActWrappedOverviewSlide(report: report, user: user, identity: identity).tag(0)
-				ActWrappedCombatSlide(report: report).tag(1)
-				ActWrappedAgentSlide(report: report).tag(2)
-				ActWrappedMapsSlide(report: report).tag(3)
-				ActWrappedHighlightsSlide(report: report).tag(4)
-				ActWrappedSummarySlide(report: report) {
+				ActWrappedOverviewSlide(report: report, user: user, identity: identity, tone: tone).tag(0)
+				ActWrappedChronotypeSlide(report: report, tone: tone).tag(1)
+				ActWrappedMechanicsSlide(report: report, tone: tone).tag(2)
+				ActWrappedAgentSlide(report: report, tone: tone).tag(3)
+				ActWrappedSpatialSlide(report: report, tone: tone).tag(4)
+				ActWrappedEconomySlide(report: report, tone: tone).tag(5)
+				ActWrappedNarrativeSlide(report: report, tone: tone).tag(6)
+				ActWrappedSocialSlide(report: report, tone: tone).tag(7)
+				ActWrappedLegacySlide(report: report, tone: tone) { kind in
+					shareKind = kind
 					isShowingShareSheet = true
 				}
-				.tag(5)
+				.tag(8)
 			}
 			.tabViewStyle(.page(indexDisplayMode: .never))
 
 			ActWrappedFooterControls(
 				currentSlide: $currentSlide,
 				slideTitles: slideTitles,
-				onShare: { isShowingShareSheet = true }
+				onShare: {
+					shareKind = .fullPoster
+					isShowingShareSheet = true
+				}
 			)
 		}
 		.padding(.top, 8)
@@ -172,7 +234,7 @@ struct ActWrappedView: View {
 	}
 
 	private var storyProgressBar: some View {
-		HStack(spacing: 5) {
+		HStack(spacing: 4) {
 			ForEach(0..<slideTitles.count, id: \.self) { index in
 				Button {
 					withAnimation(.easeInOut(duration: Double(0.24))) {
@@ -196,10 +258,13 @@ struct ActWrappedView: View {
 		let topTint: Color = {
 			switch currentSlide {
 			case 0: return Color(red: 0.28, green: 0.08, blue: 0.14)
-			case 1: return Color(red: 0.30, green: 0.10, blue: 0.08)
-			case 2: return Color(red: 0.10, green: 0.16, blue: 0.32)
-			case 3: return Color(red: 0.07, green: 0.24, blue: 0.20)
-			case 4: return Color(red: 0.28, green: 0.20, blue: 0.07)
+			case 1: return Color(red: 0.12, green: 0.14, blue: 0.30)
+			case 2: return Color(red: 0.30, green: 0.10, blue: 0.08)
+			case 3: return Color(red: 0.10, green: 0.18, blue: 0.32)
+			case 4: return Color(red: 0.07, green: 0.24, blue: 0.20)
+			case 5: return Color(red: 0.28, green: 0.20, blue: 0.07)
+			case 6: return Color(red: 0.16, green: 0.12, blue: 0.28)
+			case 7: return Color(red: 0.10, green: 0.22, blue: 0.24)
 			default: return Color(red: 0.24, green: 0.08, blue: 0.18)
 			}
 		}()
@@ -230,28 +295,54 @@ struct ActWrappedView: View {
 
 	@MainActor
 	private func loadDiskAndBuild() async {
-		let ids = activeMatches.map(\.id)
+		let targetIDs: [User.ID] = isMergedAccounts && !accountManager.storedAccounts.isEmpty
+			? accountManager.storedAccounts
+			: [userID]
+
+		var matchesByU: [User.ID: [CompetitiveUpdate]] = [userID: activeMatches]
+		var summariesByU: [User.ID: CareerSummary] = [:]
+		if let summary { summariesByU[userID] = summary }
+		var namesByU: [User.ID: String] = [userID: user?.gameName ?? "Main"]
+
+		var allMatchIDs = Set(activeMatches.map(\.id))
+
+		for uid in targetIDs where uid != userID {
+			if let ml = await LocalDataProvider.shared.matchListManager.loadFromDiskOnly(for: [uid]).first {
+				matchesByU[uid] = ml.matches
+				allMatchIDs.formUnion(ml.matches.map(\.id))
+			}
+			if let sum = await LocalDataProvider.shared.careerSummaryManager.loadFromDiskOnly(for: [uid]).first {
+				summariesByU[uid] = sum
+			}
+			if let loadedUser = await LocalDataProvider.shared.userManager.loadFromDiskOnly(for: [uid]).first {
+				namesByU[uid] = loadedUser.gameName
+			}
+		}
+
+		guard !Task.isCancelled else { return }
+		extraMatchesByUser = matchesByU
+		extraSummariesByUser = summariesByU
+		extraAccountNames = namesByU
+
 		var workingMap = detailsByID
-		if !ids.isEmpty {
-			let missingIDs = ids.filter { workingMap[$0] == nil }
-			if !missingIDs.isEmpty {
-				let loaded = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: missingIDs)
-				for match in loaded {
-					workingMap[match.id] = match
-				}
+		let missingIDs = allMatchIDs.filter { workingMap[$0] == nil }
+		if !missingIDs.isEmpty {
+			let loaded = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: Array(missingIDs))
+			for match in loaded {
+				workingMap[match.id] = match
 			}
 		}
 		guard !Task.isCancelled else { return }
 		detailsByID = workingMap
 
-		let matchesSnapshot = activeMatches
-		let summarySnapshot = summary
+		let mergedMatches = ActWrappedBuilder.deduplicatedMatches(from: matchesByU)
+		let summariesSnapshot = Array(summariesByU.values)
 		let seasonsSnapshot = seasons
 		let computedOptions = await Task.detached(priority: .userInitiated) {
 			ActWrappedBuilder.availableActs(
-				matches: matchesSnapshot,
+				matches: mergedMatches,
 				detailsByID: workingMap,
-				summary: summarySnapshot,
+				summaries: summariesSnapshot,
 				seasons: seasonsSnapshot
 			)
 		}.value
@@ -269,32 +360,145 @@ struct ActWrappedView: View {
 	@MainActor
 	private func rebuildCurrentAct() async {
 		let resolvedAct = selectedActID.flatMap { seasons?.act($0) } ?? seasons?.currentAct()
-		let uid = userID
-		let shopDays: Int = {
-			guard let store = shopHistoryStore else { return 0 }
-			return store.days.count { day in
-				guard day.accountID == uid else { return false }
-				if let resolvedAct {
-					return resolvedAct.timeSpan.contains(day.date)
+		let targetIDs: Set<User.ID> = Set(
+			isMergedAccounts && !accountManager.storedAccounts.isEmpty
+				? accountManager.storedAccounts
+				: [userID]
+		)
+
+		let storeSummary = buildStoreSummary(targetIDs: targetIDs, act: resolvedAct)
+		let goal = backupStores?.seasonGoalStore.goals.first { g in
+			(g.accountID == nil || g.accountID == userID)
+				&& (g.actID == nil || g.actID == resolvedAct?.id)
+		}
+
+		let assetsSnapshot = assets
+		var calloutsByMap: [MapID: [ActWrappedMapCalloutRef]] = [:]
+		var mapNames: [MapID: String] = [:]
+		if let maps = assetsSnapshot?.maps {
+			for (mID, info) in maps {
+				mapNames[mID] = info.displayName
+				if let callouts = info.callouts {
+					calloutsByMap[mID] = callouts.map {
+						ActWrappedMapCalloutRef(name: $0.fullName, normalizedPoint: info.convert($0.point))
+					}
 				}
-				return true
 			}
-		}()
+		}
+
+		var vandalID: Weapon.ID?
+		var phantomID: Weapon.ID?
+		var sidearmIDs: Set<Weapon.ID> = []
+		var weaponNames: [Weapon.ID: String] = [:]
+		if let weapons = assetsSnapshot?.weapons {
+			for (wID, wInfo) in weapons {
+				weaponNames[wID] = wInfo.displayName
+				if wInfo.displayName.caseInsensitiveCompare("Vandal") == .orderedSame {
+					vandalID = wID
+				} else if wInfo.displayName.caseInsensitiveCompare("Phantom") == .orderedSame {
+					phantomID = wID
+				}
+				if wInfo.category == .sidearm {
+					sidearmIDs.insert(wID)
+				}
+			}
+		}
+
+		var agentNames: [Agent.ID: String] = [:]
+		if let agents = assetsSnapshot?.agents {
+			for (aID, aInfo) in agents {
+				agentNames[aID] = aInfo.displayName
+			}
+		}
+
+		let mapsDict = assetsSnapshot?.maps ?? [:]
+		let converter: @Sendable (MapID, Position) -> CGPoint? = { mapID, pos in
+			mapsDict[mapID]?.convert(CGPoint(x: pos.x, y: pos.y))
+		}
+
+		let matchesSnapshot = extraMatchesByUser.isEmpty ? [userID: activeMatches] : extraMatchesByUser
+		var summariesSnapshot = extraSummariesByUser
+		if summariesSnapshot[userID] == nil, let summary {
+			summariesSnapshot[userID] = summary
+		}
+		var namesSnapshot = extraAccountNames
+		if namesSnapshot[userID] == nil {
+			namesSnapshot[userID] = user?.gameName ?? "Main"
+		}
 
 		let input = ActWrappedBuildInput(
-			userID: uid,
+			primaryUserID: userID,
+			targetUserIDs: targetIDs,
+			accountNames: namesSnapshot,
 			act: resolvedAct,
-			matches: activeMatches,
+			matchesByUser: matchesSnapshot,
 			detailsByID: detailsByID,
-			summary: summary,
+			summariesByUser: summariesSnapshot,
 			seasons: seasons,
-			shopDaysInAct: shopDays
+			storeSummary: storeSummary,
+			seasonGoal: goal,
+			mapCalloutsByMap: calloutsByMap,
+			normalizedConverter: converter,
+			vandalID: vandalID,
+			phantomID: phantomID,
+			sidearmIDs: sidearmIDs,
+			weaponNames: weaponNames,
+			agentNames: agentNames,
+			mapNames: mapNames,
+			isMergedAccounts: isMergedAccounts && targetIDs.count > 1
 		)
+
 		let built = await Task.detached(priority: .userInitiated) {
 			ActWrappedBuilder.build(input)
 		}.value
 		guard !Task.isCancelled else { return }
 		report = built
+	}
+
+	@MainActor
+	private func buildStoreSummary(targetIDs: Set<User.ID>, act: Act?) -> ActWrappedStoreSummary {
+		guard let store = shopHistoryStore else {
+			return ActWrappedStoreSummary(
+				dailyShopsChecked: 0,
+				nightMarketsChecked: 0,
+				bundlesSeenCount: 0,
+				wishlistHitsCount: 0,
+				topWishlistedSeenName: nil,
+				topWishlistedSeenCount: 0
+			)
+		}
+		let days = store.days.filter { day in
+			guard targetIDs.contains(day.accountID) else { return false }
+			if let act { return act.timeSpan.contains(day.date) }
+			return true
+		}
+		let nmCount = days.count { !($0.nightMarketLevelIDs ?? []).isEmpty }
+		let bundleCount = days.reduce(0) { $0 + ($1.bundles?.count ?? 0) }
+
+		var wishlistHits = 0
+		var wishCounts: [String: Int] = [:]
+		if let wishlist = wishlistManager, let assets {
+			let wishSkinIDs = Set(wishlist.entries.filter { $0.kind == .skin }.map(\.skinID))
+			if !wishSkinIDs.isEmpty {
+				for day in days {
+					for levelID in day.offerSkinLevelIDs {
+						if let resolved = assets.resolveSkin(levelID), wishSkinIDs.contains(resolved.skin.id) {
+							wishlistHits += 1
+							wishCounts[resolved.skin.displayName, default: 0] += 1
+						}
+					}
+				}
+			}
+		}
+		let topWish = wishCounts.max { $0.value < $1.value }
+		return ActWrappedStoreSummary(
+			dailyShopsChecked: days.count,
+			nightMarketsChecked: nmCount,
+			bundlesSeenCount: bundleCount,
+			wishlistHitsCount: wishlistHits,
+			topWishlistedSeenName: topWish?.key,
+			topWishlistedSeenCount: topWish?.value ?? 0
+		)
 	}
 
 	@MainActor

@@ -5,7 +5,7 @@ enum ActWrappedBuilder {
 	static func availableActs(
 		matches: [CompetitiveUpdate],
 		detailsByID: [Match.ID: MatchDetails],
-		summary: CareerSummary?,
+		summaries: [CareerSummary],
 		seasons: SeasonCollection.Accessor?
 	) -> [ActWrappedActOption] {
 		guard let seasons else { return [] }
@@ -17,9 +17,11 @@ enum ActWrappedBuilder {
 		for match in detailsByID.values {
 			candidateIDs.insert(match.matchInfo.seasonID)
 		}
-		if let bySeason = summary?.competitiveInfo?.bySeason {
-			for (seasonID, info) in bySeason where info.gameCount > 0 || info.competitiveTier > 0 {
-				candidateIDs.insert(seasonID)
+		for summary in summaries {
+			if let bySeason = summary.competitiveInfo?.bySeason {
+				for (seasonID, info) in bySeason where info.gameCount > 0 || info.competitiveTier > 0 {
+					candidateIDs.insert(seasonID)
+				}
 			}
 		}
 		for act in seasons.collection.actsInOrder.suffix(6) {
@@ -31,7 +33,7 @@ enum ActWrappedBuilder {
 			let cachedCount = detailsByID.values.count { details in
 				details.matchInfo.seasonID == actID || resolvedAct.timeSpan.contains(details.matchInfo.gameStart)
 			}
-			let summaryGames = summary?.competitiveInfo?.inSeason(actID)?.gameCount ?? 0
+			let summaryGames = summaries.compactMap { $0.competitiveInfo?.inSeason(actID)?.gameCount }.max() ?? 0
 			let updateGames = matches.count { resolvedAct.timeSpan.contains($0.startTime) }
 			let totalCount = max(cachedCount, summaryGames, updateGames)
 			guard actID == currentAct?.id || totalCount > 0 else { return nil }
@@ -42,27 +44,60 @@ enum ActWrappedBuilder {
 	}
 
 	static func build(_ input: ActWrappedBuildInput) -> ActWrappedReport {
+		let mergedMatches = deduplicatedMatches(from: input.matchesByUser)
 		let actMatches = collectActDetails(act: input.act, detailsByID: input.detailsByID)
-		let actUpdates = collectActUpdates(act: input.act, matches: input.matches, detailsByID: input.detailsByID)
-		let uncachedIDs = collectUncachedIDs(act: input.act, matches: input.matches, detailsByID: input.detailsByID)
+		let actUpdates = collectActUpdates(act: input.act, matches: mergedMatches, detailsByID: input.detailsByID)
+		let uncachedIDs = collectUncachedIDs(act: input.act, matches: mergedMatches, detailsByID: input.detailsByID)
 
 		let standardMatches = actMatches.filter { isEligibleStandardMatch($0) }
 		let pool = standardMatches.isEmpty ? actMatches : standardMatches
 
-		let combat = aggregateCombat(userID: input.userID, matches: pool, fallbackAll: actMatches)
-		let topAgents = computeTopAgents(userID: input.userID, matches: pool)
-		let mapStats = computeMapStats(userID: input.userID, matches: pool)
+		let combat = aggregateCombat(input: input, matches: pool, fallbackAll: actMatches)
+		let topAgents = computeTopAgents(input: input, matches: pool)
+		let mapStats = computeMapStats(input: input, matches: pool)
 		let bestMap = pickBestMap(from: mapStats)
 		let worstMap = pickWorstMap(from: mapStats, excluding: bestMap?.mapID)
-		let bestDuo = computeBestDuo(userID: input.userID, matches: pool)
-		let highlights = computeHighlights(userID: input.userID, matches: pool, seasons: input.seasons, act: input.act)
-		let rankJourney = computeRankJourney(act: input.act, summary: input.summary, compUpdates: actUpdates)
-		let persona = derivePersona(combat: combat, highlights: highlights, topAgents: topAgents)
+		let highlights = computeHighlights(input: input, matches: pool, seasons: input.seasons, act: input.act)
+		let rankJourney = computeRankJourney(input: input, compUpdates: actUpdates)
+
+		let chronotype = ActWrappedAnalytics.computeChronotype(
+			input: input,
+			pool: pool,
+			allActMatches: actMatches,
+			actUpdates: actUpdates
+		)
+		let mechanics = ActWrappedAnalytics.computeMechanics(input: input, pool: pool)
+		let spatial = ActWrappedAnalytics.computeSpatial(input: input, pool: pool, mapBreakdown: mapStats)
+		let economy = ActWrappedAnalytics.computeEconomy(input: input, pool: pool)
+		let social = ActWrappedAnalytics.computeSocial(input: input, pool: pool)
+		let narrative = computeNarrative(
+			input: input,
+			pool: pool,
+			actUpdates: actUpdates,
+			combat: combat,
+			rankJourney: rankJourney
+		)
+		let persona = derivePersona(combat: combat, highlights: highlights, topAgents: topAgents, chronotype: chronotype)
+		let badges = computeBadges(
+			combat: combat,
+			highlights: highlights,
+			chronotype: chronotype,
+			mechanics: mechanics,
+			economy: economy,
+			social: social,
+			narrative: narrative
+		)
+		let records = computeAllTimeRecords(input: input, currentBest: combat.bestMatch, hsPercent: combat.hsPercent, winStreak: narrative.longestWinStreak)
+
+		let weaponQuiz = makeWeaponQuiz(mechanics: mechanics, weaponNames: input.weaponNames)
+		let agentQuiz = makeAgentQuiz(topAgents: topAgents, agentNames: input.agentNames)
+		let mapQuiz = makeMapQuiz(worstMap: worstMap, mapBreakdown: mapStats, spatial: spatial, mapNames: input.mapNames)
 
 		return ActWrappedReport(
 			actID: input.act?.id,
 			actTitle: input.act?.shortDisplayLabel ?? "Current Act",
 			episodeSubtitle: input.act?.episode?.name,
+			isMergedAccounts: input.isMergedAccounts,
 			totalMatches: max(actMatches.count, actUpdates.count),
 			cachedDetailedMatches: actMatches.count,
 			uncachedMatchIDs: uncachedIDs,
@@ -87,16 +122,39 @@ enum ActWrappedBuilder {
 			mapBreakdown: mapStats,
 			favoriteWeapon: combat.topWeapon,
 			bestMatch: combat.bestMatch,
-			acesCount: highlights.aces,
+			acesCount: mechanics.aces,
 			clutchesCount: highlights.clutches,
 			biggestClutchSize: highlights.biggestClutch,
 			mvpCount: highlights.mvps,
-			firstBloodsCount: highlights.firstBloods,
-			longestWinStreak: highlights.longestWinStreak,
-			bestDuo: bestDuo,
+			firstBloodsCount: mechanics.firstBloods,
+			longestWinStreak: narrative.longestWinStreak,
+			bestDuo: social.bestDuo,
 			rankJourney: rankJourney,
-			dailyShopsChecked: input.shopDaysInAct
+			dailyShopsChecked: input.storeSummary.dailyShopsChecked,
+			chronotype: chronotype,
+			mechanics: mechanics,
+			spatial: spatial,
+			economy: economy,
+			narrative: narrative,
+			social: social,
+			store: input.storeSummary,
+			badges: badges,
+			allTimeRecords: records,
+			weaponQuiz: weaponQuiz,
+			agentQuiz: agentQuiz,
+			mapQuiz: mapQuiz
 		)
+	}
+
+	static func deduplicatedMatches(from matchesByUser: [User.ID: [CompetitiveUpdate]]) -> [CompetitiveUpdate] {
+		var seen: Set<Match.ID> = []
+		var result: [CompetitiveUpdate] = []
+		for list in matchesByUser.values {
+			for item in list where seen.insert(item.id).inserted {
+				result.append(item)
+			}
+		}
+		return result.sorted { $0.startTime < $1.startTime }
 	}
 
 	private static func isEligibleStandardMatch(_ details: MatchDetails) -> Bool {
@@ -179,16 +237,13 @@ private extension ActWrappedBuilder {
 	}
 
 	struct HighlightTotals {
-		var aces = 0
 		var clutches = 0
 		var biggestClutch = 0
 		var mvps = 0
-		var firstBloods = 0
-		var longestWinStreak = 0
 	}
 
 	static func aggregateCombat(
-		userID: User.ID,
+		input: ActWrappedBuildInput,
 		matches: [MatchDetails],
 		fallbackAll: [MatchDetails]
 	) -> AggregatedCombat {
@@ -199,7 +254,7 @@ private extension ActWrappedBuilder {
 		var bestACS = -1
 
 		for match in matches {
-			guard let player = match.players.firstElement(withID: userID),
+			guard let player = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
 				  let stats = player.stats else { continue }
 			let matchRounds = max(1, stats.roundsPlayed)
 			result.rounds += matchRounds
@@ -224,8 +279,8 @@ private extension ActWrappedBuilder {
 				)
 			}
 
-			accumulateRoundDamage(userID: userID, match: match, result: &result)
-			accumulateWeaponKills(userID: userID, match: match, weaponKills: &weaponKills, totalWeaponKills: &totalWeaponKills)
+			accumulateRoundDamage(userID: player.id, match: match, result: &result)
+			accumulateWeaponKills(userID: player.id, match: match, weaponKills: &weaponKills, totalWeaponKills: &totalWeaponKills)
 		}
 
 		if let best = weaponKills.max(by: { $0.value < $1.value }), totalWeaponKills > 0 {
@@ -277,7 +332,7 @@ private extension ActWrappedBuilder {
 		}
 	}
 
-	static func computeTopAgents(userID: User.ID, matches: [MatchDetails]) -> [ActWrappedAgentStat] {
+	static func computeTopAgents(input: ActWrappedBuildInput, matches: [MatchDetails]) -> [ActWrappedAgentStat] {
 		struct Accum {
 			var matches = 0
 			var wins = 0
@@ -289,7 +344,7 @@ private extension ActWrappedBuilder {
 		}
 		var byAgent: [Agent.ID: Accum] = [:]
 		for match in matches {
-			guard let player = match.players.firstElement(withID: userID),
+			guard let player = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
 				  let agentID = player.agentID,
 				  let stats = player.stats else { continue }
 			var item = byAgent[agentID] ?? Accum()
@@ -322,17 +377,21 @@ private extension ActWrappedBuilder {
 		}
 	}
 
-	static func computeMapStats(userID: User.ID, matches: [MatchDetails]) -> [ActWrappedMapStat] {
+	static func computeMapStats(input: ActWrappedBuildInput, matches: [MatchDetails]) -> [ActWrappedMapStat] {
 		struct Accum {
 			var matches = 0
 			var wins = 0
 			var losses = 0
 			var score = 0
 			var rounds = 0
+			var atkWins = 0
+			var atkRounds = 0
+			var defWins = 0
+			var defRounds = 0
 		}
 		var byMap: [MapID: Accum] = [:]
 		for match in matches {
-			guard let player = match.players.firstElement(withID: userID),
+			guard let player = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
 				  let stats = player.stats else { continue }
 			var item = byMap[match.matchInfo.mapID] ?? Accum()
 			item.matches += 1
@@ -341,6 +400,18 @@ private extension ActWrappedBuilder {
 			}
 			item.score += stats.score
 			item.rounds += max(1, stats.roundsPlayed)
+
+			for round in match.roundResults {
+				let isAtk = ActWrappedAnalytics.isAttackRound(round: round, teamID: player.teamID, queueID: match.matchInfo.queueID)
+				let wonRound = round.winningTeam == player.teamID
+				if isAtk {
+					item.atkRounds += 1
+					if wonRound { item.atkWins += 1 }
+				} else {
+					item.defRounds += 1
+					if wonRound { item.defWins += 1 }
+				}
+			}
 			byMap[match.matchInfo.mapID] = item
 		}
 		return byMap.map { mapID, acc in
@@ -350,7 +421,11 @@ private extension ActWrappedBuilder {
 				wins: acc.wins,
 				losses: acc.losses,
 				totalScore: acc.score,
-				totalRounds: acc.rounds
+				totalRounds: acc.rounds,
+				attackWins: acc.atkWins,
+				attackRounds: acc.atkRounds,
+				defenseWins: acc.defWins,
+				defenseRounds: acc.defRounds
 			)
 		}
 		.sorted {
@@ -380,68 +455,28 @@ private extension ActWrappedBuilder {
 		}
 	}
 
-	static func computeBestDuo(userID: User.ID, matches: [MatchDetails]) -> ActWrappedDuoStat? {
-		struct Accum {
-			var name: String
-			var matches = 0
-			var wins = 0
-		}
-		var byPartner: [User.ID: Accum] = [:]
-		for match in matches {
-			guard let me = match.players.firstElement(withID: userID) else { continue }
-			let wonMatch = match.teams.first(where: \.won)?.id == me.teamID
-			for mate in match.players where mate.id != userID && mate.teamID == me.teamID && mate.partyID == me.partyID {
-				let label = mate.gameName.isEmpty ? "Teammate" : mate.gameName
-				var entry = byPartner[mate.id] ?? Accum(name: label)
-				entry.matches += 1
-				if wonMatch { entry.wins += 1 }
-				if !mate.gameName.isEmpty { entry.name = mate.gameName }
-				byPartner[mate.id] = entry
-			}
-		}
-		guard let best = byPartner.max(by: {
-			if $0.value.matches != $1.value.matches { return $0.value.matches < $1.value.matches }
-			return $0.value.wins < $1.value.wins
-		}) else {
-			return nil
-		}
-		return ActWrappedDuoStat(playerID: best.key, displayName: best.value.name, matches: best.value.matches, wins: best.value.wins)
-	}
-
 	static func computeHighlights(
-		userID: User.ID,
+		input: ActWrappedBuildInput,
 		matches: [MatchDetails],
 		seasons: SeasonCollection.Accessor?,
 		act: Act?
 	) -> HighlightTotals {
 		var totals = HighlightTotals()
-		let report = AccoladesCalculator.compute(userID: userID, matches: matches, act: act, seasons: seasons)
-		for item in report.allItems {
-			switch item.type {
-			case .aces: totals.aces = item.count
-			case .mvp: totals.mvps = item.count
-			case .firstBloods: totals.firstBloods = item.records.reduce(0) { $0 + $1.value }
-			default: break
-			}
-		}
-
-		var currentStreak = 0
+		var mvpMatches = 0
 		for match in matches {
-			guard let me = match.players.firstElement(withID: userID) else { continue }
-			if let winner = match.teams.first(where: \.won) {
-				if winner.id == me.teamID {
-					currentStreak += 1
-					totals.longestWinStreak = max(totals.longestWinStreak, currentStreak)
-				} else {
-					currentStreak = 0
-				}
+			guard let me = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
+				  let myStats = me.stats else { continue }
+			let topMatchScore = match.players.compactMap(\.stats?.score).max() ?? -1
+			if myStats.score >= topMatchScore && topMatchScore > 0 {
+				mvpMatches += 1
 			}
-			accumulateClutchesAndFB(userID: userID, myTeamID: me.teamID, match: match, totals: &totals)
+			accumulateClutches(userID: me.id, myTeamID: me.teamID, match: match, totals: &totals)
 		}
+		totals.mvps = mvpMatches
 		return totals
 	}
 
-	static func accumulateClutchesAndFB(
+	static func accumulateClutches(
 		userID: User.ID,
 		myTeamID: Team.ID,
 		match: MatchDetails,
@@ -481,12 +516,17 @@ private extension ActWrappedBuilder {
 	}
 
 	static func computeRankJourney(
-		act: Act?,
-		summary: CareerSummary?,
+		input: ActWrappedBuildInput,
 		compUpdates: [CompetitiveUpdate]
 	) -> ActWrappedRankJourney? {
-		let actInfo = act.flatMap { summary?.competitiveInfo?.inSeason($0.id) }
-		let ranked = compUpdates.filter { $0.tierAfterUpdate > 0 || $0.tierBeforeUpdate > 0 }
+		let primarySummary = input.summariesByUser[input.primaryUserID]
+		let actInfo = input.act.flatMap { primarySummary?.competitiveInfo?.inSeason($0.id) }
+		let primaryUpdates = input.matchesByUser[input.primaryUserID] ?? []
+		let actPrimaryUpdates = compUpdates.filter { update in
+			primaryUpdates.contains(where: { $0.id == update.id })
+		}
+		let ranked = (actPrimaryUpdates.isEmpty ? compUpdates : actPrimaryUpdates)
+			.filter { $0.tierAfterUpdate > 0 || $0.tierBeforeUpdate > 0 }
 		guard actInfo != nil || !ranked.isEmpty else { return nil }
 
 		let startTier = ranked.first(where: { $0.tierBeforeUpdate > 0 })?.tierBeforeUpdate
@@ -512,15 +552,144 @@ private extension ActWrappedBuilder {
 		)
 	}
 
+	static func computeNarrative(
+		input: ActWrappedBuildInput,
+		pool: [MatchDetails],
+		actUpdates: [CompetitiveUpdate],
+		combat: AggregatedCombat,
+		rankJourney: ActWrappedRankJourney?
+	) -> ActWrappedNarrative {
+		let primaryMatches = Set((input.matchesByUser[input.primaryUserID] ?? []).map(\.id))
+		let rankedUpdates = actUpdates.filter {
+			($0.tierAfterUpdate > 0 || $0.tierBeforeUpdate > 0)
+				&& (primaryMatches.isEmpty || primaryMatches.contains($0.id))
+		}
+		let rrTimeline: [ActWrappedRRPoint] = rankedUpdates.enumerated().map { idx, update in
+			let elo = update.tierAfterUpdate * 100 + update.tierProgressAfterUpdate
+			return ActWrappedRRPoint(
+				id: idx,
+				date: update.startTime,
+				elo: elo,
+				tier: update.tierAfterUpdate,
+				delta: update.ratingEarned,
+				isPromo: update.tierBeforeUpdate > 0 && update.tierAfterUpdate > update.tierBeforeUpdate,
+				isDerank: update.tierBeforeUpdate > 0 && update.tierAfterUpdate < update.tierBeforeUpdate
+			)
+		}
+
+		var winStreak = 0
+		var maxWinStreak = 0
+		var lossStreak = 0
+		var maxLossStreak = 0
+		var bounceWins = 0
+		var bounceTotal = 0
+		var stolenLosses = 0
+		var carriedWins = 0
+
+		for match in pool {
+			guard let me = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
+				  let stats = me.stats,
+				  let winner = match.teams.first(where: \.won) else { continue }
+			let won = winner.id == me.teamID
+			let teamScores = match.players.filter { $0.teamID == me.teamID }.compactMap(\.stats?.score).sorted(by: >)
+			let isTeamMVP = stats.score >= (teamScores.first ?? 0) && stats.score > 0
+			let acs = stats.score / max(1, stats.roundsPlayed)
+
+			if lossStreak >= 2 {
+				bounceTotal += 1
+				if won { bounceWins += 1 }
+			}
+
+			if won {
+				winStreak += 1
+				maxWinStreak = max(maxWinStreak, winStreak)
+				lossStreak = 0
+				let bottomCutoff = teamScores.count >= 4 ? teamScores[teamScores.count - 2] : 0
+				if acs < 150 || (teamScores.count >= 4 && stats.score <= bottomCutoff) {
+					carriedWins += 1
+				}
+			} else {
+				lossStreak += 1
+				maxLossStreak = max(maxLossStreak, lossStreak)
+				winStreak = 0
+				if isTeamMVP || acs >= 230 {
+					stolenLosses += 1
+				}
+			}
+		}
+
+		let prevDelta = computePreviousActDelta(input: input, currentCombat: combat, currentRank: rankJourney)
+		let goalSummary: ActWrappedGoalSummary? = input.seasonGoal.map { goal in
+			let curTier = rankJourney?.currentTier ?? goal.baselineTier
+			let curRR = rankJourney?.currentRR ?? goal.baselineRR
+			let curElo = curTier * 100 + curRR
+			let targetElo = goal.targetTier * 100
+			let span = max(1, targetElo - goal.baselineElo)
+			let progress = min(Double(1), max(Double(0), Double(curElo - goal.baselineElo) / Double(span)))
+			return ActWrappedGoalSummary(
+				targetTier: goal.targetTier,
+				currentTier: curTier,
+				progress: progress,
+				isReached: curTier >= goal.targetTier
+			)
+		}
+
+		return ActWrappedNarrative(
+			rrTimeline: rrTimeline,
+			longestWinStreak: maxWinStreak,
+			longestLossStreak: maxLossStreak,
+			bounceBackWins: bounceWins,
+			bounceBackTotal: bounceTotal,
+			stolenLosses: stolenLosses,
+			carriedWins: carriedWins,
+			previousActDelta: prevDelta,
+			goalSummary: goalSummary
+		)
+	}
+
+	static func computePreviousActDelta(
+		input: ActWrappedBuildInput,
+		currentCombat: AggregatedCombat,
+		currentRank: ActWrappedRankJourney?
+	) -> ActWrappedActDelta? {
+		guard let currentAct = input.act,
+			  let seasons = input.seasons else { return nil }
+		let acts = seasons.collection.actsInOrder
+		guard let idx = acts.firstIndex(where: { $0.id == currentAct.id }), idx > 0 else { return nil }
+		let prevAct = acts[idx - 1]
+		let prevAll = collectActDetails(act: prevAct, detailsByID: input.detailsByID)
+		let prevStd = prevAll.filter { isEligibleStandardMatch($0) }
+		let prevPool = prevStd.isEmpty ? prevAll : prevStd
+		guard !prevPool.isEmpty else { return nil }
+
+		let prevCombat = aggregateCombat(input: input, matches: prevPool, fallbackAll: prevAll)
+		let prevSummaryTier = input.summariesByUser[input.primaryUserID]?.competitiveInfo?.inSeason(prevAct.id)?.competitiveTier
+		let tierDelta: Int = {
+			guard let cur = currentRank?.currentTier, let prev = prevSummaryTier, cur > 0, prev > 0 else { return 0 }
+			return cur - prev
+		}()
+		return ActWrappedActDelta(
+			previousActLabel: prevAct.shortDisplayLabel,
+			hsDelta: currentCombat.hsPercent - prevCombat.hsPercent,
+			acsDelta: currentCombat.avgACS - prevCombat.avgACS,
+			kdDelta: currentCombat.kd - prevCombat.kd,
+			winRateDelta: currentCombat.winRate - prevCombat.winRate,
+			hoursDelta: (currentCombat.playtime - prevCombat.playtime) / Double(3600),
+			tierDelta: tierDelta
+		)
+	}
+
 	static func derivePersona(
 		combat: AggregatedCombat,
 		highlights: HighlightTotals,
-		topAgents: [ActWrappedAgentStat]
+		topAgents: [ActWrappedAgentStat],
+		chronotype: ActWrappedChronotype
 	) -> ActWrappedPersona {
 		if highlights.clutches >= 4 {
 			return ActWrappedPersona(
 				title: "The Clutch Minister",
-				subtitle: "\(highlights.clutches) rounds saved when last alive",
+				hypeSubtitle: "\(highlights.clutches) rounds saved as the last player standing.",
+				roastSubtitle: "Your teammates love dying early just to watch you sweat \(highlights.clutches) times.",
 				icon: "shield.checkered",
 				tintName: "gold"
 			)
@@ -528,7 +697,8 @@ private extension ActWrappedBuilder {
 		if combat.hsPercent >= Double(26) {
 			return ActWrappedPersona(
 				title: "Surgical Precision",
-				subtitle: "\(String(format: "%.1f", combat.hsPercent))% headshot accuracy this Act",
+				hypeSubtitle: "\(String(format: "%.1f", combat.hsPercent))% headshot accuracy this Act.",
+				roastSubtitle: "All aim, \(String(format: "%.1f", combat.hsPercent))% HS — body shots are beneath you apparently.",
 				icon: "scope",
 				tintName: "red"
 			)
@@ -536,9 +706,19 @@ private extension ActWrappedBuilder {
 		if combat.kd >= Double(1.25) || combat.avgACS >= 245 {
 			return ActWrappedPersona(
 				title: "Frontline Finisher",
-				subtitle: "\(String(format: "%.2f", combat.kd)) K/D · \(combat.avgACS) average ACS",
+				hypeSubtitle: "\(String(format: "%.2f", combat.kd)) K/D · \(combat.avgACS) average ACS.",
+				roastSubtitle: "Your back must hurt from carrying \(combat.avgACS) ACS lobbies.",
 				icon: "flame.fill",
 				tintName: "red"
+			)
+		}
+		if chronotype.nightMatches >= 6 && chronotype.nightWinRate > chronotype.dayWinRate + Double(6) {
+			return ActWrappedPersona(
+				title: "Night Owl Demon",
+				hypeSubtitle: "\(String(format: "%.0f", chronotype.nightWinRate))% WR after 22h — built for late-night queues.",
+				roastSubtitle: "Sleep schedule sacrificed for \(String(format: "%.0f", chronotype.nightWinRate))% night WR.",
+				icon: "moon.stars.fill",
+				tintName: "blue"
 			)
 		}
 		if let top = topAgents.first, combat.wins + combat.losses >= 3 {
@@ -546,7 +726,8 @@ private extension ActWrappedBuilder {
 			if pickShare >= Double(55) {
 				return ActWrappedPersona(
 					title: "Specialist Main",
-					subtitle: "Locked your signature pick \(Int(pickShare.rounded()))% of games",
+					hypeSubtitle: "Locked your signature pick \(Int(pickShare.rounded()))% of games.",
+					roastSubtitle: "Instalocked the same agent \(Int(pickShare.rounded()))% of the time. No regrets?",
 					icon: "person.badge.shield.checkmark.fill",
 					tintName: "blue"
 				)
@@ -555,16 +736,208 @@ private extension ActWrappedBuilder {
 		if combat.winRate >= Double(54) {
 			return ActWrappedPersona(
 				title: "Impact Climber",
-				subtitle: "\(String(format: "%.1f", combat.winRate))% win rate across the Act",
+				hypeSubtitle: "\(String(format: "%.1f", combat.winRate))% win rate across the Act.",
+				roastSubtitle: "\(String(format: "%.1f", combat.winRate))% WR — Riot's losers queue hasn't found you yet.",
 				icon: "arrow.up.right.circle.fill",
 				tintName: "green"
 			)
 		}
 		return ActWrappedPersona(
 			title: "Tactical Grinder",
-			subtitle: "\(combat.rounds) rounds battled across the Act",
+			hypeSubtitle: "\(combat.rounds) rounds battled across the Act.",
+			roastSubtitle: "\(combat.rounds) rounds deep and still queuing 'just one more'.",
 			icon: "bolt.shield.fill",
 			tintName: "blue"
+		)
+	}
+
+	static func computeBadges(
+		combat: AggregatedCombat,
+		highlights: HighlightTotals,
+		chronotype: ActWrappedChronotype,
+		mechanics: ActWrappedMechanics,
+		economy: ActWrappedEconomy,
+		social: ActWrappedSocial,
+		narrative: ActWrappedNarrative
+	) -> [ActWrappedBadge] {
+		var list: [ActWrappedBadge] = []
+		if let solo = social.stackBreakdown.first(where: { $0.partySize == 1 }),
+		   solo.matches >= max(3, combat.wins + combat.losses - 2) {
+			list.append(ActWrappedBadge(
+				id: "soloq",
+				title: "Otage de la SoloQ",
+				hypeDetail: "\(solo.matches) games braved solo",
+				roastDetail: "No duo? \(solo.matches) games in pure solo chaos",
+				icon: "person.fill",
+				tintName: "blue"
+			))
+		}
+		if highlights.clutches >= 3 {
+			list.append(ActWrappedBadge(
+				id: "clutch",
+				title: "Ministère du Clutch",
+				hypeDetail: "\(highlights.clutches) rounds saved (1v\(highlights.biggestClutch) max)",
+				roastDetail: "Everyone died and left you to clean up \(highlights.clutches)x",
+				icon: "shield.checkered",
+				tintName: "gold"
+			))
+		}
+		if economy.defusesCount >= 4 || economy.plantsCount >= 8 {
+			list.append(ActWrappedBadge(
+				id: "spike",
+				title: "Démineur Fou",
+				hypeDetail: "\(economy.plantsCount) plants · \(economy.defusesCount) defuses",
+				roastDetail: "Spike carrier duties: \(economy.plantsCount) plants, \(economy.defusesCount) defuses",
+				icon: "bolt.circle.fill",
+				tintName: "green"
+			))
+		}
+		if let longest = economy.longestMatch, longest.overtimeRounds >= 2 {
+			list.append(ActWrappedBadge(
+				id: "overtime",
+				title: "Roi de l'Overtime",
+				hypeDetail: "\(longest.finalScore) marathon (\(longest.overtimeRounds) OT)",
+				roastDetail: "Refused to go home in a \(longest.finalScore) sweatfest",
+				icon: "clock.arrow.2.circlepath",
+				tintName: "gold"
+			))
+		}
+		if narrative.stolenLosses >= 3 {
+			list.append(ActWrappedBadge(
+				id: "stolen",
+				title: "Elo Donor",
+				hypeDetail: "\(narrative.stolenLosses) losses despite MVP / 230+ ACS",
+				roastDetail: "Dropped 230+ ACS in \(narrative.stolenLosses) losses — tragic",
+				icon: "heart.slash.fill",
+				tintName: "red"
+			))
+		}
+		if mechanics.firstBloods >= 10 && mechanics.firstBloods > mechanics.firstDeaths {
+			list.append(ActWrappedBadge(
+				id: "entry",
+				title: "Fantôme du First Blood",
+				hypeDetail: "\(mechanics.firstBloods) opening picks vs \(mechanics.firstDeaths) FD",
+				roastDetail: "Dry-peeking paid off \(mechanics.firstBloods) times",
+				icon: "bolt.fill",
+				tintName: "red"
+			))
+		}
+		if chronotype.nightMatches >= 5 {
+			list.append(ActWrappedBadge(
+				id: "night",
+				title: "Noctambule Létal",
+				hypeDetail: "\(chronotype.nightMatches) games after 22h (\(Int(chronotype.nightWinRate.rounded()))% WR)",
+				roastDetail: "Queued \(chronotype.nightMatches) times past 22h instead of sleeping",
+				icon: "moon.stars.fill",
+				tintName: "blue"
+			))
+		}
+		if mechanics.tradesGotten >= 8 {
+			list.append(ActWrappedBadge(
+				id: "trader",
+				title: "Vengeur Masqué",
+				hypeDetail: "\(mechanics.tradesGotten) teammates avenged within 5s",
+				roastDetail: "Baiting or trading? \(mechanics.tradesGotten) fast revenges",
+				icon: "arrow.triangle.swap",
+				tintName: "green"
+			))
+		}
+		return list
+	}
+
+	static func computeAllTimeRecords(
+		input: ActWrappedBuildInput,
+		currentBest: ActWrappedBestMatch?,
+		hsPercent: Double,
+		winStreak: Int
+	) -> ActWrappedAllTimeRecords {
+		var allTimeBestACS = 0
+		var allTimeBestKills = 0
+		for match in input.detailsByID.values {
+			guard let me = ActWrappedAnalytics.activeUser(in: match, from: input.targetUserIDs, fallback: input.primaryUserID),
+				  let stats = me.stats else { continue }
+			let acs = stats.score / max(1, stats.roundsPlayed)
+			allTimeBestACS = max(allTimeBestACS, acs)
+			allTimeBestKills = max(allTimeBestKills, stats.kills)
+		}
+		let isACSRecord = (currentBest?.acs ?? 0) > 0 && (currentBest?.acs ?? 0) >= allTimeBestACS
+		let isKillsRecord = (currentBest?.kills ?? 0) > 0 && (currentBest?.kills ?? 0) >= allTimeBestKills
+		return ActWrappedAllTimeRecords(
+			isBestACSRecord: isACSRecord,
+			isBestKillsRecord: isKillsRecord,
+			isBestHSRecord: hsPercent >= Double(28),
+			isBestStreakRecord: winStreak >= 5
+		)
+	}
+
+	static func makeWeaponQuiz(mechanics: ActWrappedMechanics, weaponNames: [Weapon.ID: String]) -> ActWrappedQuizQuestion? {
+		guard mechanics.topWeapons.count >= 2,
+			  let winner = mechanics.topWeapons.first else { return nil }
+		let candidates = Array(mechanics.topWeapons.prefix(3))
+		let options = candidates.map { w in
+			let name = weaponNames[w.weaponID] ?? "Weapon"
+			return ActWrappedQuizOption(
+				id: w.weaponID.description,
+				title: name,
+				subtitle: nil,
+				isCorrect: w.weaponID == winner.weaponID
+			)
+		}.sorted { $0.title < $1.title }
+		let winnerName = weaponNames[winner.weaponID] ?? "your #1 weapon"
+		return ActWrappedQuizQuestion(
+			id: "weapon-quiz",
+			prompt: "Which weapon got you the most kills this Act?",
+			options: options,
+			revealNote: "\(winnerName) carried with \(winner.kills) kills (\(Int(winner.sharePercent.rounded()))%)."
+		)
+	}
+
+	static func makeAgentQuiz(topAgents: [ActWrappedAgentStat], agentNames: [Agent.ID: String]) -> ActWrappedQuizQuestion? {
+		guard topAgents.count >= 2, let winner = topAgents.first else { return nil }
+		let candidates = Array(topAgents.prefix(3))
+		let options = candidates.map { a in
+			let name = agentNames[a.agentID] ?? "Agent"
+			return ActWrappedQuizOption(
+				id: a.agentID.description,
+				title: name,
+				subtitle: nil,
+				isCorrect: a.agentID == winner.agentID
+			)
+		}.sorted { $0.title < $1.title }
+		let winnerName = agentNames[winner.agentID] ?? "your main"
+		return ActWrappedQuizQuestion(
+			id: "agent-quiz",
+			prompt: "Who was your most-played Agent this Act?",
+			options: options,
+			revealNote: "\(winnerName) topped your picks with \(winner.matches) games (\(Int(winner.winRate.rounded()))% WR)."
+		)
+	}
+
+	static func makeMapQuiz(
+		worstMap: ActWrappedMapStat?,
+		mapBreakdown: [ActWrappedMapStat],
+		spatial: ActWrappedSpatial,
+		mapNames: [MapID: String]
+	) -> ActWrappedQuizQuestion? {
+		guard let worstMap, mapBreakdown.count >= 2 else { return nil }
+		let others = mapBreakdown.filter { $0.mapID != worstMap.mapID }.prefix(2)
+		let candidates = [worstMap] + others
+		let options = candidates.map { m in
+			let name = mapNames[m.mapID] ?? m.mapID.rawValue
+			return ActWrappedQuizOption(
+				id: m.mapID.rawValue,
+				title: name,
+				subtitle: nil,
+				isCorrect: m.mapID == worstMap.mapID
+			)
+		}.sorted { $0.title < $1.title }
+		let worstName = mapNames[worstMap.mapID] ?? worstMap.mapID.rawValue
+		let cemeteryNote = spatial.cemeteryCallout.map { " · Cemetery: \($0)" } ?? ""
+		return ActWrappedQuizQuestion(
+			id: "map-quiz",
+			prompt: "Which map gave you the toughest win rate?",
+			options: options,
+			revealNote: "\(worstName) sat at \(Int(worstMap.winRate.rounded()))% WR (\(worstMap.wins)W–\(worstMap.losses)L)\(cemeteryNote)."
 		)
 	}
 }
