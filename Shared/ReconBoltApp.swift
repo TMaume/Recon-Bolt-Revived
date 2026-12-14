@@ -115,6 +115,7 @@ public struct ReconBoltApp: App {
 				.modifier(SocialSceneLifecycleModifier(
 					socialManager: services.socialManager,
 					accountManager: accountManager,
+					assetManager: assetManager,
 					notificationManager: notificationManager
 				))
 				.task(id: assetManager.assets?.version) {
@@ -164,6 +165,7 @@ public struct ReconBoltApp: App {
 private struct SocialSceneLifecycleModifier: ViewModifier {
 	let socialManager: SocialManager
 	let accountManager: AccountManager
+	let assetManager: AssetManager
 	let notificationManager: StoreNotificationManager
 	
 	@Environment(\.scenePhase) private var scenePhase
@@ -171,6 +173,15 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 	
 	func body(content: Content) -> some View {
 		content
+			.onReceive(socialManager.$myPresence) { presence in
+				let accountName = accountManager.activeAccount
+					.flatMap { LocalDataProvider.shared.userManager.loadedObject(for: $0.id)?.gameName }
+				LiveMatchActivityManager.shared.updateFromXMPPPresence(
+					presence,
+					assets: assetManager.assets,
+					accountName: accountName
+				)
+			}
 			.task(id: scenePhase) {
 				let previous = lastPhase
 				lastPhase = scenePhase

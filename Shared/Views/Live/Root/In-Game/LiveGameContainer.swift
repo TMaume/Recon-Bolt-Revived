@@ -45,7 +45,10 @@ struct LiveGameContainer: View {
 				await fetchDetails()
 			}
 			.task(id: hasEnded) {
-				if hasEnded { dismiss() }
+				if hasEnded {
+					LiveMatchActivityManager.shared.endAllActivities()
+					dismiss()
+				}
 			}
 	}
 	
@@ -64,7 +67,8 @@ struct LiveGameContainer: View {
 			LiveMatchView(
 				gameInfo: liveGameInfo,
 				userID: userID,
-				lobbyIntel: lobbyIntel
+				lobbyIntel: lobbyIntel,
+				xmppPresence: socialManager.myPresence
 			)
 		case nil:
 			ProgressView()

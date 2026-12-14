@@ -26,6 +26,7 @@ public struct WidgetLink: Codable, Sendable {
 	public enum Destination: Codable, Sendable {
 		case career(User.ID?)
 		case store
+		case live
 		case missions
 		case battlePass
 		case seasonGoal

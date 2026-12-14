@@ -37,9 +37,50 @@ struct InterfaceSettingsView: View {
 							title: "Auto-Download Matches",
 							isOn: $settings.autoDownloadMatches
 						)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
+							icon: "platter.filled.top.iphone",
+							title: "Live Activity & Dynamic Island",
+							isOn: $settings.enableLiveActivities
+						)
+						
+						if settings.enableLiveActivities {
+							SettingsRowDivider()
+							
+							HStack(spacing: 14) {
+								Image(systemName: "slider.horizontal.3")
+									.font(.system(size: 18))
+									.foregroundStyle(.tint)
+									.frame(width: 24)
+								
+								Text("Dynamic Island Style")
+									.font(.body)
+								
+								Spacer(minLength: 8)
+								
+								Picker("Dynamic Island Style", selection: $settings.liveActivityDetailMode) {
+									ForEach(AppSettings.LiveActivityDetailMode.allCases) { mode in
+										Text(mode.label).tag(mode)
+									}
+								}
+								.pickerStyle(.menu)
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 10)
+						}
+					}
+					.onChange(of: settings.enableLiveActivities) { enabled in
+						if !enabled {
+							LiveMatchActivityManager.shared.endAllActivities(immediately: true)
+						}
 					}
 					
-					SettingsFooter("Control whether match details open and download automatically, and whether a subtle haptic plays when a match is found.")
+					SettingsFooter("""
+					Control whether match details open and download automatically, whether a subtle haptic \
+					plays when a match is found, and whether active matches appear in Dynamic Island.
+					""")
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
