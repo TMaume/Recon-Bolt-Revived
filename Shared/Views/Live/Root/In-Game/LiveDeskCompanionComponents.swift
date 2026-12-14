@@ -536,27 +536,29 @@ struct DeskCompactPlayerRow: View {
 
 							if let topTag = tags.first {
 								Text(topTag.title)
-									.font(.system(size: 9, weight: .bold))
+									.font(.system(size: 9.5, weight: .bold))
 									.foregroundStyle(topTag.tint)
 									.lineLimit(1)
-									.minimumScaleFactor(0.75)
-									.padding(.horizontal, 5)
+									.padding(.horizontal, 6)
 									.padding(.vertical, 1.5)
 									.background(topTag.tint.opacity(Double(0.14)), in: Capsule())
+									.fixedSize(horizontal: true, vertical: false)
 							}
 						}
 					}
 
-					Spacer(minLength: 4)
+					Spacer(minLength: 6)
 
 					if case .loaded(let stats) = overviewState {
-						VStack(alignment: .trailing, spacing: 1) {
-							Text("\(String(format: "%.2f", stats.avgKD)) KD")
-								.font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-								.foregroundStyle(kdTint(stats.avgKD))
-							Text("\(Int(stats.winRate.rounded()))% WR")
-								.font(.system(size: 10, weight: .semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(Double(0.68)))
+						HStack(spacing: 8) {
+							VStack(alignment: .trailing, spacing: 1) {
+								Text("\(String(format: "%.2f", stats.avgKD)) KD")
+									.font(.system(size: 11.5, weight: .bold, design: .rounded).monospacedDigit())
+									.foregroundStyle(kdTint(stats.avgKD))
+								Text("\(Int(stats.winRate.rounded()))% WR · \(Int(stats.avgACS.rounded())) ACS")
+									.font(.system(size: 10, weight: .semibold).monospacedDigit())
+									.foregroundStyle(.white.opacity(Double(0.68)))
+							}
 						}
 						.fixedSize(horizontal: true, vertical: false)
 					}

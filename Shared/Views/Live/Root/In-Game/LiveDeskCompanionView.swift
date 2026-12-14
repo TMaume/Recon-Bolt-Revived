@@ -14,9 +14,17 @@ struct LiveDeskCompanionView: View {
 		let id: Player.ID
 	}
 
+	private enum DeskRosterFilter: String, CaseIterable, Identifiable {
+		case enemies = "Enemies"
+		case allies = "Allies"
+		case all = "All"
+		var id: String { rawValue }
+	}
+
 	@State private var keepScreenAwake = true
 	@State private var isShowingLineups = false
 	@State private var inspectedPlayer: InspectedPlayerSelection?
+	@State private var rosterFilter: DeskRosterFilter = .enemies
 
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
@@ -127,11 +135,11 @@ struct LiveDeskCompanionView: View {
 	private var deskIntelSummaryPill: some View {
 		let scoutSummary = currentLobbyScoutSummary
 		if let scoutSummary, scoutSummary.scoutedCount > 0 {
-			HStack(spacing: 8) {
-				Label("\(scoutSummary.scoutedCount)/\(scoutSummary.totalPlayers) Scouted", systemImage: "binoculars.fill")
-					.foregroundStyle(.white.opacity(Double(0.85)))
+			HStack(spacing: 6) {
+				Label("\(scoutSummary.scoutedCount)/\(scoutSummary.totalPlayers)", systemImage: "binoculars.fill")
+					.foregroundStyle(.white.opacity(Double(0.88)))
 				if let topACS = scoutSummary.topThreatACS {
-					Text("· Peak \(topACS) ACS")
+					Text("· Peak \(topACS)")
 						.foregroundStyle(Color.valorantGold)
 				}
 				if scoutSummary.smurfSignalCount > 0 {
@@ -145,6 +153,7 @@ struct LiveDeskCompanionView: View {
 			}
 			.font(.caption2.weight(.bold).monospacedDigit())
 			.lineLimit(1)
+			.minimumScaleFactor(0.8)
 			.padding(.horizontal, 10)
 			.padding(.vertical, 6)
 			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -281,13 +290,37 @@ struct LiveDeskCompanionView: View {
 			)
 
 			if sideBySide && !enemies.isEmpty {
-				LazyVGrid(
-					columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-					alignment: .leading,
-					spacing: 10
-				) {
-					teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: true)
-					teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: true)
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSegmentedBar(
+						options: DeskRosterFilter.allCases,
+						selection: $rosterFilter,
+						label: { filter in
+							switch filter {
+							case .enemies: return "Enemies (\(enemies.count))"
+							case .allies: return "Allies (\(allies.count))"
+							case .all: return "All (\(allies.count + enemies.count))"
+							}
+						},
+						badgeDotColor: { filter in
+							switch filter {
+							case .enemies: return .valorantRed
+							case .allies: return .valorantBlue
+							case .all: return nil
+							}
+						}
+					)
+
+					switch rosterFilter {
+					case .enemies:
+						teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: false, showHeader: false)
+					case .allies:
+						teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: false, showHeader: false)
+					case .all:
+						VStack(alignment: .leading, spacing: 10) {
+							teamListColumn(title: "Enemies", players: enemies, tint: .valorantRed, teamColors: teamColors, isCompact: false)
+							teamListColumn(title: "Allies", players: allies, tint: .valorantBlue, teamColors: teamColors, isCompact: false)
+						}
+					}
 				}
 			} else {
 				VStack(alignment: .leading, spacing: 10) {
@@ -305,10 +338,13 @@ struct LiveDeskCompanionView: View {
 		players: [LiveGameInfo.PlayerInfo],
 		tint: Color,
 		teamColors: [Team.ID: Color],
-		isCompact: Bool
+		isCompact: Bool,
+		showHeader: Bool = true
 	) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
-			teamHeader(title: title, count: players.count, tint: tint)
+			if showHeader {
+				teamHeader(title: title, count: players.count, tint: tint)
+			}
 			ForEach(Array(players.enumerated()), id: \.element.id) { index, player in
 				DeskCompactPlayerRow(
 					playerID: player.id,
