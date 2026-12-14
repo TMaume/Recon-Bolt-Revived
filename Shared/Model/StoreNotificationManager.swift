@@ -7,7 +7,13 @@ import UserNotifications
 import ValorantAPI
 
 struct NotificationRoute: Equatable {
+	enum Target: String, Equatable {
+		case store
+		case battlePass
+	}
+	
 	let id: UUID
+	var target: Target = .store
 	let accountID: User.ID?
 	let expandNightMarket: Bool
 }
@@ -28,6 +34,11 @@ struct StoreNotificationState: Codable, Equatable {
 	var notifiedLeavingBundleIDs: Set<String> = []
 	var trackedBundles: [TrackedBundle] = []
 	var trackedNightMarketExpiry: Date?
+	var trackedNightMarketWishlistCount: Int = 0
+	var trackedBattlePassName: String?
+	var trackedBattlePassEndDate: Date?
+	var trackedBattlePassTier: Int?
+	var trackedBattlePassTotalTiers: Int?
 	var scheduledDailyFireDates: [String: Date] = [:]
 	var lastBackgroundCheckAt: Date?
 	var lastBackgroundCheckSource: String?
@@ -46,6 +57,11 @@ struct StoreNotificationState: Codable, Equatable {
 		notifiedLeavingBundleIDs = try container.decodeIfPresent(Set<String>.self, forKey: .notifiedLeavingBundleIDs) ?? []
 		trackedBundles = try container.decodeIfPresent([TrackedBundle].self, forKey: .trackedBundles) ?? []
 		trackedNightMarketExpiry = try container.decodeIfPresent(Date.self, forKey: .trackedNightMarketExpiry)
+		trackedNightMarketWishlistCount = try container.decodeIfPresent(Int.self, forKey: .trackedNightMarketWishlistCount) ?? 0
+		trackedBattlePassName = try container.decodeIfPresent(String.self, forKey: .trackedBattlePassName)
+		trackedBattlePassEndDate = try container.decodeIfPresent(Date.self, forKey: .trackedBattlePassEndDate)
+		trackedBattlePassTier = try container.decodeIfPresent(Int.self, forKey: .trackedBattlePassTier)
+		trackedBattlePassTotalTiers = try container.decodeIfPresent(Int.self, forKey: .trackedBattlePassTotalTiers)
 		scheduledDailyFireDates = try container.decodeIfPresent([String: Date].self, forKey: .scheduledDailyFireDates) ?? [:]
 		lastBackgroundCheckAt = try container.decodeIfPresent(Date.self, forKey: .lastBackgroundCheckAt)
 		lastBackgroundCheckSource = try container.decodeIfPresent(String.self, forKey: .lastBackgroundCheckSource)
@@ -67,6 +83,7 @@ struct NotificationPreviewContent: Equatable {
 	var subtitle: String?
 	var body: String
 	var routeExpandNightMarket: Bool
+	var routeTarget: NotificationRoute.Target = .store
 }
 
 struct ScheduledNotificationSummary: Identifiable, Equatable {
@@ -104,6 +121,7 @@ enum TestNotificationKind: String, CaseIterable, Identifiable {
 	case bundleLeavingSoon
 	case nightMarketLive
 	case nightMarketLeavingSoon
+	case battlePassEndingSoon
 	
 	var id: String { rawValue }
 	
@@ -115,6 +133,7 @@ enum TestNotificationKind: String, CaseIterable, Identifiable {
 		case .bundleLeavingSoon: return "Bundle Leaving Soon"
 		case .nightMarketLive: return "Night Market Live"
 		case .nightMarketLeavingSoon: return "Night Market Ending Soon"
+		case .battlePassEndingSoon: return "Battle Pass Ending Soon"
 		}
 	}
 }
@@ -301,7 +320,7 @@ enum StoreNotificationContentBuilder {
 		return "\(truncateText(first.name, limit: maxFirstLen))\(singleSuffix)"
 	}
 	
-	private static func remainingHoursPhrase(_ hours: Int) -> String {
+	static func remainingHoursPhrase(_ hours: Int) -> String {
 		if hours >= 48 && hours % 24 == 0 {
 			return "\(hours / 24) days"
 		}
@@ -319,7 +338,7 @@ enum StoreNotificationContentBuilder {
 		return "ends in \(totalHours)h"
 	}
 	
-	private static func truncateText(_ text: String, limit: Int) -> String {
+	static func truncateText(_ text: String, limit: Int) -> String {
 		guard text.count > limit else { return text }
 		guard limit > 1 else { return String(text.prefix(max(0, limit))) }
 		let cutIndex = text.index(text.startIndex, offsetBy: limit - 1)
@@ -343,6 +362,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		static let bundleLeaving = "reconbolt.bundle.leaving."
 		static let nightMarketLive = "reconbolt.nightmarket.live."
 		static let nightMarketLeaving = "reconbolt.nightmarket.leaving."
+		static let battlePassLeaving = "reconbolt.battlepass.leaving."
 		static let debug = "reconbolt.debug."
 	}
 	
@@ -356,13 +376,22 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 	private struct PreferencesSnapshot {
 		var notifyShopRefresh: Bool
 		var notifyWishlistMatch: Bool
+		var notifyWishlistAccessories: Bool
 		var notifyBundleLeavingSoon: Bool
 		var notifyNightMarket: Bool
+		var notifyBattlePassEndingSoon: Bool
 		var leadTimeHours: Int
 		var notifyAllAccounts: Bool
+		var quietHoursEnabled: Bool
+		var quietHoursStartHour: Int
+		var quietHoursEndHour: Int
 		
 		var anyEnabled: Bool {
-			notifyShopRefresh || notifyWishlistMatch || notifyBundleLeavingSoon || notifyNightMarket
+			notifyShopRefresh
+				|| notifyWishlistMatch
+				|| notifyBundleLeavingSoon
+				|| notifyNightMarket
+				|| notifyBattlePassEndingSoon
 		}
 	}
 	
@@ -579,8 +608,14 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		
 		if let nm = storefront.nightMarket, nm.remainingDuration > 0 {
 			nextState.trackedNightMarketExpiry = Self.quantizedToMinute(fetchDate.addingTimeInterval(nm.remainingDuration))
+			nextState.trackedNightMarketWishlistCount = Self.matchingNightMarketOffers(
+				in: nm,
+				wishlistEntries: wishlistEntries,
+				assets: assets
+			).count
 		} else {
 			nextState.trackedNightMarketExpiry = nil
+			nextState.trackedNightMarketWishlistCount = 0
 		}
 		
 		if !isBackground {
@@ -603,6 +638,24 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		if stateChanged || !hasSyncedSchedulesThisSession {
 			await syncSchedules()
 		}
+	}
+	
+	func processObservedBattlePass(
+		name: String,
+		endDate: Date?,
+		currentTier: Int,
+		totalTiers: Int
+	) async {
+		await ensureStateLoaded()
+		var nextState = state
+		nextState.trackedBattlePassName = name
+		nextState.trackedBattlePassEndDate = endDate.map { Self.quantizedToMinute($0) }
+		nextState.trackedBattlePassTier = currentTier
+		nextState.trackedBattlePassTotalTiers = totalTiers
+		guard nextState != state else { return }
+		state = nextState
+		persistState()
+		await syncSchedules()
 	}
 	
 	func syncSchedules() async {
@@ -668,8 +721,6 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		if prefs.notifyShopRefresh {
 			let graceDelay: TimeInterval = prefs.notifyWishlistMatch ? TimeInterval(180) : TimeInterval(5)
 			let preview = StoreNotificationContentBuilder.shopRefresh()
-			var utcCalendar = Calendar(identifier: .gregorian)
-			utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
 			
 			for dayOffset in 0..<14 {
 				let refreshDate = baseNextRefresh.addingTimeInterval(TimeInterval(dayOffset) * TimeInterval(86_400))
@@ -680,14 +731,11 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				if dayKey == nextState.lastDailyRotationSeenOrNotified {
 					continue
 				}
-				let fireDate = refreshDate.addingTimeInterval(graceDelay)
+				let rawFireDate = refreshDate.addingTimeInterval(graceDelay)
+				let fireDate = adjustForQuietHours(rawFireDate, prefs: prefs)
 				guard fireDate > now else { continue }
 				
-				let components = utcCalendar.dateComponents(
-					[.timeZone, .year, .month, .day, .hour, .minute, .second],
-					from: fireDate
-				)
-				let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+				let trigger = calendarTrigger(for: fireDate)
 				let content = makeNotificationContent(from: preview, accountID: nil, isTest: false)
 				let identifier = Prefix.dailyShop + dayKey
 				let request = UNNotificationRequest(
@@ -708,7 +756,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				if nextState.notifiedLeavingBundleIDs.contains(bundle.id) {
 					continue
 				}
-				let fireDate = bundle.expiryDate.addingTimeInterval(-leadSeconds)
+				let fireDate = adjustForQuietHours(bundle.expiryDate.addingTimeInterval(-leadSeconds), prefs: prefs)
 				guard fireDate > now else { continue }
 				
 				let preview = StoreNotificationContentBuilder.bundleLeavingSoon(
@@ -727,10 +775,13 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		}
 		
 		if prefs.notifyNightMarket, let nmExpiry = nextState.trackedNightMarketExpiry, nmExpiry > now {
-			let fireDate = nmExpiry.addingTimeInterval(-leadSeconds)
+			let fireDate = adjustForQuietHours(nmExpiry.addingTimeInterval(-leadSeconds), prefs: prefs)
 			if fireDate > now {
 				let windowKey = Self.nightMarketWindowKey(for: nmExpiry)
-				let preview = StoreNotificationContentBuilder.nightMarketLeavingSoon(remainingHours: prefs.leadTimeHours)
+				let preview = StoreNotificationContentBuilder.nightMarketLeavingSoon(
+					remainingHours: prefs.leadTimeHours,
+					wishlistMatchCount: nextState.trackedNightMarketWishlistCount
+				)
 				let identifier = Prefix.nightMarketLeaving + windowKey
 				let request = UNNotificationRequest(
 					identifier: identifier,
@@ -740,6 +791,8 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				desiredRequests.append((id: identifier, request: request, fireDate: fireDate))
 			}
 		}
+		
+		appendBattlePassScheduleRequests(into: &desiredRequests, state: nextState, prefs: prefs, now: now)
 		
 		let desiredIDs = Set(desiredRequests.map(\.id))
 		var idsToRemove = existingByID.keys.filter { !desiredIDs.contains($0) }
@@ -910,13 +963,15 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 					}
 				}
 				
-				let accessoryMatches = Self.matchingAccessoryOffers(
-					in: storefront,
-					wishlistEntries: wishlistEntries,
-					assets: assets,
-					accountID: accountID,
-					accountName: targetAccountIDs.count > 1 ? accountName : nil
-				)
+				let accessoryMatches = prefs.notifyWishlistAccessories
+					? Self.matchingAccessoryOffers(
+						in: storefront,
+						wishlistEntries: wishlistEntries,
+						assets: assets,
+						accountID: accountID,
+						accountName: targetAccountIDs.count > 1 ? accountName : nil
+					)
+					: []
 				if !accessoryMatches.isEmpty, storefront.accessoryStore.remainingDuration > 0 {
 					let accExpiry = now.addingTimeInterval(storefront.accessoryStore.remainingDuration)
 					let accKey = "\(accountID.description)|\(Self.nightMarketWindowKey(for: accExpiry))"
@@ -952,8 +1007,10 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		}
 		if let latestNightMarket {
 			state.trackedNightMarketExpiry = latestNightMarket.expiry
+			state.trackedNightMarketWishlistCount = nmWishlistMatchesBySkin.count
 		} else if accountsSucceeded > 0 {
 			state.trackedNightMarketExpiry = nil
+			state.trackedNightMarketWishlistCount = 0
 		}
 		
 		let authStatus = await center.notificationSettings().authorizationStatus
@@ -968,6 +1025,20 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		
 		let canPostAlerts = isAuthorized && (source == .backgroundRefresh || forceNotifyForDiagnostics)
 		let dedupedMatches = Self.deduplicateMatchedOffers(allMatches)
+		let immediateTrigger: UNNotificationTrigger? = {
+			guard source == .backgroundRefresh,
+				  !forceNotifyForDiagnostics,
+				  StoreNotificationScheduleMath.isWithinQuietHours(
+					now,
+					enabled: prefs.quietHoursEnabled,
+					startHour: prefs.quietHoursStartHour,
+					endHour: prefs.quietHoursEndHour
+				  ) else {
+				return nil
+			}
+			let deferred = adjustForQuietHours(now, prefs: prefs)
+			return deferred > now ? calendarTrigger(for: deferred) : nil
+		}()
 		
 		let pendingIDs = Set((await center.pendingNotificationRequests()).map(\.identifier))
 		let deliveredIDs = Set((await center.deliveredNotifications()).map(\.request.identifier))
@@ -991,7 +1062,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 					accountID: firstMatchedAccountID,
 					isTest: forceNotifyForDiagnostics
 				)
-				immediateRequests.append(UNNotificationRequest(identifier: requestID, content: content, trigger: nil))
+				immediateRequests.append(UNNotificationRequest(identifier: requestID, content: content, trigger: immediateTrigger))
 				notificationsPosted.append(preview.title)
 				
 				if !forceNotifyForDiagnostics {
@@ -1012,7 +1083,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				if shouldDeliverGeneric {
 					let preview = StoreNotificationContentBuilder.shopRefresh()
 					let content = makeNotificationContent(from: preview, accountID: nil, isTest: false)
-					immediateRequests.append(UNNotificationRequest(identifier: dailyID, content: content, trigger: nil))
+					immediateRequests.append(UNNotificationRequest(identifier: dailyID, content: content, trigger: immediateTrigger))
 					notificationsPosted.append(preview.title)
 				}
 				state.lastDailyRotationSeenOrNotified = rotationKey
@@ -1039,7 +1110,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				accountID: nmRouteAccountID ?? nmInfo.accountID,
 				isTest: forceNotifyForDiagnostics
 			)
-			immediateRequests.append(UNNotificationRequest(identifier: requestID, content: content, trigger: nil))
+			immediateRequests.append(UNNotificationRequest(identifier: requestID, content: content, trigger: immediateTrigger))
 			notificationsPosted.append(preview.title)
 			if !forceNotifyForDiagnostics {
 				state.lastNightMarketLiveWindowNotified = nmInfo.windowKey
@@ -1063,7 +1134,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				)
 				let content = makeNotificationContent(from: preview, accountID: nil, isTest: false)
 				let reqID = Prefix.bundleLeaving + bundle.id
-				immediateRequests.append(UNNotificationRequest(identifier: reqID, content: content, trigger: nil))
+				immediateRequests.append(UNNotificationRequest(identifier: reqID, content: content, trigger: immediateTrigger))
 				notificationsPosted.append(preview.title)
 				state.notifiedLeavingBundleIDs.insert(bundle.id)
 			}
@@ -1155,7 +1226,17 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				wishlistMatches: [(name: primarySkin, discount: 37)]
 			)
 		case .nightMarketLeavingSoon:
-			return StoreNotificationContentBuilder.nightMarketLeavingSoon(remainingHours: prefs.leadTimeHours)
+			return StoreNotificationContentBuilder.nightMarketLeavingSoon(
+				remainingHours: prefs.leadTimeHours,
+				wishlistMatchCount: max(1, state.trackedNightMarketWishlistCount)
+			)
+		case .battlePassEndingSoon:
+			return StoreNotificationContentBuilder.battlePassEndingSoon(
+				name: state.trackedBattlePassName ?? "Act Battle Pass",
+				currentTier: state.trackedBattlePassTier ?? 38,
+				totalTiers: state.trackedBattlePassTotalTiers ?? 50,
+				remainingHours: prefs.leadTimeHours
+			)
 		}
 	}
 	
@@ -1224,10 +1305,11 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		let expandNightMarket = (userInfo[UserInfoKey.expandNightMarket] as? Bool) ?? false
 		
 		Task { @MainActor in
-			if route == "store" {
+			if let route, let target = NotificationRoute.Target(rawValue: route) {
 				let accountID = accountIDString.flatMap { User.ID($0) }
 				self.pendingRoute = NotificationRoute(
 					id: UUID(),
+					target: target,
 					accountID: accountID,
 					expandNightMarket: expandNightMarket
 				)
@@ -1291,6 +1373,55 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		identifier.hasPrefix(Prefix.dailyShop)
 			|| identifier.hasPrefix(Prefix.bundleLeaving)
 			|| identifier.hasPrefix(Prefix.nightMarketLeaving)
+			|| identifier.hasPrefix(Prefix.battlePassLeaving)
+	}
+	
+	private func adjustForQuietHours(_ date: Date, prefs: PreferencesSnapshot) -> Date {
+		StoreNotificationScheduleMath.adjustForQuietHours(
+			date,
+			enabled: prefs.quietHoursEnabled,
+			startHour: prefs.quietHoursStartHour,
+			endHour: prefs.quietHoursEndHour
+		)
+	}
+	
+	private func appendBattlePassScheduleRequests(
+		into desiredRequests: inout [(id: String, request: UNNotificationRequest, fireDate: Date)],
+		state nextState: StoreNotificationState,
+		prefs: PreferencesSnapshot,
+		now: Date
+	) {
+		guard prefs.notifyBattlePassEndingSoon,
+			  let endDate = nextState.trackedBattlePassEndDate else {
+			return
+		}
+		let currentTier = nextState.trackedBattlePassTier ?? 0
+		let totalTiers = nextState.trackedBattlePassTotalTiers ?? 50
+		let isComplete = totalTiers > 0 && currentTier >= totalTiers
+		let reminders = StoreNotificationScheduleMath.battlePassReminderDates(
+			endDate: endDate,
+			leadTimeHours: prefs.leadTimeHours,
+			isComplete: isComplete,
+			now: now
+		)
+		let passName = nextState.trackedBattlePassName ?? "Battle Pass"
+		for reminder in reminders {
+			let fireDate = adjustForQuietHours(reminder.fireDate, prefs: prefs)
+			guard fireDate > now else { continue }
+			let preview = StoreNotificationContentBuilder.battlePassEndingSoon(
+				name: passName,
+				currentTier: currentTier,
+				totalTiers: totalTiers,
+				remainingHours: reminder.remainingHours
+			)
+			let identifier = Prefix.battlePassLeaving + reminder.key
+			let request = UNNotificationRequest(
+				identifier: identifier,
+				content: makeNotificationContent(from: preview, accountID: nil, isTest: false),
+				trigger: calendarTrigger(for: fireDate)
+			)
+			desiredRequests.append((id: identifier, request: request, fireDate: fireDate))
+		}
 	}
 	
 	private static func quantizedToMinute(_ date: Date) -> Date {
@@ -1395,22 +1526,35 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 			return PreferencesSnapshot(
 				notifyShopRefresh: settings.notifyShopRefresh,
 				notifyWishlistMatch: settings.notifyWishlistMatch,
+				notifyWishlistAccessories: settings.notifyWishlistAccessories,
 				notifyBundleLeavingSoon: settings.notifyBundleLeavingSoon,
 				notifyNightMarket: settings.notifyNightMarket,
+				notifyBattlePassEndingSoon: settings.notifyBattlePassEndingSoon,
 				leadTimeHours: settings.notificationLeadTimeHours,
-				notifyAllAccounts: settings.notifyAllAccounts
+				notifyAllAccounts: settings.notifyAllAccounts,
+				quietHoursEnabled: settings.quietHoursEnabled,
+				quietHoursStartHour: settings.quietHoursStartHour,
+				quietHoursEndHour: settings.quietHoursEndHour
 			)
 		}
 		let defaults = UserDefaults.standard
 		let leadHours = defaults.object(forKey: AppSettings.NotificationKeys.leadTimeHours) as? Int ?? 24
 		let allAccounts = defaults.object(forKey: AppSettings.NotificationKeys.allAccounts) as? Bool ?? true
+		let wishlistAccessories = defaults.object(forKey: AppSettings.NotificationKeys.wishlistAccessories) as? Bool ?? true
+		let quietStart = defaults.object(forKey: AppSettings.NotificationKeys.quietHoursStartHour) as? Int ?? 23
+		let quietEnd = defaults.object(forKey: AppSettings.NotificationKeys.quietHoursEndHour) as? Int ?? 8
 		return PreferencesSnapshot(
 			notifyShopRefresh: defaults.bool(forKey: AppSettings.NotificationKeys.shopRefresh),
 			notifyWishlistMatch: defaults.bool(forKey: AppSettings.NotificationKeys.wishlistMatch),
+			notifyWishlistAccessories: wishlistAccessories,
 			notifyBundleLeavingSoon: defaults.bool(forKey: AppSettings.NotificationKeys.bundleLeavingSoon),
 			notifyNightMarket: defaults.bool(forKey: AppSettings.NotificationKeys.nightMarket),
+			notifyBattlePassEndingSoon: defaults.bool(forKey: AppSettings.NotificationKeys.battlePassEndingSoon),
 			leadTimeHours: leadHours,
-			notifyAllAccounts: allAccounts
+			notifyAllAccounts: allAccounts,
+			quietHoursEnabled: defaults.bool(forKey: AppSettings.NotificationKeys.quietHoursEnabled),
+			quietHoursStartHour: quietStart,
+			quietHoursEndHour: quietEnd
 		)
 	}
 	
@@ -1427,7 +1571,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		content.body = preview.body
 		content.sound = .default
 		var userInfo: [AnyHashable: Any] = [
-			UserInfoKey.route: "store",
+			UserInfoKey.route: preview.routeTarget.rawValue,
 			UserInfoKey.expandNightMarket: preview.routeExpandNightMarket,
 		]
 		if let accountID {

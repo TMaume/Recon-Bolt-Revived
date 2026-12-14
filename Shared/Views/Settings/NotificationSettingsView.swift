@@ -11,6 +11,7 @@ struct NotificationSettingsView: View {
 	@State private var showingPermissionDeniedAlert = false
 	
 	private static let leadTimeOptions = [6, 12, 24, 48]
+	private static let quietHourOptions = Array(0..<24)
 	
 	var body: some View {
 		ScrollView {
@@ -18,177 +19,14 @@ struct NotificationSettingsView: View {
 				SettingsHeroCard(
 					icon: "bell.badge",
 					title: "Notifications",
-					subtitle: "Receive local alerts when your daily shop rotates, wishlist items appear, featured bundles are leaving, or Night Market opens."
+					subtitle: "Alerts for shop resets, wishlist items, bundles, Battle Pass, and Night Market."
 				)
 				
 				permissionStatusBanner
 				backgroundRefreshBanner
-				
-				VStack(alignment: .leading, spacing: 14) {
-					SettingsSectionHeader("Store Alerts")
-					
-					SettingsToggleCard(
-						icon: "clock.arrow.circlepath",
-						title: "Daily Shop Refresh",
-						isOn: $settings.notifyShopRefresh,
-						footer: "Notifies you right after the daily shop resets at 00:00 UTC. If Wishlist Match is also enabled, the generic alert waits briefly so a wishlist alert can replace it if a match is found."
-					)
-					
-					SettingsToggleCard(
-						icon: "heart.fill",
-						title: "Wishlist Match",
-						isOn: $settings.notifyWishlistMatch,
-						footer: "Sends a custom alert with item names and prices (trimmed cleanly if several match) when wishlisted skins or accessories appear in your shop. Uses iOS Background App Refresh, so delivery timing depends on iOS (typically a few minutes to a couple hours after reset — avoid force-quitting the app)."
-					)
-					
-					SettingsToggleCard(
-						icon: "shippingbox.fill",
-						title: "Bundle Leaving Soon",
-						isOn: $settings.notifyBundleLeavingSoon,
-						footer: "Sends an exact reminder before each active featured bundle leaves the store."
-					)
-					
-					SettingsToggleCard(
-						icon: "moon.stars.fill",
-						title: "Night Market",
-						isOn: $settings.notifyNightMarket,
-						footer: "Notifies you via Background App Refresh when a Night Market opens (highlighting any wishlisted skins inside) and sends an exact reminder before it closes."
-					)
-				}
-				
-				if settings.notifyBundleLeavingSoon || settings.notifyNightMarket || (accountManager.storedAccounts.count > 1 && (settings.notifyWishlistMatch || settings.notifyNightMarket)) {
-					VStack(alignment: .leading, spacing: 8) {
-						SettingsSectionHeader("Options")
-						
-						SettingsCard {
-							if settings.notifyBundleLeavingSoon || settings.notifyNightMarket {
-								HStack(spacing: 14) {
-									Image(systemName: "timer")
-										.font(.system(size: 18))
-										.foregroundStyle(.tint)
-										.frame(width: 24)
-									
-									Text("Reminder Lead Time")
-										.font(.body)
-									
-									Spacer(minLength: 8)
-									
-									Menu {
-										ForEach(Self.leadTimeOptions, id: \.self) { hours in
-											Button {
-												settings.notificationLeadTimeHours = hours
-											} label: {
-												if settings.notificationLeadTimeHours == hours {
-													Label(leadTimeLabel(for: hours), systemImage: "checkmark")
-												} else {
-													Text(leadTimeLabel(for: hours))
-												}
-											}
-										}
-									} label: {
-										HStack(spacing: 5) {
-											Text(leadTimeLabel(for: settings.notificationLeadTimeHours))
-												.lineLimit(1)
-											Image(systemName: "chevron.up.chevron.down")
-												.font(.caption2.weight(.semibold))
-										}
-										.font(.subheadline.weight(.medium))
-										.foregroundStyle(.tint)
-										.fixedSize(horizontal: true, vertical: false)
-									}
-								}
-								.padding(.horizontal, 16)
-								.padding(.vertical, 10)
-							}
-							
-							if (settings.notifyBundleLeavingSoon || settings.notifyNightMarket)
-								&& accountManager.storedAccounts.count > 1
-								&& (settings.notifyWishlistMatch || settings.notifyNightMarket) {
-								SettingsRowDivider()
-							}
-							
-							if accountManager.storedAccounts.count > 1 && (settings.notifyWishlistMatch || settings.notifyNightMarket) {
-								Toggle(isOn: $settings.notifyAllAccounts) {
-									HStack(spacing: 14) {
-										Image(systemName: "person.2")
-											.font(.system(size: 18))
-											.foregroundStyle(.tint)
-											.frame(width: 24)
-										
-										Text("Check All Signed-In Accounts")
-											.font(.body)
-									}
-								}
-								.padding(.horizontal, 16)
-								.padding(.vertical, 12)
-							}
-						}
-					}
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Status & Diagnostics")
-					
-					SettingsCard {
-						VStack(spacing: 0) {
-							HStack(spacing: 14) {
-								Image(systemName: "calendar.badge.clock")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								VStack(alignment: .leading, spacing: 2) {
-									Text("Scheduled Alerts")
-										.font(.body)
-									Text(statusSummaryText)
-										.font(.caption)
-										.foregroundStyle(.secondary)
-								}
-								
-								Spacer()
-								
-								Text("\(notificationManager.pendingRequests.count)")
-									.font(.subheadline.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-							.padding(.horizontal, 16)
-							.padding(.vertical, 12)
-							
-							SettingsRowDivider()
-							
-							NavigationLink {
-								NotificationDiagnosticsView(
-									accountManager: accountManager,
-									assetManager: assetManager,
-									settings: settings
-								)
-							} label: {
-								HStack(spacing: 14) {
-									Image(systemName: "bell.and.waves.left.and.right")
-										.font(.system(size: 18))
-										.foregroundStyle(.tint)
-										.frame(width: 24)
-									
-									Text("Testing & Diagnostics")
-										.font(.body)
-										.foregroundStyle(.primary)
-									
-									Spacer()
-									
-									Image(systemName: "chevron.right")
-										.font(.caption.weight(.semibold))
-										.foregroundStyle(.secondary)
-								}
-								.padding(.horizontal, 16)
-								.padding(.vertical, 14)
-								.contentShape(Rectangle())
-							}
-							.buttonStyle(.tactileRow)
-						}
-					}
-					
-					SettingsFooter("Open Testing & Diagnostics to preview every alert banner, trigger timed test notifications, run a live store check, or inspect the iOS notification queue.")
-				}
+				storeAndPassSection
+				optionsSection
+				statusAndDiagnosticsSection
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -211,10 +49,22 @@ struct NotificationSettingsView: View {
 		.onChange(of: settings.notifyNightMarket) { isOn in
 			Task { await handleToggleChanged(isOn: isOn) }
 		}
+		.onChange(of: settings.notifyBattlePassEndingSoon) { isOn in
+			Task { await handleToggleChanged(isOn: isOn) }
+		}
 		.onChange(of: settings.notificationLeadTimeHours) { _ in
 			Task { await notificationManager.syncSchedules() }
 		}
 		.onChange(of: settings.notifyAllAccounts) { _ in
+			Task { await notificationManager.syncSchedules() }
+		}
+		.onChange(of: settings.quietHoursEnabled) { _ in
+			Task { await notificationManager.syncSchedules() }
+		}
+		.onChange(of: settings.quietHoursStartHour) { _ in
+			Task { await notificationManager.syncSchedules() }
+		}
+		.onChange(of: settings.quietHoursEndHour) { _ in
 			Task { await notificationManager.syncSchedules() }
 		}
 		.alert("Notifications Blocked", isPresented: $showingPermissionDeniedAlert) {
@@ -225,8 +75,271 @@ struct NotificationSettingsView: View {
 			}
 			Button("Cancel", role: .cancel) {}
 		} message: {
-			Text("Allow notifications for Recon Bolt Revived in iOS Settings so store alerts can be delivered.")
+			Text("Allow notifications for Recon Bolt Revived in iOS Settings so store notifications can be delivered.")
 		}
+	}
+	
+	private var storeAndPassSection: some View {
+		VStack(alignment: .leading, spacing: 14) {
+			SettingsSectionHeader("Store & Pass Notifications")
+			
+			SettingsToggleCard(
+				icon: "clock.arrow.circlepath",
+				title: "Daily Shop Refresh",
+				isOn: $settings.notifyShopRefresh,
+				footer: "Notifies you right after the daily shop resets at 00:00 UTC."
+			)
+			
+			SettingsToggleCard(
+				icon: "heart.fill",
+				title: "Wishlist Match",
+				isOn: $settings.notifyWishlistMatch,
+				footer: "Notifies you with item names and prices via Background App Refresh when wishlisted items appear."
+			)
+			
+			if settings.notifyWishlistMatch {
+				SettingsToggleCard(
+					icon: "tag.fill",
+					title: "Include Accessories",
+					isOn: $settings.notifyWishlistAccessories,
+					footer: "Also notify when wishlisted buddies, sprays, player cards, or titles appear in the Accessory Store."
+				)
+			}
+			
+			SettingsToggleCard(
+				icon: "shippingbox.fill",
+				title: "Bundle Leaving Soon",
+				isOn: $settings.notifyBundleLeavingSoon,
+				footer: "Sends an exact reminder before each active featured bundle leaves the store."
+			)
+			
+			SettingsToggleCard(
+				icon: "moon.stars.fill",
+				title: "Night Market",
+				isOn: $settings.notifyNightMarket,
+				footer: "Notifies you via Background App Refresh when Night Market opens and before it closes."
+			)
+			
+			SettingsToggleCard(
+				icon: "star.circle.fill",
+				title: "Battle Pass Ending Soon",
+				isOn: $settings.notifyBattlePassEndingSoon,
+				footer: "Sends automatic reminders before the current Act Battle Pass expires if not yet complete."
+			)
+			
+			SettingsToggleCard(
+				icon: "person.2.wave.2.fill",
+				title: "Pinned Friends Online",
+				isOn: $settings.notifyPinnedFriendsOnline,
+				footer: "Notifies you when a pinned friend comes online in VALORANT while XMPP is connected."
+			)
+		}
+	}
+	
+	private var statusAndDiagnosticsSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("Status & Diagnostics")
+			
+			SettingsCard {
+				VStack(spacing: 0) {
+					HStack(spacing: 14) {
+						Image(systemName: "calendar.badge.clock")
+							.font(.system(size: 18))
+							.foregroundStyle(.tint)
+							.frame(width: 24)
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Scheduled Notifications")
+								.font(.body)
+							Text(statusSummaryText)
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						
+						Spacer()
+						
+						Text("\(notificationManager.pendingRequests.count)")
+							.font(.subheadline.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+					
+					SettingsRowDivider()
+					
+					NavigationLink {
+						NotificationDiagnosticsView(
+							accountManager: accountManager,
+							assetManager: assetManager,
+							settings: settings
+						)
+					} label: {
+						HStack(spacing: 14) {
+							Image(systemName: "bell.and.waves.left.and.right")
+								.font(.system(size: 18))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							Text("Testing & Diagnostics")
+								.font(.body)
+								.foregroundStyle(.primary)
+							
+							Spacer()
+							
+							Image(systemName: "chevron.right")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.secondary)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 14)
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.tactileRow)
+				}
+			}
+			
+			SettingsFooter("Open Testing & Diagnostics to preview banners, send test notifications, or inspect the queue.")
+		}
+	}
+	
+	@ViewBuilder
+	private var optionsSection: some View {
+		let showLeadTime = settings.notifyBundleLeavingSoon || settings.notifyNightMarket || settings.notifyBattlePassEndingSoon
+		let showAllAccounts = accountManager.storedAccounts.count > 1 && (settings.notifyWishlistMatch || settings.notifyNightMarket)
+		
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("Options")
+			
+			SettingsCard {
+				if showLeadTime {
+					HStack(spacing: 14) {
+						Image(systemName: "timer")
+							.font(.system(size: 18))
+							.foregroundStyle(.tint)
+							.frame(width: 24)
+						
+						Text("Reminder Lead Time")
+							.font(.body)
+						
+						Spacer(minLength: 8)
+						
+						Menu {
+							ForEach(Self.leadTimeOptions, id: \.self) { hours in
+								Button {
+									settings.notificationLeadTimeHours = hours
+								} label: {
+									if settings.notificationLeadTimeHours == hours {
+										Label(leadTimeLabel(for: hours), systemImage: "checkmark")
+									} else {
+										Text(leadTimeLabel(for: hours))
+									}
+								}
+							}
+						} label: {
+							HStack(spacing: 5) {
+								Text(leadTimeLabel(for: settings.notificationLeadTimeHours))
+									.lineLimit(1)
+								Image(systemName: "chevron.up.chevron.down")
+									.font(.caption2.weight(.semibold))
+							}
+							.font(.subheadline.weight(.medium))
+							.foregroundStyle(.tint)
+							.fixedSize(horizontal: true, vertical: false)
+						}
+					}
+					.padding(.horizontal, 16)
+					.padding(.vertical, 10)
+					
+					SettingsRowDivider()
+				}
+				
+				if showAllAccounts {
+					Toggle(isOn: $settings.notifyAllAccounts) {
+						HStack(spacing: 14) {
+							Image(systemName: "person.2")
+								.font(.system(size: 18))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							Text("Check All Signed-In Accounts")
+								.font(.body)
+						}
+					}
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+					
+					SettingsRowDivider()
+				}
+				
+				Toggle(isOn: $settings.quietHoursEnabled) {
+					HStack(spacing: 14) {
+						Image(systemName: "moon.zzz.fill")
+							.font(.system(size: 18))
+							.foregroundStyle(.tint)
+							.frame(width: 24)
+						
+						Text("Quiet Hours")
+							.font(.body)
+					}
+				}
+				.padding(.horizontal, 16)
+				.padding(.vertical, 12)
+				
+				if settings.quietHoursEnabled {
+					SettingsRowDivider()
+					quietHourPickerRow(title: "Starts At", hour: $settings.quietHoursStartHour)
+					SettingsRowDivider()
+					quietHourPickerRow(title: "Ends At", hour: $settings.quietHoursEndHour)
+				}
+			}
+			
+			if settings.quietHoursEnabled {
+				SettingsFooter("Delays scheduled and background notifications during \(formatHour(settings.quietHoursStartHour))–\(formatHour(settings.quietHoursEndHour)) until quiet hours end.")
+			}
+		}
+	}
+	
+	private func quietHourPickerRow(title: LocalizedStringKey, hour: Binding<Int>) -> some View {
+		HStack(spacing: 14) {
+			Image(systemName: "clock")
+				.font(.system(size: 18))
+				.foregroundStyle(.tint)
+				.frame(width: 24)
+			
+			Text(title)
+				.font(.body)
+			
+			Spacer(minLength: 8)
+			
+			Menu {
+				ForEach(Self.quietHourOptions, id: \.self) { candidate in
+					Button {
+						hour.wrappedValue = candidate
+					} label: {
+						if hour.wrappedValue == candidate {
+							Label(formatHour(candidate), systemImage: "checkmark")
+						} else {
+							Text(formatHour(candidate))
+						}
+					}
+				}
+			} label: {
+				HStack(spacing: 5) {
+					Text(formatHour(hour.wrappedValue))
+						.monospacedDigit()
+					Image(systemName: "chevron.up.chevron.down")
+						.font(.caption2.weight(.semibold))
+				}
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.tint)
+			}
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 10)
+	}
+	
+	private func formatHour(_ hour: Int) -> String {
+		String(format: "%02d:00", ((hour % 24) + 24) % 24)
 	}
 	
 	@ViewBuilder
@@ -240,7 +353,7 @@ struct NotificationSettingsView: View {
 					VStack(alignment: .leading, spacing: 4) {
 						Text("Notifications Are Disabled in iOS")
 							.font(.subheadline.weight(.semibold))
-						Text("Turn on Allow Notifications in iOS Settings to receive store alerts.")
+						Text("Turn on Allow Notifications in iOS Settings to receive store notifications.")
 							.font(.footnote)
 							.foregroundStyle(.secondary)
 					}
@@ -267,7 +380,7 @@ struct NotificationSettingsView: View {
 				VStack(alignment: .leading, spacing: 2) {
 					Text("Permission Required")
 						.font(.subheadline.weight(.semibold))
-					Text("Grant permission so iOS can display your scheduled alerts.")
+					Text("Grant permission so iOS can display your scheduled notifications.")
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				}
@@ -297,7 +410,10 @@ struct NotificationSettingsView: View {
 				Image(systemName: "exclamationmark.triangle.fill")
 					.foregroundStyle(.orange)
 					.font(.subheadline)
-				Text("iOS Background App Refresh is currently disabled (or Low Power Mode is active). Wishlist Match and Night Market opening alerts need Background App Refresh enabled in iOS Settings to check your store while closed.")
+				Text("""
+				Background App Refresh is disabled (or Low Power Mode is on). \
+				Enable it in iOS Settings for wishlist and Night Market notifications.
+				""")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}
