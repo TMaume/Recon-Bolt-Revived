@@ -151,6 +151,11 @@ struct LiveView: View {
 			guard liveSession.activeMatch == nil else { return }
 			activityManager.updateFromParty(newParty, assets: assets, accountName: user?.gameName)
 		}
+		.onReceive(LiveDebugSimulator.shared.$revision.dropFirst()) { _ in
+			Task {
+				await load { try await liveSession.refresh(using: $0) }
+			}
+		}
 		.task(id: SegmentLoadTrigger(segment: selectedSegment, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
 			switch selectedSegment {

@@ -30,7 +30,6 @@ struct AgentSelectView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.scenePhase) private var scenePhase
-	@Environment(\.assets) private var assets
 	
 	private var pregameActivityKey: String {
 		let teamKey = pregameInfo.team.players
