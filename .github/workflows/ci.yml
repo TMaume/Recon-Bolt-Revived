@@ -19,8 +19,8 @@ jobs:
 
       - name: Install SwiftLint
         run: |
-          SWIFTLINT_VERSION="0.58.2"
-          curl -sSL "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip" -o /tmp/swiftlint.zip
+          SWIFTLINT_VERSION="0.65.1"
+          curl -fsSL "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip" -o /tmp/swiftlint.zip
           unzip -q /tmp/swiftlint.zip -d /tmp/swiftlint_bin
           sudo install -m 0755 /tmp/swiftlint_bin/swiftlint /usr/local/bin/swiftlint
           rm -rf /tmp/swiftlint.zip /tmp/swiftlint_bin
@@ -33,6 +33,7 @@ jobs:
             Shared/Model/LiveMatchActivityAttributes.swift \
             Shared/Model/LiveMatchActivityManager.swift \
             Shared/Model/StoreNotificationHelpers.swift \
+            Shared/Views/Reference/CollectionView.swift \
             Shared/Views/Reference/CrosshairCompareView.swift \
             Widgets/LiveMatchLiveActivity.swift \
             Widgets/WidgetInteractiveIntents.swift \
