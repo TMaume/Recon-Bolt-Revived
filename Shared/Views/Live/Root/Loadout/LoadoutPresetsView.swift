@@ -813,14 +813,15 @@ struct LoadoutPresetInspectorView: View {
 							.foregroundStyle(.secondary)
 					}
 					
-					LazyVStack(spacing: 0) {
+					VStack(spacing: 0) {
 						let activeGuns = preset.activeWeaponIDs.compactMap { gunID -> (Weapon.ID, WeaponInfo, ResolvedLevel)? in
 							guard let gun = preset.loadout.guns[gunID],
 							      let weapon = assets?.weapons[gunID],
 							      let resolved = assets?.resolveSkin(gun.skin.level) else { return nil }
 							return (gunID, weapon, resolved)
 						}
-						ForEach(Array(activeGuns.enumerated()), id: \.element.0) { index, item in
+						ForEach(activeGuns.indices, id: \.self) { index in
+							let item = activeGuns[index]
 							if index > 0 {
 								SettingsRowDivider(leadingInset: 16)
 							}
@@ -1476,7 +1477,7 @@ struct FavoritesPresetInspectorView: View {
 		let resolved = cachedResolvedItems
 		
 		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
+			LazyVStack(alignment: .leading, spacing: 0) {
 				VStack(alignment: .leading, spacing: 14) {
 					HStack(spacing: 14) {
 						PresetThumbnailView(
@@ -1531,6 +1532,7 @@ struct FavoritesPresetInspectorView: View {
 				}
 				.padding(16)
 				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantGold)
+				.padding(.bottom, 18)
 				
 				VStack(alignment: .leading, spacing: 8) {
 					ReconSectionHeader("Customize", systemImage: "slider.horizontal.3")
@@ -1615,84 +1617,94 @@ struct FavoritesPresetInspectorView: View {
 						.buttonStyle(.reconCardPress)
 					}
 				}
+				.padding(.bottom, 18)
 				
-				VStack(alignment: .leading, spacing: 8) {
-					ReconSectionHeader("Items", systemImage: "star.square.on.square.fill", tint: .valorantGold) {
-						Text("\(preset.itemIDs.count)")
-							.font(.caption.weight(.bold).monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-					
-					if resolved.isEmpty {
-						Text("No items in this preset.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity, alignment: .leading)
-							.padding(16)
-							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-					} else {
-						LazyVStack(spacing: 0) {
-							ForEach(Array(resolved.enumerated()), id: \.element.id) { index, item in
-								if index > 0 {
-									SettingsRowDivider(leadingInset: 62)
-								}
-								HStack(spacing: 12) {
-									if let icon = item.icon {
-										icon.view(bucket: .icon)
-											.frame(width: 34, height: 34)
-											.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-									} else {
-										RoundedRectangle(cornerRadius: 6, style: .continuous)
-											.fill(Color.tertiaryGroupedBackground)
-											.frame(width: 34, height: 34)
-											.overlay {
-												Image(systemName: "star.fill")
-													.font(.caption)
-													.foregroundStyle(.secondary)
-											}
-									}
-									
-									VStack(alignment: .leading, spacing: 2) {
-										Text(item.title)
-											.font(.subheadline.weight(.medium))
-											.lineLimit(1)
-										Text(item.category)
-											.font(.caption)
-											.foregroundStyle(.secondary)
-									}
-									
-									Spacer(minLength: 8)
-									
-									Button(role: .destructive) {
-										withAnimation {
-											preset.itemIDs.removeAll { $0 == item.id }
-											presetManager.updateFavoritesPreset(preset)
+				ReconSectionHeader("Items", systemImage: "star.square.on.square.fill", tint: .valorantGold) {
+					Text("\(preset.itemIDs.count)")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				.padding(.bottom, 8)
+				
+				if resolved.isEmpty {
+					Text("No items in this preset.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.padding(16)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				} else {
+					ForEach(resolved.indices, id: \.self) { index in
+						let item = resolved[index]
+						let isFirst = index == 0
+						let isLast = index == resolved.count - 1
+						let corners: UIRectCorner = {
+							if isFirst && isLast { return .allCorners }
+							if isFirst { return [.topLeft, .topRight] }
+							if isLast { return [.bottomLeft, .bottomRight] }
+							return []
+						}()
+						let shape = PresetGroupedRowShape(corners: corners, radius: AppRadius.largeCard)
+						
+						VStack(spacing: 0) {
+							if !isFirst {
+								SettingsRowDivider(leadingInset: 62)
+							}
+							HStack(spacing: 12) {
+								if let icon = item.icon {
+									icon.view(bucket: .icon)
+										.frame(width: 34, height: 34)
+										.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+								} else {
+									RoundedRectangle(cornerRadius: 6, style: .continuous)
+										.fill(Color.tertiaryGroupedBackground)
+										.frame(width: 34, height: 34)
+										.overlay {
+											Image(systemName: "star.fill")
+												.font(.caption)
+												.foregroundStyle(.secondary)
 										}
-									} label: {
-										Image(systemName: "minus.circle.fill")
-											.font(.body)
-											.foregroundStyle(Color.valorantRed.opacity(0.88))
-											.frame(width: 30, height: 30)
-											.contentShape(Circle())
-									}
-									.buttonStyle(.reconCardPress)
-									.accessibilityLabel("Remove")
 								}
-								.padding(.horizontal, 14)
-								.padding(.vertical, 10)
-								.contextMenu {
-									Button(role: .destructive) {
-										withAnimation {
-											preset.itemIDs.removeAll { $0 == item.id }
-											presetManager.updateFavoritesPreset(preset)
-										}
-									} label: {
-										Label("Remove", systemImage: "trash")
-									}
+								
+								VStack(alignment: .leading, spacing: 2) {
+									Text(item.title)
+										.font(.subheadline.weight(.medium))
+										.lineLimit(1)
+									Text(item.category)
+										.font(.caption)
+										.foregroundStyle(.secondary)
 								}
+								
+								Spacer(minLength: 8)
+								
+								Button(role: .destructive) {
+									removeItem(id: item.id)
+								} label: {
+									Image(systemName: "minus.circle.fill")
+										.font(.body)
+										.foregroundStyle(Color.valorantRed.opacity(0.88))
+										.frame(width: 30, height: 30)
+										.contentShape(Circle())
+								}
+								.buttonStyle(.reconCardPress)
+								.accessibilityLabel("Remove")
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 10)
+						}
+						.background(Color.secondaryGroupedBackground, in: shape)
+						.overlay {
+							if isFirst || isLast {
+								shape.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
 							}
 						}
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+						.contextMenu {
+							Button(role: .destructive) {
+								removeItem(id: item.id)
+							} label: {
+								Label("Remove", systemImage: "trash")
+							}
+						}
 					}
 				}
 			}
@@ -1783,6 +1795,15 @@ struct FavoritesPresetInspectorView: View {
 	}
 	
 	@MainActor
+	private func removeItem(id: LowercaseUUID) {
+		withAnimation {
+			cachedResolvedItems.removeAll { $0.id == id }
+			preset.itemIDs.removeAll { $0 == id }
+			presetManager.updateFavoritesPreset(preset)
+		}
+	}
+	
+	@MainActor
 	private func applyPreset() async {
 		applyProgress = (0, max(1, preset.itemIDs.count))
 		defer { applyProgress = nil }
@@ -1810,20 +1831,7 @@ struct FavoritesPresetInspectorView: View {
 			}
 		}
 		
-		var skinByID: [LowercaseUUID: WeaponSkin] = [:]
-		var chromaIconByID: [LowercaseUUID: AssetImage] = [:]
-		for weapon in assets.weapons.values {
-			for skin in weapon.skins {
-				skinByID[skin.id.rawID] = skin
-				for level in skin.levels {
-					skinByID[level.id.rawID] = skin
-				}
-				for chroma in skin.chromas {
-					skinByID[chroma.id.rawID] = skin
-					chromaIconByID[chroma.id.rawID] = chroma.displayIcon ?? chroma.fullRender
-				}
-			}
-		}
+		let lookup = FavoriteSkinLookupCache.shared.lookup(for: assets)
 		
 		let resolved = itemIDs.map { rawID -> ResolvedFavoriteRow in
 			if let card = assets.playerCards[PlayerCard.ID(rawID: rawID)] {
@@ -1867,8 +1875,8 @@ struct FavoritesPresetInspectorView: View {
 					icon: flex.displayIcon
 				)
 			}
-			if let skin = skinByID[rawID] {
-				let icon = chromaIconByID[rawID] ?? skin.displayIcon
+			if let skin = lookup.skinByID[rawID] {
+				let icon = lookup.chromaIconByID[rawID] ?? skin.displayIcon
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: skin.displayName,
@@ -1889,6 +1897,70 @@ struct FavoritesPresetInspectorView: View {
 			}
 			return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
 		}
+	}
+}
+
+private final class FavoriteSkinLookupCache: @unchecked Sendable {
+	struct Lookup {
+		let version: AssetVersion
+		let skinByID: [LowercaseUUID: WeaponSkin]
+		let chromaIconByID: [LowercaseUUID: AssetImage]
+	}
+	
+	static let shared = FavoriteSkinLookupCache()
+	private let lock = NSLock()
+	private var cached: Lookup?
+	
+	func lookup(for assets: AssetCollection) -> Lookup {
+		lock.lock()
+		if let cached, cached.version == assets.version {
+			lock.unlock()
+			return cached
+		}
+		lock.unlock()
+		
+		var skinByID: [LowercaseUUID: WeaponSkin] = [:]
+		var chromaIconByID: [LowercaseUUID: AssetImage] = [:]
+		for weapon in assets.weapons.values {
+			for skin in weapon.skins {
+				skinByID[skin.id.rawID] = skin
+				for level in skin.levels {
+					skinByID[level.id.rawID] = skin
+				}
+				for chroma in skin.chromas {
+					skinByID[chroma.id.rawID] = skin
+					chromaIconByID[chroma.id.rawID] = chroma.displayIcon ?? chroma.fullRender
+				}
+			}
+		}
+		let built = Lookup(version: assets.version, skinByID: skinByID, chromaIconByID: chromaIconByID)
+		lock.lock()
+		cached = built
+		lock.unlock()
+		return built
+	}
+}
+
+private struct PresetGroupedRowShape: InsettableShape {
+	var corners: UIRectCorner
+	var radius: CGFloat
+	var insetAmount: CGFloat = 0
+	
+	func path(in rect: CGRect) -> Path {
+		let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+		let adjustedRadius = max(0, radius - insetAmount)
+		let path = UIBezierPath(
+			roundedRect: insetRect,
+			byRoundingCorners: corners,
+			cornerRadii: CGSize(width: adjustedRadius, height: adjustedRadius)
+		)
+		return Path(path.cgPath)
+	}
+	
+	func inset(by amount: CGFloat) -> Self {
+		var copy = self
+		copy.insetAmount += amount
+		return copy
 	}
 }
 

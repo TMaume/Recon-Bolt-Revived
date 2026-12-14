@@ -36,7 +36,8 @@ struct ContractPassDetailsView: View {
 					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 				}
 				
-				ForEach(Array(chapters.enumerated()), id: \.offset) { chapterIndex, chapter in
+				ForEach(chapters.indices, id: \.self) { chapterIndex in
+					let chapter = chapters[chapterIndex]
 					let startTier = flatBeforeChapter[chapterIndex]
 					let freeRewards = chapter.freeRewards ?? []
 					
@@ -46,14 +47,15 @@ struct ContractPassDetailsView: View {
 							systemImage: chapter.isEpilogue ? "sparkles" : "flag.fill"
 						)
 						
-						LazyVStack(spacing: 0) {
-							ForEach(Array(chapter.levels.enumerated()), id: \.offset) { levelOffset, level in
+						VStack(spacing: 0) {
+							ForEach(chapter.levels.indices, id: \.self) { levelOffset in
 								if levelOffset > 0 {
 									SettingsRowDivider(leadingInset: 72)
 								}
+								let level = chapter.levels[levelOffset]
 								let tierNumber = startTier + levelOffset + 1
 								let reached = (progress?.levelReached ?? 0) >= tierNumber
-								rewardRow(
+								ContractPassRewardRow(
 									tierNumber: tierNumber,
 									reward: level.reward,
 									xp: level.xp,
@@ -65,13 +67,13 @@ struct ContractPassDetailsView: View {
 								.padding(.vertical, 10)
 							}
 							
-							ForEach(Array(freeRewards.enumerated()), id: \.offset) { idx, reward in
+							ForEach(freeRewards.indices, id: \.self) { idx in
 								if idx > 0 || !chapter.levels.isEmpty {
 									SettingsRowDivider(leadingInset: 72)
 								}
-								rewardRow(
+								ContractPassRewardRow(
 									tierNumber: nil,
-									reward: reward,
+									reward: freeRewards[idx],
 									xp: nil,
 									vpCost: nil,
 									doughCost: nil,
@@ -92,17 +94,20 @@ struct ContractPassDetailsView: View {
 		.navigationTitle(contractInfo.displayName)
 		.navigationBarTitleDisplayMode(.inline)
 	}
+}
+
+private struct ContractPassRewardRow: View {
+	let tierNumber: Int?
+	let reward: ContractInfo.Reward
+	let xp: Int?
+	let vpCost: Int?
+	let doughCost: Int?
+	let isUnlocked: Bool
+	var badgeText: String? = nil
 	
-	@ViewBuilder
-	private func rewardRow(
-		tierNumber: Int?,
-		reward: ContractInfo.Reward,
-		xp: Int?,
-		vpCost: Int?,
-		doughCost: Int?,
-		isUnlocked: Bool,
-		badgeText: String? = nil
-	) -> some View {
+	@Environment(\.assets) private var assets
+	
+	var body: some View {
 		HStack(spacing: 12) {
 			rewardIcon(for: reward)
 				.frame(width: 44, height: 44)
@@ -160,32 +165,32 @@ struct ContractPassDetailsView: View {
 		switch reward.type {
 		case .skin:
 			if let id = Weapon.Skin.Level.ID(reward.id), let resolved = assets?.resolveSkin(id) {
-				resolved.displayIcon?.view()
+				resolved.displayIcon?.view(bucket: .icon)
 			} else {
 				fallbackIcon("paintpalette")
 			}
 		case .spray:
 			if let id = Spray.ID(reward.id) {
-				(assets?.sprays[id]?.bestIcon).view()
+				(assets?.sprays[id]?.bestIcon).view(bucket: .icon)
 			} else {
 				fallbackIcon("sparkles")
 			}
 		case .flex:
 			if let id = Totem.ID(reward.id) {
-				(assets?.flex[id]?.displayIcon).view()
+				(assets?.flex[id]?.displayIcon).view(bucket: .icon)
 			} else {
 				fallbackIcon("hand.raised.fingers.spread")
 			}
 		case .playerCard:
 			if let id = PlayerCard.ID(reward.id) {
-				(assets?.playerCards[id]?.smallArt).view()
+				(assets?.playerCards[id]?.smallArt).view(bucket: .icon)
 					.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			} else {
 				fallbackIcon("person.crop.rectangle")
 			}
 		case .gunBuddy:
 			if let id = Weapon.Buddy.Level.ID(reward.id) {
-				(assets?.resolveBuddy(id)?.displayIcon).view()
+				(assets?.resolveBuddy(id)?.displayIcon).view(bucket: .icon)
 			} else {
 				fallbackIcon("tag")
 			}
