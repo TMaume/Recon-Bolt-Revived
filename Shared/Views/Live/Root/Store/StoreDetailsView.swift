@@ -56,6 +56,13 @@ struct StoreTabView: View {
 		.toolbar {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
 				NavigationLink {
+					MultiAccountStoreRadarView()
+				} label: {
+					Image(systemName: "square.stack.3d.up")
+				}
+				.accessibilityLabel("Multi-Account Store Radar")
+				
+				NavigationLink {
 					WishlistView()
 				} label: {
 					Image(systemName: wishlistManagerEnv.entries.isEmpty ? "heart" : "heart.fill")

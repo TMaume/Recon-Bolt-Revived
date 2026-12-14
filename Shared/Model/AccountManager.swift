@@ -116,6 +116,18 @@ public final class AccountManager: ObservableObject {
 	
 	private static let sharedDecoder = JSONDecoder()
 
+	public var allKnownAccountIDs: [User.ID] {
+		var seen: Set<User.ID> = []
+		var result: [User.ID] = []
+		if let activeID = activeAccount?.id, seen.insert(activeID).inserted {
+			result.append(activeID)
+		}
+		for id in storedAccounts where seen.insert(id).inserted {
+			result.append(id)
+		}
+		return result
+	}
+	
 	public func makeReadOnlyClient(for id: User.ID) -> ValorantClient? {
 		if id == activeAccount?.id, let client = activeAccount?.client {
 			return client
@@ -127,6 +139,32 @@ public final class AccountManager: ObservableObject {
 		var client = ValorantClient(session: session)
 		if let clientVersion {
 			client.clientVersion = clientVersion
+		}
+		return client
+	}
+	
+	public func makeSessionUpdatingClient(
+		for id: User.ID,
+		cancellables: inout [AnyCancellable]
+	) -> ValorantClient? {
+		if id == activeAccount?.id, let client = activeAccount?.client {
+			return client
+		}
+		guard let stored = try? keychain.loadData(forKey: id.rawID.description),
+			  let session = try? Self.sharedDecoder.decode(APISession.self, from: stored) else {
+			return nil
+		}
+		var client = ValorantClient(session: session)
+		if let clientVersion {
+			client.clientVersion = clientVersion
+		}
+		if !RuntimeEnvironment.isWidgetExtension, keychain is OSKeychain {
+			let accountKey = id.rawID.description
+			let sub = client.onSessionUpdate { updatedSession in
+				guard let data = try? JSONEncoder().encode(updatedSession) else { return }
+				try? OSKeychain.instance.store(data, forKey: accountKey)
+			}
+			cancellables.append(sub)
 		}
 		return client
 	}

@@ -860,6 +860,27 @@ struct MatchListView: View {
 					}
 				}
 				.buttonStyle(.reconCardPress)
+				
+				if isRootCareerTab, accountManager.allKnownAccountIDs.count > 1 {
+					let count = accountManager.allKnownAccountIDs.count
+					NavigationLink {
+						UnifiedCareerView()
+					} label: {
+						insightTile(
+							icon: "person.2.crop.square.stack.fill",
+							tint: .orange,
+							title: "All Accounts"
+						) {
+							Text("\(count) Accounts")
+								.font(.title3.weight(.heavy).monospacedDigit())
+								.foregroundStyle(.primary)
+							Text("Unified career stats")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 2)

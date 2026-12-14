@@ -357,6 +357,25 @@ struct ReferenceView: View {
 					}
 					.buttonStyle(.reconCardPress)
 				}
+				
+				let accountCount = accountManager.allKnownAccountIDs.count
+				if accountCount > 0 {
+					NavigationLink {
+						UnifiedCareerView()
+					} label: {
+						quickCard(icon: "person.2.crop.square.stack.fill", tint: .orange, title: "All Accounts") {
+							if accountCount > 1 {
+								Text("\(accountCount)")
+									.font(.caption.weight(.bold).monospacedDigit())
+									.foregroundStyle(.orange)
+									.padding(.horizontal, 7)
+									.padding(.vertical, 2)
+									.background(Color.orange.opacity(Double(0.14)), in: Capsule())
+							}
+						}
+					}
+					.buttonStyle(.reconCardPress)
+				}
 			}
 		}
 	}
@@ -399,6 +418,14 @@ struct ReferenceView: View {
 						PlayerSettingsSnapshotsView()
 					} label: {
 						hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						MultiAccountStoreRadarView()
+					} label: {
+						hubRow(icon: "square.stack.3d.up.fill", tint: .accentColor, title: "Store Radar")
 					}
 					.buttonStyle(.reconCardPress)
 					
