@@ -173,21 +173,37 @@ struct LineupsClusterSheet: View {
 
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.verticalSizeClass) private var verticalSizeClass
 	@EnvironmentObject private var lineupsManager: LineupsManager
 
 	var body: some View {
 		NavigationStack {
 			ScrollView {
-				LazyVStack(alignment: .leading, spacing: 10) {
+				VStack(alignment: .leading, spacing: 10) {
 					summaryBanner
 
-					ForEach(cluster.lineups) { guide in
-						NavigationLink {
-							LineupPlayerView(guide: guide)
-						} label: {
-							LineupGuideRowCard(guide: guide, isFavorite: lineupsManager.isFavorite(guide))
+					if verticalSizeClass == .compact {
+						LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+							ForEach(cluster.lineups) { guide in
+								NavigationLink {
+									LineupPlayerView(guide: guide)
+								} label: {
+									LineupGuideRowCard(guide: guide, isFavorite: lineupsManager.isFavorite(guide))
+								}
+								.buttonStyle(.reconCardPress)
+							}
 						}
-						.buttonStyle(.reconCardPress)
+					} else {
+						LazyVStack(alignment: .leading, spacing: 10) {
+							ForEach(cluster.lineups) { guide in
+								NavigationLink {
+									LineupPlayerView(guide: guide)
+								} label: {
+									LineupGuideRowCard(guide: guide, isFavorite: lineupsManager.isFavorite(guide))
+								}
+								.buttonStyle(.reconCardPress)
+							}
+						}
 					}
 				}
 				.padding(16)
@@ -403,6 +419,7 @@ struct LineupFilterBar: View {
 	@Binding var selectedAgentName: String?
 	@Binding var side: LineupSide
 	@Binding var sort: LineupSort
+	var isCompactVertical: Bool = false
 
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
@@ -412,107 +429,127 @@ struct LineupFilterBar: View {
 		let maps = Array(Set(LineupsManager.supportedTricksMaps + assetMaps)).sorted()
 		let agents = Array(Set(assets?.agents.values.map(\.displayName) ?? [])).sorted()
 
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 8) {
-				Menu {
-					Picker("Map", selection: $selectedMapName) {
-						if displayMode == .list {
-							Text("All Maps").tag(String?.none)
-						}
-						ForEach(maps, id: \.self) { name in
-							Text(name).tag(Optional(name))
-						}
-					}
-				} label: {
-					filterPill(
-						title: selectedMapName ?? String(localized: "All Maps"),
-						systemImage: "map",
-						isActive: selectedMapName != nil
-					)
-				}
-
-				Menu {
-					Picker("Agent", selection: $selectedAgentName) {
-						Text("All Agents").tag(String?.none)
-						ForEach(agents, id: \.self) { name in
-							Text(name).tag(Optional(name))
-						}
-					}
-				} label: {
-					filterPill(
-						title: selectedAgentName ?? String(localized: "All Agents"),
-						systemImage: "person.fill",
-						isActive: selectedAgentName != nil
-					)
-				}
-
-				Menu {
-					Picker("Side", selection: $side) {
-						ForEach(LineupSide.allCases) { sideOption in
-							Text(sideOption.displayName).tag(sideOption)
-						}
-					}
-				} label: {
-					filterPill(
-						title: side.displayName,
-						systemImage: "arrow.left.arrow.right",
-						isActive: side != .all
-					)
-				}
-
-				Menu {
-					Picker("Sort", selection: $sort) {
-						ForEach(LineupSort.allCases) { sortOption in
-							Text(sortOption.displayName).tag(sortOption)
-						}
-					}
-				} label: {
-					filterPill(
-						title: sort.displayName,
-						systemImage: "arrow.up.arrow.down",
-						isActive: false
-					)
-				}
-
-				if (displayMode == .list && selectedMapName != nil) || selectedAgentName != nil || side != .all {
-					Button {
-						if displayMode == .list {
-							selectedMapName = nil
-						}
-						selectedAgentName = nil
-						side = .all
-					} label: {
-						Label("Reset", systemImage: "xmark.circle.fill")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.secondary)
-							.padding(.horizontal, 10)
-							.padding(.vertical, 7)
-							.background(Color.secondaryGroupedBackground, in: Capsule())
-							.overlay {
-								Capsule()
-									.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
-							}
-					}
-					.buttonStyle(.reconCardPress)
-				}
+		if isCompactVertical {
+			LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+				filterMenus(maps: maps, agents: agents, expandWidth: true)
 			}
-			.padding(.vertical, 2)
+		} else {
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					filterMenus(maps: maps, agents: agents, expandWidth: false)
+				}
+				.padding(.vertical, 2)
+			}
 		}
 	}
 
-	private func filterPill(title: String, systemImage: String, isActive: Bool) -> some View {
+	@ViewBuilder
+	private func filterMenus(maps: [String], agents: [String], expandWidth: Bool) -> some View {
+		Menu {
+			Picker("Map", selection: $selectedMapName) {
+				if displayMode == .list {
+					Text("All Maps").tag(String?.none)
+				}
+				ForEach(maps, id: \.self) { name in
+					Text(name).tag(Optional(name))
+				}
+			}
+		} label: {
+			filterPill(
+				title: selectedMapName ?? String(localized: "All Maps"),
+				systemImage: "map",
+				isActive: selectedMapName != nil,
+				expandWidth: expandWidth
+			)
+		}
+
+		Menu {
+			Picker("Agent", selection: $selectedAgentName) {
+				Text("All Agents").tag(String?.none)
+				ForEach(agents, id: \.self) { name in
+					Text(name).tag(Optional(name))
+				}
+			}
+		} label: {
+			filterPill(
+				title: selectedAgentName ?? String(localized: "All Agents"),
+				systemImage: "person.fill",
+				isActive: selectedAgentName != nil,
+				expandWidth: expandWidth
+			)
+		}
+
+		Menu {
+			Picker("Side", selection: $side) {
+				ForEach(LineupSide.allCases) { sideOption in
+					Text(sideOption.displayName).tag(sideOption)
+				}
+			}
+		} label: {
+			filterPill(
+				title: side.displayName,
+				systemImage: "arrow.left.arrow.right",
+				isActive: side != .all,
+				expandWidth: expandWidth
+			)
+		}
+
+		Menu {
+			Picker("Sort", selection: $sort) {
+				ForEach(LineupSort.allCases) { sortOption in
+					Text(sortOption.displayName).tag(sortOption)
+				}
+			}
+		} label: {
+			filterPill(
+				title: sort.displayName,
+				systemImage: "arrow.up.arrow.down",
+				isActive: false,
+				expandWidth: expandWidth
+			)
+		}
+
+		if (displayMode == .list && selectedMapName != nil) || selectedAgentName != nil || side != .all {
+			Button {
+				if displayMode == .list {
+					selectedMapName = nil
+				}
+				selectedAgentName = nil
+				side = .all
+			} label: {
+				Label("Reset", systemImage: "xmark.circle.fill")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: expandWidth ? .infinity : nil)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 7)
+					.background(Color.secondaryGroupedBackground, in: Capsule())
+					.overlay {
+						Capsule()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+					}
+			}
+			.buttonStyle(.reconCardPress)
+		}
+	}
+
+	private func filterPill(title: String, systemImage: String, isActive: Bool, expandWidth: Bool) -> some View {
 		HStack(spacing: 5) {
 			Image(systemName: systemImage)
 				.font(.caption2)
 			Text(title)
 				.lineLimit(1)
+			if expandWidth {
+				Spacer(minLength: 2)
+			}
 			Image(systemName: "chevron.down")
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(isActive ? Color.accentColor.opacity(Double(0.8)) : .secondary)
 		}
 		.font(.caption.weight(.semibold))
 		.foregroundStyle(isActive ? Color.accentColor : Color.primary)
-		.padding(.horizontal, 11)
+		.frame(maxWidth: expandWidth ? .infinity : nil)
+		.padding(.horizontal, 10)
 		.padding(.vertical, 7)
 		.background(
 			isActive ? Color.accentColor.opacity(Double(0.14)) : Color.secondaryGroupedBackground,

@@ -61,10 +61,10 @@ struct LiveDeskCompanionView: View {
 
 	private func landscapeLayout(width: CGFloat) -> some View {
 		HStack(alignment: .top, spacing: 14) {
-			VStack(spacing: 12) {
+			VStack(spacing: 10) {
 				statusBarView
-				Spacer(minLength: 0)
 				heroCard(isCompactHeight: true)
+				deskIntelSummaryPill
 				quickActionsCard
 				Spacer(minLength: 0)
 			}
@@ -76,13 +76,15 @@ struct LiveDeskCompanionView: View {
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 		}
-		.padding(14)
+		.padding(.horizontal, 14)
+		.padding(.vertical, 10)
 	}
 
 	private var portraitLayout: some View {
 		VStack(spacing: 12) {
 			statusBarView
 			heroCard(isCompactHeight: false)
+			deskIntelSummaryPill
 			quickActionsCard
 
 			ScrollView {
@@ -93,6 +95,51 @@ struct LiveDeskCompanionView: View {
 		}
 		.padding(.horizontal, 14)
 		.padding(.top, 10)
+	}
+
+	@ViewBuilder
+	private var deskIntelSummaryPill: some View {
+		let scoutSummary = currentLobbyScoutSummary
+		if let scoutSummary, scoutSummary.scoutedCount > 0 {
+			HStack(spacing: 8) {
+				Label("\(scoutSummary.scoutedCount)/\(scoutSummary.totalPlayers) Scouted", systemImage: "binoculars.fill")
+					.foregroundStyle(.white.opacity(Double(0.85)))
+				if let topACS = scoutSummary.topThreatACS {
+					Text("· Peak \(topACS) ACS")
+						.foregroundStyle(Color.valorantGold)
+				}
+				if scoutSummary.smurfSignalCount > 0 {
+					Text("· \(scoutSummary.smurfSignalCount) Smurf")
+						.foregroundStyle(Color.valorantRed)
+				} else if scoutSummary.tiltRiskCount > 0 {
+					Text("· \(scoutSummary.tiltRiskCount) Tilt")
+						.foregroundStyle(.orange)
+				}
+				Spacer(minLength: 0)
+			}
+			.font(.caption2.weight(.bold).monospacedDigit())
+			.lineLimit(1)
+			.padding(.horizontal, 10)
+			.padding(.vertical, 6)
+			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+		}
+	}
+
+	private var currentLobbyScoutSummary: LobbyScoutSummary? {
+		switch details {
+		case .pregame(let pregame, _):
+			let ids = pregame.team.players.map(\.id)
+			let levels = Dictionary(uniqueKeysWithValues: pregame.team.players.map { ($0.id, $0.identity.accountLevel) })
+			return lobbyIntel.lobbySummary(enemyIDs: [], allyIDs: ids, accountLevels: levels, names: [:], assets: assets)
+		case .liveGame(let game):
+			let ownTeam = game.players.firstElement(withID: userID)?.teamID
+			let allies = game.players.filter { $0.teamID == ownTeam }.map(\.id)
+			let enemies = game.players.filter { $0.teamID != ownTeam }.map(\.id)
+			let levels = Dictionary(uniqueKeysWithValues: game.players.map { ($0.id, $0.identity.accountLevel) })
+			return lobbyIntel.lobbySummary(enemyIDs: enemies, allyIDs: allies, accountLevels: levels, names: [:], assets: assets)
+		case nil:
+			return nil
+		}
 	}
 
 	@ViewBuilder

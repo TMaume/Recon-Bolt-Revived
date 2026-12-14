@@ -7,6 +7,7 @@ struct LineupsView: View {
 	@EnvironmentObject private var lineupsManager: LineupsManager
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.verticalSizeClass) private var verticalSizeClass
 	
 	@State private var selectedMapName: String?
 	@State private var selectedAgentName: String?
@@ -54,8 +55,48 @@ struct LineupsView: View {
 	}
 	
 	var body: some View {
+		let isLandscapeMap = displayMode == .map && verticalSizeClass == .compact
+
 		Group {
-			if displayMode == .map {
+			if isLandscapeMap {
+				HStack(alignment: .top, spacing: 12) {
+					ScrollView(showsIndicators: false) {
+						VStack(alignment: .leading, spacing: 10) {
+							ReconSegmentedBar(
+								options: LineupsDisplayMode.allCases,
+								selection: $displayMode,
+								label: { $0.rawValue },
+								icon: { $0.icon }
+							)
+
+							LineupFilterBar(
+								displayMode: displayMode,
+								selectedMapName: $selectedMapName,
+								selectedAgentName: $selectedAgentName,
+								side: $side,
+								sort: $sort,
+								isCompactVertical: true
+							)
+
+							HStack(spacing: 6) {
+								Image(systemName: "magnifyingglass")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+								TextField("Search line-ups", text: $search)
+									.font(.caption)
+							}
+							.padding(.horizontal, 10)
+							.padding(.vertical, 8)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+						}
+					}
+					.frame(width: 224)
+
+					mapModeContent
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 8)
+			} else if displayMode == .map {
 				VStack(spacing: 12) {
 					modeAndFilterHeader
 					mapModeContent
@@ -87,7 +128,7 @@ struct LineupsView: View {
 				EmptyView()
 			}
 		}
-		.searchable(text: $search, prompt: Text("Search line-ups, agents, or abilities"))
+		.modifier(LineupsSearchableModifier(isEnabled: !isLandscapeMap, search: $search))
 		.navigationTitle("Line-Ups")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -252,93 +293,49 @@ struct LineupPlayerView: View {
 	
 	@EnvironmentObject private var lineupsManager: LineupsManager
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.verticalSizeClass) private var verticalSizeClass
 	@State private var showingFullscreenImage = false
 	@State private var imageRetryID = 0
 	
 	var body: some View {
-		ScrollView {
-			VStack(alignment: .leading, spacing: 16) {
-				if let youtubeID = guide.youtubeVideoID {
-					LineupYouTubePlayerView(videoID: youtubeID)
-						.aspectRatio(16/9, contentMode: .fit)
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-				} else if let videoURL = guide.videoURL {
-					LineupMP4PlayerView(url: videoURL)
-						.aspectRatio(16/9, contentMode: .fit)
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-				} else if guide.imageURL == nil {
-					VStack(spacing: 8) {
-						Image(systemName: "video.slash")
-							.font(.largeTitle)
-							.foregroundStyle(.secondary)
-						Text("Stream URL unavailable")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
+		Group {
+			if verticalSizeClass == .compact {
+				HStack(alignment: .top, spacing: 14) {
+					VStack {
+						primaryMediaView
+						Spacer(minLength: 0)
 					}
 					.frame(maxWidth: .infinity)
-					.frame(height: 200)
-					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-				}
-				
-				VStack(alignment: .leading, spacing: 10) {
-					Text(guide.title)
-						.font(.title3.bold())
-					
-					if guide.views != nil || guide.votes != nil {
-						HStack(spacing: 8) {
-							if let views = guide.views {
-								Text("\(views.formatted()) views")
-							}
-							if let votes = guide.votes {
-								Text("• \(votes.formatted()) votes")
-							}
-						}
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.monospacedDigit()
-					}
-					
-					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 8) {
-							if let map = guide.map { badge(map.capitalized) }
-							if let agent = guide.agent { badge(agent.capitalized) }
-							if let side = guide.side {
-								let isAtk = side.localizedCaseInsensitiveContains("attack")
-								badge(side.capitalized, tint: isAtk ? .valorantRed : .valorantPositive)
-							}
-							if let ability = guide.ability { badge(ability.capitalized) }
-							if let difficulty = guide.difficulty { badge(difficulty.capitalized) }
-						}
-					}
-				}
-				.padding(14)
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-				
-				if let imageURL = guide.imageURL {
-					lineupImageSection(url: imageURL)
-				}
 
-				LineupTrajectoryMiniMapCard(guide: guide)
-				
-				Link(destination: guide.pageURL) {
-					HStack {
-						Label("Open on Tricks.gg", systemImage: "safari")
-							.font(.body.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
-						Spacer()
-						Image(systemName: "arrow.up.right")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.secondary)
+					ScrollView {
+						VStack(alignment: .leading, spacing: 12) {
+							infoSummaryCard
+							if let imageURL = guide.imageURL {
+								lineupImageSection(url: imageURL)
+							}
+							LineupTrajectoryMiniMapCard(guide: guide)
+							openOnSiteLink
+						}
+						.padding(.bottom, 12)
 					}
-					.padding(14)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					.frame(maxWidth: .infinity)
 				}
-				.buttonStyle(.reconCardPress)
+				.padding(.horizontal, 14)
+				.padding(.vertical, 8)
+			} else {
+				ScrollView {
+					VStack(alignment: .leading, spacing: 16) {
+						primaryMediaView
+						infoSummaryCard
+						if let imageURL = guide.imageURL {
+							lineupImageSection(url: imageURL)
+						}
+						LineupTrajectoryMiniMapCard(guide: guide)
+						openOnSiteLink
+					}
+					.padding(16)
+				}
 			}
-			.padding(16)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Line-Up")
@@ -358,6 +355,87 @@ struct LineupPlayerView: View {
 				ZoomableLineupImageSheet(url: imageURL, title: guide.title)
 			}
 		}
+	}
+
+	@ViewBuilder
+	private var primaryMediaView: some View {
+		if let youtubeID = guide.youtubeVideoID {
+			LineupYouTubePlayerView(videoID: youtubeID)
+				.aspectRatio(16/9, contentMode: .fit)
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		} else if let videoURL = guide.videoURL {
+			LineupMP4PlayerView(url: videoURL)
+				.aspectRatio(16/9, contentMode: .fit)
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		} else if guide.imageURL == nil {
+			VStack(spacing: 8) {
+				Image(systemName: "video.slash")
+					.font(.largeTitle)
+					.foregroundStyle(.secondary)
+				Text("Stream URL unavailable")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			}
+			.frame(maxWidth: .infinity)
+			.frame(height: 200)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		}
+	}
+
+	private var infoSummaryCard: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			Text(guide.title)
+				.font(.title3.bold())
+
+			if guide.views != nil || guide.votes != nil {
+				HStack(spacing: 8) {
+					if let views = guide.views {
+						Text("\(views.formatted()) views")
+					}
+					if let votes = guide.votes {
+						Text("• \(votes.formatted()) votes")
+					}
+				}
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.monospacedDigit()
+			}
+
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					if let map = guide.map { badge(map.capitalized) }
+					if let agent = guide.agent { badge(agent.capitalized) }
+					if let side = guide.side {
+						let isAtk = side.localizedCaseInsensitiveContains("attack")
+						badge(side.capitalized, tint: isAtk ? .valorantRed : .valorantPositive)
+					}
+					if let ability = guide.ability { badge(ability.capitalized) }
+					if let difficulty = guide.difficulty { badge(difficulty.capitalized) }
+				}
+			}
+		}
+		.padding(14)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+
+	private var openOnSiteLink: some View {
+		Link(destination: guide.pageURL) {
+			HStack {
+				Label("Open on Tricks.gg", systemImage: "safari")
+					.font(.body.weight(.semibold))
+					.foregroundStyle(Color.accentColor)
+				Spacer()
+				Image(systemName: "arrow.up.right")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.secondary)
+			}
+			.padding(14)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		}
+		.buttonStyle(.reconCardPress)
 	}
 	
 	@ViewBuilder
@@ -943,3 +1021,17 @@ private struct ZoomableLineupImageSheet: View {
 		)
 	}
 }
+
+private struct LineupsSearchableModifier: ViewModifier {
+	let isEnabled: Bool
+	@Binding var search: String
+
+	func body(content: Content) -> some View {
+		if isEnabled {
+			content.searchable(text: $search, prompt: Text("Search line-ups, agents, or abilities"))
+		} else {
+			content
+		}
+	}
+}
+

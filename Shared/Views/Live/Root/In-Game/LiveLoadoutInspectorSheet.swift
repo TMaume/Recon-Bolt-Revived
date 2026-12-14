@@ -22,6 +22,7 @@ struct LiveLoadoutInspectorSheet: View {
 	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.verticalSizeClass) private var verticalSizeClass
 	
 	@State private var inspectedBuddy: BuddySelection?
 	@State private var inspectedCard: PlayerCardSelection?
@@ -101,10 +102,10 @@ struct LiveLoadoutInspectorSheet: View {
 		players.first(where: { $0.id == selectedPlayerID }) ?? players[0]
 	}
 	
-	private let columns = [
-		GridItem(.flexible(), spacing: 10),
-		GridItem(.flexible(), spacing: 10),
-	]
+	private var columns: [GridItem] {
+		let count = verticalSizeClass == .compact ? 4 : 2
+		return Array(repeating: GridItem(.flexible(), spacing: 10), count: count)
+	}
 	
 	private var taskKey: String {
 		"\(inPregame ? "pregame" : "live"):\(matchID)"
@@ -175,8 +176,11 @@ struct LiveLoadoutInspectorSheet: View {
 	}
 	
 	private var playerSwitcherStrip: some View {
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 10) {
+		let isCompact = verticalSizeClass == .compact
+		let iconSize: CGFloat = isCompact ? 32 : 40
+
+		return ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: isCompact ? 8 : 10) {
 				ForEach(players) { player in
 					let isSelected = player.id == selectedPlayerID
 					let tint: Color = player.isSelf ? .valorantSelf : (player.isAlly ? .valorantBlue : .valorantRed)
@@ -186,16 +190,16 @@ struct LiveLoadoutInspectorSheet: View {
 							selectedPlayerID = player.id
 						}
 					} label: {
-						VStack(spacing: 4) {
+						VStack(spacing: isCompact ? 2 : 4) {
 							ZStack {
 								if let agentID = player.agentID {
 									AgentImage.icon(agentID, outlineRadius: 1)
-										.frame(width: 40, height: 40)
+										.frame(width: iconSize, height: iconSize)
 										.mask(Circle())
 								} else {
 									Circle()
 										.fill(Color.tertiaryGroupedBackground)
-										.frame(width: 40, height: 40)
+										.frame(width: iconSize, height: iconSize)
 										.overlay {
 											Image(systemName: "questionmark")
 												.font(.caption.weight(.bold))
@@ -221,7 +225,7 @@ struct LiveLoadoutInspectorSheet: View {
 				}
 			}
 			.padding(.horizontal, 16)
-			.padding(.vertical, 10)
+			.padding(.vertical, isCompact ? 6 : 10)
 		}
 		.background(Color.secondaryGroupedBackground)
 	}

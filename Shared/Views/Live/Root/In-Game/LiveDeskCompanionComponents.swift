@@ -415,20 +415,25 @@ struct DeskCompactPlayerRow: View {
 									.fixedSize(horizontal: true, vertical: false)
 							}
 
-							if case .loaded(let stats) = overviewState {
-								Text("· \(String(format: "%.2f", stats.avgKD)) · \(Int((stats.winRate * Double(100)).rounded()))%")
-									.font(.caption2.weight(.semibold).monospacedDigit())
-									.foregroundStyle(.white.opacity(Double(0.75)))
-									.lineLimit(1)
-							}
-
-							if !isCompact, let topTag = tags.first {
+							if let topTag = tags.first {
 								LobbyPlayerTagBadge(tag: topTag)
 							}
 						}
 					}
 
-					Spacer(minLength: 2)
+					Spacer(minLength: 4)
+
+					if case .loaded(let stats) = overviewState {
+						VStack(alignment: .trailing, spacing: 1) {
+							Text("\(String(format: "%.2f", stats.avgKD)) KD")
+								.font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+								.foregroundStyle(kdTint(stats.avgKD))
+							Text("\(Int(stats.winRate.rounded()))% WR")
+								.font(.system(size: 10, weight: .semibold).monospacedDigit())
+								.foregroundStyle(.white.opacity(Double(0.68)))
+						}
+						.fixedSize(horizontal: true, vertical: false)
+					}
 
 					RankInfoView(summary: summary, size: rankSize, lineWidth: isCompact ? 2.5 : 3)
 				}
@@ -448,6 +453,12 @@ struct DeskCompactPlayerRow: View {
 		.buttonStyle(.plain)
 		.withLocalData($playerUser, id: playerID)
 		.withLocalData($summary, id: playerID, shouldAutoUpdate: true)
+	}
+
+	private func kdTint(_ kd: Double) -> Color {
+		if kd >= Double(1.15) { return .valorantPositive }
+		if kd < Double(0.85) { return .valorantRed }
+		return .white
 	}
 
 	private var playerName: String {
