@@ -68,7 +68,11 @@ struct UnifiedCareerView: View {
 					if let report {
 						UnifiedCareerHeroCard(report: report)
 						
-						mergedToolsGrid(accountCount: accountIDs.count)
+						UnifiedMergedToolsGrid(
+							accountCount: accountIDs.count,
+							context: buildMergedHubContext(),
+							detailsByID: detailsByID
+						)
 						
 						breakdownSection(report)
 					} else if isLoadingDisk {
@@ -97,7 +101,7 @@ struct UnifiedCareerView: View {
 		}
 	}
 	
-	private struct MergedHubContext {
+	struct MergedHubContext {
 		var primaryUser: User
 		var orderedIDs: [User.ID]
 		var activeIDSet: Set<User.ID>
@@ -143,99 +147,6 @@ struct UnifiedCareerView: View {
 				seasons: seasons
 			)
 		)
-	}
-
-	private func mergedToolsGrid(accountCount: Int) -> some View {
-		let ctx = buildMergedHubContext()
-		return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-			NavigationLink {
-				StatisticsView(
-					user: ctx.primaryUser,
-					matchList: ctx.mergedMatchList,
-					mergedUserIDs: ctx.activeIDSet,
-					initialMatches: ctx.mergedDetails
-				)
-			} label: {
-				toolTile(
-					title: "Merged Stats",
-					subtitle: "\(ctx.mergedDetails.count) detailed games",
-					icon: "chart.bar.xaxis",
-					tint: .valorantBlue
-				)
-			}
-			.buttonStyle(.reconCardPress)
-			
-			NavigationLink {
-				AccoladesView(
-					userID: ctx.primaryUser.id,
-					knownMatchIDs: ctx.mergedUpdates.map(\.id),
-					mergedUserIDs: ctx.orderedIDs,
-					knownMatchIDsByUser: ctx.knownByUser
-				)
-			} label: {
-				toolTile(
-					title: "Accolades",
-					subtitle: "\(ctx.accoladesReport.totalEarned) earned · \(ctx.accoladesReport.earnedTypesCount) types",
-					icon: "trophy.fill",
-					tint: .valorantGold
-				)
-			}
-			.buttonStyle(.reconCardPress)
-			
-			NavigationLink {
-				SessionRecapView(
-					userID: ctx.primaryUser.id,
-					mergedUserIDs: ctx.activeIDSet,
-					matches: ctx.mergedUpdates,
-					detailsByID: detailsByID
-				)
-			} label: {
-				toolTile(
-					title: "Session Recaps",
-					subtitle: "Coach & fatigue check",
-					icon: "bolt.heart.fill",
-					tint: .valorantPositive
-				)
-			}
-			.buttonStyle(.reconCardPress)
-			
-			NavigationLink {
-				MultiAccountStoreRadarView()
-			} label: {
-				toolTile(
-					title: "Store Radar",
-					subtitle: "\(accountCount) daily shops",
-					icon: "square.stack.3d.up.fill",
-					tint: .accentColor
-				)
-			}
-			.buttonStyle(.reconCardPress)
-		}
-	}
-	
-	private func toolTile(title: String, subtitle: String, icon: String, tint: Color) -> some View {
-		HStack(spacing: 10) {
-			Image(systemName: icon)
-				.font(.system(size: 14, weight: .bold))
-				.foregroundStyle(tint)
-				.frame(width: 32, height: 32)
-				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-			
-			VStack(alignment: .leading, spacing: 2) {
-				Text(title)
-					.font(.caption.weight(.bold))
-					.foregroundStyle(.primary)
-					.lineLimit(1)
-				Text(subtitle)
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
-			}
-			
-			Spacer(minLength: 2)
-		}
-		.padding(10)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 	
 	private func seedFromCacheIfAvailable(accountIDs: [User.ID]) {
@@ -364,6 +275,143 @@ struct UnifiedCareerView: View {
 		} else {
 			selectedAccountIDs.insert(id)
 		}
+	}
+}
+
+private struct UnifiedMergedToolsGrid: View {
+	let accountCount: Int
+	let context: UnifiedCareerView.MergedHubContext
+	let detailsByID: [Match.ID: MatchDetails]
+
+	var body: some View {
+		LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+			UnifiedMergedStatsTile(context: context)
+			UnifiedMergedAccoladesTile(context: context)
+			UnifiedMergedRecapsTile(context: context, detailsByID: detailsByID)
+			UnifiedMergedStoreTile(accountCount: accountCount)
+		}
+	}
+}
+
+private struct UnifiedMergedStatsTile: View {
+	let context: UnifiedCareerView.MergedHubContext
+
+	var body: some View {
+		NavigationLink {
+			StatisticsView(
+				user: context.primaryUser,
+				matchList: context.mergedMatchList,
+				mergedUserIDs: context.activeIDSet,
+				initialMatches: context.mergedDetails
+			)
+		} label: {
+			UnifiedToolTile(
+				title: "Merged Stats",
+				subtitle: "\(context.mergedDetails.count) detailed games",
+				icon: "chart.bar.xaxis",
+				tint: .valorantBlue
+			)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+}
+
+private struct UnifiedMergedAccoladesTile: View {
+	let context: UnifiedCareerView.MergedHubContext
+
+	var body: some View {
+		NavigationLink {
+			AccoladesView(
+				userID: context.primaryUser.id,
+				knownMatchIDs: context.mergedUpdates.map(\.id),
+				mergedUserIDs: context.orderedIDs,
+				knownMatchIDsByUser: context.knownByUser
+			)
+		} label: {
+			UnifiedToolTile(
+				title: "Accolades",
+				subtitle: "\(context.accoladesReport.totalEarned) earned · \(context.accoladesReport.earnedTypesCount) types",
+				icon: "trophy.fill",
+				tint: .valorantGold
+			)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+}
+
+private struct UnifiedMergedRecapsTile: View {
+	let context: UnifiedCareerView.MergedHubContext
+	let detailsByID: [Match.ID: MatchDetails]
+
+	var body: some View {
+		NavigationLink {
+			SessionRecapView(
+				userID: context.primaryUser.id,
+				mergedUserIDs: context.activeIDSet,
+				matches: context.mergedUpdates,
+				detailsByID: detailsByID
+			)
+		} label: {
+			UnifiedToolTile(
+				title: "Session Recaps",
+				subtitle: "Coach & fatigue check",
+				icon: "bolt.heart.fill",
+				tint: .valorantPositive
+			)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+}
+
+private struct UnifiedMergedStoreTile: View {
+	let accountCount: Int
+
+	var body: some View {
+		NavigationLink {
+			MultiAccountStoreRadarView()
+		} label: {
+			UnifiedToolTile(
+				title: "Store Radar",
+				subtitle: "\(accountCount) daily shops",
+				icon: "square.stack.3d.up.fill",
+				tint: .accentColor
+			)
+		}
+		.buttonStyle(.reconCardPress)
+	}
+}
+
+private struct UnifiedToolTile: View {
+	let title: String
+	let subtitle: String
+	let icon: String
+	let tint: Color
+
+	@Environment(\.colorScheme) private var colorScheme
+
+	var body: some View {
+		HStack(spacing: 10) {
+			Image(systemName: icon)
+				.font(.system(size: 14, weight: .bold))
+				.foregroundStyle(tint)
+				.frame(width: 32, height: 32)
+				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.caption.weight(.bold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Text(subtitle)
+					.font(.caption2.monospacedDigit())
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+			
+			Spacer(minLength: 2)
+		}
+		.padding(10)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 }
 
