@@ -170,7 +170,6 @@ struct LineupsMapHUD: View {
 struct LineupsClusterSheet: View {
 	let mapName: String
 	let cluster: LineupMapCluster
-	let onSelectGuide: (LineupGuide) -> Void
 
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
@@ -183,8 +182,8 @@ struct LineupsClusterSheet: View {
 					summaryBanner
 
 					ForEach(cluster.lineups) { guide in
-						Button {
-							onSelectGuide(guide)
+						NavigationLink {
+							LineupPlayerView(guide: guide)
 						} label: {
 							LineupGuideRowCard(guide: guide, isFavorite: lineupsManager.isFavorite(guide))
 						}
@@ -197,7 +196,7 @@ struct LineupsClusterSheet: View {
 			.navigationTitle("\(cluster.count) Line-Ups")
 			.navigationBarTitleDisplayMode(.inline)
 			.toolbar {
-				ToolbarItem(placement: .topBarTrailing) {
+				ToolbarItem(placement: .topBarLeading) {
 					Button("Done") { dismiss() }
 						.fontWeight(.semibold)
 				}

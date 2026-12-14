@@ -110,11 +110,7 @@ struct LineupsMapView: View {
 		.sheet(item: $sheetCluster) { cluster in
 			LineupsClusterSheet(
 				mapName: mapName,
-				cluster: cluster,
-				onSelectGuide: { guide in
-					sheetCluster = nil
-					onSelectGuide(guide)
-				}
+				cluster: cluster
 			)
 		}
 	}
