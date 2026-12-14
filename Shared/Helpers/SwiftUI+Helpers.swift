@@ -103,12 +103,11 @@ extension ButtonStyle where Self == TactileRowButtonStyle {
 extension View {
 	@ViewBuilder
 	func withToolbar(allowLargeTitles: Bool = true) -> some View {
-		NavigationView {
+		NavigationStack {
 			self.if(!allowLargeTitles) {
 				$0.navigationBarTitleDisplayMode(.inline)
 			}
 		}
-		.navigationViewStyle(.stack)
 	}
 }
 

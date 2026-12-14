@@ -6,6 +6,7 @@ struct AgentSelectView: View {
 	let inventory: Inventory
 	@State var pregameInfo: LivePregameInfo
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
+	var onPregameEnded: (() -> Void)? = nil
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
 	}
@@ -188,7 +189,11 @@ struct AgentSelectView: View {
 						inventory: inventory
 					) {
 						hasEnded = true
-						dismiss()
+						if let onPregameEnded {
+							onPregameEnded()
+						} else {
+							dismiss()
+						}
 					}
 				}
 			}
@@ -255,14 +260,27 @@ struct AgentSelectView: View {
 				accountName: accountName
 			)
 		}
+		.onChange(of: pregameInfo.state) { newState in
+			if newState == .provisioned {
+				onPregameEnded?()
+			}
+		}
 		.task(id: scenePhase) {
-			guard scenePhase == .active, !hasEnded, pregameInfo.state != .provisioned else { return }
+			if pregameInfo.state == .provisioned {
+				onPregameEnded?()
+				return
+			}
+			guard scenePhase == .active, !hasEnded else { return }
 			while !Task.isCancelled, !hasEnded, pregameInfo.state != .provisioned {
 				let hadError = await refresh()
-				guard !Task.isCancelled, !hasEnded, pregameInfo.state != .provisioned else { break }
+				if pregameInfo.state == .provisioned {
+					onPregameEnded?()
+					break
+				}
+				guard !Task.isCancelled, !hasEnded else { break }
 				let interval: TimeInterval = hadError
-					? 5.0
-					: (pregameInfo.timeRemainingInPhase <= 15 ? 1.5 : 2.5)
+					? Double(5.0)
+					: (pregameInfo.timeRemainingInPhase <= Double(15) ? Double(1.5) : Double(2.5))
 				do {
 					try await Task.sleep(for: .seconds(interval), tolerance: .milliseconds(250))
 				} catch {
@@ -277,11 +295,12 @@ struct AgentSelectView: View {
 		await load {
 			do {
 				pregameInfo = try await $0.getLivePregameInfo(pregameInfo.id)
-			} catch
-				APIError.badResponseCode(404, _, _),
-				APIError.resourceNotFound
-			{
+				if pregameInfo.state == .provisioned {
+					onPregameEnded?()
+				}
+			} catch APIError.badResponseCode(404, _, _), APIError.resourceNotFound {
 				hasEnded = true
+				onPregameEnded?()
 			} catch {
 				hadError = true
 				throw error

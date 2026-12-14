@@ -240,14 +240,27 @@ private struct LiveActivityCompactLeading: View {
 	let state: LiveMatchActivityAttributes.ContentState
 	
 	var body: some View {
-		HStack(spacing: 4) {
-			Image(systemName: phaseIcon(for: state.phase))
-				.font(.caption2.weight(.bold))
-				.foregroundStyle(phaseAccent(for: state.phase))
-			if state.detailModeRaw != "compact" {
-				Text(state.phase == .queue ? state.queueName : state.mapName)
+		if state.phase == .inGame, let ally = state.allyScore, state.enemyScore != nil {
+			HStack(spacing: 4) {
+				Circle()
+					.fill(Color.valorantBlue)
+					.frame(width: 5, height: 5)
+				Text("\(ally)")
+					.font(.system(size: 14, weight: .heavy, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(Color.valorantBlue)
+			}
+			.padding(.leading, 2)
+		} else {
+			HStack(spacing: 4) {
+				Image(systemName: phaseIcon(for: state.phase))
 					.font(.caption2.weight(.bold))
-					.lineLimit(1)
+					.foregroundStyle(phaseAccent(for: state.phase))
+				if state.detailModeRaw != "compact" {
+					Text(state.phase == .queue ? state.queueName : state.mapName)
+						.font(.caption2.weight(.bold))
+						.lineLimit(1)
+				}
 			}
 		}
 	}
@@ -281,10 +294,17 @@ private struct LiveActivityCompactTrailing: View {
 					.foregroundStyle(Color.valorantGold)
 			}
 		case .inGame:
-			if let ally = state.allyScore, let enemy = state.enemyScore {
-				Text("\(ally)–\(enemy)")
-					.font(.caption2.weight(.heavy).monospacedDigit())
-					.foregroundStyle(.white)
+			if state.allyScore != nil, let enemy = state.enemyScore {
+				HStack(spacing: 4) {
+					Text("\(enemy)")
+						.font(.system(size: 14, weight: .heavy, design: .rounded))
+						.monospacedDigit()
+						.foregroundStyle(Color.valorantRed)
+					Circle()
+						.fill(Color.valorantRed)
+						.frame(width: 5, height: 5)
+				}
+				.padding(.trailing, 2)
 			} else {
 				Text("LIVE")
 					.font(.caption2.weight(.heavy))

@@ -10,6 +10,7 @@ final class LivePartySession: ObservableObject {
 	@Published var activeMatch: ActiveMatch?
 	@Published var shownMatch: ActiveMatch?
 	@Published var isRefreshing = false
+	private var needsFollowUpRefresh = false
 	
 	init(
 		party: Party? = nil,
@@ -23,12 +24,26 @@ final class LivePartySession: ObservableObject {
 	
 	@Sendable
 	func refresh(using client: ValorantClient) async throws {
-		guard !isRefreshing else { return }
+		if isRefreshing {
+			needsFollowUpRefresh = true
+			return
+		}
 		isRefreshing = true
-		defer { isRefreshing = false }
-		try await loadActiveMatch(using: client)
-		guard activeMatch == nil else { return }
-		try await loadParty(using: client)
+		defer {
+			isRefreshing = false
+			needsFollowUpRefresh = false
+		}
+		repeat {
+			needsFollowUpRefresh = false
+			try await loadActiveMatch(using: client)
+			if activeMatch != nil {
+				if party != nil {
+					party = nil
+				}
+				continue
+			}
+			try await loadParty(using: client)
+		} while needsFollowUpRefresh
 	}
 	
 	func loadActiveMatch(using client: ValorantClient) async throws {

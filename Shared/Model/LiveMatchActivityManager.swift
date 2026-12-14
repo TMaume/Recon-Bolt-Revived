@@ -85,6 +85,12 @@ public final class LiveMatchActivityManager: ObservableObject {
 		let agentName = ownPlayer?.agentID.flatMap { assets?.agents[$0]?.displayName }
 		let sameTeamCount = ownPlayer.map { own in info.players.count(where: { $0.teamID == own.teamID }) } ?? 5
 		let otherCount = max(0, info.players.count - sameTeamCount)
+		let matchIDString = info.id.rawID.description
+		let sameMatchExisting = (lastMatchID == matchIDString)
+			? (storedLastState as? LiveMatchActivityAttributes.ContentState)
+			: nil
+		let resolvedAllyScore = (presence?.status == .inGame ? presence?.allyScore : nil) ?? sameMatchExisting?.allyScore
+		let resolvedEnemyScore = (presence?.status == .inGame ? presence?.enemyScore : nil) ?? sameMatchExisting?.enemyScore
 		let state = LiveMatchActivityAttributes.ContentState(
 			phase: .inGame,
 			mapName: mapName(for: info.mapID, assets: assets),
@@ -97,11 +103,11 @@ public final class LiveMatchActivityManager: ObservableObject {
 			enemyTotal: max(1, otherCount),
 			teamSide: ownPlayer.flatMap { teamSideName(for: $0.teamID) },
 			phaseEndDate: nil,
-			allyScore: presence?.status == .inGame ? presence?.allyScore : nil,
-			enemyScore: presence?.status == .inGame ? presence?.enemyScore : nil,
+			allyScore: resolvedAllyScore,
+			enemyScore: resolvedEnemyScore,
 			detailModeRaw: currentDetailModeRaw
 		)
-		upsert(matchID: info.id.rawID.description, accountName: accountName, state: state)
+		upsert(matchID: matchIDString, accountName: accountName, state: state)
 		#endif
 	}
 	
@@ -297,8 +303,10 @@ public final class LiveMatchActivityManager: ObservableObject {
 		}
 	}
 	#endif
-	
-	private func mapName(for mapID: MapID, assets: AssetCollection?) -> String {
+}
+
+private extension LiveMatchActivityManager {
+	func mapName(for mapID: MapID, assets: AssetCollection?) -> String {
 		if mapID.isShootingRange { return "The Range" }
 		if let name = assets?.maps[mapID]?.displayName, !name.isEmpty {
 			return name
@@ -307,7 +315,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 		return short.isEmpty ? "VALORANT" : short
 	}
 	
-	private func mapName(forPath path: String?, assets: AssetCollection?) -> String {
+	func mapName(forPath path: String?, assets: AssetCollection?) -> String {
 		guard let path, !path.isEmpty else { return "VALORANT" }
 		if let name = assets?.mapInfo(for: path)?.displayName, !name.isEmpty {
 			return name
@@ -316,7 +324,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 		return short.isEmpty ? "VALORANT" : short
 	}
 	
-	private func queueName(
+	func queueName(
 		for queueID: QueueID?,
 		provisioningFlow: ProvisioningFlow.ID?,
 		assets: AssetCollection?
@@ -328,14 +336,14 @@ public final class LiveMatchActivityManager: ObservableObject {
 			?? queueID.rawValue.replacingOccurrences(of: "_", with: " ").capitalized
 	}
 	
-	private func queueName(forRaw queueRaw: String?, provisioningFlow: String?, assets: AssetCollection?) -> String {
+	func queueName(forRaw queueRaw: String?, provisioningFlow: String?, assets: AssetCollection?) -> String {
 		if provisioningFlow == "CustomGame" { return "Custom" }
 		guard let queueRaw, !queueRaw.isEmpty else { return "Match" }
 		return assets?.queues[QueueID(queueRaw)]?.name
 			?? queueRaw.replacingOccurrences(of: "_", with: " ").capitalized
 	}
 	
-	private func teamSideName(for teamID: Team.ID) -> String? {
+	func teamSideName(for teamID: Team.ID) -> String? {
 		if let gauntlet = teamID.gauntletDisplayName {
 			return gauntlet
 		}
@@ -345,7 +353,9 @@ public final class LiveMatchActivityManager: ObservableObject {
 		default: return nil
 		}
 	}
+}
 
+extension LiveMatchActivityManager {
 	func syncFromClient(
 		_ client: ValorantClient,
 		assets: AssetCollection?,

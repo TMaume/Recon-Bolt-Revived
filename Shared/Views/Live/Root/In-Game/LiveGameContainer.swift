@@ -6,8 +6,14 @@ struct LiveGameContainer: View {
 	var userID: User.ID
 	@State var activeMatch: ActiveMatch?
 	@State var details: Details?
+	var onActiveMatchChanged: ((ActiveMatch?) -> Void)? = nil
 	
 	@State private var hasEnded = false
+	@State private var isTransitioningFromPregame = false
+	@State private var consecutiveNilPolls = 0
+	@State private var isRefreshingMatch = false
+	@State private var needsFollowUpRefresh = false
+	@State private var lastObservedPresence: XMPPFriendStatus?
 	@StateObject private var lobbyIntel = LiveLobbyIntelligence()
 	
 	@EnvironmentObject private var socialManager: SocialManager
@@ -33,12 +39,35 @@ struct LiveGameContainer: View {
 					using: client
 				)
 			}
+			.onReceive(socialManager.$myPresence) { presence in
+				let status = presence?.status
+				guard status != lastObservedPresence else { return }
+				lastObservedPresence = status
+				if status == .inGame || status == .online {
+					if status == .inGame, activeMatch?.inPregame == true {
+						isTransitioningFromPregame = true
+					}
+					Task { await refreshActiveMatch() }
+				}
+			}
 			.task(id: scenePhase) {
 				guard scenePhase == .active else { return }
-				while !Task.isCancelled {
+				while !Task.isCancelled, !hasEnded {
 					await refreshActiveMatch()
-					guard !Task.isCancelled else { return }
-					await Task.sleep(seconds: 5, tolerance: 1)
+					guard !Task.isCancelled, !hasEnded else { break }
+					let interval: TimeInterval
+					let tolerance: TimeInterval
+					if isTransitioningFromPregame {
+						interval = Double(1.0)
+						tolerance = Double(0.2)
+					} else if activeMatch?.inPregame == true {
+						interval = Double(2.0)
+						tolerance = Double(0.3)
+					} else {
+						interval = Double(4.0)
+						tolerance = Double(0.5)
+					}
+					await Task.sleep(seconds: interval, tolerance: tolerance)
 				}
 			}
 			.task(id: activeMatch) {
@@ -54,55 +83,131 @@ struct LiveGameContainer: View {
 	
 	@ViewBuilder
 	var content: some View {
-		switch details {
-		case .pregame(let pregameInfo, let inventory)?:
-			AgentSelectView(
-				userID: userID,
-				inventory: inventory,
-				pregameInfo: pregameInfo,
-				lobbyIntel: lobbyIntel
-			)
-			.id(pregameInfo.id)
-		case .liveGame(let liveGameInfo)?:
-			LiveMatchView(
-				gameInfo: liveGameInfo,
-				userID: userID,
-				lobbyIntel: lobbyIntel,
-				xmppPresence: socialManager.myPresence
-			)
-		case nil:
-			ProgressView()
+		ZStack(alignment: .top) {
+			switch details {
+			case .pregame(let pregameInfo, let inventory)?:
+				AgentSelectView(
+					userID: userID,
+					inventory: inventory,
+					pregameInfo: pregameInfo,
+					lobbyIntel: lobbyIntel,
+					onPregameEnded: {
+						isTransitioningFromPregame = true
+						Task { await refreshActiveMatch() }
+					}
+				)
+				.id(pregameInfo.id)
+			case .liveGame(let liveGameInfo)?:
+				LiveMatchView(
+					gameInfo: liveGameInfo,
+					userID: userID,
+					lobbyIntel: lobbyIntel,
+					xmppPresence: socialManager.myPresence
+				)
+			case nil:
+				ProgressView()
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+			}
+			
+			if isTransitioningFromPregame, case .pregame = details {
+				HStack(spacing: 8) {
+					ProgressView()
+						.controlSize(.small)
+					Text("Loading Live Match...")
+						.font(.caption.weight(.semibold))
+				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 8)
+				.background(.ultraThinMaterial, in: Capsule())
+				.overlay(Capsule().strokeBorder(.primary.opacity(Double(0.12)), lineWidth: 0.75))
+				.padding(.top, 10)
+				.shadow(color: .black.opacity(Double(0.15)), radius: 8, y: 3)
+			}
 		}
 	}
 	
-	func fetchDetails() async {
-		await load {
-			guard let activeMatch else { return }
-			if activeMatch.inPregame {
-				async let inventory = $0.getInventory()
-				details = .pregame(
-					try await $0.getLivePregameInfo(activeMatch.id)
-					<- LocalDataProvider.dataFetched,
-					try await inventory
-				)
-			} else {
-				details = .liveGame(
-					try await $0.getLiveGameInfo(activeMatch.id)
-					<- LocalDataProvider.dataFetched
-				)
+	func fetchDetails(for targetMatch: ActiveMatch? = nil) async {
+		guard let match = targetMatch ?? activeMatch else { return }
+		await load { client in
+			do {
+				if match.inPregame {
+					async let inventory = client.getInventory()
+					let fetchedPregame = try await client.getLivePregameInfo(match.id)
+						<- LocalDataProvider.dataFetched
+					let loadedInventory = try await inventory
+					guard activeMatch?.id == match.id, activeMatch?.inPregame == true else { return }
+					details = .pregame(fetchedPregame, loadedInventory)
+				} else {
+					let fetchedGame = try await client.getLiveGameInfo(match.id)
+						<- LocalDataProvider.dataFetched
+					guard activeMatch?.id == match.id, activeMatch?.inPregame == false else { return }
+					details = .liveGame(fetchedGame)
+				}
+			} catch APIError.resourceNotFound, APIError.badResponseCode(404, _, _) {
+				// Transient 404 while Riot switches between pregame and coregame or ends a match.
 			}
 		}
 	}
 	
 	func refreshActiveMatch() async {
-		await load {
-			if let newMatch = try await $0.getActiveMatch() {
-				hasEnded = false
-				activeMatch = newMatch
-			} else {
-				hasEnded = true
-				activeMatch = nil
+		if isRefreshingMatch {
+			needsFollowUpRefresh = true
+			return
+		}
+		isRefreshingMatch = true
+		defer {
+			isRefreshingMatch = false
+			needsFollowUpRefresh = false
+		}
+		
+		repeat {
+			needsFollowUpRefresh = false
+			var pendingDetailsMatch: ActiveMatch?
+			await load { client in
+				if let newMatch = try await client.getActiveMatch() {
+					consecutiveNilPolls = 0
+					hasEnded = false
+					if !newMatch.inPregame {
+						isTransitioningFromPregame = false
+					}
+					if activeMatch != newMatch {
+						activeMatch = newMatch
+					}
+					onActiveMatchChanged?(newMatch)
+					if !detailsMatches(newMatch) {
+						pendingDetailsMatch = newMatch
+					}
+				} else {
+					consecutiveNilPolls += 1
+					let threshold: Int
+					if activeMatch?.inPregame == true || isTransitioningFromPregame {
+						isTransitioningFromPregame = true
+						threshold = socialManager.myPresence?.status == .online ? 2 : 8
+					} else {
+						threshold = 2
+					}
+					if consecutiveNilPolls >= threshold {
+						isTransitioningFromPregame = false
+						hasEnded = true
+						activeMatch = nil
+						onActiveMatchChanged?(nil)
+					}
+				}
 			}
+			if let pendingDetailsMatch, !Task.isCancelled, !hasEnded {
+				await fetchDetails(for: pendingDetailsMatch)
+			}
+		} while needsFollowUpRefresh && !Task.isCancelled && !hasEnded
+	}
+	
+	private func detailsMatches(_ match: ActiveMatch) -> Bool {
+		switch (details, match.inPregame) {
+		case (.pregame(let info, _)?, true):
+			return info.id == match.id
+		case (.liveGame(let info)?, false):
+			return info.id == match.id
+		default:
+			return false
 		}
 	}
 	

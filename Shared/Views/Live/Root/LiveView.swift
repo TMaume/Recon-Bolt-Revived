@@ -33,9 +33,12 @@ struct LiveView: View {
 	
 	@StateObject private var liveSession = LivePartySession()
 	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
+	@EnvironmentObject private var socialManager: SocialManager
 	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .contracts
 	@AppStorage("LiveGameBox.shouldAutoShow") private var shouldAutoShowMatch = false
 	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
+	@State private var lastAutoShownMatch: ActiveMatch?
+	@State private var lastPresenceStatus: XMPPFriendStatus?
 	
 	@LocalData var user: User?
 	
@@ -131,23 +134,67 @@ struct LiveView: View {
 			)
 		) {
 			if let match = liveSession.shownMatch {
-				LiveGameContainer(userID: userID, activeMatch: match)
+				LiveGameContainer(
+					userID: userID,
+					activeMatch: match,
+					onActiveMatchChanged: { updated in
+						if liveSession.activeMatch != updated {
+							liveSession.activeMatch = updated
+						}
+						if updated == nil {
+							liveSession.shownMatch = nil
+						}
+					}
+				)
 			}
 		}
 		.deepLinkHandler { handle($0) }
 		.withLocalData($user, id: userID)
 		.id(userID)
 		.updatingGameConfig()
+		.onAppear {
+			if liveSession.shownMatch != nil {
+				liveSession.shownMatch = nil
+			}
+			if isTabActive {
+				Task {
+					await load { try await liveSession.refresh(using: $0) }
+				}
+			}
+		}
+		.onChange(of: liveSession.shownMatch) { newShown in
+			guard newShown == nil else { return }
+			Task {
+				await load { try await liveSession.refresh(using: $0) }
+			}
+		}
 		.onChange(of: liveSession.activeMatch) { [previousMatch = liveSession.activeMatch] newMatch in
-			if shouldAutoShowMatch, previousMatch?.id != newMatch?.id {
-				liveSession.shownMatch = newMatch
+			if let newMatch {
+				if shouldAutoShowMatch, lastAutoShownMatch != newMatch {
+					lastAutoShownMatch = newMatch
+					if liveSession.shownMatch == nil {
+						liveSession.shownMatch = newMatch
+					}
+				}
+			} else {
+				lastAutoShownMatch = nil
+				if liveSession.shownMatch != nil {
+					liveSession.shownMatch = nil
+				}
+				activityManager.endAllActivities()
 			}
 			if vibrateOnMatchFound, previousMatch == nil, newMatch != nil {
 				AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
 				UINotificationFeedbackGenerator().notificationOccurred(.success)
 			}
-			if previousMatch != nil, newMatch == nil {
-				activityManager.endAllActivities()
+		}
+		.onReceive(socialManager.$myPresence) { presence in
+			let status = presence?.status
+			guard status != lastPresenceStatus else { return }
+			lastPresenceStatus = status
+			guard isTabActive, liveSession.shownMatch == nil else { return }
+			Task {
+				await load { try await liveSession.refresh(using: $0) }
 			}
 		}
 		.task(id: liveSession.activeMatch) {
@@ -160,11 +207,6 @@ struct LiveView: View {
 		.onChange(of: liveSession.party) { newParty in
 			guard liveSession.activeMatch == nil else { return }
 			activityManager.updateFromParty(newParty, assets: assets, accountName: user?.gameName)
-		}
-		.onReceive(LiveDebugSimulator.shared.$revision.dropFirst()) { _ in
-			Task {
-				await load { try await liveSession.refresh(using: $0) }
-			}
 		}
 		.task(id: SegmentLoadTrigger(segment: selectedSegment, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
@@ -199,7 +241,13 @@ struct LiveView: View {
 	
 	@ViewBuilder
 	private var livePresenceBanner: some View {
-		let refresher = AutoRefresher(isPaused: liveSession.shownMatch != nil || !isTabActive) {
+		let isTransitioning = liveSession.activeMatch != nil
+			|| liveSession.party?.state == .inMatchmaking
+			|| liveSession.party?.state == .startingMatchmaking
+		let refresher = AutoRefresher(
+			isPaused: liveSession.shownMatch != nil || !isTabActive,
+			refreshInterval: isTransitioning ? Double(2.5) : Double(5)
+		) {
 			await load { try await liveSession.refresh(using: $0) }
 		}
 		
@@ -258,8 +306,8 @@ struct LiveView: View {
 						}
 				}
 				
-				NavigationLink {
-					LiveGameContainer(userID: userID, activeMatch: activeMatch)
+				Button {
+					liveSession.shownMatch = activeMatch
 				} label: {
 					HStack(spacing: 8) {
 						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
@@ -389,7 +437,33 @@ struct LiveView: View {
 			}
 			
 		case .party:
-			if let currentParty = liveSession.party {
+			if let activeMatch = liveSession.activeMatch {
+				VStack(spacing: 12) {
+					Text(activeMatch.inPregame ? "Currently in Agent Select" : "Currently In-Game")
+						.font(.headline)
+					Text("Open the live screen to view players, loadouts, and match details.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.multilineTextAlignment(.center)
+					Button {
+						liveSession.shownMatch = activeMatch
+					} label: {
+						HStack(spacing: 8) {
+							Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
+							Text(activeMatch.inPregame ? "Open Agent Select" : "Open Live Match")
+						}
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 18)
+						.padding(.vertical, 10)
+						.background(Color.accentColor, in: Capsule())
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				.frame(maxWidth: .infinity)
+				.padding(28)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			} else if let currentParty = liveSession.party {
 				PartyInfoBox(
 					userID: userID,
 					party: Binding(
@@ -407,18 +481,6 @@ struct LiveView: View {
 				)
 				.padding(14)
 				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
-			} else if let activeMatch = liveSession.activeMatch {
-				VStack(spacing: 12) {
-					Text(activeMatch.inPregame ? "Currently in Agent Select" : "Currently In-Game")
-						.font(.headline)
-					Text("Use the live banner above to open match details.")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.multilineTextAlignment(.center)
-				}
-				.frame(maxWidth: .infinity)
-				.padding(28)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			} else {
 				loadingOrEmptySegmentCard(
 					icon: "person.2",
@@ -488,11 +550,13 @@ struct LiveView: View {
 		.padding(.horizontal, 20)
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
-	
+}
+
+private extension LiveView {
 	// MARK: - Refresh Logic
 	
 	@Sendable
-	private func refreshActiveSegment(force: Bool) async {
+	func refreshActiveSegment(force: Bool) async {
 		async let presenceTask: Void = load { try await liveSession.refresh(using: $0) }
 		switch selectedSegment {
 		case .contracts:
@@ -506,7 +570,7 @@ struct LiveView: View {
 		}
 	}
 	
-	private func refreshContracts(force: Bool) async {
+	func refreshContracts(force: Bool) async {
 		guard !isRefreshingContracts else { return }
 		if !force, contractsProgress != nil,
 		   let lastContractsRefresh, Date.now.timeIntervalSince(lastContractsRefresh) < refreshCooldown {
@@ -569,7 +633,7 @@ struct LiveView: View {
 		}
 	}
 	
-	private func syncLiveActivity(for activeMatch: ActiveMatch, using client: ValorantClient) async {
+	func syncLiveActivity(for activeMatch: ActiveMatch, using client: ValorantClient) async {
 		guard activityManager.isEnabledInSettings else { return }
 		let accountName = user?.gameName
 		if activeMatch.inPregame {
@@ -581,13 +645,13 @@ struct LiveView: View {
 				info,
 				userID: userID,
 				assets: assets,
-				presence: nil,
+				presence: socialManager.myPresence,
 				accountName: accountName
 			)
 		}
 	}
 	
-	private func refreshLoadout(force: Bool) async {
+	func refreshLoadout(force: Bool) async {
 		guard !isRefreshingLoadout else { return }
 		if !force, loadoutInfo != nil,
 		   let lastLoadoutRefresh, Date.now.timeIntervalSince(lastLoadoutRefresh) < refreshCooldown {
@@ -736,6 +800,7 @@ struct LiveView_Previews: PreviewProvider {
 		)
 		.environmentObject(FavoritesManager())
 		.environmentObject(ProgressTimelineStore())
+		.environmentObject(SocialManager())
 		.withToolbar()
 	}
 }

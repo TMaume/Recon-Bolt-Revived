@@ -1470,8 +1470,12 @@ actor XMPPClient {
 						?? (json["partyOwnerProvisioningFlow"] as? String)
 					provisioningFlow = (rawFlow?.isEmpty == false && rawFlow != "Invalid") ? rawFlow : nil
 					
-					allyScore = (json["partyOwnerMatchScoreAllyTeam"] as? Int) ?? (matchData?["partyOwnerMatchScoreAllyTeam"] as? Int)
-					enemyScore = (json["partyOwnerMatchScoreEnemyTeam"] as? Int) ?? (matchData?["partyOwnerMatchScoreEnemyTeam"] as? Int)
+					allyScore = (json["partyOwnerMatchScoreAllyTeam"] as? NSNumber)?.intValue
+						?? (matchData?["partyOwnerMatchScoreAllyTeam"] as? NSNumber)?.intValue
+						?? (partyData?["partyOwnerMatchScoreAllyTeam"] as? NSNumber)?.intValue
+					enemyScore = (json["partyOwnerMatchScoreEnemyTeam"] as? NSNumber)?.intValue
+						?? (matchData?["partyOwnerMatchScoreEnemyTeam"] as? NSNumber)?.intValue
+						?? (partyData?["partyOwnerMatchScoreEnemyTeam"] as? NSNumber)?.intValue
 					
 					let rawParty = (partyData?["partyId"] as? String) ?? (json["partyId"] as? String)
 					if let rawParty, !rawParty.isEmpty, rawParty != "00000000-0000-0000-0000-000000000000" {
