@@ -1,23 +1,6 @@
 import SwiftUI
 import ValorantAPI
 
-private enum CollectionSortOption: String, CaseIterable, Identifiable {
-	case rarity = "Rarity"
-	case weapon = "Weapon"
-	case name = "Name"
-	
-	var id: String { rawValue }
-}
-
-private struct OwnedCollectionSkinItem: Identifiable {
-	let skin: WeaponSkin
-	let weapon: WeaponInfo
-	let tier: ContentTier?
-	let estimatedVP: Int
-	
-	var id: WeaponSkin.ID { skin.id }
-}
-
 struct CollectionView: View {
 	let userID: User.ID?
 	
@@ -26,15 +9,28 @@ struct CollectionView: View {
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.colorScheme) private var colorScheme
 	
+	@State private var selectedCategory: CollectionCategory = .skins
 	@State private var searchQuery = ""
 	@State private var selectedWeaponID: Weapon.ID?
 	@State private var selectedTierID: ContentTier.ID?
 	@State private var sortOption: CollectionSortOption = .rarity
+	@State private var buddySortOption: CollectionBuddySortOption = .name
+	@State private var bannerSortOption: CollectionBannerSortOption = .nameAsc
+	
 	@State private var allOwnedItems: [OwnedCollectionSkinItem] = []
 	@State private var filteredItems: [OwnedCollectionSkinItem] = []
+	@State private var allOwnedBuddies: [OwnedCollectionBuddyItem] = []
+	@State private var filteredBuddies: [OwnedCollectionBuddyItem] = []
+	@State private var allOwnedCards: [OwnedCollectionCardItem] = []
+	@State private var filteredCards: [OwnedCollectionCardItem] = []
+	
+	@State private var inspectingBuddy: OwnedCollectionBuddyItem?
+	@State private var previewingCard: PlayerCardInfo?
 	@State private var availableWeapons: [WeaponInfo] = []
 	@State private var availableTiers: [ContentTier] = []
+	@State private var tierCounts: [ContentTier.ID?: Int] = [:]
 	@State private var totalEstimatedVP = 0
+	@State private var totalBuddyInstances = 0
 	@State private var isRefreshing = false
 	@State private var isBuildingCollection = false
 	@State private var inventoryGeneration = 0
@@ -47,19 +43,51 @@ struct CollectionView: View {
 	}
 	
 	private struct FilterKey: Equatable {
+		var selectedCategory: CollectionCategory
 		var searchQuery: String
 		var selectedWeaponID: Weapon.ID?
 		var selectedTierID: ContentTier.ID?
 		var sortOption: CollectionSortOption
+		var buddySortOption: CollectionBuddySortOption
+		var bannerSortOption: CollectionBannerSortOption
 	}
 	
-	private let gridColumns = [
+	private let skinGridColumns = [
 		GridItem(.flexible(), spacing: 12),
 		GridItem(.flexible(), spacing: 12),
 	]
 	
+	private let buddyGridColumns = [
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+	]
+	
 	private var inventory: Inventory? {
 		favoritesManager.inventory(for: userID)
+	}
+	
+	private var hasAnyOwnedItems: Bool {
+		!allOwnedItems.isEmpty || !allOwnedBuddies.isEmpty || !allOwnedCards.isEmpty
+	}
+	
+	private var isSelectedCategoryEmpty: Bool {
+		switch selectedCategory {
+		case .skins: return allOwnedItems.isEmpty
+		case .buddies: return allOwnedBuddies.isEmpty
+		case .banners: return allOwnedCards.isEmpty
+		}
+	}
+	
+	private var searchPrompt: Text {
+		switch selectedCategory {
+		case .skins:
+			return Text("Search owned skins or weapons")
+		case .buddies:
+			return Text("Search owned gun buddies")
+		case .banners:
+			return Text("Search owned banners")
+		}
 	}
 	
 	var body: some View {
@@ -67,14 +95,34 @@ struct CollectionView: View {
 			VStack(alignment: .leading, spacing: 16) {
 				if userID == nil {
 					signedOutCard
-				} else if inventory == nil || (isBuildingCollection && allOwnedItems.isEmpty) {
+				} else if inventory == nil || (isBuildingCollection && !hasAnyOwnedItems) {
 					loadingCard
-				} else if allOwnedItems.isEmpty {
-					emptyCollectionCard
 				} else {
-					summaryHeroCard
-					filterControls
-					skinsGrid
+					ReconSegmentedBar(
+						options: CollectionCategory.allCases,
+						selection: $selectedCategory,
+						label: \.rawValue,
+						icon: \.symbol
+					)
+					
+					if isSelectedCategoryEmpty {
+						emptyCollectionCard
+					} else {
+						CollectionSummaryHeroCard(
+							category: selectedCategory,
+							skinCount: allOwnedItems.count,
+							totalEstimatedVP: totalEstimatedVP,
+							availableTiers: availableTiers,
+							tierCounts: tierCounts,
+							buddyCount: allOwnedBuddies.count,
+							buddyInstanceCount: totalBuddyInstances,
+							bannerCount: allOwnedCards.count
+						)
+						if selectedCategory == .skins {
+							filterControls
+						}
+						categoryContentGrid
+					}
 				}
 			}
 			.padding(16)
@@ -82,54 +130,13 @@ struct CollectionView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Collection")
 		.navigationBarTitleDisplayMode(.inline)
-		.searchable(text: $searchQuery, prompt: Text("Search owned skins or weapons"))
-		.toolbar {
-			ToolbarItemGroup(placement: .navigationBarTrailing) {
-				if !availableTiers.isEmpty {
-					Menu {
-						Button {
-							selectedTierID = nil
-						} label: {
-							if selectedTierID == nil {
-								Label("All Tiers", systemImage: "checkmark")
-							} else {
-								Text("All Tiers")
-							}
-						}
-						ForEach(availableTiers) { tier in
-							Button {
-								selectedTierID = tier.id
-							} label: {
-								if selectedTierID == tier.id {
-									Label(tier.name, systemImage: "checkmark")
-								} else {
-									Text(tier.name)
-								}
-							}
-						}
-					} label: {
-						Image(systemName: selectedTierID == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-					}
-					.accessibilityLabel("Filter by Rarity")
-				}
-				
-				Menu {
-					ForEach(CollectionSortOption.allCases) { option in
-						Button {
-							sortOption = option
-						} label: {
-							if sortOption == option {
-								Label(option.rawValue, systemImage: "checkmark")
-							} else {
-								Text(option.rawValue)
-							}
-						}
-					}
-				} label: {
-					Image(systemName: "arrow.up.arrow.down")
-				}
-				.accessibilityLabel("Sort Collection")
-			}
+		.searchable(text: $searchQuery, prompt: searchPrompt)
+		.toolbar { toolbarItems }
+		.sheet(item: $inspectingBuddy) { item in
+			BuddyInspectorSheet(buddy: item.buddy, level: item.level, inventory: inventory)
+		}
+		.sheet(item: $previewingCard) { card in
+			PlayerCardFormatsPreviewSheet(card: card, isOwned: true)
 		}
 		.valorantLoadTask(id: userID) { client in
 			await favoritesManager.refreshInventoryIfNeeded(using: client)
@@ -145,10 +152,13 @@ struct CollectionView: View {
 			await rebuildAllOwnedItems()
 		}
 		.task(id: FilterKey(
+			selectedCategory: selectedCategory,
 			searchQuery: searchQuery,
 			selectedWeaponID: selectedWeaponID,
 			selectedTierID: selectedTierID,
-			sortOption: sortOption
+			sortOption: sortOption,
+			buddySortOption: buddySortOption,
+			bannerSortOption: bannerSortOption
 		)) {
 			if !searchQuery.isEmpty {
 				try? await Task.sleep(nanoseconds: 120_000_000)
@@ -158,53 +168,86 @@ struct CollectionView: View {
 		}
 	}
 	
-	private var summaryHeroCard: some View {
-		let tierCounts = Dictionary(grouping: allOwnedItems, by: { $0.tier?.id })
-		return VStack(alignment: .leading, spacing: 12) {
-			HStack(spacing: 14) {
-				Image(systemName: "square.stack.3d.up.fill")
-					.font(.system(size: 18, weight: .bold))
-					.foregroundStyle(Color.accentColor)
-					.frame(width: 42, height: 42)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-				
-				VStack(alignment: .leading, spacing: 3) {
-					Text("\(allOwnedItems.count) Owned Skins")
-						.font(.title3.weight(.bold).monospacedDigit())
-						.foregroundStyle(.primary)
-					Text("Est. Value ~\(totalEstimatedVP.formatted()) VP")
-						.font(.caption.weight(.semibold).monospacedDigit())
-						.foregroundStyle(.secondary)
-				}
-				
-				Spacer()
-			}
-			
-			if !availableTiers.isEmpty {
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 8) {
-						ForEach(availableTiers) { tier in
-							let count = tierCounts[tier.id]?.count ?? 0
-							if count > 0 {
-								let tint = tier.color?.opaque() ?? Color.secondary
-								HStack(spacing: 5) {
-									tier.displayIcon.view(bucket: .icon)
-										.frame(width: 14, height: 14)
-									Text("\(count)")
-										.font(.caption2.weight(.bold).monospacedDigit())
-										.foregroundStyle(.primary)
-								}
-								.padding(.horizontal, 9)
-								.padding(.vertical, 5)
-								.background(tint.opacity(Double(0.16)), in: Capsule())
+	@ToolbarContentBuilder
+	private var toolbarItems: some ToolbarContent {
+		ToolbarItemGroup(placement: .navigationBarTrailing) {
+			if selectedCategory == .skins, !availableTiers.isEmpty {
+				Menu {
+					Button {
+						selectedTierID = nil
+					} label: {
+						if selectedTierID == nil {
+							Label("All Tiers", systemImage: "checkmark")
+						} else {
+							Text("All Tiers")
+						}
+					}
+					ForEach(availableTiers) { tier in
+						Button {
+							selectedTierID = tier.id
+						} label: {
+							if selectedTierID == tier.id {
+								Label(tier.name, systemImage: "checkmark")
+							} else {
+								Text(tier.name)
 							}
 						}
+					}
+				} label: {
+					Image(systemName: selectedTierID == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+				}
+				.accessibilityLabel("Filter by Rarity")
+			}
+			
+			Menu {
+				sortMenuContent
+			} label: {
+				Image(systemName: "arrow.up.arrow.down")
+			}
+			.accessibilityLabel("Sort Collection")
+		}
+	}
+	
+	@ViewBuilder
+	private var sortMenuContent: some View {
+		switch selectedCategory {
+		case .skins:
+			ForEach(CollectionSortOption.allCases) { option in
+				Button {
+					sortOption = option
+				} label: {
+					if sortOption == option {
+						Label(option.rawValue, systemImage: "checkmark")
+					} else {
+						Text(option.rawValue)
+					}
+				}
+			}
+		case .buddies:
+			ForEach(CollectionBuddySortOption.allCases) { option in
+				Button {
+					buddySortOption = option
+				} label: {
+					if buddySortOption == option {
+						Label(option.rawValue, systemImage: "checkmark")
+					} else {
+						Text(option.rawValue)
+					}
+				}
+			}
+		case .banners:
+			ForEach(CollectionBannerSortOption.allCases) { option in
+				Button {
+					bannerSortOption = option
+				} label: {
+					if bannerSortOption == option {
+						Label(option.rawValue, systemImage: "checkmark")
+					} else {
+						Text(option.rawValue)
 					}
 				}
 			}
 		}
-		.padding(16)
-		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	private var filterControls: some View {
@@ -239,28 +282,73 @@ struct CollectionView: View {
 	}
 	
 	@ViewBuilder
-	private var skinsGrid: some View {
-		if filteredItems.isEmpty {
-			Text("No matching owned skins.")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-				.frame(maxWidth: .infinity)
-				.padding(24)
-				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-		} else {
-			let displayed = Array(filteredItems.prefix(visibleLimit))
-			LazyVGrid(columns: gridColumns, spacing: 12) {
-				ForEach(displayed) { item in
-					CollectionSkinCard(item: item, inventory: inventory)
+	private var categoryContentGrid: some View {
+		switch selectedCategory {
+		case .skins:
+			if filteredItems.isEmpty {
+				noMatchesCard("No matching owned skins.")
+			} else {
+				let displayed = Array(filteredItems.prefix(visibleLimit))
+				LazyVGrid(columns: skinGridColumns, spacing: 12) {
+					ForEach(displayed) { item in
+						CollectionSkinCard(item: item, inventory: inventory)
+							.equatable()
+							.onAppear {
+								if item.id == displayed.last?.id, visibleLimit < filteredItems.count {
+									visibleLimit += 40
+								}
+							}
+					}
+				}
+			}
+		case .buddies:
+			if filteredBuddies.isEmpty {
+				noMatchesCard("No matching owned gun buddies.")
+			} else {
+				let displayed = Array(filteredBuddies.prefix(visibleLimit))
+				LazyVGrid(columns: buddyGridColumns, spacing: 10) {
+					ForEach(displayed) { item in
+						CollectionBuddyCard(item: item) {
+							inspectingBuddy = item
+						}
 						.equatable()
 						.onAppear {
-							if item.id == displayed.last?.id, visibleLimit < filteredItems.count {
-								visibleLimit += 40
+							if item.id == displayed.last?.id, visibleLimit < filteredBuddies.count {
+								visibleLimit += 45
 							}
 						}
+					}
+				}
+			}
+		case .banners:
+			if filteredCards.isEmpty {
+				noMatchesCard("No matching owned banners.")
+			} else {
+				let displayed = Array(filteredCards.prefix(visibleLimit))
+				LazyVStack(spacing: 12) {
+					ForEach(displayed) { item in
+						CollectionBannerCard(item: item) {
+							previewingCard = item.card
+						}
+						.equatable()
+						.onAppear {
+							if item.id == displayed.last?.id, visibleLimit < filteredCards.count {
+								visibleLimit += 30
+							}
+						}
+					}
 				}
 			}
 		}
+	}
+	
+	private func noMatchesCard(_ message: LocalizedStringKey) -> some View {
+		Text(message)
+			.font(.subheadline)
+			.foregroundStyle(.secondary)
+			.frame(maxWidth: .infinity)
+			.padding(24)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private var signedOutCard: some View {
@@ -290,12 +378,12 @@ struct CollectionView: View {
 	
 	private var emptyCollectionCard: some View {
 		VStack(spacing: 8) {
-			Image(systemName: "square.stack.3d.up")
+			Image(systemName: selectedCategory.symbol)
 				.font(.title2)
 				.foregroundStyle(.secondary)
-			Text("No Purchased Skins Found")
+			Text(emptyStateTitle)
 				.font(.headline)
-			Text("Pull to refresh to sync your owned VALORANT skins.")
+			Text("Pull to refresh to sync your VALORANT inventory.")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)
@@ -305,7 +393,17 @@ struct CollectionView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func forceRefreshInventory() async {
+	private var emptyStateTitle: LocalizedStringKey {
+		switch selectedCategory {
+		case .skins: return "No Purchased Skins Found"
+		case .buddies: return "No Gun Buddies Found"
+		case .banners: return "No Banners Found"
+		}
+	}
+}
+
+private extension CollectionView {
+	func forceRefreshInventory() async {
 		guard !isRefreshing else { return }
 		isRefreshing = true
 		defer { isRefreshing = false }
@@ -316,13 +414,19 @@ struct CollectionView: View {
 		}
 	}
 	
-	private func rebuildAllOwnedItems() async {
+	func rebuildAllOwnedItems() async {
 		guard let inventory, let assets else {
 			allOwnedItems = []
 			filteredItems = []
+			allOwnedBuddies = []
+			filteredBuddies = []
+			allOwnedCards = []
+			filteredCards = []
 			availableWeapons = []
 			availableTiers = []
+			tierCounts = [:]
 			totalEstimatedVP = 0
+			totalBuddyInstances = 0
 			return
 		}
 		isBuildingCollection = true
@@ -332,6 +436,7 @@ struct CollectionView: View {
 			var items: [OwnedCollectionSkinItem] = []
 			var weaponMap: [Weapon.ID: WeaponInfo] = [:]
 			var tierMap: [ContentTier.ID: ContentTier] = [:]
+			var tierTotals: [ContentTier.ID?: Int] = [:]
 			var vpTotal = 0
 			
 			for weapon in assets.weapons.values {
@@ -345,24 +450,62 @@ struct CollectionView: View {
 					if let tier {
 						tierMap[tier.id] = tier
 					}
+					tierTotals[tier?.id, default: 0] += 1
 					items.append(OwnedCollectionSkinItem(skin: skin, weapon: weapon, tier: tier, estimatedVP: estVP))
 				}
 			}
+			
+			var buddyBuckets: [Weapon.Buddy.ID: (buddy: BuddyInfo, level: BuddyLevel, count: Int)] = [:]
+			var instanceTotal = 0
+			for (levelID, instances) in inventory.buddies where !instances.isEmpty {
+				guard let buddy = assets.resolveBuddy(levelID) else { continue }
+				instanceTotal += instances.count
+				if var existing = buddyBuckets[buddy.id] {
+					existing.count += instances.count
+					buddyBuckets[buddy.id] = existing
+				} else {
+					buddyBuckets[buddy.id] = (buddy, BuddyLevel(id: levelID, buddy: buddy), instances.count)
+				}
+			}
+			let buddyItems = buddyBuckets.values.map {
+				OwnedCollectionBuddyItem(id: $0.buddy.id, buddy: $0.buddy, level: $0.level, ownedCount: $0.count)
+			}
+			
+			let cardItems = inventory.cards.compactMap { cardID in
+				assets.playerCards[cardID].map(OwnedCollectionCardItem.init(card:))
+			}
+			
 			let weapons = weaponMap.values.sorted { $0.displayName < $1.displayName }
 			let tiers = tierMap.values.sorted { $0.rank > $1.rank }
-			return (items, weapons, tiers, vpTotal)
+			return (items, weapons, tiers, tierTotals, vpTotal, buddyItems, instanceTotal, cardItems)
 		}.value
 		
 		guard !Task.isCancelled else { return }
 		allOwnedItems = built.0
 		availableWeapons = built.1
 		availableTiers = built.2
-		totalEstimatedVP = built.3
+		tierCounts = built.3
+		totalEstimatedVP = built.4
+		allOwnedBuddies = built.5
+		totalBuddyInstances = built.6
+		allOwnedCards = built.7
 		applyFiltersAndSort()
 	}
 	
-	private func applyFiltersAndSort() {
+	func applyFiltersAndSort() {
 		let needle = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+		visibleLimit = 40
+		switch selectedCategory {
+		case .skins:
+			filterAndSortSkins(needle: needle)
+		case .buddies:
+			filterAndSortBuddies(needle: needle)
+		case .banners:
+			filterAndSortBanners(needle: needle)
+		}
+	}
+	
+	func filterAndSortSkins(needle: String) {
 		let matching = allOwnedItems.filter { item in
 			if let selectedWeaponID, item.weapon.id != selectedWeaponID { return false }
 			if let selectedTierID, item.tier?.id != selectedTierID { return false }
@@ -372,8 +515,6 @@ struct CollectionView: View {
 			}
 			return true
 		}
-		
-		visibleLimit = 40
 		filteredItems = switch sortOption {
 		case .rarity:
 			matching.sorted { lhs, rhs in
@@ -393,62 +534,31 @@ struct CollectionView: View {
 			matching.sorted { $0.skin.displayName < $1.skin.displayName }
 		}
 	}
-}
-
-private struct CollectionSkinCard: View, Equatable {
-	let item: OwnedCollectionSkinItem
-	let inventory: Inventory?
-	@Environment(\.colorScheme) private var colorScheme
 	
-	static func == (lhs: CollectionSkinCard, rhs: CollectionSkinCard) -> Bool {
-		lhs.item.id == rhs.item.id
-	}
-	
-	var body: some View {
-		let tierColor = item.tier?.color?.opaque()
-		let shape = RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-		NavigationLink {
-			SkinDetailsView(skin: item.skin, inventory: inventory)
-		} label: {
-			VStack(alignment: .leading, spacing: 10) {
-				HStack(alignment: .center) {
-					if let tier = item.tier {
-						tier.displayIcon.view(bucket: .icon)
-							.frame(width: 18, height: 18)
-					} else {
-						Color.clear.frame(width: 18, height: 18)
-					}
-					Spacer()
-					Text(item.weapon.displayName)
-						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
-				}
-				
-				let chroma = item.skin.chromas.first
-				(chroma?.fullRender ?? chroma?.displayIcon ?? item.skin.displayIcon)?
-					.view(bucket: .widgetCard)
-					.frame(height: 62)
-					.frame(maxWidth: .infinity)
-					.padding(.horizontal, 4)
-				
-				Text(item.skin.displayName)
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-					.multilineTextAlignment(.leading)
-					.lineLimit(2)
-					.frame(maxWidth: .infinity, alignment: .leading)
-			}
-			.padding(12)
-			.frame(maxWidth: .infinity, minHeight: 158, alignment: .topLeading)
-			.background(Color.secondaryGroupedBackground, in: shape)
-			.overlay {
-				shape.strokeBorder(
-					(tierColor ?? Color.primary).opacity(Double(tierColor != nil ? (colorScheme == .dark ? 0.35 : 0.28) : 0.10)),
-					lineWidth: 0.75
-				)
+	func filterAndSortBuddies(needle: String) {
+		let matching = allOwnedBuddies.filter { item in
+			needle.isEmpty || item.buddy.displayName.localizedCaseInsensitiveContains(needle)
+		}
+		filteredBuddies = switch buddySortOption {
+		case .name:
+			matching.sorted { $0.buddy.displayName < $1.buddy.displayName }
+		case .quantity:
+			matching.sorted { lhs, rhs in
+				if lhs.ownedCount != rhs.ownedCount { return lhs.ownedCount > rhs.ownedCount }
+				return lhs.buddy.displayName < rhs.buddy.displayName
 			}
 		}
-		.buttonStyle(.reconCardPress)
+	}
+	
+	func filterAndSortBanners(needle: String) {
+		let matching = allOwnedCards.filter { item in
+			needle.isEmpty || item.card.displayName.localizedCaseInsensitiveContains(needle)
+		}
+		filteredCards = switch bannerSortOption {
+		case .nameAsc:
+			matching.sorted { $0.card.displayName < $1.card.displayName }
+		case .nameDesc:
+			matching.sorted { $0.card.displayName > $1.card.displayName }
+		}
 	}
 }
