@@ -422,7 +422,26 @@ struct LiveView: View {
 			}
 			
 		case .party:
-			if let activeMatch = liveSession.activeMatch {
+			if let currentParty = liveSession.party {
+				PartyInfoBox(
+					userID: userID,
+					party: Binding(
+						get: { liveSession.party ?? currentParty },
+						set: { liveSession.party = $0 }
+					),
+					partyPlayer: liveSession.partyPlayer,
+					shouldAutoShow: $shouldAutoShowMatch,
+					onPartyChanged: {
+						await load { try await liveSession.loadParty(using: $0) }
+					},
+					onStartPracticeRange: {
+						await load { try await liveSession.startPracticeRange(using: $0) }
+					},
+					isInActiveMatch: liveSession.activeMatch != nil
+				)
+				.padding(14)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+			} else if let activeMatch = liveSession.activeMatch {
 				VStack(spacing: 12) {
 					Text(activeMatch.inPregame ? "Currently in Agent Select" : "Currently In-Game")
 						.font(.headline)
@@ -448,24 +467,6 @@ struct LiveView: View {
 				.frame(maxWidth: .infinity)
 				.padding(28)
 				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			} else if let currentParty = liveSession.party {
-				PartyInfoBox(
-					userID: userID,
-					party: Binding(
-						get: { liveSession.party ?? currentParty },
-						set: { liveSession.party = $0 }
-					),
-					partyPlayer: liveSession.partyPlayer,
-					shouldAutoShow: $shouldAutoShowMatch,
-					onPartyChanged: {
-						await load { try await liveSession.loadParty(using: $0) }
-					},
-					onStartPracticeRange: {
-						await load { try await liveSession.startPracticeRange(using: $0) }
-					}
-				)
-				.padding(14)
-				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 			} else {
 				loadingOrEmptySegmentCard(
 					icon: "person.2",

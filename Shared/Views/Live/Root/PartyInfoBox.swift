@@ -9,6 +9,7 @@ struct PartyInfoBox: View {
 	@Binding var shouldAutoShow: Bool
 	var onPartyChanged: () async -> Void = {}
 	var onStartPracticeRange: () async -> Void = {}
+	var isInActiveMatch: Bool = false
 	
 	@State private var showingSettings = false
 	@State private var showingCustomSettings = false
@@ -466,7 +467,20 @@ struct PartyInfoBox: View {
 	
 	@ViewBuilder
 	private var matchmakingPill: some View {
-		switch party.state {
+		if isInActiveMatch {
+			HStack(spacing: 6) {
+				Circle()
+					.fill(Color.valorantPositive)
+					.frame(width: 7, height: 7)
+				Text("In Match")
+					.font(.subheadline.weight(.semibold))
+			}
+			.foregroundStyle(Color.valorantPositive)
+			.padding(.horizontal, 16)
+			.padding(.vertical, 11)
+			.background(Color.valorantPositive.opacity(Double(0.14)), in: Capsule())
+		} else {
+			switch party.state {
 		case .inMatchmaking:
 			AsyncButton {
 				await load {
@@ -543,6 +557,7 @@ struct PartyInfoBox: View {
 			.opacity(canStart ? 1 : 0.45)
 		default:
 			EmptyView()
+		}
 		}
 	}
 	

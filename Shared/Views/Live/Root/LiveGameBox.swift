@@ -37,12 +37,10 @@ final class LivePartySession: ObservableObject {
 			needsFollowUpRefresh = false
 			try await loadActiveMatch(using: client)
 			if activeMatch != nil {
-				if party != nil {
-					party = nil
-				}
-				continue
+				try? await loadParty(using: client)
+			} else {
+				try await loadParty(using: client)
 			}
-			try await loadParty(using: client)
 		} while needsFollowUpRefresh
 	}
 	
