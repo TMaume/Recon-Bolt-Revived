@@ -1,4 +1,4 @@
-name: Update AltStore source.json
+name: Update AltStore & SideStore source.json
 
 on:
   release:
