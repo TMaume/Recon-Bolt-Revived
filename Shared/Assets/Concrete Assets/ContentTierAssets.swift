@@ -27,4 +27,16 @@ public struct ContentTier: AssetItem, Codable, Identifiable {
 		case color = "highlightColor"
 		case displayIcon
 	}
+	
+	public static func estimatedVP(for tier: ContentTier?, isMelee: Bool) -> Int {
+		guard let rank = tier?.rank else { return 0 }
+		switch rank {
+		case 0: return isMelee ? 1_750 : 875
+		case 1: return isMelee ? 2_550 : 1_275
+		case 2: return isMelee ? 3_550 : 1_775
+		case 3: return isMelee ? 4_350 : 2_175
+		case 4: return isMelee ? 4_950 : 2_475
+		default: return isMelee ? 3_550 : 1_775
+		}
+	}
 }
