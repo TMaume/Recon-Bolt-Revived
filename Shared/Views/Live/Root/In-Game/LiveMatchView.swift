@@ -7,6 +7,7 @@ struct LiveMatchView: View {
 	let userID: User.ID
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
 	var xmppPresence: XMPPPresenceUpdate? = nil
+	var onOpenDeskMode: (() -> Void)? = nil
 	
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
@@ -33,8 +34,13 @@ struct LiveMatchView: View {
 		.navigationTitle("Live Match")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			if gameInfo.players.contains(where: { $0.id == userID }) {
-				ToolbarItem(placement: .topBarTrailing) {
+			ToolbarItemGroup(placement: .topBarTrailing) {
+				if let onOpenDeskMode {
+					Button(action: onOpenDeskMode) {
+						Label("Desk Mode", systemImage: "display")
+					}
+				}
+				if gameInfo.players.contains(where: { $0.id == userID }) {
 					Button {
 						inspectedPlayer = InspectedPlayerSelection(id: userID)
 					} label: {

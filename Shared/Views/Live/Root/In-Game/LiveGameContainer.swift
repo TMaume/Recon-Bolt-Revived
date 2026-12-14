@@ -14,6 +14,7 @@ struct LiveGameContainer: View {
 	@State private var isRefreshingMatch = false
 	@State private var needsFollowUpRefresh = false
 	@State private var lastObservedPresence: XMPPFriendStatus?
+	@State private var isShowingDeskCompanion = false
 	@StateObject private var lobbyIntel = LiveLobbyIntelligence()
 	
 	@EnvironmentObject private var socialManager: SocialManager
@@ -23,6 +24,15 @@ struct LiveGameContainer: View {
 	
 	var body: some View {
 		content
+			.fullScreenCover(isPresented: $isShowingDeskCompanion) {
+				LiveDeskCompanionView(
+					userID: userID,
+					details: details,
+					lobbyIntel: lobbyIntel,
+					xmppPresence: socialManager.myPresence,
+					onDismiss: { isShowingDeskCompanion = false }
+				)
+			}
 			.onSceneActivation(perform: refreshActiveMatch)
 			.valorantLoadTask(id: details?.playerIDs) {
 				guard let playerIDs = details?.playerIDs else { return }
@@ -75,6 +85,7 @@ struct LiveGameContainer: View {
 			}
 			.task(id: hasEnded) {
 				if hasEnded {
+					isShowingDeskCompanion = false
 					LiveMatchActivityManager.shared.endAllActivities()
 					dismiss()
 				}
@@ -91,6 +102,7 @@ struct LiveGameContainer: View {
 					inventory: inventory,
 					pregameInfo: pregameInfo,
 					lobbyIntel: lobbyIntel,
+					onOpenDeskMode: { isShowingDeskCompanion = true },
 					onPregameEnded: {
 						isTransitioningFromPregame = true
 						Task { await refreshActiveMatch() }
@@ -102,7 +114,8 @@ struct LiveGameContainer: View {
 					gameInfo: liveGameInfo,
 					userID: userID,
 					lobbyIntel: lobbyIntel,
-					xmppPresence: socialManager.myPresence
+					xmppPresence: socialManager.myPresence,
+					onOpenDeskMode: { isShowingDeskCompanion = true }
 				)
 			case nil:
 				ProgressView()

@@ -6,6 +6,7 @@ struct AgentSelectView: View {
 	let inventory: Inventory
 	@State var pregameInfo: LivePregameInfo
 	@ObservedObject var lobbyIntel: LiveLobbyIntelligence
+	var onOpenDeskMode: (() -> Void)? = nil
 	var onPregameEnded: (() -> Void)? = nil
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
@@ -203,8 +204,13 @@ struct AgentSelectView: View {
 		.navigationTitle("Agent Select")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			if pregameInfo.team.players.contains(where: { $0.id == userID }) {
-				ToolbarItem(placement: .topBarTrailing) {
+			ToolbarItemGroup(placement: .topBarTrailing) {
+				if let onOpenDeskMode {
+					Button(action: onOpenDeskMode) {
+						Label("Desk Mode", systemImage: "display")
+					}
+				}
+				if pregameInfo.team.players.contains(where: { $0.id == userID }) {
 					Button {
 						inspectedPlayer = InspectedPlayerSelection(id: userID)
 					} label: {
