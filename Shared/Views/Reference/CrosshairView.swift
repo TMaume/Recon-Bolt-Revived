@@ -45,15 +45,15 @@ struct CrosshairCanvasView: View {
 			let color = layer.resolvedColor
 			let effectiveScale = computedScale(for: size)
 			
-			if layer.outerLines.isShown {
-				drawLines(
-					in: &context,
-					center: center,
-					lines: layer.outerLines,
-					isInner: false,
-					color: color,
-					scale: effectiveScale
+			if layer.centerDotEnabled {
+				let dotSize = CGFloat(layer.centerDotThickness) * effectiveScale
+				let rect = CGRect(
+					x: center.x - dotSize / 2,
+					y: center.y - dotSize / 2,
+					width: dotSize,
+					height: dotSize
 				)
+				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity), scale: effectiveScale)
 			}
 			
 			if layer.innerLines.isShown {
@@ -67,15 +67,15 @@ struct CrosshairCanvasView: View {
 				)
 			}
 			
-			if layer.centerDotEnabled {
-				let dotSize = CGFloat(layer.centerDotThickness) * effectiveScale
-				let rect = CGRect(
-					x: center.x - dotSize / 2,
-					y: center.y - dotSize / 2,
-					width: dotSize,
-					height: dotSize
+			if layer.outerLines.isShown {
+				drawLines(
+					in: &context,
+					center: center,
+					lines: layer.outerLines,
+					isInner: false,
+					color: color,
+					scale: effectiveScale
 				)
-				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity), scale: effectiveScale)
 			}
 		}
 	}

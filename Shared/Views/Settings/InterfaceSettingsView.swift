@@ -38,37 +38,39 @@ struct InterfaceSettingsView: View {
 							isOn: $settings.autoDownloadMatches
 						)
 						
-						SettingsRowDivider()
-						
-						toggleRow(
-							icon: "platter.filled.top.iphone",
-							title: "Live Activity & Dynamic Island",
-							isOn: $settings.enableLiveActivities
-						)
-						
-						if settings.enableLiveActivities {
+						if LiveMatchActivityManager.isFeatureEnabled {
 							SettingsRowDivider()
 							
-							HStack(spacing: 14) {
-								Image(systemName: "slider.horizontal.3")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
+							toggleRow(
+								icon: "platter.filled.top.iphone",
+								title: "Live Activity & Dynamic Island",
+								isOn: $settings.enableLiveActivities
+							)
+							
+							if settings.enableLiveActivities {
+								SettingsRowDivider()
 								
-								Text("Dynamic Island Style")
-									.font(.body)
-								
-								Spacer(minLength: 8)
-								
-								Picker("Dynamic Island Style", selection: $settings.liveActivityDetailMode) {
-									ForEach(AppSettings.LiveActivityDetailMode.allCases) { mode in
-										Text(mode.label).tag(mode)
+								HStack(spacing: 14) {
+									Image(systemName: "slider.horizontal.3")
+										.font(.system(size: 18))
+										.foregroundStyle(.tint)
+										.frame(width: 24)
+									
+									Text("Dynamic Island Style")
+										.font(.body)
+									
+									Spacer(minLength: 8)
+									
+									Picker("Dynamic Island Style", selection: $settings.liveActivityDetailMode) {
+										ForEach(AppSettings.LiveActivityDetailMode.allCases) { mode in
+											Text(mode.label).tag(mode)
+										}
 									}
+									.pickerStyle(.menu)
 								}
-								.pickerStyle(.menu)
+								.padding(.horizontal, 16)
+								.padding(.vertical, 10)
 							}
-							.padding(.horizontal, 16)
-							.padding(.vertical, 10)
 						}
 					}
 					.onChange(of: settings.enableLiveActivities) { enabled in

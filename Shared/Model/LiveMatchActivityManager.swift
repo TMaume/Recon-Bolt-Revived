@@ -8,6 +8,8 @@ import ActivityKit
 @MainActor
 public final class LiveMatchActivityManager: ObservableObject {
 	public static let shared = LiveMatchActivityManager()
+	/// Temporarily disabled while iOS background Live Activity updates require an APNs push backend.
+	public static let isFeatureEnabled = false
 	
 	@Published public private(set) var isActivityActive = false
 	
@@ -18,11 +20,15 @@ public final class LiveMatchActivityManager: ObservableObject {
 	#endif
 	
 	private init() {
-		syncActiveFlag()
+		if Self.isFeatureEnabled {
+			syncActiveFlag()
+		} else {
+			endAllActivities(immediately: true)
+		}
 	}
 	
 	public var isEnabledInSettings: Bool {
-		UserDefaults.standard.object(forKey: AppSettings.LiveActivityKeys.enabled) as? Bool ?? true
+		Self.isFeatureEnabled && (UserDefaults.standard.object(forKey: AppSettings.LiveActivityKeys.enabled) as? Bool ?? true)
 	}
 	
 	private var currentDetailModeRaw: String {
@@ -247,7 +253,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 		accountName: String?,
 		state: LiveMatchActivityAttributes.ContentState
 	) {
-		guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+		guard Self.isFeatureEnabled, ActivityAuthorizationInfo().areActivitiesEnabled else {
 			isActivityActive = false
 			return
 		}
