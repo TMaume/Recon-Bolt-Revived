@@ -39,6 +39,8 @@ struct LiveView: View {
 	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
 	@State private var lastAutoShownMatch: ActiveMatch?
 	@State private var lastPresenceStatus: XMPPFriendStatus?
+	@State private var isAutoShowingMatch = false
+	@State private var isViewingMatch = false
 	
 	@LocalData var user: User?
 	
@@ -127,25 +129,9 @@ struct LiveView: View {
 		.refreshable {
 			await refreshActiveSegment(force: true)
 		}
-		.navigationDestination(
-			isPresented: Binding(
-				get: { liveSession.shownMatch != nil },
-				set: { if !$0 { liveSession.shownMatch = nil } }
-			)
-		) {
-			if let match = liveSession.shownMatch {
-				LiveGameContainer(
-					userID: userID,
-					activeMatch: match,
-					onActiveMatchChanged: { updated in
-						if liveSession.activeMatch != updated {
-							liveSession.activeMatch = updated
-						}
-						if updated == nil {
-							liveSession.shownMatch = nil
-						}
-					}
-				)
+		.navigationDestination(isPresented: $isAutoShowingMatch) {
+			if let match = liveSession.shownMatch ?? liveSession.activeMatch {
+				liveGameDestination(for: match)
 			}
 		}
 		.deepLinkHandler { handle($0) }
@@ -153,34 +139,33 @@ struct LiveView: View {
 		.id(userID)
 		.updatingGameConfig()
 		.onAppear {
-			if liveSession.shownMatch != nil {
-				liveSession.shownMatch = nil
-			}
 			if isTabActive {
 				Task {
 					await load { try await liveSession.refresh(using: $0) }
 				}
 			}
 		}
-		.onChange(of: liveSession.shownMatch) { newShown in
-			guard newShown == nil else { return }
-			Task {
-				await load { try await liveSession.refresh(using: $0) }
+		.onChange(of: isAutoShowingMatch) { isShowing in
+			if !isShowing {
+				liveSession.shownMatch = nil
+				Task {
+					await load { try await liveSession.refresh(using: $0) }
+				}
 			}
 		}
 		.onChange(of: liveSession.activeMatch) { [previousMatch = liveSession.activeMatch] newMatch in
 			if let newMatch {
 				if shouldAutoShowMatch, lastAutoShownMatch != newMatch {
 					lastAutoShownMatch = newMatch
-					if liveSession.shownMatch == nil {
+					if !isViewingMatch && !isAutoShowingMatch {
 						liveSession.shownMatch = newMatch
+						isAutoShowingMatch = true
 					}
 				}
 			} else {
 				lastAutoShownMatch = nil
-				if liveSession.shownMatch != nil {
-					liveSession.shownMatch = nil
-				}
+				liveSession.shownMatch = nil
+				isAutoShowingMatch = false
 				activityManager.endAllActivities()
 			}
 			if vibrateOnMatchFound, previousMatch == nil, newMatch != nil {
@@ -192,7 +177,7 @@ struct LiveView: View {
 			let status = presence?.status
 			guard status != lastPresenceStatus else { return }
 			lastPresenceStatus = status
-			guard isTabActive, liveSession.shownMatch == nil else { return }
+			guard isTabActive, !isViewingMatch else { return }
 			Task {
 				await load { try await liveSession.refresh(using: $0) }
 			}
@@ -245,7 +230,7 @@ struct LiveView: View {
 			|| liveSession.party?.state == .inMatchmaking
 			|| liveSession.party?.state == .startingMatchmaking
 		let refresher = AutoRefresher(
-			isPaused: liveSession.shownMatch != nil || !isTabActive,
+			isPaused: isViewingMatch || !isTabActive,
 			refreshInterval: isTransitioning ? Double(2.5) : Double(5)
 		) {
 			await load { try await liveSession.refresh(using: $0) }
@@ -306,8 +291,8 @@ struct LiveView: View {
 						}
 				}
 				
-				Button {
-					liveSession.shownMatch = activeMatch
+				NavigationLink {
+					liveGameDestination(for: activeMatch)
 				} label: {
 					HStack(spacing: 8) {
 						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
@@ -445,8 +430,8 @@ struct LiveView: View {
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 						.multilineTextAlignment(.center)
-					Button {
-						liveSession.shownMatch = activeMatch
+					NavigationLink {
+						liveGameDestination(for: activeMatch)
 					} label: {
 						HStack(spacing: 8) {
 							Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
@@ -553,6 +538,32 @@ struct LiveView: View {
 }
 
 private extension LiveView {
+	@ViewBuilder
+	func liveGameDestination(for match: ActiveMatch) -> some View {
+		LiveGameContainer(
+			userID: userID,
+			activeMatch: match,
+			onActiveMatchChanged: { updated in
+				if liveSession.activeMatch != updated {
+					liveSession.activeMatch = updated
+				}
+				if updated == nil {
+					liveSession.shownMatch = nil
+					isAutoShowingMatch = false
+				}
+			}
+		)
+		.onAppear {
+			isViewingMatch = true
+		}
+		.onDisappear {
+			isViewingMatch = false
+			Task {
+				await load { try await liveSession.refresh(using: $0) }
+			}
+		}
+	}
+	
 	// MARK: - Refresh Logic
 	
 	@Sendable
