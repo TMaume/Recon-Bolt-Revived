@@ -209,7 +209,7 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 			.task(id: activityManager.isActivityActive) {
 				guard activityManager.isActivityActive else { return }
 				while !Task.isCancelled && activityManager.isActivityActive {
-					if scenePhase == .active, let client = accountManager.activeAccount?.client {
+					if scenePhase != .background, let client = accountManager.activeAccount?.client {
 						let accountName = LocalDataProvider.shared.userManager.loadedObject(for: client.userID)?.gameName
 						await LiveMatchActivityManager.shared.syncFromClient(
 							client,

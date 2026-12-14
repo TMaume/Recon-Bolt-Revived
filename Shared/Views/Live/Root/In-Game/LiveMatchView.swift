@@ -78,10 +78,24 @@ struct LiveMatchView: View {
 				.clipped()
 				.overlay(MapImage.Label(mapID: gameInfo.mapID).padding(6))
 			
-			VStack(spacing: 8) {
+			VStack(spacing: 6) {
 				gameInfo.queueLabel
 					.font(.subheadline.weight(.semibold))
 					.foregroundStyle(.primary)
+				
+				if xmppPresence?.status == .inGame,
+				   let ally = xmppPresence?.allyScore,
+				   let enemy = xmppPresence?.enemyScore {
+					HStack(spacing: 6) {
+						Text("\(ally)")
+							.foregroundStyle(Color.valorantBlue)
+						Text("–")
+							.foregroundStyle(.secondary)
+						Text("\(enemy)")
+							.foregroundStyle(Color.valorantRed)
+					}
+					.font(.title2.weight(.heavy).monospacedDigit())
+				}
 			}
 			.padding(.horizontal, 18)
 			.padding(.vertical, 12)

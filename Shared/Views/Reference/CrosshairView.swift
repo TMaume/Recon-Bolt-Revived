@@ -45,15 +45,15 @@ struct CrosshairCanvasView: View {
 			let color = layer.resolvedColor
 			let effectiveScale = computedScale(for: size)
 			
-			if layer.centerDotEnabled {
-				let dotSize = CGFloat(layer.centerDotThickness) * effectiveScale
-				let rect = CGRect(
-					x: center.x - dotSize / 2,
-					y: center.y - dotSize / 2,
-					width: dotSize,
-					height: dotSize
+			if layer.outerLines.isShown {
+				drawLines(
+					in: &context,
+					center: center,
+					lines: layer.outerLines,
+					isInner: false,
+					color: color,
+					scale: effectiveScale
 				)
-				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity), scale: effectiveScale)
 			}
 			
 			if layer.innerLines.isShown {
@@ -67,32 +67,32 @@ struct CrosshairCanvasView: View {
 				)
 			}
 			
-			if layer.outerLines.isShown {
-				drawLines(
-					in: &context,
-					center: center,
-					lines: layer.outerLines,
-					isInner: false,
-					color: color,
-					scale: effectiveScale
+			if layer.centerDotEnabled {
+				let dotSize = CGFloat(layer.centerDotThickness) * effectiveScale
+				let rect = CGRect(
+					x: center.x - dotSize / 2,
+					y: center.y - dotSize / 2,
+					width: dotSize,
+					height: dotSize
 				)
+				drawBox(rect, in: &context, color: color.opacity(layer.centerDotOpacity), scale: effectiveScale)
 			}
 		}
 	}
 	
 	private func effectiveOffset(for lines: CrosshairLineSettings, isInner: Bool) -> Double {
 		var offset = lines.offset
-		if simulateMovementError, lines.movementError {
-			let activeMovement = isInner ? Double(4.0) : Double(6.0)
-			offset += activeMovement * max(Double(0), lines.movementErrorMultiplier)
-		}
 		if lines.firingError {
-			let idleFiring = Double(1.5)
-			offset += idleFiring * max(Double(0), lines.firingErrorMultiplier)
+			let idleFloor = (isInner ? Double(2.0) : Double(3.0)) * max(Double(0), lines.firingErrorMultiplier)
+			offset = max(offset, idleFloor)
 			if simulateFiringError {
 				let activeFiring = isInner ? Double(4.5) : Double(6.5)
 				offset += activeFiring * max(Double(0), lines.firingErrorMultiplier)
 			}
+		}
+		if simulateMovementError, lines.movementError {
+			let activeMovement = isInner ? Double(4.0) : Double(6.0)
+			offset += activeMovement * max(Double(0), lines.movementErrorMultiplier)
 		}
 		return offset
 	}
