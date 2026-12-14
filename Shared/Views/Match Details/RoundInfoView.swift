@@ -132,13 +132,38 @@ struct RoundInfoView: View {
 	@ScaledMetric private var rowHeight = 40
 	
 	var body: some View {
+		AnimatedRoundInfoContent(
+			matchData: matchData,
+			renderedRoundData: roundData,
+			roundData: $roundData,
+			rowHeight: rowHeight
+		)
+	}
+}
+
+private struct AnimatedRoundInfoContent: View, Animatable {
+	let matchData: MatchViewData
+	var renderedRoundData: RoundData
+	@Binding var roundData: RoundData
+	let rowHeight: CGFloat
+	
+	var animatableData: Double {
+		get { renderedRoundData.currentPosition }
+		set { renderedRoundData.currentPosition = newValue }
+	}
+	
+	var body: some View {
 		VStack {
-			EventMap(matchData: matchData, roundData: roundData)
+			EventMap(matchData: matchData, roundData: renderedRoundData)
 			
 			VStack {
-				EventTimeline(matchData: matchData, roundData: $roundData)
+				EventTimeline(
+					matchData: matchData,
+					roundData: $roundData,
+					displayRoundData: renderedRoundData
+				)
 				
-				formattedTime(millis: Int(roundData.currentTime * 1000), includeMillis: true)
+				formattedTime(millis: Int(renderedRoundData.currentTime * 1000), includeMillis: true)
 			}
 			
 			eventList
@@ -147,15 +172,15 @@ struct RoundInfoView: View {
 	
 	var eventList: some View {
 		VStack(spacing: 0) {
-			ForEach(roundData.events.indexed(), id: \.element.id) { index, event in
+			ForEach(renderedRoundData.events.indexed(), id: \.element.id) { index, event in
 				// how long ago this event was (0 for current and future events)
-				let distance = max(0, Double(roundData.currentIndex - index) + roundData.progress)
+				let distance = max(0, Double(renderedRoundData.currentIndex - index) + renderedRoundData.progress)
 				// how strongly to apply perspective scale
 				let tanBase: Double = 5
 				let distanceScale: Double = atan2(tanBase, distance + 1) / atan(tanBase)
 				let spacing = 4 * distanceScale
 				// how much of its usual vertical space the row itself receives
-				let heightFactor = roundData.currentPosition < event.position ? 1 : roundData.proximity(of: event)
+				let heightFactor = renderedRoundData.currentPosition < event.position ? 1 : renderedRoundData.proximity(of: event)
 				
 				EventRow(event: event, matchData: matchData, opacity: distanceScale, roundData: $roundData)
 					.frame(height: rowHeight)

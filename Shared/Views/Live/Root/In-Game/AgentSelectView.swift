@@ -17,6 +17,14 @@ struct AgentSelectView: View {
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.scenePhase) private var scenePhase
+	@Environment(\.assets) private var assets
+	
+	private var pregameActivityKey: String {
+		let teamKey = pregameInfo.team.players
+			.map { "\($0.agentID?.rawID.description ?? ""):\($0.isLockedIn)" }
+			.joined(separator: ",")
+		return "\(pregameInfo.id.rawID)|\(pregameInfo.state.rawValue)|\(pregameInfo.enemyTeamLockCount)|\(teamKey)"
+	}
 	
 	var body: some View {
 		ScrollView {
@@ -106,7 +114,6 @@ struct AgentSelectView: View {
 			}
 		}
 		.disabled(hasEnded)
-		.overlay(alignment: .top) { infoBox }
 		.navigationTitle("Agent Select")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -126,6 +133,15 @@ struct AgentSelectView: View {
 				ownPlayerID: userID,
 				selectedPlayerID: selection.id,
 				lobbyIntel: lobbyIntel
+			)
+		}
+		.task(id: pregameActivityKey) {
+			let accountName = LocalDataProvider.shared.userManager.loadedObject(for: userID)?.gameName
+			LiveMatchActivityManager.shared.updateFromPregame(
+				pregameInfo,
+				userID: userID,
+				assets: assets,
+				accountName: accountName
 			)
 		}
 		.task(id: scenePhase) {
@@ -179,17 +195,28 @@ struct AgentSelectView: View {
 		.symbolVariant(.fill)
 	}
 	
-	private let heroHeight: CGFloat = 150
+	private let heroHeight: CGFloat = 176
 	
 	@ViewBuilder
 	private var hero: some View {
-		MapImage.splash(pregameInfo.mapID)
-			.aspectRatio(contentMode: .fill)
-			.frame(height: heroHeight)
-			.clipped()
-			// TODO: this doesn't do anything—probably a bug?
-			//.ignoresSafeArea()
-			.overlay(MapImage.Label(mapID: pregameInfo.mapID).padding(6))
+		ZStack {
+			MapImage.splash(pregameInfo.mapID)
+				.aspectRatio(contentMode: .fill)
+				.frame(maxWidth: .infinity)
+				.frame(height: heroHeight)
+				.clipped()
+				.ignoresSafeArea(edges: .horizontal)
+				.overlay {
+					LinearGradient(
+						colors: [Color.black.opacity(Double(0.28)), Color.black.opacity(Double(0.10))],
+						startPoint: .bottom,
+						endPoint: .top
+					)
+				}
+				.overlay(MapImage.Label(mapID: pregameInfo.mapID).padding(6))
+			
+			infoBox
+		}
 	}
 	
 	@ViewBuilder

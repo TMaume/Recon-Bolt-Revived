@@ -5,6 +5,7 @@ import HandyOperators
 struct EventTimeline: View {
 	let matchData: MatchViewData
 	@Binding var roundData: RoundData
+	var displayRoundData: RoundData? = nil
 	
 	private let markerHeight = 10.0
 	private let iconDistance = 16.0
@@ -13,7 +14,8 @@ struct EventTimeline: View {
 	private let knobSize = 24.0
 	
 	var body: some View {
-		let events = roundData.events
+		let rendered = displayRoundData ?? roundData
+		let events = rendered.events
 		if let firstEvent = events.first, let lastEvent = events.last {
 			let heightFromBar = max(markerHeight, knobSize)
 			let heightFromIcons = iconDistance + iconSize / 2
@@ -24,7 +26,7 @@ struct EventTimeline: View {
 				let usableWidth = max(1, geometry.size.width - horizontalInset * 2)
 				let scaleFactor = usableWidth / max(1, lastEvent.position)
 				let totalDistance = max(0.001, lastEvent.position)
-				let clampedPos = max(0, min(roundData.currentPosition, totalDistance))
+				let clampedPos = max(0, min(rendered.currentPosition, totalDistance))
 				
 				HStack(spacing: 0) {
 					Rectangle().frame(width: 1, height: 6)
@@ -43,7 +45,7 @@ struct EventTimeline: View {
 				.position(x: geometry.size.width / 2, y: barY)
 				
 				ForEach(events) { event in
-					eventCapsule(for: event)
+					eventCapsule(for: event, rendered: rendered)
 						.position(x: horizontalInset + scaleFactor * event.position, y: barY)
 				}
 				
@@ -102,8 +104,8 @@ struct EventTimeline: View {
 		}
 	}
 	
-	private func eventCapsule(for event: PositionedEvent) -> some View {
-		let proximity = roundData.proximity(of: event)
+	private func eventCapsule(for event: PositionedEvent, rendered: RoundData) -> some View {
+		let proximity = rendered.proximity(of: event)
 		let extraDistance = proximity * iconExtraDistance
 		
 		return Capsule()
