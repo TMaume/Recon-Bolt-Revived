@@ -1140,7 +1140,7 @@ struct AddCrosshairToGameSheet: View {
 	
 	var body: some View {
 		Form {
-			Section("Crosshair to Add") {
+			Section {
 				HStack(spacing: 12) {
 					ZStack {
 						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
@@ -1160,6 +1160,10 @@ struct AddCrosshairToGameSheet: View {
 				}
 				
 				Toggle("Set as Active In-Game Crosshair", isOn: $setAsActive)
+			} header: {
+				Text("Crosshair to Add")
+			} footer: {
+				Text("Close VALORANT on PC before pushing — if the game is running, it will overwrite Riot Cloud when you exit.")
 			}
 			
 			if isLoading {
@@ -1274,22 +1278,42 @@ struct AddCrosshairToGameSheet: View {
 		defer { isSaving = false }
 		
 		do {
-			let updatedData = try PlayerSettingsPayloadCodec.addingCrosshair(
+			let result = try PlayerSettingsPayloadCodec.addingCrosshairWithFormat(
 				profile,
 				into: rawData,
 				replacingSlot: slotIndex,
 				setActive: setAsActive
 			)
-			try await client.savePlayerSettings(updatedData)
-			let updatedSettings = PlayerSettings(data: updatedData)
-			let msg = if let slotIndex {
-				"Replaced Slot \(slotIndex + 1) with \"\(profile.name)\" in Riot Cloud."
+			print("[CrosshairPush] format=\(result.wireFormat.rawValue) inBytes=\(rawData.utf8.count) outBytes=\(result.encodedData.utf8.count) targetSlot=\(result.targetIndex) name=\(profile.name)")
+			try await client.savePlayerSettings(result.encodedData)
+			
+			var finalSettings = PlayerSettings(data: result.encodedData)
+			var verifiedNote = ""
+			if let readBack = try? await client.getPlayerSettings(),
+			   let parsedBack = try? PlayerSettingsPayloadCodec.parse(readBack.data) {
+				let matchesSlot = parsedBack.crosshairProfiles.indices.contains(result.targetIndex)
+					&& parsedBack.crosshairProfiles[result.targetIndex].name == profile.name
+				print("[CrosshairPush] readBack bytes=\(readBack.data.utf8.count) slotCount=\(parsedBack.crosshairProfiles.count) active=\(parsedBack.activeCrosshairIndex) verified=\(matchesSlot)")
+				if matchesSlot {
+					finalSettings = readBack
+					verifiedNote = " (Verified in Riot Cloud)"
+				} else {
+					errorText = "Upload succeeded, but Riot Cloud still shows \"\(parsedBack.crosshairProfiles.elementIfValid(at: result.targetIndex)?.name ?? "previous settings")\". Close VALORANT on PC and try again."
+					return
+				}
 			} else {
-				"Added \"\(profile.name)\" to your in-game crosshair slots."
+				print("[CrosshairPush] readBack skipped or failed; trusting HTTP 2xx")
 			}
-			onCompleted(updatedSettings, msg)
+			
+			let msg = if let slotIndex {
+				"Replaced Slot \(slotIndex + 1) with \"\(profile.name)\"\(verifiedNote)."
+			} else {
+				"Added \"\(profile.name)\" to Slot \(result.targetIndex + 1)\(verifiedNote)."
+			}
+			onCompleted(finalSettings, msg)
 			dismiss()
 		} catch {
+			print("[CrosshairPush] error=\(error.localizedDescription)")
 			errorText = error.localizedDescription
 		}
 	}

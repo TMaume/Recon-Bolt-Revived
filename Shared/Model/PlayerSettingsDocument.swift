@@ -65,6 +65,13 @@ enum PlayerSettingsDocumentError: Error, LocalizedError {
 
 // MARK: - Codec & Inspector
 
+enum PayloadWireFormat: String, Equatable {
+	case plainJSON
+	case base64PlainJSON
+	case base64Zlib
+	case base64RawDeflate
+}
+
 enum PlayerSettingsPayloadCodec {
 	static let maxCrosshairSlots = 15
 	private static let savedCrosshairSettingKey = "EAresStringSettingName::SavedCrosshairProfileData"
@@ -135,7 +142,21 @@ enum PlayerSettingsPayloadCodec {
 		replacingSlot slotIndex: Int? = nil,
 		setActive: Bool = true
 	) throws -> String {
-		var root = try decodeRawJSON(from: rawData)
+		try addingCrosshairWithFormat(
+			profile,
+			into: rawData,
+			replacingSlot: slotIndex,
+			setActive: setActive
+		).encodedData
+	}
+	
+	static func addingCrosshairWithFormat(
+		_ profile: CrosshairProfile,
+		into rawData: String,
+		replacingSlot slotIndex: Int? = nil,
+		setActive: Bool = true
+	) throws -> (encodedData: String, wireFormat: PayloadWireFormat, targetIndex: Int) {
+		var (root, wireFormat) = try decodeRawJSONWithFormat(from: rawData)
 		var stringSettings = (root["stringSettings"] as? [[String: Any]]) ?? []
 		
 		let existingIndex = stringSettings.firstIndex { ($0["settingEnum"] as? String) == savedCrosshairSettingKey }
@@ -148,7 +169,13 @@ enum PlayerSettingsPayloadCodec {
 		}
 		
 		var profiles = (crosshairRoot["profiles"] as? [[String: Any]]) ?? []
-		let serializedProfile = serializeRiotCrosshairProfile(profile)
+		let template: [String: Any]?
+		if let slotIndex {
+			template = profiles.indices.contains(slotIndex) ? profiles[slotIndex] : nil
+		} else {
+			template = profiles.first
+		}
+		let serializedProfile = serializeRiotCrosshairProfile(profile, basedOn: template)
 		
 		let targetIndex: Int
 		if let slotIndex {
@@ -170,7 +197,10 @@ enum PlayerSettingsPayloadCodec {
 			crosshairRoot["currentProfile"] = targetIndex
 		}
 		
-		let updatedCrosshairData = try JSONSerialization.data(withJSONObject: crosshairRoot, options: [])
+		let updatedCrosshairData = try JSONSerialization.data(
+			withJSONObject: crosshairRoot,
+			options: [.withoutEscapingSlashes]
+		)
 		guard let updatedCrosshairString = String(data: updatedCrosshairData, encoding: .utf8) else {
 			throw PlayerSettingsDocumentError.invalidJSON
 		}
@@ -185,16 +215,22 @@ enum PlayerSettingsPayloadCodec {
 		}
 		root["stringSettings"] = stringSettings
 		
-		return try encodeRawJSON(root)
+		let encoded = try encodeRawJSON(root, format: wireFormat)
+		_ = try decodeRawJSON(from: encoded)
+		return (encoded, wireFormat, targetIndex)
 	}
 	
 	// MARK: - Compression & JSON
 	
 	static func decodeRawJSON(from rawData: String) throws -> [String: Any] {
+		try decodeRawJSONWithFormat(from: rawData).json
+	}
+	
+	static func decodeRawJSONWithFormat(from rawData: String) throws -> (json: [String: Any], format: PayloadWireFormat) {
 		let trimmed = rawData.trimmingCharacters(in: .whitespacesAndNewlines)
 		if trimmed.hasPrefix("{"), let data = trimmed.data(using: .utf8),
 		   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-			return json
+			return (json, .plainJSON)
 		}
 		
 		guard let compressed = Data(base64Encoded: trimmed, options: .ignoreUnknownCharacters) else {
@@ -202,35 +238,63 @@ enum PlayerSettingsPayloadCodec {
 		}
 		
 		if let json = try? JSONSerialization.jsonObject(with: compressed) as? [String: Any] {
-			return json
+			return (json, .base64PlainJSON)
 		}
 		
-		let decompressed = try decompressZlib(compressed)
-		guard let json = try JSONSerialization.jsonObject(with: decompressed) as? [String: Any] else {
-			throw PlayerSettingsDocumentError.invalidJSON
+		if isValidZlibHeader(compressed), let zlibJSON = decodeZlibJSON(compressed) {
+			return (zlibJSON, .base64Zlib)
 		}
-		return json
+		
+		if let rawDecompressed = try? performCompression(compressed, operation: COMPRESSION_STREAM_DECODE),
+		   let rawJSON = try? JSONSerialization.jsonObject(with: rawDecompressed) as? [String: Any] {
+			return (rawJSON, .base64RawDeflate)
+		}
+		
+		if compressed.count > 6, compressed[compressed.startIndex] == 0x78,
+		   let fallbackZlib = decodeZlibJSON(compressed) {
+			return (fallbackZlib, .base64Zlib)
+		}
+		
+		throw PlayerSettingsDocumentError.invalidJSON
 	}
 	
-	static func encodeRawJSON(_ json: [String: Any]) throws -> String {
-		let jsonData = try JSONSerialization.data(withJSONObject: json, options: [])
-		let compressed = try compressZlib(jsonData)
-		return compressed.base64EncodedString()
+	static func encodeRawJSON(_ json: [String: Any], format: PayloadWireFormat = .base64RawDeflate) throws -> String {
+		let jsonData = try JSONSerialization.data(withJSONObject: json, options: [.withoutEscapingSlashes])
+		switch format {
+		case .plainJSON:
+			guard let text = String(data: jsonData, encoding: .utf8) else {
+				throw PlayerSettingsDocumentError.invalidJSON
+			}
+			return text
+		case .base64PlainJSON:
+			return jsonData.base64EncodedString()
+		case .base64Zlib:
+			return try compressZlib(jsonData).base64EncodedString()
+		case .base64RawDeflate:
+			return try performCompression(jsonData, operation: COMPRESSION_STREAM_ENCODE).base64EncodedString()
+		}
 	}
 	
-	private static func decompressZlib(_ data: Data) throws -> Data {
-		// Standard zlib (RFC 1950) starts with CMF=0x78 (deflate, 32K window)
-		if data.count > 6, data[data.startIndex] == 0x78 {
-			let stripped = data.dropFirst(2).dropLast(4)
-			if let result = try? performCompression(Data(stripped), operation: COMPRESSION_STREAM_DECODE) {
-				return result
-			}
-			let strippedHeaderOnly = data.dropFirst(2)
-			if let result = try? performCompression(Data(strippedHeaderOnly), operation: COMPRESSION_STREAM_DECODE) {
-				return result
-			}
+	private static func isValidZlibHeader(_ data: Data) -> Bool {
+		guard data.count > 6 else { return false }
+		let cmf = Int(data[data.startIndex])
+		let flg = Int(data[data.index(after: data.startIndex)])
+		return (cmf & 0x0F) == 8 && ((cmf * 256 + flg) % 31) == 0
+	}
+	
+	private static func decodeZlibJSON(_ data: Data) -> [String: Any]? {
+		guard data.count > 6 else { return nil }
+		let stripped = data.dropFirst(2).dropLast(4)
+		if let result = try? performCompression(Data(stripped), operation: COMPRESSION_STREAM_DECODE),
+		   let json = try? JSONSerialization.jsonObject(with: result) as? [String: Any] {
+			return json
 		}
-		return try performCompression(data, operation: COMPRESSION_STREAM_DECODE)
+		let strippedHeaderOnly = data.dropFirst(2)
+		if let result = try? performCompression(Data(strippedHeaderOnly), operation: COMPRESSION_STREAM_DECODE),
+		   let json = try? JSONSerialization.jsonObject(with: result) as? [String: Any] {
+			return json
+		}
+		return nil
 	}
 	
 	private static func compressZlib(_ data: Data) throws -> Data {
@@ -296,8 +360,11 @@ enum PlayerSettingsPayloadCodec {
 		}
 		return (b << 16) | a
 	}
-	
-	// MARK: - Riot Crosshair JSON Mapping
+}
+
+// MARK: - Riot Crosshair JSON Mapping
+
+extension PlayerSettingsPayloadCodec {
 	
 	private static func parseRiotCrosshairProfile(_ dict: [String: Any], fallbackName: String) -> CrosshairProfile {
 		let name = (dict["profileName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName
@@ -368,7 +435,8 @@ enum PlayerSettingsPayloadCodec {
 		} else {
 			lines.verticalLength = lines.length
 		}
-		if let b = (dict["bAllowVertLength"] as? Bool)
+		if let b = (dict["bAllowVertScaling"] as? Bool)
+			?? (dict["bAllowVertLength"] as? Bool)
 			?? (dict["bAllowVerticalLength"] as? Bool)
 			?? (dict["bUseIndependentVerticalLength"] as? Bool) {
 			if b {
@@ -384,57 +452,81 @@ enum PlayerSettingsPayloadCodec {
 		return lines
 	}
 	
-	private static func serializeRiotCrosshairProfile(_ profile: CrosshairProfile) -> [String: Any] {
-		var dict: [String: Any] = [
-			"profileName": profile.name,
-			"primary": serializeRiotLayer(profile.primary),
-			"bUsePrimaryCrosshairForADS": profile.usePrimaryForADS,
-			"bUseCustomCrosshairOnAllPrimary": profile.overrideAllPrimary,
-			"bUseAdvancedOptions": profile.useAdvancedOptions,
-		]
-		if let ads = profile.ads {
-			dict["aDS"] = serializeRiotLayer(ads)
-		} else {
-			dict["aDS"] = serializeRiotLayer(profile.primary)
-		}
+	private static func serializeRiotCrosshairProfile(
+		_ profile: CrosshairProfile,
+		basedOn template: [String: Any]? = nil
+	) -> [String: Any] {
+		var dict: [String: Any] = template ?? [:]
+		let existingPrimary = template?["primary"] as? [String: Any]
+		dict["profileName"] = profile.name
+		dict["primary"] = serializeRiotLayer(profile.primary, basedOn: existingPrimary)
+		dict["bUsePrimaryCrosshairForADS"] = profile.usePrimaryForADS
+		dict["bUseCustomCrosshairOnAllPrimary"] = profile.overrideAllPrimary
+		dict["bUseAdvancedOptions"] = profile.useAdvancedOptions
+		
+		let adsKey = (template?["ads"] != nil && template?["aDS"] == nil) ? "ads" : "aDS"
+		let existingADS = (template?["aDS"] as? [String: Any])
+			?? (template?["ads"] as? [String: Any])
+			?? existingPrimary
+		dict[adsKey] = serializeRiotLayer(profile.ads ?? profile.primary, basedOn: existingADS)
 		return dict
 	}
 	
-	private static func serializeRiotLayer(_ layer: CrosshairLayerSettings) -> [String: Any] {
+	private static func serializeRiotLayer(
+		_ layer: CrosshairLayerSettings,
+		basedOn template: [String: Any]? = nil
+	) -> [String: Any] {
 		let hex = layer.colorPreset == .custom ? layer.customColorHex : layer.colorPreset.defaultHexRGBA
 		let rgba = rgbaDictFromHex(hex)
-		return [
-			"color": rgba,
-			"colorCustom": rgba,
-			"bUseCustomColor": layer.colorPreset == .custom,
-			"bHasOutline": layer.outlinesEnabled,
-			"outlineThickness": layer.outlineThickness,
-			"outlineOpacity": layer.outlineOpacity,
-			"outlineColor": ["r": 0, "g": 0, "b": 0, "a": 255],
-			"bDisplayCenterDot": layer.centerDotEnabled,
-			"centerDotSize": layer.centerDotThickness,
-			"centerDotOpacity": layer.centerDotOpacity,
-			"bFadeCrosshairWithFiringError": layer.fadeWithFiringError,
-			"bShowSpectatedPlayerCrosshair": layer.showSpectatedCrosshair,
-			"innerLines": serializeRiotLines(layer.innerLines),
-			"outerLines": serializeRiotLines(layer.outerLines),
-		]
+		var dict: [String: Any] = template ?? [:]
+		dict["color"] = rgba
+		dict["colorCustom"] = rgba
+		dict["bUseCustomColor"] = layer.colorPreset == .custom
+		dict["bHasOutline"] = layer.outlinesEnabled
+		dict["outlineThickness"] = layer.outlineThickness
+		dict["outlineOpacity"] = layer.outlineOpacity
+		if dict["outlineColor"] == nil {
+			dict["outlineColor"] = ["r": 0, "g": 0, "b": 0, "a": 255]
+		}
+		dict["bDisplayCenterDot"] = layer.centerDotEnabled
+		dict["centerDotSize"] = layer.centerDotThickness
+		dict["centerDotOpacity"] = layer.centerDotOpacity
+		dict["bFadeCrosshairWithFiringError"] = layer.fadeWithFiringError
+		dict["bShowSpectatedPlayerCrosshair"] = layer.showSpectatedCrosshair
+		if template?["bHideCrosshair"] != nil {
+			dict["bHideCrosshair"] = !layer.showSpectatedCrosshair
+		}
+		dict["innerLines"] = serializeRiotLines(layer.innerLines, basedOn: template?["innerLines"] as? [String: Any])
+		dict["outerLines"] = serializeRiotLines(layer.outerLines, basedOn: template?["outerLines"] as? [String: Any])
+		return dict
 	}
 	
-	private static func serializeRiotLines(_ lines: CrosshairLineSettings) -> [String: Any] {
-		[
-			"bShowLines": lines.isShown,
-			"lineThickness": lines.thickness,
-			"lineLength": lines.length,
-			"lineLengthVertical": lines.effectiveVerticalLength,
-			"bAllowVertLength": lines.independentLength,
-			"lineOffset": lines.offset,
-			"opacity": lines.opacity,
-			"bShowMovementError": lines.movementError,
-			"movementErrorMultiplier": lines.movementErrorMultiplier,
-			"bShowFiringError": lines.firingError,
-			"firingErrorMultiplier": lines.firingErrorMultiplier,
-		]
+	private static func serializeRiotLines(
+		_ lines: CrosshairLineSettings,
+		basedOn template: [String: Any]? = nil
+	) -> [String: Any] {
+		var dict: [String: Any] = template ?? [:]
+		dict["bShowLines"] = lines.isShown
+		dict["lineThickness"] = lines.thickness
+		dict["lineLength"] = lines.length
+		dict["lineLengthVertical"] = lines.effectiveVerticalLength
+		dict["bAllowVertScaling"] = lines.independentLength
+		if template?["bAllowVertLength"] != nil || template == nil {
+			dict["bAllowVertLength"] = lines.independentLength
+		}
+		if template?["bAllowVerticalLength"] != nil {
+			dict["bAllowVerticalLength"] = lines.independentLength
+		}
+		if template?["bUseIndependentVerticalLength"] != nil {
+			dict["bUseIndependentVerticalLength"] = lines.independentLength
+		}
+		dict["lineOffset"] = lines.offset
+		dict["opacity"] = lines.opacity
+		dict["bShowMovementError"] = lines.movementError
+		dict["movementErrorMultiplier"] = lines.movementErrorMultiplier
+		dict["bShowFiringError"] = lines.firingError
+		dict["firingErrorMultiplier"] = lines.firingErrorMultiplier
+		return dict
 	}
 	
 	private static func hexFromRGBADict(_ dict: [String: Any]) -> String {
@@ -455,8 +547,11 @@ enum PlayerSettingsPayloadCodec {
 			"a": Int(value & 0xFF),
 		]
 	}
-	
-	// MARK: - Keybind Mapping
+}
+
+// MARK: - Keybind Mapping
+
+extension PlayerSettingsPayloadCodec {
 	
 	private static func parseKeybinds(
 		_ rawMappings: [[String: Any]],
