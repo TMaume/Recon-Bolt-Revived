@@ -77,7 +77,7 @@ struct ReleaseShareCardSheet: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedReleaseID: String = AppReleaseCatalog.latest.id
-	@State private var selectedFormat: ReleaseCardFormat = .card
+	@State private var selectedFormat: ReleaseCardFormat = .instagramStory
 	@State private var disabledModuleIDs: Set<String> = []
 	@State private var showValorantAccents = true
 	@State private var useCurrentAppIcon = false
@@ -166,6 +166,7 @@ struct ReleaseShareCardSheet: View {
 						ReconSegmentedBar(
 							options: AppReleaseCatalog.releases,
 							selection: releaseBinding,
+							isScrollable: true,
 							label: { $0.versionTag }
 						)
 					}
