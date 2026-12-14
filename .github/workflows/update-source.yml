@@ -1,0 +1,96 @@
+name: Update AltStore source.json
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.5.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-source-json
+  cancel-in-progress: false
+
+jobs:
+  update-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update source.json from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          gh release view "$TAG" --json tagName,publishedAt,body,assets > release.json
+
+          python3 - <<'PY'
+          import json
+
+          with open("release.json", "r", encoding="utf-8") as f:
+              rel = json.load(f)
+
+          with open("source.json", "r", encoding="utf-8") as f:
+              source = json.load(f)
+
+          tag = rel["tagName"]
+          version = tag.lstrip("v")
+          date = rel["publishedAt"][:10]
+          lines = [line.strip() for line in (rel.get("body") or "").splitlines() if line.strip()]
+          summary = lines[0].lstrip("#- ").strip() if lines else f"{tag} release"
+
+          assets = rel.get("assets", [])
+          no_widgets = next((a for a in assets if a["name"].endswith("-NoWidgets.ipa")), None)
+          widgets = next((a for a in assets if a["name"].endswith("-Widgets.ipa")), None)
+
+          if not no_widgets or not widgets:
+              raise SystemExit(f"Missing -NoWidgets.ipa or -Widgets.ipa in release {tag}")
+
+          mapping = {
+              "com.dtl21.Recon-Bolt": (no_widgets, "(1 App ID build)."),
+              "com.dtl21.Recon-Bolt.widgets": (widgets, "(2 App IDs build)."),
+          }
+
+          for app in source["apps"]:
+              bid = app["bundleIdentifier"]
+              if bid not in mapping:
+                  continue
+              asset, suffix = mapping[bid]
+              entry = {
+                  "version": version,
+                  "date": date,
+                  "size": asset["size"],
+                  "downloadURL": asset["url"],
+                  "localizedDescription": f"{tag}: {summary} {suffix}",
+                  "minOSVersion": "16.0",
+              }
+              versions = [v for v in app["versions"] if v["version"] != version]
+              app["versions"] = [entry] + versions
+
+          with open("source.json", "w", encoding="utf-8") as f:
+              json.dump(source, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+
+          rm -f release.json
+
+      - name: Commit and push source.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet source.json; then
+            echo "No changes to source.json"
+            exit 0
+          fi
+          git add source.json
+          git commit -m "docs(release): update source.json for ${{ inputs.tag || github.event.release.tag_name }}"
+          git push
