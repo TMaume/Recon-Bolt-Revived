@@ -3,6 +3,10 @@ import ValorantAPI
 
 final class LiveDebugURLProtocol: URLProtocol {
 	private static let passthroughSession = URLSession(configuration: .ephemeral)
+	private static let resourceNotFoundBody: [String: Any] = [
+		"errorCode": "RESOURCE_NOT_FOUND",
+		"message": "Simulated resource not found"
+	]
 	private var activeTask: URLSessionDataTask?
 
 	override static func canInit(with request: URLRequest) -> Bool {
@@ -158,7 +162,7 @@ final class LiveDebugURLProtocol: URLProtocol {
 		if lower.hasPrefix("/parties/v1/players/") {
 			return routePartyPlayer(path: path, lower: lower, method: method, sim: sim, snap: snap)
 		}
-		guard snap.phase != .idle else { return (404, ["errorCode": "RESOURCE_NOT_FOUND"]) }
+		guard snap.phase != .idle else { return (404, Self.resourceNotFoundBody) }
 		let bodyDict = (try? JSONSerialization.jsonObject(with: bodyData ?? Data())) as? [String: Any] ?? [:]
 
 		if let earlyStatus = applyPartyMutation(path: path, lower: lower, method: method, bodyDict: bodyDict, snap: snap) {
@@ -303,7 +307,7 @@ final class LiveDebugURLProtocol: URLProtocol {
 			let updated = LiveDebugSimulator.currentSnapshot()
 			return (200, LiveDebugPayloads.partyPlayerJSON(snapshot: updated, playerID: targetID?.uuidString.lowercased() ?? ""))
 		}
-		guard snap.phase != .idle else { return (404, ["errorCode": "RESOURCE_NOT_FOUND"]) }
+		guard snap.phase != .idle else { return (404, Self.resourceNotFoundBody) }
 		let pid = targetID?.uuidString.lowercased() ?? comps.last ?? ""
 		return (200, LiveDebugPayloads.partyPlayerJSON(snapshot: snap, playerID: pid))
 	}
@@ -314,7 +318,7 @@ extension LiveDebugURLProtocol {
 		let sim = LiveDebugSimulator.shared
 		let snap = LiveDebugSimulator.currentSnapshot()
 		guard snap.phase == .pregame else {
-			return (404, ["errorCode": "RESOURCE_NOT_FOUND"])
+			return (404, Self.resourceNotFoundBody)
 		}
 		if lower.hasPrefix("/pregame/v1/players/") {
 			let pid = String(lower.dropFirst("/pregame/v1/players/".count))
@@ -350,7 +354,7 @@ extension LiveDebugURLProtocol {
 	private func routeCoreGame(lower: String) -> (Int, Any?) {
 		let snap = LiveDebugSimulator.currentSnapshot()
 		guard snap.phase == .liveGame else {
-			return (404, ["errorCode": "RESOURCE_NOT_FOUND"])
+			return (404, Self.resourceNotFoundBody)
 		}
 		if lower.hasPrefix("/core-game/v1/players/") {
 			let pid = String(lower.dropFirst("/core-game/v1/players/".count))
