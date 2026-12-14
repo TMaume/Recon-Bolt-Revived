@@ -204,7 +204,17 @@ struct GroupPerformanceView: View {
 				}
 				
 				if let report {
-					if report.analyzedMatches == 0 {
+					if viewMode == .prep {
+						TeamCompVetoView(
+							userID: userID,
+							entries: cacheStore.cachedEntriesSnapshot(for: userID),
+							report: report,
+							friendHints: isOwnAccount ? friendHintsSnapshot : [:],
+							resolvedNames: resolvedNamesByID,
+							selectedActID: selectedActID,
+							queueScope: queueScope
+						)
+					} else if report.analyzedMatches == 0 {
 						noAnalyzedMatchesCard
 					} else if viewMode == .players {
 						playersModeContent(report)
@@ -331,10 +341,12 @@ struct GroupPerformanceView: View {
 					}
 				} label: {
 					HStack(spacing: 6) {
-						Image(systemName: mode == .players ? "person.2.fill" : "person.3.fill")
+						Image(systemName: modeIcon(for: mode))
 							.font(.caption.weight(.semibold))
 						Text(mode.title)
 							.font(.subheadline.weight(isSelected ? .semibold : .medium))
+							.lineLimit(1)
+							.minimumScaleFactor(0.85)
 					}
 					.foregroundStyle(isSelected ? .primary : .secondary)
 					.frame(maxWidth: .infinity)
@@ -353,6 +365,14 @@ struct GroupPerformanceView: View {
 		}
 		.padding(4)
 		.background(Color.secondaryGroupedBackground, in: Capsule())
+	}
+	
+	private func modeIcon(for mode: GroupViewMode) -> String {
+		switch mode {
+		case .players: return "person.2.fill"
+		case .groups: return "person.3.fill"
+		case .prep: return "shield.checkered"
+		}
 	}
 	
 	private var filterControlsRow: some View {

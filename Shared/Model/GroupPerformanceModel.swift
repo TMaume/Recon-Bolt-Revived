@@ -99,6 +99,7 @@ enum GroupPerformanceSort: String, CaseIterable, Identifiable, Hashable, Sendabl
 enum GroupViewMode: String, CaseIterable, Identifiable, Hashable, Sendable {
 	case players
 	case groups
+	case prep
 	
 	var id: String { rawValue }
 	
@@ -106,6 +107,7 @@ enum GroupViewMode: String, CaseIterable, Identifiable, Hashable, Sendable {
 		switch self {
 		case .players: return "Players"
 		case .groups: return "Groups"
+		case .prep: return "Comp & Veto"
 		}
 	}
 }
