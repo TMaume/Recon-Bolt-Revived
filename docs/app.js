@@ -132,6 +132,7 @@ const i18n = {
     inst_toggle_title: "📖 Detailed Step-by-Step Installation Guide",
     inst_show: "Show guide",
     inst_hide: "Hide guide",
+    post_acc_t: "🔄 Updates, Backups (.rbbackup) & Notifications",
     icons_t: "Custom App Icon Suites",
     icons_p: "Switch between Tactical, Blueprint, and Overhaul app icons directly inside Settings.",
     shot_kicker: "Gallery",
@@ -287,6 +288,7 @@ const i18n = {
     inst_toggle_title: "📖 Guide d'installation détaillé étape par étape",
     inst_show: "Afficher le guide",
     inst_hide: "Masquer le guide",
+    post_acc_t: "🔄 Mises à jour, Sauvegardes (.rbbackup) & Notifications",
     icons_t: "Suites d'icônes personnalisées",
     icons_p: "Changez d'icône (Tactical, Blueprint, Overhaul) directement dans les Réglages.",
     shot_kicker: "Galerie",
@@ -520,4 +522,13 @@ document.querySelectorAll(".lang-btn").forEach(btn => {
     updateWizard();
     setInstallOpen(installBox?.classList.contains("open") || false);
   });
+});
+
+// Interactive step checklist & sub-accordion
+document.querySelectorAll(".step-card").forEach(card => {
+  card.addEventListener("click", () => card.classList.toggle("done"));
+});
+
+document.querySelectorAll(".sub-accordion-btn").forEach(btn => {
+  btn.addEventListener("click", () => btn.parentElement.classList.toggle("open"));
 });
