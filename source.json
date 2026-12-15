@@ -2,6 +2,7 @@
   "name": "Recon Bolt Revived",
   "identifier": "com.dtl21.recon-bolt-revived.source",
   "sourceURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json",
+  "fediUsername": "reconbolt",
   "subtitle": "Open-source Valorant companion for iOS",
   "description": "Official AltStore & SideStore source for Recon Bolt Revived — match stats & MMR analysis, 12 interactive widgets, daily store & notifications, live lobby control, and loadout presets.",
   "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
