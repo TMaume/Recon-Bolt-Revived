@@ -37,7 +37,7 @@
           "date": "2026-12-15",
           "size": 118769055,
           "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6/Recon_Bolt-v2.6-NoWidgets.ipa",
-          "localizedDescription": "v2.6: What's New in v2.6 (1 App ID build).",
+          "localizedDescription": "v2.6: > [!WARNING] (1 App ID build).",
           "minOSVersion": "16.0"
         },
         {
@@ -88,7 +88,7 @@
           "date": "2026-12-15",
           "size": 242034478,
           "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6/Recon_Bolt-v2.6-Widgets.ipa",
-          "localizedDescription": "v2.6: What's New in v2.6 (2 App IDs build).",
+          "localizedDescription": "v2.6: > [!WARNING] (2 App IDs build).",
           "minOSVersion": "16.0"
         },
         {
