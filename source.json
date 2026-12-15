@@ -5,7 +5,7 @@
   "fediUsername": "reconbolt",
   "subtitle": "Open-source Valorant companion for iOS",
   "description": "Official AltStore & SideStore source for Recon Bolt Revived: match stats & MMR analysis, 12 interactive widgets, daily store & notifications, live lobby control, and loadout presets.",
-  "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
+  "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconRevived.png",
   "website": "https://github.com/TMaume/Recon-Bolt-Revived",
   "tintColor": "#1D8BFF",
   "featuredApps": [
@@ -20,7 +20,7 @@
       "developerName": "TMaume",
       "subtitle": "1 App ID - Recommended for saving App IDs on free Apple IDs",
       "localizedDescription": "Full Recon Bolt Revived app without the Home & Lock Screen Widgets extension (uses only 1 App ID, ideal if you want to save App IDs on a free Apple ID).",
-      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconRevived.png",
       "tintColor": "#1D8BFF",
       "category": "utilities",
       "screenshotURLs": [
@@ -70,7 +70,7 @@
       "developerName": "TMaume",
       "subtitle": "2 App IDs - Includes 12 Home & Lock Screen Widgets",
       "localizedDescription": "Full Recon Bolt Revived app for Valorant (iOS 16.0+), including 12 interactive Home & Lock Screen widgets (supports ALTAppGroups remapping on SideStore/AltStore/iloader and TrollStore). Check your Daily Store & Night Market with local refresh notifications, track Match Stats, RR/MMR, Heat Maps & Act Wrapped, customize Crosshairs (12k+ database), and manage live lobbies.",
-      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconRevived.png",
       "tintColor": "#1D8BFF",
       "category": "utilities",
       "screenshotURLs": [
