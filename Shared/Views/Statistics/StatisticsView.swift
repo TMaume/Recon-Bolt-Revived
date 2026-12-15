@@ -202,6 +202,36 @@ struct StatisticsView: View {
 					} preview: {
 						PlaytimeView.overview(statistics: statistics)
 					}
+
+					NavigationLink {
+						StatsHeatmapsView(matches: filteredMatches, targetUserIDs: activeUserIDs)
+					} label: {
+						HStack(spacing: 12) {
+							Image(systemName: "map.fill")
+								.font(.title3.weight(.semibold))
+								.foregroundStyle(Color.accentColor)
+								.frame(width: 36, height: 36)
+								.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+							VStack(alignment: .leading, spacing: 2) {
+								Text("Heat Maps")
+									.font(.headline)
+									.foregroundStyle(.primary)
+								Text("Kill hotspots & death zones across played maps")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+							}
+
+							Spacer()
+
+							Image(systemName: "chevron.right")
+								.font(.caption.weight(.bold))
+								.foregroundStyle(.tertiary)
+						}
+						.padding(14)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					}
+					.buttonStyle(.reconCardPress)
 				} else if fetchedMatches.isEmpty {
 					emptyDataCard(
 						title: "Download Matches for Statistics",
