@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recon Bolt Revived — Open-Source Valorant Companion for iOS</title>
+  <meta name="description" content="Check your Valorant Daily Store &amp; Night Market with notifications, track Match Stats &amp; MMR, use 12 interactive iOS widgets, and manage Crosshairs — free and open-source for SideStore, AltStore &amp; TrollStore." />
+  <meta property="og:title" content="Recon Bolt Revived — Valorant Companion for iOS" />
+  <meta property="og:description" content="Daily Store &amp; Night Market notifications, Match Stats, 12 interactive widgets, Crosshair Studio, and Live Match tools for iOS 16.0+." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Banner.png" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" alt="Recon Bolt Revived icon" />
+        <span>Recon Bolt Revived</span>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#builds" data-i18n="nav_builds">Builds</a>
+        <a href="#install" data-i18n="nav_install">Install</a>
+        <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+        <a href="#faq" data-i18n="nav_faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button class="lang-btn active" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="fr">FR</button>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="https://github.com/TMaume/Recon-Bolt-Revived" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="badges-row">
+            <span class="pill live"><span class="dot"></span><span data-i18n="hero_live">Latest Release:</span> <strong id="version-badge">v2.6</strong></span>
+            <span class="pill" data-i18n="hero_ios">iOS 16.0+</span>
+            <span class="pill" data-i18n="hero_oss">Open-Source</span>
+          </div>
+
+          <h1>
+            <span data-i18n="hero_title_1">Your Valorant Companion,</span><br />
+            <span class="accent" data-i18n="hero_title_2">Rebuilt for iPhone.</span>
+          </h1>
+
+          <p class="hero-sub" data-i18n="hero_sub">
+            Check your Daily Store &amp; Night Market with local refresh notifications, track Match Stats &amp; MMR, customize Crosshairs, and control live lobbies — free, ad-free, and 100% open-source.
+          </p>
+
+          <div class="cta-group">
+            <a class="btn btn-primary" href="sidestore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json">
+              <span>+</span> <span data-i18n="cta_sidestore">Add to SideStore</span>
+            </a>
+            <a class="btn btn-red" href="altstore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json">
+              <span>+</span> <span data-i18n="cta_altstore">Add to AltStore</span>
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener" data-i18n="cta_ipa">
+              Download IPA
+            </a>
+          </div>
+
+          <div class="source-copy-box">
+            <code>https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json</code>
+            <button id="copy-source-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="copy_btn">Copy URL</button>
+          </div>
+
+          <div class="hero-meta">
+            <span>&#128274; <span data-i18n="meta_1">Official Riot Web Login</span></span>
+            <span>&#129513; <span data-i18n="meta_2">12 Interactive Widgets</span></span>
+            <span>&#9889; <span data-i18n="meta_3">1 App ID &amp; 2 App IDs Builds</span></span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="phone-frame">
+            <div class="phone-screen">
+              <img id="phone-preview-img" src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/store.png" alt="Daily Store" />
+            </div>
+          </div>
+          <div class="phone-switcher">
+            <button class="phone-tab active" data-shot="store" type="button">Store</button>
+            <button class="phone-tab" data-shot="career" type="button">Career</button>
+            <button class="phone-tab" data-shot="match-summary" type="button">Match</button>
+            <button class="phone-tab" data-shot="hub" type="button">Hub</button>
+            <button class="phone-tab" data-shot="loadout" type="button">Loadout</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="feat_kicker">Capabilities</span>
+          <h2 data-i18n="feat_title">Everything You Need Between Matches</h2>
+          <p data-i18n="feat_sub">Five focused tabs — Career, Live, Store, Hub, and Settings — engineered for speed and zero clutter.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="card">
+            <div class="card-icon red">&#128722;</div>
+            <h3 data-i18n="f1_t">Daily Store &amp; Notifications</h3>
+            <p data-i18n="f1_p">View your Daily Store &amp; Night Market, track Shop History, build a Wishlist with VP estimates, and get local refresh notifications with Quiet Hours.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">&#128202;</div>
+            <h3 data-i18n="f2_t">Career &amp; Match Stats</h3>
+            <p data-i18n="f2_p">Track RR progression, full match scoreboards with ACS% &amp; lobby ranks, 2D round maps, kill/damage breakdowns, Heat Maps, and Act Wrapped.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon gold">&#128241;</div>
+            <h3 data-i18n="f3_t">12 Interactive Widgets</h3>
+            <p data-i18n="f3_p">Home &amp; Lock Screen widgets with live Store reset countdowns, offline snapshots, Siri &amp; Shortcuts support, and custom widget accent theming.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon red">&#9876;&#65039;</div>
+            <h3 data-i18n="f4_t">Live Match &amp; Agent Select</h3>
+            <p data-i18n="f4_p">Real-time party &amp; pregame tracking, Landscape Desk Companion mode, server ping selector, Live Loadout Inspector, and remote Agent Pick/Lock.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon">&#127919;</div>
+            <h3 data-i18n="f5_t">Hub &amp; Crosshair Studio</h3>
+            <p data-i18n="f5_p">Explore a 12k+ crosshairs database with Side-by-Side comparison, Profile Studio custom cards, interactive Line-Ups Map, and Collection VP tracker.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon gold">&#128190;</div>
+            <h3 data-i18n="f6_t">Multi-Account &amp; Backups</h3>
+            <p data-i18n="f6_p">Switch Riot accounts seamlessly, merge Wrapped &amp; Stats across accounts, and export encrypted .rbbackup archives (up to 1.5 GiB).</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Builds -->
+    <section id="builds">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="builds_kicker">Choose Your IPA</span>
+          <h2 data-i18n="builds_title">Two Builds for Every Setup</h2>
+          <p data-i18n="builds_sub">Pick the build that matches your sideloading method and Apple ID App ID limit.</p>
+        </div>
+
+        <div class="builds-grid">
+          <article class="card build-card">
+            <div>
+              <span class="build-tag" data-i18n="b1_tag">Recommended for Free Apple IDs</span>
+              <h3 data-i18n="b1_t">No Widgets (1 App ID)</h3>
+              <p data-i18n="b1_p">Full Recon Bolt Revived experience without the Home &amp; Lock Screen Widgets extension.</p>
+              <ul class="check-list">
+                <li data-i18n="b1_l1">Uses only 1 App ID (saves your 10/week free Apple ID limit)</li>
+                <li data-i18n="b1_l2">Works with Sideloadly, SideStore, AltStore, LiveContainer &amp; iloader</li>
+                <li data-i18n="b1_l3">All Career, Store, Notifications, Live Match &amp; Hub features included</li>
+              </ul>
+            </div>
+            <a class="btn btn-ghost" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener" data-i18n="b1_btn">Get NoWidgets IPA</a>
+          </article>
+
+          <article class="card build-card recommended">
+            <div>
+              <span class="build-tag red" data-i18n="b2_tag">Full Experience</span>
+              <h3 data-i18n="b2_t">With Widgets (2 App IDs)</h3>
+              <p data-i18n="b2_p">Includes the main app plus all 12 interactive Home &amp; Lock Screen Widgets.</p>
+              <ul class="check-list">
+                <li data-i18n="b2_l1">Supports ALTAppGroups remapping on SideStore, AltStore &amp; iloader</li>
+                <li data-i18n="b2_l2">Fully compatible with TrollStore (iOS 16.0–17.0) &amp; paid Apple Dev</li>
+                <li data-i18n="b2_l3">Not compatible with Sideloadly on free Apple IDs (no App Group remap)</li>
+              </ul>
+            </div>
+            <a class="btn btn-primary" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener" data-i18n="b2_btn">Get Widgets IPA</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install Guide -->
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="inst_kicker">Quick Setup</span>
+          <h2 data-i18n="inst_title">Install in Under 2 Minutes</h2>
+          <p data-i18n="inst_sub">Select your sideloading tool below for step-by-step instructions.</p>
+        </div>
+
+        <div class="install-box">
+          <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="sidestore" type="button">SideStore (Recommended)</button>
+            <button class="tab-btn" data-tab="altstore" type="button">AltStore</button>
+            <button class="tab-btn" data-tab="trollstore" type="button">TrollStore</button>
+            <button class="tab-btn" data-tab="sideloadly" type="button">Sideloadly / Linux</button>
+          </div>
+
+          <div id="panel-sidestore" class="tab-panel active">
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4>Add the Source</h4>
+                <p>Tap <strong>Add to SideStore</strong> above, or open SideStore → Sources → <code>+</code> and paste <code>source.json</code>.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4>Pick Your Build</h4>
+                <p>Choose <strong>No Widgets</strong> (1 App ID) or <strong>With Widgets</strong> (2 App IDs — supports <code>ALTAppGroups</code>).</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4>Auto-Refresh Over Wi-Fi</h4>
+                <p>Updates and 7-day refreshes happen directly on your iPhone with no PC needed after setup.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-altstore" class="tab-panel">
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4>Add to AltStore</h4>
+                <p>Tap <strong>Add to AltStore</strong> above, or go to Browse → Sources → <code>+</code> and paste the source URL.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4>Install While Connected</h4>
+                <p>Ensure AltServer is running on your Mac/PC on the same Wi-Fi network (or USB) and install your chosen build.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4>One-Tap Updates</h4>
+                <p>New releases appear automatically in your AltStore Updates tab.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-trollstore" class="tab-panel">
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4>Download Widgets IPA</h4>
+                <p>Download <code>Recon_Bolt-*-Widgets.ipa</code> from GitHub Releases (iOS 16.0 – 16.6.1 / 17.0 supported).</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4>Share to TrollStore</h4>
+                <p>Open the <code>.ipa</code> in TrollStore and tap Install. No Apple ID or App ID limit applies.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4>Permanent Signing</h4>
+                <p>All 12 Home &amp; Lock Screen widgets work natively with zero 7-day expiration.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="panel-sideloadly" class="tab-panel">
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4>Download the Right IPA</h4>
+                <p>Use <code>NoWidgets.ipa</code> on Sideloadly (free Apple IDs), or <code>Widgets.ipa</code> with <code>iloader</code> / <code>xtool</code> on Linux.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4>Sideload via USB/Wi-Fi</h4>
+                <p>Drag the <code>.ipa</code> into Sideloadly or run <code>xtool install --usb &lt;file&gt;.ipa</code> on Linux.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4>Trust &amp; Launch</h4>
+                <p>Trust your developer certificate in iOS Settings and enable Developer Mode on iOS 16+.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout-note" data-i18n="inst_note">
+            iOS 16+ requirement: Enable Developer Mode in Settings → Privacy &amp; Security → Developer Mode, and trust the certificate under Settings → General → VPN &amp; Device Management.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="shot_kicker">Gallery</span>
+          <h2 data-i18n="shot_title">Inside Recon Bolt Revived</h2>
+          <p data-i18n="shot_sub">Tap any screenshot to inspect it in full resolution.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/career.png" alt="Career" />
+            <div class="shot-caption">Career</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/match-summary.png" alt="Match Summary" />
+            <div class="shot-caption">Match Summary</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/duels.png" alt="Duel Matrix" />
+            <div class="shot-caption">Duel Matrix</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/store.png" alt="Daily Store" />
+            <div class="shot-caption">Daily Store</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/loadout.png" alt="Loadout" />
+            <div class="shot-caption">Loadout</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/missions.png" alt="Missions" />
+            <div class="shot-caption">Missions</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/hub.png" alt="Hub" />
+            <div class="shot-caption">Hub</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/weapons.png" alt="Weapons" />
+            <div class="shot-caption">Weapons</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/statistics.png" alt="Stats" />
+            <div class="shot-caption">Stats</div>
+          </div>
+          <div class="shot-card">
+            <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/settings.png" alt="Settings" />
+            <div class="shot-caption">Settings</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security + FAQ -->
+    <section id="faq">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="sec_kicker">Trust &amp; Privacy</span>
+          <h2 data-i18n="sec_title">Zero Third-Party Servers</h2>
+          <p data-i18n="sec_sub">Your Riot account never touches external servers.</p>
+        </div>
+
+        <div class="trust-grid">
+          <article class="card">
+            <div class="card-icon">&#128272;</div>
+            <h3 data-i18n="s1_t">Isolated Riot Login</h3>
+            <p data-i18n="s1_p">Authentication runs directly on Riot's official web login page inside an isolated WKWebView, with full 2FA support.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon gold">&#128273;</div>
+            <h3 data-i18n="s2_t">Local Keychain Storage</h3>
+            <p data-i18n="s2_p">Tokens stay encrypted in your iPhone's Keychain and refresh automatically without storing plaintext passwords.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon red">&#128187;</div>
+            <h3 data-i18n="s3_t">100% Open-Source</h3>
+            <p data-i18n="s3_p">Every line of Swift code and every GitHub Release .ipa build is public and auditable on GitHub.</p>
+          </article>
+        </div>
+
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="faq_kicker">FAQ</span>
+          <h2 data-i18n="faq_title">Frequently Asked Questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button class="faq-q" type="button">
+              <span data-i18n="q1">Which .ipa should I pick on a free Apple ID?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a" data-i18n="a1">
+              Free Apple IDs are limited to 10 App IDs per week and 3 active apps. Pick NoWidgets (1 App ID) to save App IDs or when using Sideloadly. Pick Widgets (2 App IDs) with SideStore, AltStore, or iloader if you want Home &amp; Lock Screen widgets.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span data-i18n="q2">Do Home &amp; Lock Screen Widgets work on a free Apple ID?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a" data-i18n="a2">
+              Yes, with SideStore, AltStore, or iloader — they remap App Groups via ALTAppGroups. Sideloadly cannot remap App Groups on free Apple IDs.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span data-i18n="q3">Does Recon Bolt Revived work with TrollStore?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a" data-i18n="a3">
+              Yes! Both builds (including With Widgets) work on TrollStore for iOS 16.0 – 16.6.1 / 17.0 with no 7-day refresh and no App ID limit.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span data-i18n="q4">How do I update without losing my Shop History or Wishlist?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a" data-i18n="a4">
+              Install the new .ipa using the same Bundle ID &amp; Apple ID without uninstalling the old app first, or refresh directly from SideStore/AltStore. You can also export an encrypted .rbbackup in Settings → Backups.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <img id="lightbox-img" src="" alt="Screenshot preview" />
+  </div>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>Recon Bolt Revived — Not affiliated with Riot Games. Open-source project by TMaume.</div>
+      <div class="footer-links">
+        <a href="https://github.com/TMaume/Recon-Bolt-Revived" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener">Releases</a>
+        <a href="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json" target="_blank" rel="noopener">source.json</a>
+        <a href="https://explore.alt.store/@reconbolt" target="_blank" rel="noopener">AltStore Explore</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
