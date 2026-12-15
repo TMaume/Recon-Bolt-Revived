@@ -205,11 +205,12 @@
 
         <div class="install-box">
           <div class="tabs-bar">
-            <button class="tab-btn active" data-tab="sidestore" type="button">SideStore (Recommended)</button>
+            <button class="tab-btn active" data-tab="sidestore" type="button">SideStore</button>
             <button class="tab-btn" data-tab="altstore" type="button">AltStore Classic</button>
+            <button class="tab-btn" data-tab="iloader" type="button">iloader (Win/Mac/Linux)</button>
             <button class="tab-btn" data-tab="livecontainer" type="button">LiveContainer</button>
             <button class="tab-btn" data-tab="trollstore" type="button">TrollStore</button>
-            <button class="tab-btn" data-tab="sideloadly" type="button">Sideloadly / Linux</button>
+            <button class="tab-btn" data-tab="sideloadly" type="button">Sideloadly</button>
           </div>
 
           <!-- SideStore -->
@@ -341,29 +342,50 @@
             </div>
           </div>
 
-          <!-- Sideloadly / Linux -->
-          <div id="panel-sideloadly" class="tab-panel">
+          <!-- iloader -->
+          <div id="panel-iloader" class="tab-panel">
             <div class="prereq-bar">
-              <span><strong data-i18n="req_lbl">Tools:</strong> <span data-i18n="sl_req">Sideloadly (Win/macOS) · iloader (Linux/Win/macOS) · xtool (Linux)</span></span>
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="il_req">iOS 16.0+ · iloader on Windows, macOS, or Linux · USB cable · Widgets supported</span></span>
             </div>
             <div class="steps-grid">
               <div class="step-card">
                 <span class="step-num">1</span>
-                <h4 data-i18n="sl_s1_t">Sideloadly (Windows / macOS)</h4>
-                <p data-i18n="sl_s1_p">Download Recon_Bolt-*-NoWidgets.ipa, drag it into Sideloadly, enter your Apple ID, and click Start.</p>
-                <ul>
-                  <li data-i18n="sl_s1_l1">Free Apple IDs on Sideloadly must use NoWidgets (Sideloadly cannot remap ALTAppGroups).</li>
-                </ul>
+                <h4 data-i18n="il_s1_t">Download iloader &amp; IPA</h4>
+                <p data-i18n="il_s1_p">Install iloader on Windows, macOS, or Linux and download Recon_Bolt-*-Widgets.ipa (or NoWidgets.ipa) from GitHub Releases.</p>
               </div>
               <div class="step-card">
                 <span class="step-num">2</span>
-                <h4 data-i18n="sl_s2_t">Linux with iloader (Widgets OK)</h4>
-                <p data-i18n="sl_s2_p">iloader supports ALTAppGroups remapping on Linux, so you can install either NoWidgets or Widgets over USB.</p>
+                <h4 data-i18n="il_s2_t">Sideload with ALTAppGroups</h4>
+                <p data-i18n="il_s2_p">Connect your iPhone via USB, sign in with your Apple ID in iloader, and install the IPA. iloader automatically remaps ALTAppGroups for Widgets.</p>
               </div>
               <div class="step-card">
                 <span class="step-num">3</span>
-                <h4 data-i18n="sl_s3_t">Linux with xtool CLI</h4>
-                <p data-i18n="sl_s3_p">Connect your iPhone via USB and run: <code>xtool install --usb Recon_Bolt-v2.6-NoWidgets.ipa</code>.</p>
+                <h4 data-i18n="il_s3_t">Linux CLI Alternative (xtool)</h4>
+                <p data-i18n="il_s3_p">Prefer the terminal on Linux? Run: <code>xtool install --usb Recon_Bolt-v2.6-NoWidgets.ipa</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sideloadly -->
+          <div id="panel-sideloadly" class="tab-panel">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="sl_req">Sideloadly (Windows / macOS) · USB or Wi-Fi · Use NoWidgets on free Apple IDs</span></span>
+            </div>
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4 data-i18n="sl_s1_t">Download NoWidgets IPA</h4>
+                <p data-i18n="sl_s1_p">Download Recon_Bolt-*-NoWidgets.ipa from GitHub Releases. (Free Apple IDs on Sideloadly must use NoWidgets — Sideloadly cannot remap ALTAppGroups.)</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4 data-i18n="sl_s2_t">Sideload via Sideloadly</h4>
+                <p data-i18n="sl_s2_p">Open Sideloadly, drag and drop the .ipa file, enter your Apple ID, and click Start.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4 data-i18n="sl_s3_t">Trust &amp; Enable Developer Mode</h4>
+                <p data-i18n="sl_s3_p">Trust your Apple ID certificate in Settings → General → VPN &amp; Device Management and enable Developer Mode on iOS 16+.</p>
               </div>
             </div>
           </div>
