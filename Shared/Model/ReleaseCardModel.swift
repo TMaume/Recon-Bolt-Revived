@@ -354,7 +354,7 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 	let accent: ReleaseCardAccent
 	let valorantTags: [String]
 	var repoSlug: String = "TMaume/Recon-Bolt-Revived"
-	var defaultAppIconAsset: String = "app icons/AppIconStealthCrimson"
+	var defaultAppIconAsset: String = "app icons/AppIconTacticalHeatmap"
 	let modules: [ReleaseCardModule]
 	
 	var releaseURL: URL {
@@ -389,6 +389,84 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 /// ```
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
+		AppReleaseCard(
+			id: "v2.6",
+			versionTag: "v2.6",
+			releaseTitle: "Act Wrapped, Heatmaps & Desk Mode",
+			tagline: "9-chapter Act Wrapped, interactive Line-Ups & Heatmaps, Landscape Desk Companion & preloaded Stats.",
+			dateLabel: "DEC 2026",
+			accent: .amber,
+			valorantTags: ["Act Wrapped", "Heat Maps", "Line-Ups", "Desk Mode"],
+			defaultAppIconAsset: "app icons/AppIconTacticalHeatmap",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.6-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "sparkles",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "wrapped", value: "9 Slides", label: "ACT WRAPPED", tone: .warning),
+						.init(id: "heatmaps", value: "Per-Map", label: "HEAT MAPS", tone: .positive),
+						.init(id: "desk", value: "2nd Screen", label: "DESK MODE", tone: .info),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.6-highlights",
+					title: "WHAT'S NEW",
+					icon: "bolt.fill",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "act-wrapped",
+							badge: .new,
+							icon: "sparkles.rectangle.stack.fill",
+							title: "Act Wrapped Overhaul",
+							detail: "9 chapters with chronotype, mechanics, quizzes, Hype/Roast tone & 9:16 cards"
+						),
+						.init(
+							id: "lineups-map",
+							badge: .new,
+							icon: "map.fill",
+							title: "Interactive Line-Ups Map",
+							detail: "Zoomable tactical minimaps with dynamic spot clustering & direct video previews"
+						),
+						.init(
+							id: "heatmaps",
+							badge: .new,
+							icon: "scope",
+							title: "Kill & Death Heat Maps",
+							detail: "Hotspot & cemetery callout zones per map inside Wrapped and the Stats tab"
+						),
+						.init(
+							id: "desk-mode",
+							badge: .ui,
+							icon: "rectangle.landscape.rotate",
+							title: "Landscape Desk Companion",
+							detail: "2nd-screen live scoreboard, quick agent lock, team Scout & Awake lock"
+						),
+						.init(
+							id: "stats-preload",
+							badge: .perf,
+							icon: "gauge.with.dots.needle.67percent",
+							title: "Preloaded Stats & Tactical Icons",
+							detail: "Instant Stats tab loading, Skirmish filtering & 3 new Tactical app icons"
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.6-extras",
+					title: "ALSO INCLUDED",
+					icon: "checkmark.seal.fill",
+					controlLabel: "Extra Improvements",
+					kind: .pills([
+						.init(id: "merged-wrapped", label: "Multi-Account Wrapped", tone: .accent),
+						.init(id: "recon-archive", label: "Recon Bolt Archive", tone: .info),
+						.init(id: "tactical-icons", label: "3 Tactical Icons", tone: .positive),
+						.init(id: "custom-cards", label: "4 Poster Themes", tone: .warning),
+					])
+				),
+			]
+		),
 		AppReleaseCard(
 			id: "v2.5.2",
 			versionTag: "v2.5.2",
