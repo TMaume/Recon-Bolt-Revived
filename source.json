@@ -8,6 +8,11 @@
   "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
   "website": "https://github.com/TMaume/Recon-Bolt-Revived",
   "tintColor": "#1D8BFF",
+  "featuredApps": [
+    "com.dtl21.Recon-Bolt",
+    "com.dtl21.Recon-Bolt.widgets"
+  ],
+  "news": [],
   "apps": [
     {
       "name": "Recon Bolt Revived (No Widgets)",
