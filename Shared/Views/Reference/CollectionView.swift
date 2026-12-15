@@ -341,8 +341,10 @@ struct CollectionView: View {
 			}
 		}
 	}
-	
-	private func noMatchesCard(_ message: LocalizedStringKey) -> some View {
+}
+
+private extension CollectionView {
+	func noMatchesCard(_ message: LocalizedStringKey) -> some View {
 		Text(message)
 			.font(.subheadline)
 			.foregroundStyle(.secondary)
@@ -351,7 +353,7 @@ struct CollectionView: View {
 			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
-	private var signedOutCard: some View {
+	var signedOutCard: some View {
 		VStack(spacing: 8) {
 			Image(systemName: "person.crop.circle.badge.exclamationmark")
 				.font(.title2)
@@ -364,7 +366,7 @@ struct CollectionView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private var loadingCard: some View {
+	var loadingCard: some View {
 		HStack(spacing: 12) {
 			ProgressView()
 			Text("Loading your inventory...")
@@ -376,7 +378,7 @@ struct CollectionView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private var emptyCollectionCard: some View {
+	var emptyCollectionCard: some View {
 		VStack(spacing: 8) {
 			Image(systemName: selectedCategory.symbol)
 				.font(.title2)
@@ -393,16 +395,14 @@ struct CollectionView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private var emptyStateTitle: LocalizedStringKey {
+	var emptyStateTitle: LocalizedStringKey {
 		switch selectedCategory {
 		case .skins: return "No Purchased Skins Found"
 		case .buddies: return "No Gun Buddies Found"
 		case .banners: return "No Banners Found"
 		}
 	}
-}
 
-private extension CollectionView {
 	func forceRefreshInventory() async {
 		guard !isRefreshing else { return }
 		isRefreshing = true
