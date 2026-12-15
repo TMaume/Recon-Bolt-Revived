@@ -206,93 +206,186 @@
         <div class="install-box">
           <div class="tabs-bar">
             <button class="tab-btn active" data-tab="sidestore" type="button">SideStore (Recommended)</button>
-            <button class="tab-btn" data-tab="altstore" type="button">AltStore</button>
+            <button class="tab-btn" data-tab="altstore" type="button">AltStore Classic</button>
+            <button class="tab-btn" data-tab="livecontainer" type="button">LiveContainer</button>
             <button class="tab-btn" data-tab="trollstore" type="button">TrollStore</button>
             <button class="tab-btn" data-tab="sideloadly" type="button">Sideloadly / Linux</button>
           </div>
 
+          <!-- SideStore -->
           <div id="panel-sidestore" class="tab-panel active">
-            <div class="steps-grid">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="ss_req">iOS 16.0+ · Free or Paid Apple ID · LocalDevVPN (App Store) · PC/Mac once for initial SideStore setup</span></span>
+            </div>
+            <div class="steps-grid two-col">
               <div class="step-card">
                 <span class="step-num">1</span>
-                <h4>Add the Source</h4>
-                <p>Tap <strong>Add to SideStore</strong> above, or open SideStore → Sources → <code>+</code> and paste <code>source.json</code>.</p>
+                <h4 data-i18n="ss_s1_t">Initial SideStore &amp; Pairing Setup</h4>
+                <p data-i18n="ss_s1_p">Install SideStore once using iloader or AltServer from your PC/Mac, generate your pairing file, and install LocalDevVPN from the App Store.</p>
+                <ul>
+                  <li data-i18n="ss_s1_l1">Enable Developer Mode: Settings → Privacy &amp; Security → Developer Mode.</li>
+                  <li data-i18n="ss_s1_l2">Trust your Apple ID certificate in Settings → General → VPN &amp; Device Management.</li>
+                </ul>
               </div>
               <div class="step-card">
                 <span class="step-num">2</span>
-                <h4>Pick Your Build</h4>
-                <p>Choose <strong>No Widgets</strong> (1 App ID) or <strong>With Widgets</strong> (2 App IDs — supports <code>ALTAppGroups</code>).</p>
+                <h4 data-i18n="ss_s2_t">Add the Official Source</h4>
+                <p data-i18n="ss_s2_p">Turn on LocalDevVPN, then tap Add to SideStore at the top of this page (or open SideStore → Sources → + and paste source.json).</p>
+                <ul>
+                  <li data-i18n="ss_s2_l1">You will see two entries: Recon Bolt Revived (No Widgets) and (With Widgets).</li>
+                </ul>
               </div>
               <div class="step-card">
                 <span class="step-num">3</span>
-                <h4>Auto-Refresh Over Wi-Fi</h4>
-                <p>Updates and 7-day refreshes happen directly on your iPhone with no PC needed after setup.</p>
+                <h4 data-i18n="ss_s3_t">Pick Your Build &amp; Install</h4>
+                <p data-i18n="ss_s3_p">Choose No Widgets (1 App ID) to save App IDs, or With Widgets (2 App IDs) for all 12 Home &amp; Lock Screen widgets.</p>
+                <ul>
+                  <li data-i18n="ss_s3_l1">SideStore automatically remaps App Groups via ALTAppGroups so widgets sync with the app.</li>
+                  <li data-i18n="ss_s3_l2">Free Apple IDs allow 10 new App IDs per week and 3 active apps (including SideStore).</li>
+                </ul>
+              </div>
+              <div class="step-card">
+                <span class="step-num">4</span>
+                <h4 data-i18n="ss_s4_t">PC-Less 7-Day Auto-Refresh</h4>
+                <p data-i18n="ss_s4_p">Enable LocalDevVPN and refresh directly in SideStore every 7 days — or automate it with an iOS Shortcuts weekly automation.</p>
+                <ul>
+                  <li data-i18n="ss_s4_l1">App updates appear directly in SideStore → My Apps without losing your Shop History.</li>
+                </ul>
               </div>
             </div>
           </div>
 
+          <!-- AltStore Classic -->
           <div id="panel-altstore" class="tab-panel">
-            <div class="steps-grid">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="as_req">iOS 16.0+ · AltServer on Windows/macOS · Same Wi-Fi network or USB cable</span></span>
+            </div>
+            <div class="steps-grid two-col">
               <div class="step-card">
                 <span class="step-num">1</span>
-                <h4>Add to AltStore</h4>
-                <p>Tap <strong>Add to AltStore</strong> above, or go to Browse → Sources → <code>+</code> and paste the source URL.</p>
+                <h4 data-i18n="as_s1_t">Install AltServer &amp; AltStore</h4>
+                <p data-i18n="as_s1_p">Run AltServer on your Mac or PC and install AltStore onto your iPhone via USB.</p>
+                <ul>
+                  <li data-i18n="as_s1_l1">Windows users: install iTunes and iCloud directly from Apple (not the Microsoft Store).</li>
+                </ul>
               </div>
               <div class="step-card">
                 <span class="step-num">2</span>
-                <h4>Install While Connected</h4>
-                <p>Ensure AltServer is running on your Mac/PC on the same Wi-Fi network (or USB) and install your chosen build.</p>
+                <h4 data-i18n="as_s2_t">Add Recon Bolt Revived Source</h4>
+                <p data-i18n="as_s2_p">Tap Add to AltStore above, or open AltStore → Browse → Sources → + and paste the source.json URL.</p>
               </div>
               <div class="step-card">
                 <span class="step-num">3</span>
-                <h4>One-Tap Updates</h4>
-                <p>New releases appear automatically in your AltStore Updates tab.</p>
+                <h4 data-i18n="as_s3_t">Install (Widgets Supported)</h4>
+                <p data-i18n="as_s3_p">Keep AltServer running on the same Wi-Fi network, then tap Free/Install on either No Widgets (1 App ID) or With Widgets (2 App IDs).</p>
+                <ul>
+                  <li data-i18n="as_s3_l1">AltStore remaps ALTAppGroups automatically so Home &amp; Lock Screen widgets work on free Apple IDs.</li>
+                </ul>
+              </div>
+              <div class="step-card">
+                <span class="step-num">4</span>
+                <h4 data-i18n="as_s4_t">Wi-Fi Refresh &amp; Updates</h4>
+                <p data-i18n="as_s4_p">AltStore refreshes your apps over Wi-Fi whenever AltServer is reachable, and notifies you when a new Recon Bolt Revived version ships.</p>
               </div>
             </div>
           </div>
 
+          <!-- LiveContainer -->
+          <div id="panel-livecontainer" class="tab-panel">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="lc_req">LiveContainer installed via SideStore/AltStore · Uses 0 extra active app slots</span></span>
+            </div>
+            <div class="steps-grid">
+              <div class="step-card">
+                <span class="step-num">1</span>
+                <h4 data-i18n="lc_s1_t">Why LiveContainer?</h4>
+                <p data-i18n="lc_s1_p">Free Apple IDs are capped at 3 signed apps. Running Recon Bolt Revived inside LiveContainer bypasses the 3-app limit.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">2</span>
+                <h4 data-i18n="lc_s2_t">Add Source or Import IPA</h4>
+                <p data-i18n="lc_s2_p">Add source.json inside LiveContainer's Sources tab, or download Recon_Bolt-*-NoWidgets.ipa from GitHub Releases and import it.</p>
+              </div>
+              <div class="step-card">
+                <span class="step-num">3</span>
+                <h4 data-i18n="lc_s3_t">Launch &amp; Refresh</h4>
+                <p data-i18n="lc_s3_p">Open Recon Bolt Revived directly from LiveContainer. Only LiveContainer itself needs to be refreshed every 7 days.</p>
+              </div>
+            </div>
+            <div class="warn-note" data-i18n="lc_warn">
+              Note: Guest apps running inside LiveContainer cannot expose standalone Home/Lock Screen widgets. Use the NoWidgets IPA inside LiveContainer, or install the Widgets IPA directly in SideStore/AltStore if you want widgets.
+            </div>
+          </div>
+
+          <!-- TrollStore -->
           <div id="panel-trollstore" class="tab-panel">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Requirements:</strong> <span data-i18n="ts_req">iOS 16.0 – 16.6.1 or 17.0 with TrollStore 2 · No Apple ID or 7-day limit</span></span>
+            </div>
             <div class="steps-grid">
               <div class="step-card">
                 <span class="step-num">1</span>
-                <h4>Download Widgets IPA</h4>
-                <p>Download <code>Recon_Bolt-*-Widgets.ipa</code> from GitHub Releases (iOS 16.0 – 16.6.1 / 17.0 supported).</p>
+                <h4 data-i18n="ts_s1_t">Download the Widgets IPA</h4>
+                <p data-i18n="ts_s1_p">Download Recon_Bolt-*-Widgets.ipa from the latest GitHub Release (or add our source in TrollApps / Feather).</p>
               </div>
               <div class="step-card">
                 <span class="step-num">2</span>
-                <h4>Share to TrollStore</h4>
-                <p>Open the <code>.ipa</code> in TrollStore and tap Install. No Apple ID or App ID limit applies.</p>
+                <h4 data-i18n="ts_s2_t">Install via TrollStore</h4>
+                <p data-i18n="ts_s2_p">Share the .ipa file to TrollStore and tap Install. CoreTrust permanent signing applies immediately.</p>
               </div>
               <div class="step-card">
                 <span class="step-num">3</span>
-                <h4>Permanent Signing</h4>
-                <p>All 12 Home &amp; Lock Screen widgets work natively with zero 7-day expiration.</p>
+                <h4 data-i18n="ts_s3_t">Native Widgets &amp; Zero Expiry</h4>
+                <p data-i18n="ts_s3_p">All 12 Home &amp; Lock Screen widgets work natively with zero App ID limits and zero 7-day refreshes.</p>
               </div>
             </div>
           </div>
 
+          <!-- Sideloadly / Linux -->
           <div id="panel-sideloadly" class="tab-panel">
+            <div class="prereq-bar">
+              <span><strong data-i18n="req_lbl">Tools:</strong> <span data-i18n="sl_req">Sideloadly (Win/macOS) · iloader (Linux/Win/macOS) · xtool (Linux)</span></span>
+            </div>
             <div class="steps-grid">
               <div class="step-card">
                 <span class="step-num">1</span>
-                <h4>Download the Right IPA</h4>
-                <p>Use <code>NoWidgets.ipa</code> on Sideloadly (free Apple IDs), or <code>Widgets.ipa</code> with <code>iloader</code> / <code>xtool</code> on Linux.</p>
+                <h4 data-i18n="sl_s1_t">Sideloadly (Windows / macOS)</h4>
+                <p data-i18n="sl_s1_p">Download Recon_Bolt-*-NoWidgets.ipa, drag it into Sideloadly, enter your Apple ID, and click Start.</p>
+                <ul>
+                  <li data-i18n="sl_s1_l1">Free Apple IDs on Sideloadly must use NoWidgets (Sideloadly cannot remap ALTAppGroups).</li>
+                </ul>
               </div>
               <div class="step-card">
                 <span class="step-num">2</span>
-                <h4>Sideload via USB/Wi-Fi</h4>
-                <p>Drag the <code>.ipa</code> into Sideloadly or run <code>xtool install --usb &lt;file&gt;.ipa</code> on Linux.</p>
+                <h4 data-i18n="sl_s2_t">Linux with iloader (Widgets OK)</h4>
+                <p data-i18n="sl_s2_p">iloader supports ALTAppGroups remapping on Linux, so you can install either NoWidgets or Widgets over USB.</p>
               </div>
               <div class="step-card">
                 <span class="step-num">3</span>
-                <h4>Trust &amp; Launch</h4>
-                <p>Trust your developer certificate in iOS Settings and enable Developer Mode on iOS 16+.</p>
+                <h4 data-i18n="sl_s3_t">Linux with xtool CLI</h4>
+                <p data-i18n="sl_s3_p">Connect your iPhone via USB and run: <code>xtool install --usb Recon_Bolt-v2.6-NoWidgets.ipa</code>.</p>
               </div>
             </div>
           </div>
 
           <div class="callout-note" data-i18n="inst_note">
             iOS 16+ requirement: Enable Developer Mode in Settings → Privacy &amp; Security → Developer Mode, and trust the certificate under Settings → General → VPN &amp; Device Management.
+          </div>
+
+          <!-- Post-install tips -->
+          <div class="post-install-grid">
+            <div class="post-card">
+              <h4 data-i18n="post1_t">&#128260; Updating Without Data Loss</h4>
+              <p data-i18n="post1_p">Never uninstall before updating: install the new .ipa with the same Bundle ID &amp; Apple ID (or tap Update in SideStore/AltStore) to keep your Shop History, Wishlist, and Saved Crosshairs.</p>
+            </div>
+            <div class="post-card">
+              <h4 data-i18n="post2_t">&#128274; Encrypted .rbbackup (1.5 GiB)</h4>
+              <p data-i18n="post2_p">Go to Settings → Backups to export encrypted .rbbackup archives (including weekly/monthly match splits and batch restore) before switching devices or Apple IDs.</p>
+            </div>
+            <div class="post-card">
+              <h4 data-i18n="post3_t">&#128276; Widgets &amp; Store Notifications</h4>
+              <p data-i18n="post3_p">After logging in via Riot's isolated WKWebView, enable Store Refresh Notifications &amp; Quiet Hours in Settings, and add the Store or Ranked widgets from your Home/Lock Screen.</p>
+            </div>
           </div>
         </div>
       </div>
