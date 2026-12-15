@@ -3,8 +3,8 @@
   "identifier": "com.dtl21.recon-bolt-revived.source",
   "sourceURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json",
   "subtitle": "Open-source Valorant companion for iOS",
-  "description": "Official AltStore & SideStore source for Recon Bolt Revived — match stats & MMR analysis, 12 interactive widgets, daily store & notifications, live lobby control, and loadout presets.",
-  "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png",
+  "description": "Official AltStore & SideStore source for Recon Bolt Revived \u2014 match stats & MMR analysis, 12 interactive widgets, daily store & notifications, live lobby control, and loadout presets.",
+  "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
   "website": "https://github.com/TMaume/Recon-Bolt-Revived",
   "tintColor": "#1D8BFF",
   "apps": [
@@ -12,9 +12,9 @@
       "name": "Recon Bolt Revived (No Widgets)",
       "bundleIdentifier": "com.dtl21.Recon-Bolt",
       "developerName": "TMaume",
-      "subtitle": "1 App ID — Recommended for saving App IDs on free Apple IDs",
+      "subtitle": "1 App ID \u2014 Recommended for saving App IDs on free Apple IDs",
       "localizedDescription": "Full Recon Bolt Revived app without the Home & Lock Screen Widgets extension (uses only 1 App ID, ideal if you want to save App IDs on a free Apple ID).",
-      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png",
       "tintColor": "#1D8BFF",
       "category": "utilities",
       "screenshotURLs": [
@@ -32,6 +32,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.6",
+          "date": "2026-12-15",
+          "size": 118769055,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6/Recon_Bolt-v2.6-NoWidgets.ipa",
+          "localizedDescription": "v2.6: 9-chapter Act Wrapped (chronotype, gunplay mechanics, spatial heatmap, quizzes, Hype/Roast tone, multi-account merge & 9:16 cards), per-map Heat Maps & preloaded Stats, Interactive Line-Ups Map with clustering, Landscape Desk Companion, and Tactical app icons (1 App ID build).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.5.1",
           "date": "2026-12-08",
@@ -54,9 +62,9 @@
       "name": "Recon Bolt Revived (With Widgets)",
       "bundleIdentifier": "com.dtl21.Recon-Bolt.widgets",
       "developerName": "TMaume",
-      "subtitle": "2 App IDs — Includes 12 Home & Lock Screen Widgets",
+      "subtitle": "2 App IDs \u2014 Includes 12 Home & Lock Screen Widgets",
       "localizedDescription": "Full Recon Bolt Revived app including 12 interactive Home & Lock Screen widgets (uses 2 App IDs; supports SideStore/AltStore ALTAppGroups remapping on free Apple IDs).",
-      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png",
+      "iconURL": "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconWrappedGold.png",
       "tintColor": "#1D8BFF",
       "category": "utilities",
       "screenshotURLs": [
@@ -75,6 +83,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.6",
+          "date": "2026-12-15",
+          "size": 242034478,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6/Recon_Bolt-v2.6-Widgets.ipa",
+          "localizedDescription": "v2.6: 9-chapter Act Wrapped (chronotype, gunplay mechanics, spatial heatmap, quizzes, Hype/Roast tone, multi-account merge & 9:16 cards), per-map Heat Maps & preloaded Stats, Interactive Line-Ups Map with clustering, Landscape Desk Companion, and Tactical app icons (2 App IDs with Widgets).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.5.1",
           "date": "2026-12-08",
