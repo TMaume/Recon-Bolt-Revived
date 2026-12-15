@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "AppIconWrappedGold.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

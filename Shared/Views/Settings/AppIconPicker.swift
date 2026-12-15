@@ -27,11 +27,21 @@ struct AppIconPicker: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Tactical")
+					SettingsCard {
+						cell(for: .wrappedGold)
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .radarEmerald)
+					}
+					SettingsFooter("v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette.")
+				}
+
+				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Blueprint")
 					SettingsCard {
 						cell(for: .blueprintDark)
 						SettingsRowDivider(leadingInset: 94)
-						cell(for: .default)
+						cell(for: .blueprintBlue)
 					}
 					SettingsFooter("Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette.")
 				}
@@ -148,7 +158,7 @@ extension AppIcon {
 		
 		var body: some View {
 			let squircle = RoundedRectangle(cornerRadius: 0.2 * size, style: .continuous)
-			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconBlueprintBlue")")
+			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconTacticalHeatmap")")
 				.resizable()
 				.aspectRatio(contentMode: .fit)
 				.mask { squircle }
@@ -166,14 +176,7 @@ extension AppIcon {
 final class AppIconManager: ObservableObject {
 	@Published private(set) var currentIcon = getCurrent()
 	
-	init() {
-		if UIApplication.shared.alternateIconName == "AppIconBlueprintBlue" {
-			Task {
-				try? await UIApplication.shared.setAlternateIconName(nil)
-				self.currentIcon = .default
-			}
-		}
-	}
+	init() {}
 	
 	private static func getCurrent() -> AppIcon {
 		let key = UIApplication.shared.alternateIconName
@@ -190,9 +193,30 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
-	static let all = [`default`, revived, og, blueprintDark, stealthCrimson, obsidianCrimson, crimsonStats, pride, proBlue, prideDark]
+	static let all = [
+		`default`, wrappedGold, radarEmerald,
+		revived, og,
+		blueprintDark, blueprintBlue,
+		stealthCrimson, obsidianCrimson, crimsonStats,
+		pride, proBlue, prideDark,
+	]
 	static let `default` = Self(
 		key: nil, isFree: true,
+		name: Text("Tactical Heatmap", comment: "App Icon Name"),
+		description: Text("Thermal emerald-to-crimson gradient over a tactical minimap grid.", comment: "App Icon Description: tactical heatmap")
+	)
+	static let wrappedGold = Self(
+		key: "AppIconWrappedGold", isFree: true,
+		name: Text("Wrapped Gold", comment: "App Icon Name"),
+		description: Text("Matte obsidian with brushed championship gold rings.", comment: "App Icon Description: wrapped gold")
+	)
+	static let radarEmerald = Self(
+		key: "AppIconRadarEmerald", isFree: true,
+		name: Text("Radar Emerald", comment: "App Icon Name"),
+		description: Text("Night-ops dark teal with tactical range rings and emerald glow.", comment: "App Icon Description: radar emerald")
+	)
+	static let blueprintBlue = Self(
+		key: "AppIconBlueprintBlue", isFree: true,
 		name: Text("Blueprint Blue", comment: "App Icon Name"),
 		description: Text("Classic Apple blueprint drafting grid with white Recon Bolt geometry.", comment: "App Icon Description: blueprint blue")
 	)

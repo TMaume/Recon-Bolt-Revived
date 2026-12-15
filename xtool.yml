@@ -34,6 +34,15 @@ resources:
   - Shared/BundledIcons/AppIconStealthCrimson60x60@2x.png
   - Shared/BundledIcons/AppIconStealthCrimson60x60@3x.png
   - Shared/BundledIcons/AppIconStealthCrimson76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconBlueprintBlue60x60@2x.png
+  - Shared/BundledIcons/AppIconBlueprintBlue60x60@3x.png
+  - Shared/BundledIcons/AppIconBlueprintBlue76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconWrappedGold60x60@2x.png
+  - Shared/BundledIcons/AppIconWrappedGold60x60@3x.png
+  - Shared/BundledIcons/AppIconWrappedGold76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRadarEmerald60x60@2x.png
+  - Shared/BundledIcons/AppIconRadarEmerald60x60@3x.png
+  - Shared/BundledIcons/AppIconRadarEmerald76x76@2x~ipad.png
   - Widgets/Base.lproj
 extensions:
   - product: Recon_Bolt_Widgets
