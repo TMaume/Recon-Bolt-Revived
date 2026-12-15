@@ -459,10 +459,10 @@ enum AppReleaseCatalog {
 					icon: "checkmark.seal.fill",
 					controlLabel: "Extra Improvements",
 					kind: .pills([
-						.init(id: "merged-wrapped", label: "Multi-Account Wrapped", tone: .accent),
-						.init(id: "recon-archive", label: "Recon Bolt Archive", tone: .info),
-						.init(id: "tactical-icons", label: "3 Tactical Icons", tone: .positive),
-						.init(id: "custom-cards", label: "4 Poster Themes", tone: .warning),
+						.init(id: "merged-wrapped", text: "Multi-Account Wrapped", tone: .accent),
+						.init(id: "recon-archive", text: "Recon Bolt Archive", tone: .info),
+						.init(id: "tactical-icons", text: "3 Tactical Icons", tone: .positive),
+						.init(id: "custom-cards", text: "4 Poster Themes", tone: .warning),
 					])
 				),
 			]
