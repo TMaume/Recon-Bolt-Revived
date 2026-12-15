@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://tmaume.github.io/Recon-Bolt-Revived/sitemap.xml

@@ -13,7 +13,7 @@
 &nbsp;
 <a href="https://github.com/xtool-org/xtool"><img src="Resources/GitHub/Badges/build.png" alt="Build xtool / SwiftPM" height="32" /></a>
 
-[Features](#features) • [Installation](#installation) • [Screenshots](#screenshots) • [Build from Source](#build-from-source) • [Background & Revival](#background--revival) • [Credits](#credits--thanks)
+[Website](https://tmaume.github.io/Recon-Bolt-Revived/) • [Features](#features) • [Installation](#installation) • [Screenshots](#screenshots) • [Build from Source](#build-from-source) • [Background & Revival](#background--revival) • [Credits](#credits--thanks)
 
 </div>
 

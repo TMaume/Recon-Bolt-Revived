@@ -58,6 +58,83 @@ const i18n = {
     inst_title: "Install in Under 2 Minutes",
     inst_sub: "Select your sideloading tool below for step-by-step instructions.",
     inst_note: "iOS 16+ requirement: Enable Developer Mode in Settings → Privacy & Security → Developer Mode, and trust the certificate under Settings → General → VPN & Device Management.",
+    req_lbl: "Requirements:",
+    ss_req: "iOS 16.0+ · Free or Paid Apple ID · LocalDevVPN (App Store) · PC/Mac once for initial SideStore setup",
+    ss_s1_t: "Initial SideStore & Pairing Setup",
+    ss_s1_p: "Install SideStore once using iloader or AltServer from your PC/Mac, generate your pairing file, and install LocalDevVPN from the App Store.",
+    ss_s1_l1: "Enable Developer Mode: Settings → Privacy & Security → Developer Mode.",
+    ss_s1_l2: "Trust your Apple ID certificate in Settings → General → VPN & Device Management.",
+    ss_s2_t: "Add the Official Source",
+    ss_s2_p: "Turn on LocalDevVPN, then tap Add to SideStore at the top of this page (or open SideStore → Sources → + and paste source.json).",
+    ss_s2_l1: "You will see two entries: Recon Bolt Revived (No Widgets) and (With Widgets).",
+    ss_s3_t: "Pick Your Build & Install",
+    ss_s3_p: "Choose No Widgets (1 App ID) to save App IDs, or With Widgets (2 App IDs) for all 12 Home & Lock Screen widgets.",
+    ss_s3_l1: "SideStore automatically remaps App Groups via ALTAppGroups so widgets sync with the app.",
+    ss_s3_l2: "Free Apple IDs allow 10 new App IDs per week and 3 active apps (including SideStore).",
+    ss_s4_t: "PC-Less 7-Day Auto-Refresh",
+    ss_s4_p: "Enable LocalDevVPN and refresh directly in SideStore every 7 days — or automate it with an iOS Shortcuts weekly automation.",
+    ss_s4_l1: "App updates appear directly in SideStore → My Apps without losing your Shop History.",
+    as_req: "iOS 16.0+ · AltServer on Windows/macOS · Same Wi-Fi network or USB cable",
+    as_s1_t: "Install AltServer & AltStore",
+    as_s1_p: "Run AltServer on your Mac or PC and install AltStore onto your iPhone via USB.",
+    as_s1_l1: "Windows users: install iTunes and iCloud directly from Apple (not the Microsoft Store).",
+    as_s2_t: "Add Recon Bolt Revived Source",
+    as_s2_p: "Tap Add to AltStore above, or open AltStore → Browse → Sources → + and paste the source.json URL.",
+    as_s3_t: "Install (Widgets Supported)",
+    as_s3_p: "Keep AltServer running on the same Wi-Fi network, then tap Free/Install on either No Widgets (1 App ID) or With Widgets (2 App IDs).",
+    as_s3_l1: "AltStore remaps ALTAppGroups automatically so Home & Lock Screen widgets work on free Apple IDs.",
+    as_s4_t: "Wi-Fi Refresh & Updates",
+    as_s4_p: "AltStore refreshes your apps over Wi-Fi whenever AltServer is reachable, and notifies you when a new Recon Bolt Revived version ships.",
+    lc_req: "LiveContainer installed via SideStore/AltStore · Uses 0 extra active app slots",
+    lc_s1_t: "Why LiveContainer?",
+    lc_s1_p: "Free Apple IDs are capped at 3 signed apps. Running Recon Bolt Revived inside LiveContainer bypasses the 3-app limit.",
+    lc_s2_t: "Add Source or Import IPA",
+    lc_s2_p: "Add source.json inside LiveContainer's Sources tab, or download Recon_Bolt-*-NoWidgets.ipa from GitHub Releases and import it.",
+    lc_s3_t: "Launch & Refresh",
+    lc_s3_p: "Open Recon Bolt Revived directly from LiveContainer. Only LiveContainer itself needs to be refreshed every 7 days.",
+    lc_warn: "Note: Guest apps running inside LiveContainer cannot expose standalone Home/Lock Screen widgets. Use the NoWidgets IPA inside LiveContainer, or install the Widgets IPA directly in SideStore/AltStore if you want widgets.",
+    ts_req: "iOS 16.0 – 16.6.1 or 17.0 with TrollStore 2 · No Apple ID or 7-day limit",
+    ts_s1_t: "Download the Widgets IPA",
+    ts_s1_p: "Download Recon_Bolt-*-Widgets.ipa from the latest GitHub Release (or add our source in TrollApps / Feather).",
+    ts_s2_t: "Install via TrollStore",
+    ts_s2_p: "Share the .ipa file to TrollStore and tap Install. CoreTrust permanent signing applies immediately.",
+    ts_s3_t: "Native Widgets & Zero Expiry",
+    ts_s3_p: "All 12 Home & Lock Screen widgets work natively with zero App ID limits and zero 7-day refreshes.",
+    il_req: "iOS 16.0+ · iloader on Windows, macOS, or Linux · USB cable · Widgets supported",
+    il_s1_t: "Download iloader & IPA",
+    il_s1_p: "Install iloader on Windows, macOS, or Linux and download Recon_Bolt-*-Widgets.ipa (or NoWidgets.ipa) from GitHub Releases.",
+    il_s2_t: "Sideload with ALTAppGroups",
+    il_s2_p: "Connect your iPhone via USB, sign in with your Apple ID in iloader, and install the IPA. iloader automatically remaps ALTAppGroups for Widgets.",
+    il_s3_t: "Linux CLI Alternative (xtool)",
+    il_s3_p: "Prefer the terminal on Linux? Run: xtool install --usb Recon_Bolt-v2.6-NoWidgets.ipa.",
+    sl_req: "Sideloadly (Windows / macOS) · USB or Wi-Fi · Use NoWidgets on free Apple IDs",
+    sl_s1_t: "Download NoWidgets IPA",
+    sl_s1_p: "Download Recon_Bolt-*-NoWidgets.ipa from GitHub Releases. (Free Apple IDs on Sideloadly must use NoWidgets — Sideloadly cannot remap ALTAppGroups.)",
+    sl_s2_t: "Sideload via Sideloadly",
+    sl_s2_p: "Open Sideloadly, drag and drop the .ipa file, enter your Apple ID, and click Start.",
+    sl_s3_t: "Trust & Enable Developer Mode",
+    sl_s3_p: "Trust your Apple ID certificate in Settings → General → VPN & Device Management and enable Developer Mode on iOS 16+.",
+    post1_t: "🔄 Updating Without Data Loss",
+    post1_p: "Never uninstall before updating: install the new .ipa with the same Bundle ID & Apple ID (or tap Update in SideStore/AltStore) to keep your Shop History, Wishlist, and Saved Crosshairs.",
+    post2_t: "🔒 Encrypted .rbbackup (1.5 GiB)",
+    post2_p: "Go to Settings → Backups to export encrypted .rbbackup archives (including weekly/monthly match splits and batch restore) before switching devices or Apple IDs.",
+    post3_t: "🔔 Widgets & Store Notifications",
+    post3_p: "After logging in via Riot's isolated WKWebView, enable Store Refresh Notifications & Quiet Hours in Settings, and add the Store or Ranked widgets from your Home/Lock Screen.",
+    wiz_title: "🧭 Quick Recommender — Which Tool & IPA Should I Pick?",
+    wiz_q1: "1. Your Computer",
+    wiz_q2: "2. iOS Version",
+    wiz_q3: "3. Priority",
+    wiz_none: "iPhone Only",
+    wiz_p_w: "Widgets (2 App IDs)",
+    wiz_p_s: "Save App IDs (1 App ID)",
+    wiz_p_3: "Bypass 3-App Limit",
+    wiz_jump: "Open Guide",
+    inst_toggle_title: "📖 Detailed Step-by-Step Installation Guide",
+    inst_show: "Show guide",
+    inst_hide: "Hide guide",
+    post_acc_t: "🔄 Updates, Backups (.rbbackup) & Notifications",
+    icons_t: "Custom App Icon Suites",
+    icons_p: "Switch between Tactical, Blueprint, and Overhaul app icons directly inside Settings.",
     shot_kicker: "Gallery",
     shot_title: "Inside Recon Bolt Revived",
     shot_sub: "Tap any screenshot to inspect it in full resolution.",
@@ -137,6 +214,83 @@ const i18n = {
     inst_title: "Installé en moins de 2 minutes",
     inst_sub: "Sélectionnez votre méthode de sideloading ci-dessous.",
     inst_note: "Prérequis iOS 16+ : activez le Mode Développeur dans Réglages → Confidentialité et sécurité → Mode développeur, puis faites confiance au certificat dans Réglages → Général → Gestion des appareils.",
+    req_lbl: "Prérequis :",
+    ss_req: "iOS 16.0+ · Compte Apple gratuit ou payant · LocalDevVPN (App Store) · PC/Mac 1 seule fois pour installer SideStore",
+    ss_s1_t: "Installation initiale de SideStore & Pairing",
+    ss_s1_p: "Installez SideStore une première fois depuis votre PC/Mac via iloader ou AltServer, générez le fichier de pairing et installez LocalDevVPN depuis l'App Store.",
+    ss_s1_l1: "Activez le Mode Développeur : Réglages → Confidentialité et sécurité → Mode développeur.",
+    ss_s1_l2: "Faites confiance au certificat dans Réglages → Général → VPN et gestion de l'appareil.",
+    ss_s2_t: "Ajouter la source officielle",
+    ss_s2_p: "Activez LocalDevVPN puis appuyez sur Ajouter à SideStore en haut de cette page (ou SideStore → Sources → + avec l'URL source.json).",
+    ss_s2_l1: "Deux fiches apparaissent : Recon Bolt Revived (No Widgets) et (With Widgets).",
+    ss_s3_t: "Choisir votre build & installer",
+    ss_s3_p: "Prenez No Widgets (1 App ID) pour économiser vos App IDs, ou With Widgets (2 App IDs) pour profiter des 12 widgets.",
+    ss_s3_l1: "SideStore remappe automatiquement ALTAppGroups pour synchroniser les widgets avec l'app.",
+    ss_s3_l2: "Un compte Apple gratuit est limité à 10 App IDs/semaine et 3 apps actives (SideStore inclus).",
+    ss_s4_t: "Renouvellement sans PC tous les 7 jours",
+    ss_s4_p: "Activez LocalDevVPN et rafraîchissez directement dans SideStore — ou automatisez-le via l'app Raccourcis iOS.",
+    ss_s4_l1: "Les mises à jour arrivent directement dans SideStore → My Apps sans perdre votre historique.",
+    as_req: "iOS 16.0+ · AltServer sur Windows/macOS · Même réseau Wi-Fi ou câble USB",
+    as_s1_t: "Installer AltServer & AltStore",
+    as_s1_p: "Lancez AltServer sur votre Mac ou PC et installez AltStore sur votre iPhone en USB.",
+    as_s1_l1: "Sous Windows : installez iTunes et iCloud depuis le site d'Apple (pas le Microsoft Store).",
+    as_s2_t: "Ajouter la source Recon Bolt Revived",
+    as_s2_p: "Cliquez sur Ajouter à AltStore ci-dessus, ou allez dans AltStore → Browse → Sources → + avec l'URL source.json.",
+    as_s3_t: "Installer (Widgets compatibles)",
+    as_s3_p: "Laissez AltServer ouvert sur le même Wi-Fi puis installez No Widgets (1 App ID) ou With Widgets (2 App IDs).",
+    as_s3_l1: "AltStore remappe automatiquement ALTAppGroups pour les widgets sur compte Apple gratuit.",
+    as_s4_t: "Mises à jour & Refresh Wi-Fi",
+    as_s4_p: "AltStore rafraîchit vos apps en Wi-Fi dès qu'AltServer est détecté et affiche les nouvelles versions dans l'onglet Updates.",
+    lc_req: "LiveContainer installé via SideStore/AltStore · 0 slot d'app supplémentaire consommé",
+    lc_s1_t: "Pourquoi LiveContainer ?",
+    lc_s1_p: "Les comptes Apple gratuits sont limités à 3 apps signées. Lancer Recon Bolt Revived dans LiveContainer contourne cette limite.",
+    lc_s2_t: "Ajouter la source ou importer l'IPA",
+    lc_s2_p: "Ajoutez source.json dans l'onglet Sources de LiveContainer, ou importez Recon_Bolt-*-NoWidgets.ipa depuis GitHub Releases.",
+    lc_s3_t: "Lancer & Rafraîchir",
+    lc_s3_p: "Ouvrez Recon Bolt Revived depuis LiveContainer. Seul LiveContainer a besoin d'être rafraîchi tous les 7 jours.",
+    lc_warn: "Note : les apps exécutées dans LiveContainer ne peuvent pas exposer de widgets iOS autonomes. Utilisez l'IPA NoWidgets dans LiveContainer, ou installez l'IPA Widgets directement dans SideStore/AltStore pour avoir les widgets.",
+    ts_req: "iOS 16.0 – 16.6.1 ou 17.0 avec TrollStore 2 · Aucun compte Apple ni limite 7 jours",
+    ts_s1_t: "Télécharger l'IPA Widgets",
+    ts_s1_p: "Téléchargez Recon_Bolt-*-Widgets.ipa depuis la dernière Release GitHub (ou ajoutez la source dans TrollApps / Feather).",
+    ts_s2_t: "Installer avec TrollStore",
+    ts_s2_p: "Partagez le fichier .ipa vers TrollStore et appuyez sur Install. La signature CoreTrust est permanente.",
+    ts_s3_t: "Widgets natifs & zéro expiration",
+    ts_s3_p: "Les 12 widgets Écran d'accueil & Verrouillé fonctionnent nativement sans limite d'App ID ni renouvellement.",
+    il_req: "iOS 16.0+ · iloader sur Windows, macOS ou Linux · Câble USB · Widgets compatibles",
+    il_s1_t: "Télécharger iloader & l'IPA",
+    il_s1_p: "Installez iloader sur Windows, macOS ou Linux et téléchargez Recon_Bolt-*-Widgets.ipa (ou NoWidgets.ipa) depuis GitHub Releases.",
+    il_s2_t: "Sideloader avec ALTAppGroups",
+    il_s2_p: "Branchez votre iPhone en USB, connectez votre Apple ID dans iloader et installez l'IPA. iloader remappe automatiquement ALTAppGroups pour les Widgets.",
+    il_s3_t: "Alternative CLI Linux (xtool)",
+    il_s3_p: "Vous préférez le terminal sous Linux ? Lancez : xtool install --usb Recon_Bolt-v2.6-NoWidgets.ipa.",
+    sl_req: "Sideloadly (Windows / macOS) · USB ou Wi-Fi · Utilisez NoWidgets sur compte gratuit",
+    sl_s1_t: "Télécharger l'IPA NoWidgets",
+    sl_s1_p: "Téléchargez Recon_Bolt-*-NoWidgets.ipa depuis GitHub Releases. (Sur compte gratuit avec Sideloadly, NoWidgets est obligatoire car Sideloadly ne remappe pas ALTAppGroups.)",
+    sl_s2_t: "Sideloader via Sideloadly",
+    sl_s2_p: "Ouvrez Sideloadly, glissez-déposez le fichier .ipa, entrez votre Apple ID et cliquez sur Start.",
+    sl_s3_t: "Faire confiance & Mode Développeur",
+    sl_s3_p: "Faites confiance au certificat dans Réglages → Général → VPN et gestion de l'appareil et activez le Mode Développeur sur iOS 16+.",
+    post1_t: "🔄 Mettre à jour sans rien perdre",
+    post1_p: "Ne désinstallez jamais l'ancienne version : réinstallez le nouvel .ipa avec le même Bundle ID et Apple ID (ou cliquez sur Update dans SideStore/AltStore) pour conserver votre Shop History, Wishlist et viseurs.",
+    post2_t: "🔒 Sauvegardes chiffrées .rbbackup (1,5 Gio)",
+    post2_p: "Allez dans Réglages → Sauvegardes pour exporter une archive chiffrée .rbbackup (découpage hebdo/mensuel et import groupé) avant de changer d'appareil ou d'Apple ID.",
+    post3_t: "🔔 Widgets & Notifications Boutique",
+    post3_p: "Après connexion via la page Riot isolée, activez les notifications de rafraîchissement Boutique & Heures calmes dans les Réglages, puis ajoutez vos widgets depuis l'écran d'accueil ou verrouillé.",
+    wiz_title: "🧭 Assistant rapide — Quel outil & quel IPA choisir ?",
+    wiz_q1: "1. Votre ordinateur",
+    wiz_q2: "2. Version d'iOS",
+    wiz_q3: "3. Priorité",
+    wiz_none: "iPhone seul",
+    wiz_p_w: "Widgets (2 App IDs)",
+    wiz_p_s: "Économiser les App IDs (1)",
+    wiz_p_3: "Contourner la limite 3 apps",
+    wiz_jump: "Voir le guide",
+    inst_toggle_title: "📖 Guide d'installation détaillé étape par étape",
+    inst_show: "Afficher le guide",
+    inst_hide: "Masquer le guide",
+    post_acc_t: "🔄 Mises à jour, Sauvegardes (.rbbackup) & Notifications",
+    icons_t: "Suites d'icônes personnalisées",
+    icons_p: "Changez d'icône (Tactical, Blueprint, Overhaul) directement dans les Réglages.",
     shot_kicker: "Galerie",
     shot_title: "Aperçu de Recon Bolt Revived",
     shot_sub: "Cliquez sur n'importe quelle capture pour l'agrandir.",
@@ -243,12 +397,138 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") lightbox.classList.remove("open");
 });
 
-// Fetch latest release tag dynamically (fallback v2.6)
-fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived/releases/latest")
-  .then(r => (r.ok ? r.json() : null))
-  .then(data => {
-    if (data && data.tag_name) {
-      document.getElementById("version-badge").textContent = data.tag_name;
+// Fetch latest release tag, direct IPA links, sizes, and repo stars
+Promise.all([
+  fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived/releases/latest").then(r => (r.ok ? r.json() : null)),
+  fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived").then(r => (r.ok ? r.json() : null))
+])
+  .then(([rel, repo]) => {
+    if (rel && rel.tag_name) {
+      document.getElementById("version-badge").textContent = rel.tag_name;
+      const assets = rel.assets || [];
+      const nw = assets.find(a => a.name.endsWith("-NoWidgets.ipa"));
+      const w = assets.find(a => a.name.endsWith("-Widgets.ipa"));
+      if (nw) {
+        document.getElementById("btn-nowidgets").href = nw.browser_download_url;
+        document.getElementById("size-nowidgets").textContent = `(${(nw.size / 1048576).toFixed(0)} MB)`;
+      }
+      if (w) {
+        document.getElementById("btn-widgets").href = w.browser_download_url;
+        document.getElementById("size-widgets").textContent = `(${(w.size / 1048576).toFixed(0)} MB)`;
+      }
+      const totalDl = assets.reduce((sum, a) => sum + (a.download_count || 0), 0);
+      if (repo && typeof repo.stargazers_count === "number") {
+        document.getElementById("stars-badge").textContent = repo.stargazers_count;
+        document.getElementById("dl-badge").textContent = `${totalDl} (${rel.tag_name})`;
+        document.getElementById("stats-pill").style.display = "inline-flex";
+      }
     }
   })
   .catch(() => {});
+
+// Mobile hamburger menu
+const menuToggle = document.getElementById("menu-toggle");
+const mobileDrawer = document.getElementById("mobile-drawer");
+if (menuToggle && mobileDrawer) {
+  menuToggle.addEventListener("click", () => mobileDrawer.classList.toggle("open"));
+  mobileDrawer.querySelectorAll("a").forEach(a => {
+    a.addEventListener("click", () => mobileDrawer.classList.remove("open"));
+  });
+}
+
+// Setup Wizard
+const wizState = { os: "win", ios: "17plus", prio: "widgets" };
+let wizTargetTab = "iloader";
+
+function updateWizard() {
+  const { ios, prio } = wizState;
+  let tool = "iloader", tab = "iloader", build = "Widgets (2 App IDs)";
+  if (ios === "ts") {
+    tool = "TrollStore 2";
+    tab = "trollstore";
+    build = "Widgets IPA (Permanent)";
+  } else if (prio === "slots") {
+    tool = "LiveContainer";
+    tab = "livecontainer";
+    build = "NoWidgets IPA";
+  } else if (wizState.os === "none") {
+    tool = "SideStore + LocalDevVPN";
+    tab = "sidestore";
+    build = prio === "widgets" ? "Widgets (2 App IDs)" : "NoWidgets (1 App ID)";
+  } else {
+    tool = "iloader";
+    tab = "iloader";
+    build = prio === "widgets" ? "Widgets (2 App IDs)" : "NoWidgets (1 App ID)";
+  }
+  wizTargetTab = tab;
+  const out = document.getElementById("wizard-output");
+  if (out) {
+    out.innerHTML = currentLang === "fr"
+      ? `Recommandé : <strong>${tool}</strong> avec <strong>${build}</strong>`
+      : `Recommended: <strong>${tool}</strong> with <strong>${build}</strong>`;
+  }
+}
+
+document.querySelectorAll(".wizard-opts").forEach(group => {
+  const key = group.dataset.wkey;
+  group.querySelectorAll(".wizard-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      group.querySelectorAll(".wizard-opt").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      wizState[key] = btn.dataset.wval;
+      updateWizard();
+    });
+  });
+});
+
+// Collapsible install guide
+const installBox = document.getElementById("install-box");
+const installToggle = document.getElementById("install-toggle");
+const installToggleLabel = document.getElementById("install-toggle-label");
+
+function setInstallOpen(open) {
+  if (!installBox || !installToggle || !installToggleLabel) return;
+  installBox.classList.toggle("open", open);
+  installToggle.setAttribute("aria-expanded", String(open));
+  installToggleLabel.textContent = open ? i18n[currentLang].inst_hide : i18n[currentLang].inst_show;
+}
+
+if (installToggle) {
+  installToggle.addEventListener("click", () => {
+    setInstallOpen(!installBox.classList.contains("open"));
+  });
+}
+
+const wizJump = document.getElementById("wizard-jump");
+if (wizJump) {
+  wizJump.addEventListener("click", () => {
+    setInstallOpen(true);
+    const tabBtn = document.querySelector(`.tab-btn[data-tab="${wizTargetTab}"]`);
+    if (tabBtn) tabBtn.click();
+    installBox?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+// Auto-detect browser language
+if ((navigator.language || "").toLowerCase().startsWith("fr")) {
+  setLang("fr");
+}
+updateWizard();
+setInstallOpen(false);
+
+// Re-render wizard & toggle text on language change
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    updateWizard();
+    setInstallOpen(installBox?.classList.contains("open") || false);
+  });
+});
+
+// Interactive step checklist & sub-accordion
+document.querySelectorAll(".step-card").forEach(card => {
+  card.addEventListener("click", () => card.classList.toggle("done"));
+});
+
+document.querySelectorAll(".sub-accordion-btn").forEach(btn => {
+  btn.addEventListener("click", () => btn.parentElement.classList.toggle("open"));
+});
