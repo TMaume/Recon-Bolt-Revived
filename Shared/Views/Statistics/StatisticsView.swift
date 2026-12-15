@@ -41,8 +41,13 @@ struct StatisticsView: View {
 		self.user = user
 		self.matchList = matchList
 		self.mergedUserIDs = mergedUserIDs
-		self._statistics = .init(initialValue: statistics)
-		self._fetchedMatches = .init(initialValue: initialMatches ?? [])
+		let isMerged = (mergedUserIDs?.count ?? 1) > 1
+		let preloaded = (!isMerged && statistics == nil)
+			? StatisticsPreloadCache.shared.cachedEntry(for: user.id, matchCount: matchList.matches.count)
+			: nil
+		self._statistics = .init(initialValue: statistics ?? preloaded?.statistics)
+		self._fetchedMatches = .init(initialValue: initialMatches ?? preloaded?.fetchedMatches ?? [])
+		self._rankedPreview = .init(initialValue: preloaded?.rankedPreview)
 		self._summary = .init(id: user.id)
 	}
 
@@ -55,13 +60,16 @@ struct StatisticsView: View {
 		activeUserIDs.count > 1
 	}
 	
-	private static let defaultExcludedQueues: Set<QueueID> = [
+	static let defaultExcludedQueues: Set<QueueID> = [
 		.deathmatch,
 		.gauntlet,
 		.spikeRush,
 		.custom,
 		.escalation,
 		.snowballFight,
+		.skirmish2v2,
+		.skirmishAscension1v1,
+		.skirmishAscension2v2,
 	]
 	
 	@UserDefault.State("StatisticsView.excludedQueues")
@@ -332,6 +340,15 @@ struct StatisticsView: View {
 			}.value
 			guard !Task.isCancelled else { return }
 			rankedPreview = preview
+			if !isMergedMode && !hasActiveFilters, let statistics {
+				StatisticsPreloadCache.shared.store(
+					userID: user.id,
+					matchCount: matchList.matches.count,
+					fetchedMatches: fetchedMatches,
+					statistics: statistics,
+					rankedPreview: preview
+				)
+			}
 		}
 		.task(id: dataSourceHash) {
 			if statistics != nil {
@@ -351,6 +368,15 @@ struct StatisticsView: View {
 			}.value
 			guard !Task.isCancelled else { return }
 			statistics = stats
+			if !isMergedMode && !hasActiveFilters {
+				StatisticsPreloadCache.shared.store(
+					userID: user.id,
+					matchCount: matchList.matches.count,
+					fetchedMatches: fetchedMatches,
+					statistics: stats,
+					rankedPreview: rankedPreview
+				)
+			}
 		}
 	}
 	

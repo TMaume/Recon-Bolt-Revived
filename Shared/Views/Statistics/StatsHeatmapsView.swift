@@ -202,6 +202,11 @@ struct StatsHeatmapsView: View {
 		var byMap: [MapID: Accum] = [:]
 
 		for match in matches {
+			let rawMap = match.matchInfo.mapID.rawValue.lowercased()
+			let rawQueue = match.matchInfo.queueID?.rawValue.lowercased() ?? ""
+			if rawMap.contains("skirmish") || rawMap.contains("/duel/") || rawQueue.contains("skirmish") {
+				continue
+			}
 			guard let me = match.players.first(where: { targetIDs.contains($0.id) }) else { continue }
 			var acc = byMap[match.matchInfo.mapID] ?? Accum()
 			acc.matches += 1

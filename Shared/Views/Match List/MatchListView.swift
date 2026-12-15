@@ -431,6 +431,15 @@ struct MatchListView: View {
 			await AccoladesCacheStore.shared.syncMissingMatches(for: userID, matchIDs: syncKey.matchIDs)
 			if !Task.isCancelled {
 				lastSyncedAccoladesKey = syncKey
+				if #available(iOS 16.0, *), let matchList {
+					StatisticsPreloadCache.shared.preloadIfNeeded(
+						userID: userID,
+						matchList: matchList,
+						summary: summary,
+						seasons: seasons,
+						excludedQueues: StatisticsView.defaultExcludedQueues
+					)
+				}
 			}
 		}
 		.onAppear {
