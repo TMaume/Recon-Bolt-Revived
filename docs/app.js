@@ -120,6 +120,17 @@ const i18n = {
     post2_p: "Go to Settings → Backups to export encrypted .rbbackup archives (including weekly/monthly match splits and batch restore) before switching devices or Apple IDs.",
     post3_t: "🔔 Widgets & Store Notifications",
     post3_p: "After logging in via Riot's isolated WKWebView, enable Store Refresh Notifications & Quiet Hours in Settings, and add the Store or Ranked widgets from your Home/Lock Screen.",
+    wiz_title: "🧭 Quick Recommender — Which Tool & IPA Should I Pick?",
+    wiz_q1: "1. Your Computer",
+    wiz_q2: "2. iOS Version",
+    wiz_q3: "3. Priority",
+    wiz_none: "iPhone Only",
+    wiz_p_w: "Widgets (2 App IDs)",
+    wiz_p_s: "Save App IDs (1 App ID)",
+    wiz_p_3: "Bypass 3-App Limit",
+    wiz_jump: "Open Guide",
+    icons_t: "Custom App Icon Suites",
+    icons_p: "Switch between Tactical, Blueprint, and Overhaul app icons directly inside Settings.",
     shot_kicker: "Gallery",
     shot_title: "Inside Recon Bolt Revived",
     shot_sub: "Tap any screenshot to inspect it in full resolution.",
@@ -261,6 +272,17 @@ const i18n = {
     post2_p: "Allez dans Réglages → Sauvegardes pour exporter une archive chiffrée .rbbackup (découpage hebdo/mensuel et import groupé) avant de changer d'appareil ou d'Apple ID.",
     post3_t: "🔔 Widgets & Notifications Boutique",
     post3_p: "Après connexion via la page Riot isolée, activez les notifications de rafraîchissement Boutique & Heures calmes dans les Réglages, puis ajoutez vos widgets depuis l'écran d'accueil ou verrouillé.",
+    wiz_title: "🧭 Assistant rapide — Quel outil & quel IPA choisir ?",
+    wiz_q1: "1. Votre ordinateur",
+    wiz_q2: "2. Version d'iOS",
+    wiz_q3: "3. Priorité",
+    wiz_none: "iPhone seul",
+    wiz_p_w: "Widgets (2 App IDs)",
+    wiz_p_s: "Économiser les App IDs (1)",
+    wiz_p_3: "Contourner la limite 3 apps",
+    wiz_jump: "Voir le guide",
+    icons_t: "Suites d'icônes personnalisées",
+    icons_p: "Changez d'icône (Tactical, Blueprint, Overhaul) directement dans les Réglages.",
     shot_kicker: "Galerie",
     shot_title: "Aperçu de Recon Bolt Revived",
     shot_sub: "Cliquez sur n'importe quelle capture pour l'agrandir.",
@@ -367,12 +389,106 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") lightbox.classList.remove("open");
 });
 
-// Fetch latest release tag dynamically (fallback v2.6)
-fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived/releases/latest")
-  .then(r => (r.ok ? r.json() : null))
-  .then(data => {
-    if (data && data.tag_name) {
-      document.getElementById("version-badge").textContent = data.tag_name;
+// Fetch latest release tag, direct IPA links, sizes, and repo stars
+Promise.all([
+  fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived/releases/latest").then(r => (r.ok ? r.json() : null)),
+  fetch("https://api.github.com/repos/TMaume/Recon-Bolt-Revived").then(r => (r.ok ? r.json() : null))
+])
+  .then(([rel, repo]) => {
+    if (rel && rel.tag_name) {
+      document.getElementById("version-badge").textContent = rel.tag_name;
+      const assets = rel.assets || [];
+      const nw = assets.find(a => a.name.endsWith("-NoWidgets.ipa"));
+      const w = assets.find(a => a.name.endsWith("-Widgets.ipa"));
+      if (nw) {
+        document.getElementById("btn-nowidgets").href = nw.browser_download_url;
+        document.getElementById("size-nowidgets").textContent = `(${(nw.size / 1048576).toFixed(0)} MB)`;
+      }
+      if (w) {
+        document.getElementById("btn-widgets").href = w.browser_download_url;
+        document.getElementById("size-widgets").textContent = `(${(w.size / 1048576).toFixed(0)} MB)`;
+      }
+      const totalDl = assets.reduce((sum, a) => sum + (a.download_count || 0), 0);
+      if (repo && typeof repo.stargazers_count === "number") {
+        document.getElementById("stars-badge").textContent = repo.stargazers_count;
+        document.getElementById("dl-badge").textContent = `${totalDl} (${rel.tag_name})`;
+        document.getElementById("stats-pill").style.display = "inline-flex";
+      }
     }
   })
   .catch(() => {});
+
+// Mobile hamburger menu
+const menuToggle = document.getElementById("menu-toggle");
+const mobileDrawer = document.getElementById("mobile-drawer");
+if (menuToggle && mobileDrawer) {
+  menuToggle.addEventListener("click", () => mobileDrawer.classList.toggle("open"));
+  mobileDrawer.querySelectorAll("a").forEach(a => {
+    a.addEventListener("click", () => mobileDrawer.classList.remove("open"));
+  });
+}
+
+// Setup Wizard
+const wizState = { os: "win", ios: "17plus", prio: "widgets" };
+let wizTargetTab = "iloader";
+
+function updateWizard() {
+  const { ios, prio } = wizState;
+  let tool = "iloader", tab = "iloader", build = "Widgets (2 App IDs)";
+  if (ios === "ts") {
+    tool = "TrollStore 2";
+    tab = "trollstore";
+    build = "Widgets IPA (Permanent)";
+  } else if (prio === "slots") {
+    tool = "LiveContainer";
+    tab = "livecontainer";
+    build = "NoWidgets IPA";
+  } else if (wizState.os === "none") {
+    tool = "SideStore + LocalDevVPN";
+    tab = "sidestore";
+    build = prio === "widgets" ? "Widgets (2 App IDs)" : "NoWidgets (1 App ID)";
+  } else {
+    tool = "iloader";
+    tab = "iloader";
+    build = prio === "widgets" ? "Widgets (2 App IDs)" : "NoWidgets (1 App ID)";
+  }
+  wizTargetTab = tab;
+  const out = document.getElementById("wizard-output");
+  if (out) {
+    out.innerHTML = currentLang === "fr"
+      ? `Recommandé : <strong>${tool}</strong> avec <strong>${build}</strong>`
+      : `Recommended: <strong>${tool}</strong> with <strong>${build}</strong>`;
+  }
+}
+
+document.querySelectorAll(".wizard-opts").forEach(group => {
+  const key = group.dataset.wkey;
+  group.querySelectorAll(".wizard-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      group.querySelectorAll(".wizard-opt").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      wizState[key] = btn.dataset.wval;
+      updateWizard();
+    });
+  });
+});
+
+const wizJump = document.getElementById("wizard-jump");
+if (wizJump) {
+  wizJump.addEventListener("click", () => {
+    const tabBtn = document.querySelector(`.tab-btn[data-tab="${wizTargetTab}"]`);
+    if (tabBtn) tabBtn.click();
+    document.querySelector(".install-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+// Auto-detect browser language
+if ((navigator.language || "").toLowerCase().startsWith("fr")) {
+  setLang("fr");
+}
+updateWizard();
+
+// Re-render wizard text on language change
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.addEventListener("click", updateWizard);
+});

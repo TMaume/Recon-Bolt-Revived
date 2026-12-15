@@ -9,6 +9,24 @@
   <meta property="og:description" content="Daily Store &amp; Night Market notifications, Match Stats, 12 interactive widgets, Crosshair Studio, and Live Match tools for iOS 16.0+." />
   <meta property="og:image" content="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Banner.png" />
   <meta property="og:type" content="website" />
+  <link rel="canonical" href="https://tmaume.github.io/Recon-Bolt-Revived/" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Recon Bolt Revived",
+    "operatingSystem": "iOS 16.0+",
+    "applicationCategory": "UtilitiesApplication",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "url": "https://tmaume.github.io/Recon-Bolt-Revived/",
+    "downloadUrl": "https://github.com/TMaume/Recon-Bolt-Revived/releases/latest",
+    "codeRepository": "https://github.com/TMaume/Recon-Bolt-Revived"
+  }
+  </script>
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +57,15 @@
           <button class="lang-btn" data-lang="fr">FR</button>
         </div>
         <a class="btn btn-ghost btn-sm" href="https://github.com/TMaume/Recon-Bolt-Revived" target="_blank" rel="noopener">GitHub</a>
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Menu">&#9776;</button>
       </div>
+    </div>
+    <div id="mobile-drawer" class="mobile-drawer">
+      <a href="#features" data-i18n="nav_features">Features</a>
+      <a href="#builds" data-i18n="nav_builds">Builds</a>
+      <a href="#install" data-i18n="nav_install">Install</a>
+      <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+      <a href="#faq" data-i18n="nav_faq">FAQ</a>
     </div>
   </header>
 
@@ -52,6 +78,7 @@
             <span class="pill live"><span class="dot"></span><span data-i18n="hero_live">Latest Release:</span> <strong id="version-badge">v2.6</strong></span>
             <span class="pill" data-i18n="hero_ios">iOS 16.0+</span>
             <span class="pill" data-i18n="hero_oss">Open-Source</span>
+            <span class="pill" id="stats-pill" style="display:none;">&#11088; <span id="stars-badge"></span> · &#11015;&#65039; <span id="dl-badge"></span></span>
           </div>
 
           <h1>
@@ -174,7 +201,10 @@
                 <li data-i18n="b1_l3">All Career, Store, Notifications, Live Match &amp; Hub features included</li>
               </ul>
             </div>
-            <a class="btn btn-ghost" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener" data-i18n="b1_btn">Get NoWidgets IPA</a>
+            <a id="btn-nowidgets" class="btn btn-ghost" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener">
+              <span data-i18n="b1_btn">Get NoWidgets IPA</span>
+              <span id="size-nowidgets" class="btn-size"></span>
+            </a>
           </article>
 
           <article class="card build-card recommended">
@@ -188,7 +218,10 @@
                 <li data-i18n="b2_l3">Not compatible with Sideloadly on free Apple IDs (no App Group remap)</li>
               </ul>
             </div>
-            <a class="btn btn-primary" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener" data-i18n="b2_btn">Get Widgets IPA</a>
+            <a id="btn-widgets" class="btn btn-primary" href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest" target="_blank" rel="noopener">
+              <span data-i18n="b2_btn">Get Widgets IPA</span>
+              <span id="size-widgets" class="btn-size"></span>
+            </a>
           </article>
         </div>
       </div>
@@ -201,6 +234,42 @@
           <span class="section-kicker" data-i18n="inst_kicker">Quick Setup</span>
           <h2 data-i18n="inst_title">Install in Under 2 Minutes</h2>
           <p data-i18n="inst_sub">Select your sideloading tool below for step-by-step instructions.</p>
+        </div>
+
+        <div class="wizard-box">
+          <div class="wizard-head">
+            <h3 data-i18n="wiz_title">&#129517; Quick Recommender — Which Tool &amp; IPA Should I Pick?</h3>
+          </div>
+          <div class="wizard-grid">
+            <div class="wizard-q">
+              <label data-i18n="wiz_q1">1. Your Computer</label>
+              <div class="wizard-opts" data-wkey="os">
+                <button class="wizard-opt active" data-wval="win" type="button">Windows</button>
+                <button class="wizard-opt" data-wval="mac" type="button">macOS</button>
+                <button class="wizard-opt" data-wval="linux" type="button">Linux</button>
+                <button class="wizard-opt" data-wval="none" type="button" data-i18n="wiz_none">iPhone Only</button>
+              </div>
+            </div>
+            <div class="wizard-q">
+              <label data-i18n="wiz_q2">2. iOS Version</label>
+              <div class="wizard-opts" data-wkey="ios">
+                <button class="wizard-opt active" data-wval="17plus" type="button">iOS 17.1+</button>
+                <button class="wizard-opt" data-wval="ts" type="button">iOS 16.0–17.0 (TrollStore)</button>
+              </div>
+            </div>
+            <div class="wizard-q">
+              <label data-i18n="wiz_q3">3. Priority</label>
+              <div class="wizard-opts" data-wkey="prio">
+                <button class="wizard-opt active" data-wval="widgets" type="button" data-i18n="wiz_p_w">Widgets (2 App IDs)</button>
+                <button class="wizard-opt" data-wval="save" type="button" data-i18n="wiz_p_s">Save App IDs (1 App ID)</button>
+                <button class="wizard-opt" data-wval="slots" type="button" data-i18n="wiz_p_3">Bypass 3-App Limit</button>
+              </div>
+            </div>
+          </div>
+          <div class="wizard-result">
+            <div id="wizard-output"></div>
+            <button id="wizard-jump" class="btn btn-primary btn-sm" type="button" data-i18n="wiz_jump">Open Guide</button>
+          </div>
         </div>
 
         <div class="install-box">
@@ -462,6 +531,45 @@
           <div class="shot-card">
             <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/settings.png" alt="Settings" />
             <div class="shot-caption">Settings</div>
+          </div>
+        </div>
+
+        <div class="icons-showcase">
+          <h3 data-i18n="icons_t">Custom App Icon Suites</h3>
+          <p data-i18n="icons_p">Switch between Tactical, Blueprint, and Overhaul app icons directly inside Settings.</p>
+          <div class="icons-row">
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" alt="Tactical Heatmap" />
+              <span>Tactical Heatmap</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconWrappedGold.png" alt="Wrapped Gold" />
+              <span>Wrapped Gold</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconRadarEmerald.png" alt="Radar Emerald" />
+              <span>Radar Emerald</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconCrimsonStats.png" alt="Crimson Stats" />
+              <span>Crimson Stats</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png" alt="Blueprint Blue" />
+              <span>Blueprint Blue</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png" alt="Blueprint Dark" />
+              <span>Blueprint Dark</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconObsidianCrimson.png" alt="Obsidian Crimson" />
+              <span>Obsidian Crimson</span>
+            </div>
+            <div class="icon-tile">
+              <img src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Stealth Crimson" />
+              <span>Stealth Crimson</span>
+            </div>
           </div>
         </div>
       </div>
