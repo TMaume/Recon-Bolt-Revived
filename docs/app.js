@@ -129,6 +129,9 @@ const i18n = {
     wiz_p_s: "Save App IDs (1 App ID)",
     wiz_p_3: "Bypass 3-App Limit",
     wiz_jump: "Open Guide",
+    inst_toggle_title: "📖 Detailed Step-by-Step Installation Guide",
+    inst_show: "Show guide",
+    inst_hide: "Hide guide",
     icons_t: "Custom App Icon Suites",
     icons_p: "Switch between Tactical, Blueprint, and Overhaul app icons directly inside Settings.",
     shot_kicker: "Gallery",
@@ -281,6 +284,9 @@ const i18n = {
     wiz_p_s: "Économiser les App IDs (1)",
     wiz_p_3: "Contourner la limite 3 apps",
     wiz_jump: "Voir le guide",
+    inst_toggle_title: "📖 Guide d'installation détaillé étape par étape",
+    inst_show: "Afficher le guide",
+    inst_hide: "Masquer le guide",
     icons_t: "Suites d'icônes personnalisées",
     icons_p: "Changez d'icône (Tactical, Blueprint, Overhaul) directement dans les Réglages.",
     shot_kicker: "Galerie",
@@ -473,12 +479,31 @@ document.querySelectorAll(".wizard-opts").forEach(group => {
   });
 });
 
+// Collapsible install guide
+const installBox = document.getElementById("install-box");
+const installToggle = document.getElementById("install-toggle");
+const installToggleLabel = document.getElementById("install-toggle-label");
+
+function setInstallOpen(open) {
+  if (!installBox || !installToggle || !installToggleLabel) return;
+  installBox.classList.toggle("open", open);
+  installToggle.setAttribute("aria-expanded", String(open));
+  installToggleLabel.textContent = open ? i18n[currentLang].inst_hide : i18n[currentLang].inst_show;
+}
+
+if (installToggle) {
+  installToggle.addEventListener("click", () => {
+    setInstallOpen(!installBox.classList.contains("open"));
+  });
+}
+
 const wizJump = document.getElementById("wizard-jump");
 if (wizJump) {
   wizJump.addEventListener("click", () => {
+    setInstallOpen(true);
     const tabBtn = document.querySelector(`.tab-btn[data-tab="${wizTargetTab}"]`);
     if (tabBtn) tabBtn.click();
-    document.querySelector(".install-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    installBox?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 }
 
@@ -487,8 +512,12 @@ if ((navigator.language || "").toLowerCase().startsWith("fr")) {
   setLang("fr");
 }
 updateWizard();
+setInstallOpen(false);
 
-// Re-render wizard text on language change
+// Re-render wizard & toggle text on language change
 document.querySelectorAll(".lang-btn").forEach(btn => {
-  btn.addEventListener("click", updateWizard);
+  btn.addEventListener("click", () => {
+    updateWizard();
+    setInstallOpen(installBox?.classList.contains("open") || false);
+  });
 });

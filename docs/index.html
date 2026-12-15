@@ -272,7 +272,16 @@
           </div>
         </div>
 
-        <div class="install-box">
+        <div id="install-box" class="install-box">
+          <button id="install-toggle" class="install-toggle" type="button" aria-expanded="false">
+            <span class="install-toggle-title" data-i18n="inst_toggle_title">&#128214; Detailed Step-by-Step Installation Guide</span>
+            <span class="install-toggle-meta">
+              <span id="install-toggle-label" data-i18n="inst_show">Show guide</span>
+              <span class="install-chevron">&#9662;</span>
+            </span>
+          </button>
+
+          <div class="install-content">
           <div class="tabs-bar">
             <button class="tab-btn active" data-tab="iloader" type="button">iloader (Win/Mac/Linux)</button>
             <button class="tab-btn" data-tab="sidestore" type="button">SideStore</button>
@@ -477,6 +486,7 @@
               <h4 data-i18n="post3_t">&#128276; Widgets &amp; Store Notifications</h4>
               <p data-i18n="post3_p">After logging in via Riot's isolated WKWebView, enable Store Refresh Notifications &amp; Quiet Hours in Settings, and add the Store or Ranked widgets from your Home/Lock Screen.</p>
             </div>
+          </div>
           </div>
         </div>
       </div>
