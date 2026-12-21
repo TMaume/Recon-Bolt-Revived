@@ -181,7 +181,7 @@ struct FriendsView: View {
 				recomputeSections(for: sectionsKey)
 			}
 		}
-		.task {
+		.task(id: accountManager.activeAccount?.id) {
 			await socialManager.connectIfNeeded(using: client)
 		}
 		.task(id: search) {

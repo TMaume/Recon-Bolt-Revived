@@ -18,6 +18,7 @@ struct ContractArchiveView: View {
 	
 	@State private var category: Category = .agents
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@State private var agentMastery: AgentMastery?
 	@State private var contractDetails: ContractDetails?
 	@State private var computedMasteries: [AgentMasterySummary] = []
@@ -46,7 +47,7 @@ struct ContractArchiveView: View {
 	}
 	
 	var body: some View {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 		
 		VStack(spacing: 0) {
 			ReconSegmentedBar(
@@ -105,6 +106,15 @@ struct ContractArchiveView: View {
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Search agents or contracts"))
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 120_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
+		}
 		.navigationTitle("Contracts")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: accountManager.activeAccount?.id) {
@@ -365,10 +375,13 @@ struct ContractArchiveView: View {
 	}
 	
 	private func loadLiveAgentData() async {
-		guard let client = accountManager.activeAccount?.client else { return }
+		guard let account = accountManager.activeAccount else { return }
+		let expectedAccountID = account.id
+		let client = account.client
 		async let masteryTask = try? client.getAgentMastery()
 		async let detailsTask = try? client.getContractDetails()
 		let (m, d) = await (masteryTask, detailsTask)
+		guard !Task.isCancelled, accountManager.activeAccount?.id == expectedAccountID else { return }
 		agentMastery = m
 		contractDetails = d
 		dataRevision &+= 1

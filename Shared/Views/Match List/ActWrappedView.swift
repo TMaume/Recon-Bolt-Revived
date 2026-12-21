@@ -74,13 +74,20 @@ struct ActWrappedView: View {
 				.ignoresSafeArea()
 
 			if isLoading && report == nil {
-				VStack(spacing: 12) {
-					ProgressView()
-						.tint(.white)
-					Text("Building Act Wrapped...")
-						.font(.subheadline)
-						.foregroundStyle(.white.opacity(Double(0.75)))
+				VStack(spacing: 14) {
+					RoundedRectangle(cornerRadius: 10, style: .continuous)
+						.fill(Color.white.opacity(Double(0.14)))
+						.frame(width: 180, height: 22)
+					RoundedRectangle(cornerRadius: 20, style: .continuous)
+						.fill(Color.white.opacity(Double(0.08)))
+						.frame(maxWidth: 320)
+						.frame(height: 360)
+					RoundedRectangle(cornerRadius: 8, style: .continuous)
+						.fill(Color.white.opacity(Double(0.10)))
+						.frame(width: 140, height: 14)
 				}
+				.padding(24)
+				.redacted(reason: .placeholder)
 			} else if let report {
 				storyStage(report: report)
 			} else {
@@ -696,9 +703,7 @@ struct HubActWrappedLoaderView: View {
 			if let matchList {
 				ActWrappedView(userID: userID, initialMatches: matchList.matches)
 			} else {
-				ProgressView("Loading Act Wrapped…")
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
-					.background(Color.groupedBackground.ignoresSafeArea())
+				HubCardsSkeletonView(rowCount: 3)
 					.navigationTitle("Act Wrapped")
 					.navigationBarTitleDisplayMode(.inline)
 			}

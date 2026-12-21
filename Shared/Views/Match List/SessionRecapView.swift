@@ -57,15 +57,7 @@ struct SessionRecapView: View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 18) {
 				if isBuildingSessions {
-					VStack(spacing: 12) {
-						ProgressView()
-						Text("Building session recaps...")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-					}
-					.frame(maxWidth: .infinity)
-					.padding(32)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+					HubCardsSkeletonView(rowCount: 3, inline: true)
 				} else if sessions.isEmpty {
 					VStack(spacing: 10) {
 						Image(systemName: "clock.badge.checkmark")

@@ -283,8 +283,7 @@ struct RankedAnalysisView: View {
 						agentPerformanceCard(analysis.agentPerformance)
 					}
 				} else {
-					ProgressView()
-						.frame(maxWidth: .infinity, minHeight: 160)
+					HubCardsSkeletonView(rowCount: 3, inline: true)
 				}
 			}
 			.padding(.horizontal, 16)

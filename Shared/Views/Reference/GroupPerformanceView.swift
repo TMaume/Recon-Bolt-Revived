@@ -1105,15 +1105,7 @@ struct GroupPerformanceView: View {
 	// MARK: - Empty / Loading Cards
 	
 	private var loadingCard: some View {
-		VStack(spacing: 12) {
-			ProgressView()
-			Text("Analyzing group performance…")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-		}
-		.frame(maxWidth: .infinity)
-		.padding(32)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		HubCardsSkeletonView(rowCount: 3, inline: true)
 	}
 	
 	private var noAnalyzedMatchesCard: some View {
