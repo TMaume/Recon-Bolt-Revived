@@ -142,13 +142,26 @@ struct MultiAccountStoreRadarView: View {
 			
 			switch entry.state {
 			case .idle, .loading:
-				HStack(spacing: 8) {
-					ProgressView().controlSize(.small)
-					Text("Fetching daily storefront…")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+				LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+					ForEach(0..<4, id: \.self) { _ in
+						VStack(alignment: .leading, spacing: 6) {
+							RoundedRectangle(cornerRadius: 6, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.16)))
+								.frame(height: 44)
+							Text("Weapon Skin")
+								.font(.caption2.weight(.semibold))
+								.lineLimit(1)
+							Text("0,000 VP")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+						.padding(8)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.background(Color.secondary.opacity(Double(0.08)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					}
 				}
-				.padding(.vertical, 8)
+				.redacted(reason: .placeholder)
+				.accessibilityLabel("Fetching daily storefront")
 				
 			case .failed(let message):
 				HStack(spacing: 8) {
