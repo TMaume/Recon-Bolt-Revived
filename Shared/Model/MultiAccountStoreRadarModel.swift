@@ -48,6 +48,14 @@ final class MultiAccountStoreRadarModel: ObservableObject {
 	
 	private init() {}
 	
+	func updateActiveAccount(_ activeID: User.ID?) {
+		entries = entries.map { entry in
+			var updated = entry
+			updated.isActive = (entry.accountID == activeID)
+			return updated
+		}
+	}
+	
 	func loadAllStores(
 		accountManager: AccountManager,
 		shopHistoryStore: ShopHistoryStore?,

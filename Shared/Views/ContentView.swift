@@ -113,6 +113,7 @@ struct ContentView: View {
 			placeholderIcon: "person.crop.circle.badge.exclamationmark"
 		) { account in
 			content(account.id)
+				.id(account.id)
 		}
 	}
 	

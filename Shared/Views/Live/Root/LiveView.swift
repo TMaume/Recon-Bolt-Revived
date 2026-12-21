@@ -76,6 +76,7 @@ struct LiveView: View {
 	}
 	
 	private struct SegmentLoadTrigger: Equatable {
+		let userID: User.ID
 		let segment: MissionControlSegment
 		let isTabActive: Bool
 	}
@@ -193,7 +194,7 @@ struct LiveView: View {
 			guard liveSession.activeMatch == nil else { return }
 			activityManager.updateFromParty(newParty, assets: assets, accountName: user?.gameName)
 		}
-		.task(id: SegmentLoadTrigger(segment: selectedSegment, isTabActive: isTabActive)) {
+		.task(id: SegmentLoadTrigger(userID: userID, segment: selectedSegment, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
 			switch selectedSegment {
 			case .contracts:
@@ -591,11 +592,13 @@ private extension LiveView {
 		isRefreshingContracts = true
 		defer { isRefreshingContracts = false }
 		await load { client in
+			guard client.userID == userID, !Task.isCancelled else { return }
 			async let progressTask = client.getContractsProgress()
 			async let xpTask = try? client.getAccountXP()
 			async let recruitmentTask = try? client.getActiveRecruitmentEvent()
 			async let masteryTask = try? client.getAgentMastery()
 			let (progress, xp, recruitment, mastery) = try await (progressTask, xpTask, recruitmentTask, masteryTask)
+			guard client.userID == userID, !Task.isCancelled else { return }
 			let assetsSnapshot = assets
 			let seasonsSnapshot = seasons
 			let nextGeneration = contractsGeneration &+ 1
@@ -672,8 +675,10 @@ private extension LiveView {
 		isRefreshingLoadout = true
 		defer { isRefreshingLoadout = false }
 		await load { client in
+			guard client.userID == userID, !Task.isCancelled else { return }
 			do {
 				let loaded = try await LoadoutInfo(using: client)
+				guard client.userID == userID, !Task.isCancelled else { return }
 				loadoutInfo = loaded
 				favoritesManager?.cacheInventory(loaded.inventory, for: client.userID)
 				await favoritesManager?.refresh(using: client)

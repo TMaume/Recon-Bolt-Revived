@@ -328,11 +328,24 @@ extension WidgetSnapshotStore {
 		var loadedDetails = await detailsManager.loadFromDiskOnly(for: updates.map(\.id))
 		var detailsByID = Dictionary(loadedDetails.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
 		
-		var fetched = 0
-		for update in updates.prefix(3) where detailsByID[update.id] == nil && fetched < 2 {
-			fetched += 1
-			try? await client.fetchMatchDetails(for: update.id)
-			if let d = await detailsManager.cachedObject(for: update.id) {
+		let missingMatchIDs = updates.prefix(3).map(\.id).filter { detailsByID[$0] == nil }.prefix(2)
+		if !missingMatchIDs.isEmpty {
+			let fetchedDetails = await withTaskGroup(of: MatchDetails?.self) { group in
+				for matchID in missingMatchIDs {
+					group.addTask {
+						try? await client.fetchMatchDetails(for: matchID)
+						return await detailsManager.cachedObject(for: matchID)
+					}
+				}
+				var results: [MatchDetails] = []
+				for await detail in group {
+					if let detail {
+						results.append(detail)
+					}
+				}
+				return results
+			}
+			for d in fetchedDetails {
 				detailsByID[d.id] = d
 				loadedDetails.append(d)
 			}

@@ -151,6 +151,7 @@ struct PurchaseHistoryView: View {
 	
 	@State private var tab: Tab = .payments
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@StateObject private var loader = RiotSupportPurchaseLoader()
 	
 	private var history: PurchaseHistory? { loader.history }
@@ -168,7 +169,7 @@ struct PurchaseHistoryView: View {
 	}
 	
 	var body: some View {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 		
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 18) {
@@ -228,6 +229,15 @@ struct PurchaseHistoryView: View {
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Filter history"))
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 120_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
+		}
 		.navigationTitle("Purchase History")
 		.navigationBarTitleDisplayMode(.inline)
 		.background {
