@@ -16,6 +16,7 @@ struct SessionRecapView: View {
 	@State private var isBuildingSessions: Bool
 	@State private var selectedIndex = 0
 	@State private var sharingSession: PlaySession?
+	@StateObject private var warmupStore = WarmupRoutineStore.shared
 	
 	init(userID: User.ID, sessions: [PlaySession]) {
 		self.userID = userID
@@ -87,8 +88,13 @@ struct SessionRecapView: View {
 						)
 						
 						if let tiltReport = tiltReportsBySessionID[session.id] {
-							SessionTiltCoachCard(report: tiltReport)
+							SessionTiltCoachCard(
+								report: tiltReport,
+								warmupLog: warmupStore.warmupLog(for: session)
+							)
 						}
+						
+						WarmupRoutineCard(sessions: sessions, store: warmupStore)
 						
 						Button {
 							sharingSession = session

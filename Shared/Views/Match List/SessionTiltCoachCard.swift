@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SessionTiltCoachCard: View {
 	let report: TiltFatigueReport
+	var warmupLog: WarmupLog? = nil
 	
 	@Environment(\.colorScheme) private var colorScheme
 	
@@ -55,10 +56,35 @@ struct SessionTiltCoachCard: View {
 						}
 					}
 				}
+				
+				warmupStatusStrip
 			}
 			.padding(14)
 			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: report.riskLevel.tint)
 		}
+	}
+	
+	private var warmupStatusStrip: some View {
+		HStack(spacing: 8) {
+			Image(systemName: warmupLog != nil ? "flame.fill" : "snowflake")
+				.font(.caption.weight(.bold))
+				.foregroundStyle(warmupLog != nil ? Color.orange : Color.secondary)
+			if let warmupLog {
+				Text("Warmed up · \(warmupLog.durationMinutes) min (\(warmupLog.stepsCompleted)/\(warmupLog.totalSteps) steps)")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.primary)
+			} else {
+				Text("No warmup logged before this session")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+			}
+			Spacer(minLength: 0)
+		}
+		.padding(9)
+		.background(
+			(warmupLog != nil ? Color.orange : Color.tertiaryGroupedBackground).opacity(Double(warmupLog != nil ? 0.12 : 0.45)),
+			in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+		)
 	}
 	
 	private func earlyVsLateStrip(

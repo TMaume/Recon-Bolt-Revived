@@ -16,6 +16,7 @@ struct BookmarkListView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var isEditing = false
 	@State private var latestLookupResult: LookupHistory.Entry?
+	@State private var comparingUserID: User.ID?
 	
 	var body: some View {
 		ScrollView {
@@ -39,6 +40,20 @@ struct BookmarkListView: View {
 							usesCardSurface: true
 						)
 						.environment(\.location, latestLookupResult.location)
+						
+						if latestLookupResult.user != userID {
+							Button {
+								comparingUserID = latestLookupResult.user
+							} label: {
+								Label("Compare Head-to-Head", systemImage: "arrow.left.arrow.right")
+									.font(.caption.weight(.bold))
+									.foregroundStyle(Color.accentColor)
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 9)
+									.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme, accentTint: .accentColor)
+							}
+							.buttonStyle(.reconCardPress)
+						}
 					}
 				}
 				
@@ -97,6 +112,16 @@ struct BookmarkListView: View {
 		}
 		.navigationTitle(Text("Players", comment: "Bookmark/Player List: title"))
 		.navigationBarTitleDisplayMode(.inline)
+		.navigationDestination(
+			isPresented: Binding(
+				get: { comparingUserID != nil },
+				set: { if !$0 { comparingUserID = nil } }
+			)
+		) {
+			if let targetID = comparingUserID {
+				HeadToHeadView(myUserID: userID, opponentUserID: targetID)
+			}
+		}
 	}
 	
 	private var bookmarksSection: some View {
@@ -167,6 +192,13 @@ struct BookmarkListView: View {
 							)
 							.environment(\.location, entry.location)
 							.contextMenu {
+								if entry.user != userID {
+									Button {
+										comparingUserID = entry.user
+									} label: {
+										Label("Compare Head-to-Head", systemImage: "arrow.left.arrow.right")
+									}
+								}
 								if index > 0 {
 									Button {
 										bookmarkList.bookmarks.move(fromOffsets: IndexSet(integer: index), toOffset: index - 1)
@@ -249,6 +281,13 @@ struct BookmarkListView: View {
 						)
 						.environment(\.location, entry.location)
 						.contextMenu {
+							if entry.user != userID {
+								Button {
+									comparingUserID = entry.user
+								} label: {
+									Label("Compare Head-to-Head", systemImage: "arrow.left.arrow.right")
+								}
+							}
 							Button(role: .destructive) {
 								history.entries.removeAll { $0.id == entry.id }
 							} label: {
