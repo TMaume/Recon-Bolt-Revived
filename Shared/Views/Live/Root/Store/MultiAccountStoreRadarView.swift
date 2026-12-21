@@ -14,6 +14,9 @@ struct MultiAccountStoreRadarView: View {
 		var accountTint: Color
 		var offer: StoreOffer
 		var isWishlisted: Bool
+		var nightMarketDiscountPercent: Int? = nil
+		var nightMarketDiscountedCost: [Currency.ID: Int]? = nil
+		var isNightMarket: Bool { nightMarketDiscountPercent != nil }
 	}
 	
 	@ObservedObject private var model = MultiAccountStoreRadarModel.shared
@@ -274,12 +277,25 @@ struct MultiAccountStoreRadarView: View {
 				let tint = accountTint(for: idx)
 				for offer in storefront.dailySkinStore.offers {
 					items.append(FlattenedOffer(
-						id: "\(entry.accountID.description):\(offer.id)",
+						id: "\(entry.accountID.description):daily:\(offer.id)",
 						accountShortName: entry.shortName,
 						accountTint: tint,
 						offer: offer,
 						isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
 					))
+				}
+				if let nightMarket = storefront.nightMarket {
+					for nmOffer in nightMarket.offers {
+						items.append(FlattenedOffer(
+							id: "\(entry.accountID.description):nm:\(nmOffer.id)",
+							accountShortName: entry.shortName,
+							accountTint: tint,
+							offer: nmOffer.offer,
+							isWishlisted: wishlistManager.isOfferWishlisted(nmOffer.offer, assets: assets),
+							nightMarketDiscountPercent: nmOffer.discountPercent,
+							nightMarketDiscountedCost: nmOffer.discountedCosts
+						))
+					}
 				}
 			}
 			return items.sorted { lhs, rhs in
@@ -300,10 +316,23 @@ struct MultiAccountStoreRadarView: View {
 							.foregroundStyle(item.accountTint)
 							.lineLimit(1)
 						Spacer()
+						if item.isNightMarket {
+							HStack(spacing: 3) {
+								Image(systemName: "moon.stars.fill")
+								Text("NM")
+							}
+							.font(.system(size: 9, weight: .bold))
+							.foregroundStyle(Color.accentColor)
+						}
 					}
 					.padding(.horizontal, 4)
 					
-					OfferCell(offer: item.offer, isWishlisted: item.isWishlisted)
+					OfferCell(
+						offer: item.offer,
+						isWishlisted: item.isWishlisted,
+						nightMarketDiscountPercent: item.nightMarketDiscountPercent,
+						nightMarketDiscountedCost: item.nightMarketDiscountedCost
+					)
 				}
 			}
 		}
