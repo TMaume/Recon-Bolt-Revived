@@ -1474,6 +1474,26 @@ final class SocialManager: ObservableObject {
 		userID.description.lowercased()
 	}
 	
+	static func loadFriendHintsFromDisk(for userID: User.ID) async -> [User.ID: GroupFriendHint] {
+		let allCaches = await LocalJSONStore.loadAsync([String: CachedSocialAccount].self, from: Self.cacheFilename) ?? [:]
+		let key = userID.description.lowercased()
+		guard let cached = allCaches[key] else { return [:] }
+		var hints: [User.ID: GroupFriendHint] = [:]
+		hints.reserveCapacity(cached.friendsByJID.count)
+		for friend in cached.friendsByJID.values {
+			guard let puuid = friend.puuid else { continue }
+			hints[puuid] = GroupFriendHint(
+				userID: puuid,
+				gameName: friend.gameName,
+				tagLine: friend.tagLine,
+				cardID: cached.cachedCardByPUUID[puuid.description.lowercased()],
+				competitiveTier: nil,
+				note: friend.note
+			)
+		}
+		return hints
+	}
+	
 	private func ensureAllCachesLoaded() async -> [String: CachedSocialAccount] {
 		if let cachedAccountsByKey {
 			return cachedAccountsByKey

@@ -665,13 +665,27 @@ extension WidgetSnapshotStore {
 		}
 		guard !entries.isEmpty else { return nil }
 		
+		let participantIDs = Set(entries.lazy.flatMap { $0.participants.lazy.map(\.id) })
+		async let friendHintsTask = SocialManager.loadFriendHintsFromDisk(for: userID)
+		async let cachedUsersTask = LocalDataProvider.shared.userManager.loadFromDiskOnly(for: participantIDs)
+		let (friendHints, cachedUsers) = await (friendHintsTask, cachedUsersTask)
+		var resolvedNames: [User.ID: ResolvedPlayerName] = [:]
+		resolvedNames.reserveCapacity(cachedUsers.count)
+		for user in cachedUsers where !user.gameName.isEmpty {
+			resolvedNames[user.id] = ResolvedPlayerName(gameName: user.gameName, tagLine: user.tagLine)
+		}
+		for (id, hint) in friendHints where !hint.gameName.isEmpty && resolvedNames[id] == nil {
+			resolvedNames[id] = ResolvedPlayerName(gameName: hint.gameName, tagLine: hint.tagLine)
+		}
+		
 		let rrDeltaByMatchID: [Match.ID: Int] = Dictionary(
 			uniqueKeysWithValues: (matchList?.matches ?? []).filter(\.isRanked).map { ($0.id, $0.ratingEarned) }
 		)
 		let report = GroupPerformanceCalculator.compute(
 			entries: entries,
 			rrDeltaByMatchID: rrDeltaByMatchID,
-			friendHints: [:],
+			friendHints: friendHints,
+			resolvedNames: resolvedNames,
 			isOwnAccount: true,
 			selectedActID: nil,
 			queueScope: .allTeamModes,
