@@ -7,9 +7,12 @@ struct SystemSettingsView: View {
 	@ObservedObject var settings: AppSettings
 	
 	@EnvironmentObject private var socialManager: SocialManager
+	@ObservedObject private var secretCodeManager = SecretCodeManager.shared
 	@State private var isRestartingSocial = false
 	@State private var didRestartSocial = false
 	@State private var didRefreshWidgets = false
+	@State private var showResetSecretsConfirm = false
+	@State private var didResetSecrets = false
 	
 	var body: some View {
 		ScrollView {
@@ -178,6 +181,40 @@ struct SystemSettingsView: View {
 					SettingsFooter("Preview store notification banners, trigger timed test notifications, run a live store check, or inspect scheduled iOS alerts.")
 				}
 				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsCard {
+						Button {
+							showResetSecretsConfirm = true
+						} label: {
+							HStack(spacing: 14) {
+								Image(systemName: "lock.fill")
+									.font(.system(size: 18))
+									.foregroundStyle(secretCodeManager.unlockedKeys.isEmpty ? Color.secondary : Color.red)
+									.frame(width: 24)
+								
+								Text("Re-lock Secret Codes")
+									.font(.body)
+									.foregroundStyle(secretCodeManager.unlockedKeys.isEmpty ? Color.secondary : Color.red)
+								
+								Spacer()
+								
+								if !secretCodeManager.unlockedKeys.isEmpty {
+									Text("\(secretCodeManager.unlockedKeys.count) unlocked")
+										.font(.footnote)
+										.foregroundStyle(.secondary)
+								}
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 14)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.tactileRow)
+						.disabled(secretCodeManager.unlockedKeys.isEmpty)
+					}
+					
+					SettingsFooter("Locks all redeemed secret codes and hides the Secret category in the App Icon picker again.")
+				}
+				
 				if let activeAccount = accountManager.activeAccount {
 					SettingsCard {
 						NavigationLink {
@@ -222,6 +259,20 @@ struct SystemSettingsView: View {
 			Button("OK", role: .cancel) {}
 		} message: {
 			Text("iOS is a bit finnicky about this, so widgets may not refresh right away—feel free to reboot your device if this doesn't help!")
+		}
+		.alert("Re-lock Secret Codes?", isPresented: $showResetSecretsConfirm) {
+			Button("Cancel", role: .cancel) {}
+			Button("Re-lock", role: .destructive) {
+				secretCodeManager.resetAll()
+				didResetSecrets = true
+			}
+		} message: {
+			Text("All unlocked secret icons will be hidden until you enter their codes again.")
+		}
+		.alert("Secret Codes Re-locked", isPresented: $didResetSecrets) {
+			Button("OK", role: .cancel) {}
+		} message: {
+			Text("All secret codes have been reset.")
 		}
 	}
 }
