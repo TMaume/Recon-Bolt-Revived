@@ -11,6 +11,7 @@ struct ReferenceView: View {
 	@State private var isShowingGroupStatsDeepLink = false
 	@State private var isShowingFriendsDeepLink = false
 	@State private var cachedOwnedSkinCount: Int?
+	@State private var archivesExpanded = false
 	
 	private let quickColumns = [
 		GridItem(.flexible(), spacing: 10),
@@ -28,9 +29,11 @@ struct ReferenceView: View {
 				LazyVStack(alignment: .leading, spacing: 20) {
 					socialHeroGrid
 					
-					encyclopediaShowcase(in: assets, userID: userID)
+					encyclopediaShowcase(in: assets)
 					
 					analyticsGrid(userID: userID)
+					
+					storeAndCollectionSection(in: assets, userID: userID)
 					
 					toolsAndArchivesSection(userID: userID)
 					
@@ -126,7 +129,7 @@ struct ReferenceView: View {
 	
 	// MARK: - Visual Encyclopedia
 	
-	private func encyclopediaShowcase(in assets: AssetCollection, userID: User.ID?) -> some View {
+	private func encyclopediaShowcase(in assets: AssetCollection) -> some View {
 		let playableAgents = assets.agents.values
 			.filter(\.isPlayableCharacter)
 			.sorted(on: \.displayName)
@@ -159,6 +162,14 @@ struct ReferenceView: View {
 				}
 				.buttonStyle(.reconCardPress)
 			}
+		}
+	}
+	
+	// MARK: - Store & Collection
+	
+	private func storeAndCollectionSection(in assets: AssetCollection, userID: User.ID?) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Store & Collection", systemImage: "bag.fill")
 			
 			NavigationLink {
 				CollectionView(userID: userID)
@@ -182,6 +193,48 @@ struct ReferenceView: View {
 					}
 					return total
 				}.value
+			}
+			
+			SettingsCard {
+				NavigationLink {
+					WishlistView()
+				} label: {
+					hubRow(icon: "heart.fill", tint: .pink, title: "Wishlist") {
+						if !wishlistManager.entries.isEmpty {
+							Text("\(wishlistManager.entries.count)")
+								.font(.caption.weight(.bold).monospacedDigit())
+								.foregroundStyle(.pink)
+								.padding(.horizontal, 7)
+								.padding(.vertical, 2)
+								.background(Color.pink.opacity(Double(0.14)), in: Capsule())
+						}
+					}
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					MultiAccountStoreRadarView()
+				} label: {
+					hubRow(icon: "square.stack.3d.up.fill", tint: .accentColor, title: "Store Radar")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					ShopHistoryView()
+				} label: {
+					hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
+				}
+				.buttonStyle(.reconCardPress)
+				SettingsRowDivider(leadingInset: 56)
+				
+				NavigationLink {
+					PurchaseHistoryView()
+				} label: {
+					hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
+				}
+				.buttonStyle(.reconCardPress)
 			}
 		}
 	}
@@ -356,12 +409,12 @@ struct ReferenceView: View {
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
-	// MARK: - Analytics & Goals Bento Grid
+	// MARK: - Performance & Career Bento Grid
 	
 	@ViewBuilder
 	private func analyticsGrid(userID: User.ID?) -> some View {
 		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Analytics & Goals", systemImage: "chart.bar.fill")
+			ReconSectionHeader("Stats & Career", systemImage: "chart.bar.fill")
 			
 			LazyVGrid(columns: quickColumns, spacing: 10) {
 				if let userID {
@@ -371,41 +424,7 @@ struct ReferenceView: View {
 						quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
 					}
 					.buttonStyle(.reconCardPress)
-				}
-				
-				NavigationLink {
-					SeasonGoalsView()
-				} label: {
-					quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
-				}
-				.buttonStyle(.reconCardPress)
-				
-				if let userID {
-					NavigationLink {
-						GroupPerformanceView(userID: userID)
-					} label: {
-						quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
-					}
-					.buttonStyle(.reconCardPress)
-				}
-				
-				NavigationLink {
-					WishlistView()
-				} label: {
-					quickCard(icon: "heart.fill", tint: .pink, title: "Wishlist") {
-						if !wishlistManager.entries.isEmpty {
-							Text("\(wishlistManager.entries.count)")
-								.font(.caption.weight(.bold).monospacedDigit())
-								.foregroundStyle(.pink)
-								.padding(.horizontal, 7)
-								.padding(.vertical, 2)
-								.background(Color.pink.opacity(0.14), in: Capsule())
-						}
-					}
-				}
-				.buttonStyle(.reconCardPress)
-				
-				if let userID {
+					
 					NavigationLink {
 						MapRatingsView(userID: userID)
 					} label: {
@@ -421,6 +440,13 @@ struct ReferenceView: View {
 					.buttonStyle(.reconCardPress)
 
 					HubActWrappedTile(userID: userID)
+					
+					NavigationLink {
+						GroupPerformanceView(userID: userID)
+					} label: {
+						quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
+					}
+					.buttonStyle(.reconCardPress)
 				}
 				
 				let accountCount = accountManager.allKnownAccountIDs.count
@@ -441,6 +467,13 @@ struct ReferenceView: View {
 					}
 					.buttonStyle(.reconCardPress)
 				}
+				
+				NavigationLink {
+					SeasonGoalsView()
+				} label: {
+					quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
+				}
+				.buttonStyle(.reconCardPress)
 			}
 		}
 	}
@@ -485,14 +518,6 @@ struct ReferenceView: View {
 						hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
 					}
 					.buttonStyle(.reconCardPress)
-					SettingsRowDivider(leadingInset: 56)
-					
-					NavigationLink {
-						MultiAccountStoreRadarView()
-					} label: {
-						hubRow(icon: "square.stack.3d.up.fill", tint: .accentColor, title: "Store Radar")
-					}
-					.buttonStyle(.reconCardPress)
 					
 					if let userID {
 						SettingsRowDivider(leadingInset: 56)
@@ -507,47 +532,66 @@ struct ReferenceView: View {
 			}
 			
 			VStack(alignment: .leading, spacing: 10) {
-				ReconSectionHeader("Archives", systemImage: "archivebox.fill")
+				Button {
+					withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+						archivesExpanded.toggle()
+					}
+				} label: {
+					HStack(spacing: 12) {
+						Image(systemName: "archivebox.fill")
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(.secondary)
+							.frame(width: 30, height: 30)
+							.background(Color.secondary.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
+						Text("Archives")
+							.font(.body.weight(.semibold))
+							.foregroundStyle(.primary)
+						
+						Spacer()
+						
+						Text("3")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+							.padding(.horizontal, 8)
+							.padding(.vertical, 2)
+							.background(Color.tertiaryGroupedBackground, in: Capsule())
+						
+						Image(systemName: archivesExpanded ? "chevron.up" : "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 11)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+				.buttonStyle(.reconCardPress)
 				
-				SettingsCard {
-					NavigationLink {
-						ProgressTimelinesView()
-					} label: {
-						hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
+				if archivesExpanded {
+					SettingsCard {
+						NavigationLink {
+							ProgressTimelinesView()
+						} label: {
+							hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
+						}
+						.buttonStyle(.reconCardPress)
+						SettingsRowDivider(leadingInset: 56)
+						
+						NavigationLink {
+							ContractArchiveView()
+						} label: {
+							hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
+						}
+						.buttonStyle(.reconCardPress)
+						SettingsRowDivider(leadingInset: 56)
+						
+						NavigationLink {
+							UsernameHistoryView()
+						} label: {
+							hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
+						}
+						.buttonStyle(.reconCardPress)
 					}
-					.buttonStyle(.reconCardPress)
-					SettingsRowDivider(leadingInset: 56)
-					
-					NavigationLink {
-						ContractArchiveView()
-					} label: {
-						hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
-					}
-					.buttonStyle(.reconCardPress)
-					SettingsRowDivider(leadingInset: 56)
-					
-					NavigationLink {
-						ShopHistoryView()
-					} label: {
-						hubRow(icon: "clock.arrow.circlepath", tint: .orange, title: "Shop History")
-					}
-					.buttonStyle(.reconCardPress)
-					SettingsRowDivider(leadingInset: 56)
-					
-					NavigationLink {
-						PurchaseHistoryView()
-					} label: {
-						hubRow(icon: "creditcard.fill", tint: .valorantPositive, title: "Purchase History")
-					}
-					.buttonStyle(.reconCardPress)
-					SettingsRowDivider(leadingInset: 56)
-					
-					NavigationLink {
-						UsernameHistoryView()
-					} label: {
-						hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
-					}
-					.buttonStyle(.reconCardPress)
 				}
 			}
 		}
