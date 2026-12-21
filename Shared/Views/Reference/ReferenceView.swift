@@ -123,7 +123,7 @@ struct ReferenceView: View {
 			} label: {
 				heroActionCard(
 					icon: "person.2.fill",
-					tint: .valorantBlue,
+					tint: .blue,
 					title: "Friends",
 					subtitle: "Social & Party"
 				) {
@@ -137,7 +137,7 @@ struct ReferenceView: View {
 			} label: {
 				heroActionCard(
 					icon: "trophy.fill",
-					tint: .valorantGold,
+					tint: .yellow,
 					title: "Leaderboard",
 					subtitle: "Top Radiant Ranks"
 				)
@@ -450,14 +450,14 @@ struct ReferenceView: View {
 						NavigationLink {
 							HubStatisticsLoaderView(userID: userID)
 						} label: {
-							quickCard(icon: "chart.bar.fill", tint: .mint, title: "Stats")
+							quickCard(icon: "chart.bar.fill", tint: .green, title: "Stats")
 						}
 						.buttonStyle(.reconCardPress)
 						
 						NavigationLink {
 							MapRatingsView(userID: userID)
 						} label: {
-							quickCard(icon: "map.fill", tint: .valorantBlue, title: "Map Ranks")
+							quickCard(icon: "map.fill", tint: .blue, title: "Map Ranks")
 						}
 						.buttonStyle(.reconCardPress)
 					}
@@ -477,7 +477,7 @@ struct ReferenceView: View {
 						NavigationLink {
 							GroupPerformanceView(userID: userID)
 						} label: {
-							quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
+							quickCard(icon: "person.3.fill", tint: .cyan, title: "Group Stats")
 						}
 						.buttonStyle(.reconCardPress)
 						
@@ -543,7 +543,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						CrosshairStudioView()
 					} label: {
-						hubRow(icon: "scope", tint: .mint, title: "Crosshairs")
+						hubRow(icon: "scope", tint: .red, title: "Crosshairs")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -551,7 +551,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						LineupsView()
 					} label: {
-						hubRow(icon: "location.north.line", tint: .valorantBlue, title: "Line-Ups")
+						hubRow(icon: "location.north.line", tint: .blue, title: "Line-Ups")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -582,7 +582,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						ProgressTimelinesView()
 					} label: {
-						hubRow(icon: "chart.xyaxis.line", tint: .teal, title: "Progress Timelines")
+						hubRow(icon: "chart.xyaxis.line", tint: .green, title: "Progress Timelines")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -590,7 +590,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						ContractArchiveView()
 					} label: {
-						hubRow(icon: "archivebox", tint: .valorantGold, title: "Contracts")
+						hubRow(icon: "archivebox", tint: .yellow, title: "Contracts")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -740,6 +740,7 @@ struct ReferenceView: View {
 private struct HubActWrappedTile: View {
 	let userID: User.ID
 	@Environment(\.colorScheme) private var colorScheme
+	private let wrappedTint = Color(red: Double(1.0), green: Double(0.27), blue: Double(0.34))
 
 	var body: some View {
 		NavigationLink {
@@ -749,9 +750,9 @@ private struct HubActWrappedTile: View {
 				HStack {
 					Image(systemName: "sparkles")
 						.font(.system(size: 14, weight: .semibold))
-						.foregroundStyle(Color.valorantRed)
+						.foregroundStyle(wrappedTint)
 						.frame(width: 30, height: 30)
-						.background(Color.valorantRed.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(wrappedTint.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 
 					Spacer(minLength: 4)
 				}
@@ -769,7 +770,7 @@ private struct HubActWrappedTile: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: wrappedTint)
 		}
 		.buttonStyle(.reconCardPress)
 	}
