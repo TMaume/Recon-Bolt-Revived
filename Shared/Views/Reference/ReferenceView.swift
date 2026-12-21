@@ -701,13 +701,6 @@ private struct HubActWrappedTile: View {
 						.background(Color.valorantRed.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 
 					Spacer(minLength: 4)
-
-					Text("STORY")
-						.font(.system(size: 9, weight: .black))
-						.foregroundStyle(Color.valorantRed)
-						.padding(.horizontal, 6)
-						.padding(.vertical, 2)
-						.background(Color.valorantRed.opacity(Double(0.14)), in: Capsule())
 				}
 
 				HStack(spacing: 4) {
