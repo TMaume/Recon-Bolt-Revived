@@ -314,7 +314,7 @@ private func recursiveSize(ofDirectory root: URL) throws -> Int64 {
 		includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey]
 	)
 	
-	return try contents
+	return contents
 		.lazy
 		.map { url -> Int64 in
 			guard !Task.isCancelled else { return 0 }
