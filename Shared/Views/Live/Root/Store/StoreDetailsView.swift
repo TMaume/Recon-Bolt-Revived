@@ -134,20 +134,17 @@ struct StoreTabView: View {
 		}
 	}
 	
+	@ViewBuilder
 	private var emptyStoreCard: some View {
-		VStack(spacing: 12) {
-			if isRefreshing {
-				ProgressView()
-					.controlSize(.regular)
-				Text("Loading Storefront…")
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-			} else {
+		if isRefreshing {
+			storeLoadingSkeleton
+		} else {
+			VStack(spacing: 12) {
 				Image(systemName: "bag")
 					.font(.system(size: 30, weight: .semibold))
 					.foregroundStyle(.tint)
 					.frame(width: 56, height: 56)
-					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 				
 				Text("Store not loaded yet")
 					.font(.headline)
@@ -169,11 +166,64 @@ struct StoreTabView: View {
 				}
 				.buttonStyle(.plain)
 			}
+			.frame(maxWidth: .infinity)
+			.padding(.vertical, 36)
+			.padding(.horizontal, 20)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 		}
-		.frame(maxWidth: .infinity)
-		.padding(.vertical, 36)
-		.padding(.horizontal, 20)
-		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
+	}
+	
+	private var storeLoadingSkeleton: some View {
+		VStack(spacing: 16) {
+			HStack(spacing: 8) {
+				ForEach(0..<3, id: \.self) { _ in
+					RoundedRectangle(cornerRadius: 999, style: .continuous)
+						.fill(Color.secondaryGroupedBackground)
+						.frame(width: 84, height: 34)
+						.cardStroke(999, colorScheme: colorScheme)
+				}
+				Spacer(minLength: 0)
+			}
+			
+			VStack(alignment: .leading, spacing: 10) {
+				RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+					.fill(Color.secondary.opacity(Double(0.16)))
+					.frame(height: 150)
+				
+				Text("Featured Bundle Name")
+					.font(.headline.weight(.bold))
+				
+				Text("0,000 VP • Ends in 00:00:00")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			.padding(14)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			
+			LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+				ForEach(0..<4, id: \.self) { _ in
+					VStack(alignment: .leading, spacing: 8) {
+						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+							.fill(Color.secondary.opacity(Double(0.16)))
+							.frame(height: 76)
+						
+						Text("Weapon Skin Name")
+							.font(.caption.weight(.semibold))
+							.lineLimit(1)
+						
+						Text("0,000 VP")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+					.padding(12)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+		}
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Storefront")
 	}
 	
 	@Sendable
