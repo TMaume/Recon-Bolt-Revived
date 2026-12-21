@@ -27,6 +27,12 @@ jobs:
       - name: Lint strict modern modules
         run: |
           swiftlint lint --strict \
+            Shared/Helpers/AppLogger.swift \
+            Shared/Helpers/BackgroundTaskToken.swift \
+            Shared/Model/FolderLocations.swift \
+            Shared/Model/WidgetLink.swift \
+            Shared/Model/LoadManager.swift \
+            Shared/Model/ValorantLoadManager.swift \
             Shared/Model/CrosshairDatabaseSQLite.swift \
             Shared/Model/LiveMatchActivityAttributes.swift \
             Shared/Model/LiveMatchActivityManager.swift \
@@ -35,7 +41,9 @@ jobs:
             Shared/Views/Reference/CrosshairCompareView.swift \
             Widgets/LiveMatchLiveActivity.swift \
             Widgets/WidgetInteractiveIntents.swift \
-            "Recon Bolt Tests/CoreLogicTests.swift"
+            "Recon Bolt Tests/CoreLogicTests.swift" \
+            "Recon Bolt Tests/BackupAndStoreTests.swift" \
+            "Recon Bolt Tests/AnalyticsAndVetoTests.swift"
 
       - name: Lint changed Swift files on PR
         if: github.event_name == 'pull_request'
@@ -141,4 +149,95 @@ jobs:
               assert required_key in fr_keys, f"Missing {required_key!r} in fr.lproj/Localizable.strings"
 
           print("OK Copy Hygiene & Localization")
+          PY
+
+      - name: Check production crash points and print hygiene
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          forbidden = [
+              ("try!", re.compile(r"\btry!")),
+              ("fatalError(", re.compile(r"\bfatalError\s*\(")),
+              ("print(", re.compile(r"\bprint\s*\(")),
+          ]
+          violations = []
+
+          for root in (Path("Shared"), Path("Widgets")):
+              for path in sorted(root.rglob("*.swift")):
+                  if "Preview Content" in path.parts:
+                      continue
+                  cond_stack = []
+                  for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                      stripped = line.strip()
+                      if stripped.startswith("#if "):
+                          is_debug = bool(re.match(r"^#if\s+DEBUG\b", stripped))
+                          cond_stack.append("debug" if is_debug else "other")
+                          continue
+                      if stripped.startswith("#else"):
+                          if cond_stack and cond_stack[-1] == "debug":
+                              cond_stack[-1] = "not_debug"
+                          continue
+                      if stripped.startswith("#elseif "):
+                          if cond_stack and cond_stack[-1] == "debug":
+                              cond_stack[-1] = "other"
+                          continue
+                      if stripped.startswith("#endif"):
+                          if cond_stack:
+                              cond_stack.pop()
+                          continue
+                      if "debug" in cond_stack:
+                          continue
+                      if stripped.startswith("//") or "// safety:" in line:
+                          continue
+                      code_part = line.split("//", 1)[0]
+                      for label, pattern in forbidden:
+                          if pattern.search(code_part):
+                              violations.append(f"{path}:{lineno}: forbidden production {label}: {stripped}")
+
+          if violations:
+              for v in violations:
+                  print(f"::error::{v}")
+              raise SystemExit(f"Found {len(violations)} production crash/print violation(s).")
+          print("OK Production Safety (no try!, fatalError, or print in non-DEBUG code)")
+          PY
+
+      - name: Check localization parity (non-blocking for Crowdin locales)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          key_re = re.compile(r'^"((?:\\.|[^"\\])+)"\s*=', re.M)
+
+          def extract_keys(path: Path) -> list[str]:
+              return key_re.findall(path.read_text(encoding="utf-8"))
+
+          en_source = Path("Resources/Strings/Shared/Strings/Localizable.strings")
+          en_keys = extract_keys(en_source)
+          en_set = set(en_keys)
+          assert len(en_keys) == len(en_set), f"Duplicate keys found in {en_source}"
+
+          print(f"EN source ({en_source}): {len(en_set)} keys")
+          lagging = []
+          for lproj in sorted(Path("Shared/Strings").glob("*.lproj")):
+              if lproj.name == "en.lproj":
+                  continue
+              strings_file = lproj / "Localizable.strings"
+              if not strings_file.exists():
+                  continue
+              keys = extract_keys(strings_file)
+              key_set = set(keys)
+              assert len(keys) == len(key_set), f"Duplicate keys found in {strings_file}"
+              missing = len(en_set - key_set)
+              print(f"  {lproj.name:<14} {len(key_set):>4}/{len(en_set)} keys (missing {missing})")
+              if missing > 0:
+                  lagging.append((lproj.name, missing))
+
+          if lagging:
+              summary = ", ".join(f"{name}: {miss}" for name, miss in lagging)
+              print(f"::warning::Localization parity lag vs EN source ({len(lagging)} locales): {summary}")
+          else:
+              print("OK All locales match EN source key set")
           PY
