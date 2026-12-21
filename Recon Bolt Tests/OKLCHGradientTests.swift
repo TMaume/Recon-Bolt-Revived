@@ -51,5 +51,10 @@ final class OKLCHGradientTests: XCTestCase {
 		for idx in 1..<stops.count {
 			XCTAssertGreaterThanOrEqual(stops[idx].location, stops[idx - 1].location)
 		}
+		
+		let smoothed = OKLCHGradient.stops(from: [.black, .white, .black], subdivisionsPerSegment: 4, smoothing: Double(0.3))
+		XCTAssertEqual(smoothed.count, 9)
+		XCTAssertEqual(smoothed.first?.location, 0)
+		XCTAssertEqual(smoothed.last?.location, 1)
 	}
 }

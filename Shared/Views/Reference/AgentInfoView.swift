@@ -151,7 +151,7 @@ struct AgentInfoView: View {
 		if let firstColor = colors.first {
 			OKLCHGradient.linearGradient(
 				colors: colors,
-				locations: [0, 0.4, 0.8, 1],
+				smoothing: Double(0.28),
 				startPoint: .top,
 				endPoint: .bottom
 			)

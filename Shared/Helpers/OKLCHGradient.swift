@@ -99,12 +99,18 @@ enum OKLCHGradient {
 	static func linearGradient(
 		colors: [Color],
 		locations: [CGFloat]? = nil,
-		subdivisionsPerSegment: Int = 5,
+		subdivisionsPerSegment: Int = 10,
+		smoothing: Double = Double(0),
 		startPoint: UnitPoint,
 		endPoint: UnitPoint
 	) -> LinearGradient {
 		LinearGradient(
-			stops: stops(from: colors, locations: locations, subdivisionsPerSegment: subdivisionsPerSegment),
+			stops: stops(
+				from: colors,
+				locations: locations,
+				subdivisionsPerSegment: subdivisionsPerSegment,
+				smoothing: smoothing
+			),
 			startPoint: startPoint,
 			endPoint: endPoint
 		)
@@ -113,7 +119,8 @@ enum OKLCHGradient {
 	static func stops(
 		from colors: [Color],
 		locations: [CGFloat]? = nil,
-		subdivisionsPerSegment: Int = 5
+		subdivisionsPerSegment: Int = 10,
+		smoothing: Double = Double(0)
 	) -> [Gradient.Stop] {
 		let count: Int
 		if let locations {
@@ -138,7 +145,8 @@ enum OKLCHGradient {
 		}
 		
 		let steps = max(1, subdivisionsPerSegment)
-		let oklchColors = colors.prefix(count).map(extractOKLCH)
+		let rawOKLCH = colors.prefix(count).map(extractOKLCH)
+		let oklchColors = softenInteriorStops(rawOKLCH, amount: smoothing)
 		var result: [Gradient.Stop] = []
 		result.reserveCapacity((count - 1) * steps + 1)
 		
@@ -150,14 +158,30 @@ enum OKLCHGradient {
 			
 			let stepRange = segment == count - 2 ? 0...steps : 0...(steps - 1)
 			for step in stepRange {
-				let fraction = Double(step) / Double(steps)
-				let loc = l0 + (l1 - l0) * CGFloat(fraction)
-				let srgb = OKLCHColor.interpolate(c0, c1, progress: fraction).toSRGB()
+				let linearFraction = Double(step) / Double(steps)
+				// Smoothstep easing removes derivative kinks (Mach bands) at color stop boundaries.
+				let easedFraction = linearFraction * linearFraction * (Double(3) - Double(2) * linearFraction)
+				let loc = l0 + (l1 - l0) * CGFloat(linearFraction)
+				let srgb = OKLCHColor.interpolate(c0, c1, progress: easedFraction).toSRGB()
 				result.append(Gradient.Stop(
 					color: Color(.sRGB, red: srgb.r, green: srgb.g, blue: srgb.b, opacity: srgb.a),
 					location: loc
 				))
 			}
+		}
+		return result
+	}
+	
+	private static func softenInteriorStops(_ colors: [OKLCHColor], amount: Double) -> [OKLCHColor] {
+		let clamped = min(max(amount, Double(0)), Double(0.45))
+		guard clamped > Double(0), colors.count >= 3 else { return colors }
+		var result = colors
+		for index in 1..<(colors.count - 1) {
+			let prev = colors[index - 1]
+			let current = colors[index]
+			let next = colors[index + 1]
+			let neighbors = OKLCHColor.interpolate(prev, next, progress: Double(0.5))
+			result[index] = OKLCHColor.interpolate(current, neighbors, progress: clamped)
 		}
 		return result
 	}

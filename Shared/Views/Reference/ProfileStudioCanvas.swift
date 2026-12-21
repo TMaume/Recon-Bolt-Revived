@@ -822,7 +822,7 @@ struct ProfileStudioCanvas: View {
 				if !agentGradientColors.isEmpty {
 					OKLCHGradient.linearGradient(
 						colors: agentGradientColors,
-						locations: [0, 0.4, 0.8, 1],
+						smoothing: Double(0.28),
 						startPoint: .top,
 						endPoint: .bottom
 					)
@@ -840,6 +840,7 @@ struct ProfileStudioCanvas: View {
 						agentGradientColor.opacity(Double(0.44)),
 						Color(red: 0.16, green: 0.18, blue: 0.28).opacity(Double(0.88))
 					],
+					smoothing: Double(0.22),
 					startPoint: .topLeading,
 					endPoint: .bottomTrailing
 				)
