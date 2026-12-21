@@ -390,6 +390,84 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.6.1",
+			versionTag: "v2.6.1",
+			releaseTitle: "Hub Overhaul, Pregame & Stability",
+			tagline: "Pregame enemies, Night Market radar, Hub redesign, OKLCH gradients, skeletons & stability.",
+			dateLabel: "DEC 2026",
+			accent: .cyan,
+			valorantTags: ["Hub UI", "Live Match", "Store Radar", "Stability"],
+			defaultAppIconAsset: "app icons/AppIconTacticalHeatmap",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.6.1-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "sparkles",
+					controlLabel: "Release Overview Stats",
+					kind: .metrics([
+						.init(id: "l10n", value: "512 Keys", label: "FR/EN SYNC", tone: .positive),
+						.init(id: "hub", value: "Rebuilt", label: "HUB LAYOUT", tone: .warning),
+						.init(id: "perf", value: "Smoother", label: "SKELETON UI", tone: .info),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.6.1-highlights",
+					title: "WHAT'S NEW",
+					icon: "bolt.fill",
+					controlLabel: "What's New Highlights",
+					kind: .highlights([
+						.init(
+							id: "pregame-enemies",
+							badge: .new,
+							icon: "person.2.fill",
+							title: "Pregame Enemies & Incognito",
+							detail: "See enemy loadouts in Agent Select with incognito badges for hidden names"
+						),
+						.init(
+							id: "hub-overhaul",
+							badge: .ui,
+							icon: "square.grid.2x2.fill",
+							title: "Hub Redesign & OKLCH Gradients",
+							detail: "Cleaner Hub sections, sharper colors, and smoother perceptual agent gradients"
+						),
+						.init(
+							id: "skeletons-perf",
+							badge: .perf,
+							icon: "gauge.with.dots.needle.67percent",
+							title: "Skeletons, Debounce & Speed",
+							detail: "Smooth loading placeholders, faster search filtering & parallel widget fetches"
+						),
+						.init(
+							id: "radar-fixes",
+							badge: .fix,
+							icon: "checkmark.shield.fill",
+							title: "Night Market Radar & Account Sync",
+							detail: "Night Market offers in Multi-Account Radar & isolated account-switch reloads"
+						),
+						.init(
+							id: "hardening-l10n",
+							badge: .fix,
+							icon: "lock.shield.fill",
+							title: "Stability, Widgets & Translations",
+							detail: "Safer error handling, fixed Squad Synergy names & full FR/EN translation parity"
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.6.1-extras",
+					title: "ALSO INCLUDED",
+					icon: "checkmark.seal.fill",
+					controlLabel: "Extra Improvements",
+					kind: .pills([
+						.init(id: "website", text: "GitHub Pages Site", tone: .accent),
+						.init(id: "star-btn", text: "Star & Site Links", tone: .info),
+						.init(id: "kingdom-fix", text: "Store Footer Fix", tone: .positive),
+						.init(id: "tests", text: "Hardening & Tests", tone: .warning),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.6",
 			versionTag: "v2.6",
 			releaseTitle: "Act Wrapped, Heatmaps & Desk Mode",
