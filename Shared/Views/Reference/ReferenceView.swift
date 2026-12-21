@@ -299,7 +299,7 @@ struct ReferenceView: View {
 				.foregroundStyle(.tertiary)
 		}
 		.padding(14)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .orange)
 	}
 	
 	private func agentsShowcaseBanner(agents: [AgentInfo], totalCount: Int) -> some View {
@@ -681,7 +681,7 @@ struct ReferenceView: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 	
 	private func hubRow<Trailing: View>(
@@ -769,7 +769,7 @@ private struct HubActWrappedTile: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
 		}
 		.buttonStyle(.reconCardPress)
 	}
