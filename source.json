@@ -39,6 +39,14 @@
       },
       "versions": [
         {
+          "version": "2.6.1",
+          "date": "2026-12-21",
+          "size": 120458351,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6.1/Recon_Bolt-v2.6.1-NoWidgets.ipa",
+          "localizedDescription": "v2.6.1: Major polish, stability, and performance update introducing pregame enemy loadouts, Night Market in Multi-Account Store Radar, a redesigned Hub, smooth OKLCH agent gradients, loading skeletons, and full FR/EN translation parity. (1 App ID build).",
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "2.6",
           "date": "2026-12-15",
           "size": 118769055,
@@ -89,6 +97,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.6.1",
+          "date": "2026-12-21",
+          "size": 245448702,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.6.1/Recon_Bolt-v2.6.1-Widgets.ipa",
+          "localizedDescription": "v2.6.1: Major polish, stability, and performance update introducing pregame enemy loadouts, Night Market in Multi-Account Store Radar, a redesigned Hub, smooth OKLCH agent gradients, loading skeletons, and full FR/EN translation parity. (2 App IDs build).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.6",
           "date": "2026-12-15",
