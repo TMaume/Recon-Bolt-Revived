@@ -157,6 +157,14 @@ const i18n = {
     a3: "Yes! Both builds (including With Widgets) work on TrollStore for iOS 16.0 – 16.6.1 / 17.0 with no 7-day refresh and no App ID limit.",
     q4: "How do I update without losing my Shop History or Wishlist?",
     a4: "Install the new .ipa using the same Bundle ID & Apple ID without uninstalling the old app first, or refresh directly from SideStore/AltStore. You can also export an encrypted .rbbackup in Settings → Backups.",
+    footer_copy: "Recon Bolt Revived — MIT License · © 2025–2026 TMaume",
+    footer_license: "License",
+    footer_contact: "Contact",
+    legal_riot: "Recon Bolt Revived isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+    legal_notice_title: "Legal Notice:",
+    legal_notice_body: "Non-commercial open-source project published by TMaume (contact via GitHub Issues). Hosted by GitHub Pages — GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, USA.",
+    legal_privacy_title: "Privacy & Cookies:",
+    legal_privacy_body: "This website uses no cookies, no analytics, and no trackers. It only fetches release metadata and assets from GitHub (api.github.com, raw.githubusercontent.com) and fonts from Google Fonts (fonts.googleapis.com, which may receive your IP address). The iOS app collects no data on external servers.",
   },
   fr: {
     nav_features: "Fonctionnalités",
@@ -313,6 +321,14 @@ const i18n = {
     a3: "Oui ! Les deux builds (y compris With Widgets) fonctionnent sous TrollStore sur iOS 16.0 – 16.6.1 / 17.0 sans limite d'App ID ni renouvellement tous les 7 jours.",
     q4: "Comment mettre à jour sans perdre mon historique de boutique ou ma Wishlist ?",
     a4: "Mettez à jour directement via SideStore/AltStore ou réinstallez le nouvel .ipa avec le même Bundle ID sans désinstaller l'ancienne version. Vous pouvez aussi exporter une sauvegarde chiffrée .rbbackup dans Réglages → Sauvegardes.",
+    footer_copy: "Recon Bolt Revived — Licence MIT · © 2025–2026 TMaume",
+    footer_license: "Licence",
+    footer_contact: "Contact",
+    legal_riot: "Recon Bolt Revived n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ou de toute personne impliquée officiellement dans la production ou la gestion des propriétés de Riot Games. Riot Games et toutes les propriétés associées sont des marques commerciales ou déposées de Riot Games, Inc.",
+    legal_notice_title: "Mentions légales :",
+    legal_notice_body: "Projet open-source non commercial édité par TMaume (contact via GitHub Issues). Hébergé par GitHub Pages — GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, États-Unis.",
+    legal_privacy_title: "Confidentialité & cookies :",
+    legal_privacy_body: "Ce site n'utilise aucun cookie, aucun outil d'analyse et aucun traceur. Il charge uniquement les informations et ressources depuis GitHub (api.github.com, raw.githubusercontent.com) et les polices depuis Google Fonts (fonts.googleapis.com, susceptible de recevoir votre adresse IP). L'application iOS ne collecte aucune donnée sur des serveurs externes.",
   }
 };
 
