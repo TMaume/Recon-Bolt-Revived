@@ -320,12 +320,14 @@ struct CareerBentoInsightRailView: View {
 					CareerUnifiedAccountsTile(accountCount: accountCount)
 				}
 
-				CareerActWrappedTile(
-					userID: userID,
-					currentAct: currentAct,
-					shownMatches: shownMatches,
-					cachedDetailsSnapshot: cachedDetailsSnapshot
-				)
+				if isOwnAccount {
+					CareerActWrappedTile(
+						userID: userID,
+						currentAct: currentAct,
+						shownMatches: shownMatches,
+						cachedDetailsSnapshot: cachedDetailsSnapshot
+					)
+				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 2)
