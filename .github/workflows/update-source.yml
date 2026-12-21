@@ -45,8 +45,12 @@ jobs:
           tag = rel["tagName"]
           version = tag.lstrip("v")
           date = rel["publishedAt"][:10]
-          lines = [line.strip() for line in (rel.get("body") or "").splitlines() if line.strip()]
-          summary = lines[0].lstrip("#- ").strip() if lines else f"{tag} release"
+          raw_lines = [line.strip() for line in (rel.get("body") or "").splitlines() if line.strip()]
+          summary_candidates = [
+              line for line in raw_lines
+              if not line.startswith((">", "#", "---", "* ", "- "))
+          ]
+          summary = (summary_candidates[0] if summary_candidates else f"{tag} release").replace("**", "").strip()
 
           assets = rel.get("assets", [])
           no_widgets = next((a for a in assets if a["name"].endswith("-NoWidgets.ipa")), None)
