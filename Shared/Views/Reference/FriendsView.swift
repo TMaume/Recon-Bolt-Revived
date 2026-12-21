@@ -31,6 +31,7 @@ struct FriendsView: View {
 	@State private var showingChanges = false
 	@State private var contextChatFriend: XMPPFriend?
 	@State private var contextProfileUserID: User.ID?
+	@State private var contextCompareUserID: User.ID?
 	@State private var editingNoteFriend: XMPPFriend?
 	@State private var showingNotesManager = false
 	@State private var collapsedSections: Set<String> = Self.loadCollapsedSections()
@@ -163,6 +164,16 @@ struct FriendsView: View {
 		) {
 			if let userID = contextProfileUserID {
 				MatchListView(userID: userID)
+			}
+		}
+		.navigationDestination(
+			isPresented: Binding(
+				get: { contextCompareUserID != nil },
+				set: { if !$0 { contextCompareUserID = nil } }
+			)
+		) {
+			if let targetID = contextCompareUserID, let ownID = accountManager.activeAccount?.id {
+				HeadToHeadView(myUserID: ownID, opponentUserID: targetID)
 			}
 		}
 		.navigationDestination(isPresented: $showingChanges) {
@@ -1047,6 +1058,11 @@ struct FriendsView: View {
 					contextProfileUserID = profileID
 				}
 			},
+			onCompare: {
+				if let profileID = friend.resolvedUserID {
+					contextCompareUserID = profileID
+				}
+			},
 			onEditNote: {
 				editingNoteFriend = friend
 			},
@@ -1192,6 +1208,7 @@ private struct FriendCardRowView: View, Equatable {
 	let onTogglePin: () -> Void
 	let onOpenChat: () -> Void
 	let onOpenProfile: () -> Void
+	let onCompare: () -> Void
 	let onEditNote: () -> Void
 	let onRemove: () -> Void
 	
@@ -1300,6 +1317,12 @@ private struct FriendCardRowView: View, Equatable {
 			} else if friend.resolvedUserID != nil {
 				Button(action: onOpenProfile) {
 					Label("Open Profile", systemImage: "person.crop.circle")
+				}
+			}
+			
+			if friend.resolvedUserID != nil {
+				Button(action: onCompare) {
+					Label("Compare Head-to-Head", systemImage: "arrow.left.arrow.right")
 				}
 			}
 			
