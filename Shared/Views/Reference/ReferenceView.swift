@@ -11,12 +11,18 @@ struct ReferenceView: View {
 	@State private var isShowingGroupStatsDeepLink = false
 	@State private var isShowingFriendsDeepLink = false
 	@State private var cachedOwnedSkinCount: Int?
-	@State private var archivesExpanded = false
+	@State private var cachedShowcase: HubShowcaseData?
 	
-	private let quickColumns = [
-		GridItem(.flexible(), spacing: 10),
-		GridItem(.flexible(), spacing: 10),
-	]
+	private struct HubShowcaseData {
+		let featuredAgents: [AgentInfo]
+		let playableAgentCount: Int
+		let featuredMap: MapInfo?
+		let mapCount: Int
+		let featuredWeapon: WeaponInfo?
+		let weaponCount: Int
+	}
+	
+	private let cardPairSpacing: CGFloat = 10
 	
 	var body: some View {
 		AssetsUnwrappingView { assets in
@@ -26,7 +32,7 @@ struct ReferenceView: View {
 				: assets.version.riotClientVersion
 			
 			ScrollView {
-				LazyVStack(alignment: .leading, spacing: 20) {
+				VStack(alignment: .leading, spacing: 20) {
 					socialHeroGrid
 					
 					encyclopediaShowcase(in: assets)
@@ -44,6 +50,19 @@ struct ReferenceView: View {
 						.padding(.horizontal, 4)
 				}
 				.padding(16)
+			}
+			.task(id: assets.version) {
+				let playable = assets.agents.values
+					.filter(\.isPlayableCharacter)
+					.sorted(on: \.displayName)
+				cachedShowcase = HubShowcaseData(
+					featuredAgents: showcaseAgents(from: playable),
+					playableAgentCount: playable.count,
+					featuredMap: showcaseMap(in: assets),
+					mapCount: assets.maps.count,
+					featuredWeapon: showcaseWeapon(in: assets),
+					weaponCount: assets.weapons.count
+				)
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
 			.background {
@@ -98,7 +117,7 @@ struct ReferenceView: View {
 	// MARK: - Social & Competitive Hero
 	
 	private var socialHeroGrid: some View {
-		LazyVGrid(columns: quickColumns, spacing: 10) {
+		HStack(spacing: cardPairSpacing) {
 			NavigationLink {
 				FriendsView()
 			} label: {
@@ -130,12 +149,19 @@ struct ReferenceView: View {
 	// MARK: - Visual Encyclopedia
 	
 	private func encyclopediaShowcase(in assets: AssetCollection) -> some View {
-		let playableAgents = assets.agents.values
-			.filter(\.isPlayableCharacter)
-			.sorted(on: \.displayName)
-		let featuredAgents = showcaseAgents(from: playableAgents)
-		let featuredMap = showcaseMap(in: assets)
-		let featuredWeapon = showcaseWeapon(in: assets)
+		let showcase = cachedShowcase ?? {
+			let playable = assets.agents.values
+				.filter(\.isPlayableCharacter)
+				.sorted(on: \.displayName)
+			return HubShowcaseData(
+				featuredAgents: showcaseAgents(from: playable),
+				playableAgentCount: playable.count,
+				featuredMap: showcaseMap(in: assets),
+				mapCount: assets.maps.count,
+				featuredWeapon: showcaseWeapon(in: assets),
+				weaponCount: assets.weapons.count
+			)
+		}()
 		
 		return VStack(alignment: .leading, spacing: 10) {
 			ReconSectionHeader("Encyclopedia", systemImage: "book.closed.fill")
@@ -143,22 +169,22 @@ struct ReferenceView: View {
 			NavigationLink {
 				AgentListView()
 			} label: {
-				agentsShowcaseBanner(agents: featuredAgents, totalCount: playableAgents.count)
+				agentsShowcaseBanner(agents: showcase.featuredAgents, totalCount: showcase.playableAgentCount)
 			}
 			.buttonStyle(.reconCardPress)
 			
-			LazyVGrid(columns: quickColumns, spacing: 10) {
+			HStack(spacing: cardPairSpacing) {
 				NavigationLink {
 					MapListView()
 				} label: {
-					mapsVisualCard(map: featuredMap, totalCount: assets.maps.count)
+					mapsVisualCard(map: showcase.featuredMap, totalCount: showcase.mapCount)
 				}
 				.buttonStyle(.reconCardPress)
 				
 				NavigationLink {
 					WeaponListView()
 				} label: {
-					weaponsVisualCard(weapon: featuredWeapon, totalCount: assets.weapons.count)
+					weaponsVisualCard(weapon: showcase.featuredWeapon, totalCount: showcase.weaponCount)
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -273,7 +299,7 @@ struct ReferenceView: View {
 				.foregroundStyle(.tertiary)
 		}
 		.padding(14)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .orange)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func agentsShowcaseBanner(agents: [AgentInfo], totalCount: Int) -> some View {
@@ -406,79 +432,97 @@ struct ReferenceView: View {
 		.padding(12)
 		.frame(height: 118)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Performance & Career Bento Grid
 	
 	@ViewBuilder
 	private func analyticsGrid(userID: User.ID?) -> some View {
+		let accountCount = accountManager.allKnownAccountIDs.count
+		
 		VStack(alignment: .leading, spacing: 10) {
 			ReconSectionHeader("Stats & Career", systemImage: "chart.bar.fill")
 			
-			LazyVGrid(columns: quickColumns, spacing: 10) {
-				if let userID {
-					NavigationLink {
-						HubStatisticsLoaderView(userID: userID)
-					} label: {
-						quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
+			if let userID {
+				VStack(spacing: cardPairSpacing) {
+					HStack(spacing: cardPairSpacing) {
+						NavigationLink {
+							HubStatisticsLoaderView(userID: userID)
+						} label: {
+							quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
+						}
+						.buttonStyle(.reconCardPress)
+						
+						NavigationLink {
+							MapRatingsView(userID: userID)
+						} label: {
+							quickCard(icon: "map.fill", tint: .valorantBlue, title: "Map Ranks")
+						}
+						.buttonStyle(.reconCardPress)
 					}
-					.buttonStyle(.reconCardPress)
 					
-					NavigationLink {
-						MapRatingsView(userID: userID)
-					} label: {
-						quickCard(icon: "map.fill", tint: .valorantBlue, title: "Map Ranks")
+					HStack(spacing: cardPairSpacing) {
+						NavigationLink {
+							HubSessionRecapLoaderView(userID: userID)
+						} label: {
+							quickCard(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
+						}
+						.buttonStyle(.reconCardPress)
+						
+						HubActWrappedTile(userID: userID)
 					}
-					.buttonStyle(.reconCardPress)
 					
-					NavigationLink {
-						HubSessionRecapLoaderView(userID: userID)
-					} label: {
-						quickCard(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
-					}
-					.buttonStyle(.reconCardPress)
-
-					HubActWrappedTile(userID: userID)
-					
-					NavigationLink {
-						GroupPerformanceView(userID: userID)
-					} label: {
-						quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
-					}
-					.buttonStyle(.reconCardPress)
-				}
-				
-				let accountCount = accountManager.allKnownAccountIDs.count
-				if accountCount > 0 {
-					NavigationLink {
-						UnifiedCareerView()
-					} label: {
-						quickCard(icon: "person.2.crop.square.stack.fill", tint: .orange, title: "All Accounts") {
-							if accountCount > 1 {
-								Text("\(accountCount)")
-									.font(.caption.weight(.bold).monospacedDigit())
-									.foregroundStyle(.orange)
-									.padding(.horizontal, 7)
-									.padding(.vertical, 2)
-									.background(Color.orange.opacity(Double(0.14)), in: Capsule())
+					HStack(spacing: cardPairSpacing) {
+						NavigationLink {
+							GroupPerformanceView(userID: userID)
+						} label: {
+							quickCard(icon: "person.3.fill", tint: .teal, title: "Group Stats")
+						}
+						.buttonStyle(.reconCardPress)
+						
+						if accountCount > 0 {
+							NavigationLink {
+								UnifiedCareerView()
+							} label: {
+								quickCard(icon: "person.2.crop.square.stack.fill", tint: .orange, title: "All Accounts") {
+									if accountCount > 1 {
+										Text("\(accountCount)")
+											.font(.caption.weight(.bold).monospacedDigit())
+											.foregroundStyle(.orange)
+											.padding(.horizontal, 7)
+											.padding(.vertical, 2)
+											.background(Color.orange.opacity(Double(0.14)), in: Capsule())
+									}
+								}
 							}
+							.buttonStyle(.reconCardPress)
+						} else {
+							NavigationLink {
+								SeasonGoalsView()
+							} label: {
+								quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
+							}
+							.buttonStyle(.reconCardPress)
 						}
 					}
+				}
+			}
+			
+			if userID == nil || accountCount > 0 {
+				SettingsCard {
+					NavigationLink {
+						SeasonGoalsView()
+					} label: {
+						hubRow(icon: "target", tint: .valorantGold, title: "Season Goals")
+					}
 					.buttonStyle(.reconCardPress)
 				}
-				
-				NavigationLink {
-					SeasonGoalsView()
-				} label: {
-					quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
-				}
-				.buttonStyle(.reconCardPress)
 			}
 		}
 	}
 	
-	// MARK: - Tools & Archives
+	// MARK: - Tools & Progression
 	
 	private func toolsAndArchivesSection(userID: User.ID?) -> some View {
 		VStack(alignment: .leading, spacing: 20) {
@@ -532,66 +576,31 @@ struct ReferenceView: View {
 			}
 			
 			VStack(alignment: .leading, spacing: 10) {
-				Button {
-					withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
-						archivesExpanded.toggle()
-					}
-				} label: {
-					HStack(spacing: 12) {
-						Image(systemName: "archivebox.fill")
-							.font(.system(size: 14, weight: .semibold))
-							.foregroundStyle(.secondary)
-							.frame(width: 30, height: 30)
-							.background(Color.secondary.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-						
-						Text("Archives")
-							.font(.body.weight(.semibold))
-							.foregroundStyle(.primary)
-						
-						Spacer()
-						
-						Text("3")
-							.font(.caption.weight(.bold).monospacedDigit())
-							.foregroundStyle(.secondary)
-							.padding(.horizontal, 8)
-							.padding(.vertical, 2)
-							.background(Color.tertiaryGroupedBackground, in: Capsule())
-						
-						Image(systemName: archivesExpanded ? "chevron.up" : "chevron.down")
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.tertiary)
-					}
-					.padding(.horizontal, 14)
-					.padding(.vertical, 11)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-				}
-				.buttonStyle(.reconCardPress)
+				ReconSectionHeader("Progression & History", systemImage: "clock.arrow.circlepath")
 				
-				if archivesExpanded {
-					SettingsCard {
-						NavigationLink {
-							ProgressTimelinesView()
-						} label: {
-							hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
-						}
-						.buttonStyle(.reconCardPress)
-						SettingsRowDivider(leadingInset: 56)
-						
-						NavigationLink {
-							ContractArchiveView()
-						} label: {
-							hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
-						}
-						.buttonStyle(.reconCardPress)
-						SettingsRowDivider(leadingInset: 56)
-						
-						NavigationLink {
-							UsernameHistoryView()
-						} label: {
-							hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
-						}
-						.buttonStyle(.reconCardPress)
+				SettingsCard {
+					NavigationLink {
+						ProgressTimelinesView()
+					} label: {
+						hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
 					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						ContractArchiveView()
+					} label: {
+						hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
+					}
+					.buttonStyle(.reconCardPress)
+					SettingsRowDivider(leadingInset: 56)
+					
+					NavigationLink {
+						UsernameHistoryView()
+					} label: {
+						hubRow(icon: "person.text.rectangle", tint: .indigo, title: "Name History")
+					}
+					.buttonStyle(.reconCardPress)
 				}
 			}
 		}
@@ -672,7 +681,7 @@ struct ReferenceView: View {
 		}
 		.padding(12)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
 	private func hubRow<Trailing: View>(
@@ -760,7 +769,7 @@ private struct HubActWrappedTile: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .valorantRed)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 		.buttonStyle(.reconCardPress)
 	}
