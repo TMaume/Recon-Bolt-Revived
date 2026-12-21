@@ -137,6 +137,78 @@ private struct RiotSupportWebView: UIViewRepresentable {
 	func updateUIView(_ uiView: WKWebView, context: Context) {}
 }
 
+private struct PreparedPayment: Identifiable, Equatable {
+	let id: String
+	let title: String
+	let dateText: String
+	let currency: String
+	let amount: Decimal
+	let amountText: String
+	let searchIndex: String
+}
+
+private struct CurrencyTotal: Identifiable, Equatable {
+	var id: String { currency }
+	let currency: String
+	let totalText: String
+}
+
+private struct PreparedWalletDelta: Identifiable, Equatable {
+	let id: Int
+	let currencyID: Currency.ID
+	let amountText: String?
+	let isPositive: Bool
+}
+
+private struct PreparedWalletTransaction: Identifiable, Equatable {
+	let id: String
+	let dateText: String
+	let deltas: [PreparedWalletDelta]
+	let searchIndex: String
+}
+
+private enum GroupedRowPosition {
+	case single
+	case first
+	case middle
+	case last
+	
+	static func forIndex(_ index: Int, count: Int) -> GroupedRowPosition {
+		if count <= 1 { return .single }
+		if index == 0 { return .first }
+		if index == count - 1 { return .last }
+		return .middle
+	}
+	
+	var roundedCorners: UIRectCorner {
+		switch self {
+		case .single: return .allCorners
+		case .first: return [.topLeft, .topRight]
+		case .middle: return []
+		case .last: return [.bottomLeft, .bottomRight]
+		}
+	}
+	
+	var showsDivider: Bool {
+		self == .middle || self == .last
+	}
+}
+
+private struct GroupedRowBackgroundShape: Shape {
+	let corners: UIRectCorner
+	let radius: CGFloat
+	
+	func path(in rect: CGRect) -> Path {
+		guard !corners.isEmpty else { return Path(rect) }
+		let path = UIBezierPath(
+			roundedRect: rect,
+			byRoundingCorners: corners,
+			cornerRadii: CGSize(width: radius, height: radius)
+		)
+		return Path(path.cgPath)
+	}
+}
+
 struct PurchaseHistoryView: View {
 	enum Tab: String, CaseIterable, Identifiable {
 		case payments = "Payments"
@@ -154,6 +226,12 @@ struct PurchaseHistoryView: View {
 	@State private var debouncedSearch = ""
 	@StateObject private var loader = RiotSupportPurchaseLoader()
 	
+	@State private var allPayments: [PreparedPayment] = []
+	@State private var filteredPayments: [PreparedPayment] = []
+	@State private var currencyTotals: [CurrencyTotal] = []
+	@State private var allWalletTransactions: [PreparedWalletTransaction] = []
+	@State private var filteredWalletTransactions: [PreparedWalletTransaction] = []
+	
 	private var history: PurchaseHistory? { loader.history }
 	private var isLoading: Bool { loader.state == .loading || loader.state == .idle }
 	private var errorMessage: String? {
@@ -169,15 +247,14 @@ struct PurchaseHistoryView: View {
 	}
 	
 	var body: some View {
-		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-		
 		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
+			LazyVStack(alignment: .leading, spacing: 0) {
 				ReconSegmentedBar(
 					options: Tab.allCases,
 					selection: $tab,
 					label: \.rawValue
 				)
+				.padding(.bottom, 18)
 				
 				if isLoading && history == nil {
 					VStack(spacing: 10) {
@@ -217,11 +294,11 @@ struct PurchaseHistoryView: View {
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(16)
 					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantRed)
-				} else if let history {
+				} else if history != nil {
 					if tab == .payments {
-						paymentsSections(history.account.billing.paymentHistory, query: query)
+						paymentsSections
 					} else {
-						walletSections(history.ares.walletTransactions, query: query)
+						walletSections
 					}
 				}
 			}
@@ -230,13 +307,21 @@ struct PurchaseHistoryView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.searchable(text: $search, prompt: Text("Filter history"))
 		.task(id: search) {
-			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+			let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
+			if trimmed.isEmpty {
 				debouncedSearch = ""
+				applyFilter(query: "")
 				return
 			}
 			try? await Task.sleep(nanoseconds: 120_000_000)
 			guard !Task.isCancelled else { return }
-			debouncedSearch = search
+			debouncedSearch = trimmed
+			applyFilter(query: trimmed)
+		}
+		.onChange(of: loader.state) { newState in
+			if newState == .loaded {
+				rebuildPreparedData()
+			}
 		}
 		.navigationTitle("Purchase History")
 		.navigationBarTitleDisplayMode(.inline)
@@ -245,7 +330,7 @@ struct PurchaseHistoryView: View {
 				// the web view must be in the hierarchy to run; keep it invisible while it works silently
 				RiotSupportWebView(loader: loader)
 					.frame(width: 1, height: 1)
-					.opacity(0.01)
+					.opacity(Double(0.01))
 					.allowsHitTesting(false)
 			}
 		}
@@ -276,174 +361,186 @@ struct PurchaseHistoryView: View {
 		.task {
 			if history == nil {
 				await loadHistory()
+			} else if allPayments.isEmpty && allWalletTransactions.isEmpty {
+				rebuildPreparedData()
 			}
 		}
 		.onDisappear { loader.stop() }
 	}
 	
-	@ViewBuilder
-	private func paymentsSections(_ entries: [PurchaseHistory.PaymentHistoryEntry], query: String) -> some View {
-		let filtered = entries
-			.sorted { $0.dateCreated > $1.dateCreated }
-			.filter {
-				query.isEmpty
-					|| $0.currency.localizedCaseInsensitiveContains(query)
-					|| $0.paymentMethodID.localizedCaseInsensitiveContains(query)
-					|| $0.storefrontAccountCode.localizedCaseInsensitiveContains(query)
-					|| "\($0.amount)".localizedCaseInsensitiveContains(query)
-			}
-		
-		let groupedByCurrency = Dictionary(grouping: filtered, by: \.currency)
-		if !groupedByCurrency.isEmpty {
-			VStack(alignment: .leading, spacing: 8) {
-				ReconSectionHeader("Total Spent", systemImage: "creditcard.fill", tint: .valorantPositive)
-				
-				VStack(spacing: 0) {
-					ForEach(Array(groupedByCurrency.keys.sorted().enumerated()), id: \.element) { index, currency in
-						if index > 0 {
-							SettingsRowDivider(leadingInset: 16)
-						}
-						let sum = groupedByCurrency[currency, default: []].reduce(Decimal(0)) { $0 + $1.amount }
-						HStack {
-							Text(currency)
-								.font(.headline.weight(.bold))
-							Spacer()
-							Text(sum.formatted(.currency(code: currency)))
-								.font(.system(.title3, design: .rounded).weight(.heavy))
-								.monospacedDigit()
-								.foregroundStyle(Color.valorantPositive)
-						}
-						.padding(14)
-					}
-				}
-				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantPositive)
-			}
+	private func rebuildPreparedData() {
+		guard let history else {
+			allPayments = []
+			filteredPayments = []
+			currencyTotals = []
+			allWalletTransactions = []
+			filteredWalletTransactions = []
+			return
 		}
 		
-		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Real-Money Payments", systemImage: "banknote.fill") {
-				Text("\(filtered.count)")
-					.font(.caption.weight(.bold).monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
+		let sortedPayments = history.account.billing.paymentHistory.sorted { $0.dateCreated > $1.dateCreated }
+		allPayments = sortedPayments.map { entry in
+			let title = entry.paymentMethodID.isEmpty ? entry.storefrontAccountCode : entry.paymentMethodID
+			let dateText = entry.dateCreated.formatted(date: .abbreviated, time: .shortened)
+			let amountText = entry.amount.formatted(.currency(code: entry.currency))
+			let searchIndex = [
+				entry.currency,
+				entry.paymentMethodID,
+				entry.storefrontAccountCode,
+				"\(entry.amount)",
+				dateText,
+			]
+			.joined(separator: " ")
+			.lowercased()
 			
-			if filtered.isEmpty {
-				Text(query.isEmpty ? "No recorded real-money payments." : "No matching payments found.")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(16)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-			} else {
-				LazyVStack(spacing: 0) {
-					ForEach(Array(filtered.enumerated()), id: \.element.id) { index, entry in
-						if index > 0 {
-							SettingsRowDivider(leadingInset: 58)
-						}
-						HStack(spacing: 12) {
-							Image(systemName: "creditcard.fill")
-								.font(.system(size: 13, weight: .bold))
-								.foregroundStyle(Color.accentColor)
-								.frame(width: 30, height: 30)
-								.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-							
-							VStack(alignment: .leading, spacing: 3) {
-								Text(entry.paymentMethodID.isEmpty ? entry.storefrontAccountCode : entry.paymentMethodID)
-									.font(.body.weight(.medium))
-								Text(entry.dateCreated.formatted(date: .abbreviated, time: .shortened))
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-							}
-							Spacer()
-							Text(entry.amount.formatted(.currency(code: entry.currency)))
-								.font(.subheadline.bold().monospacedDigit())
-								.padding(.horizontal, 10)
-								.padding(.vertical, 5)
-								.background(Color.tertiaryGroupedBackground, in: Capsule())
-						}
-						.padding(.horizontal, 14)
-						.padding(.vertical, 12)
-					}
+			return PreparedPayment(
+				id: entry.id,
+				title: title,
+				dateText: dateText,
+				currency: entry.currency,
+				amount: entry.amount,
+				amountText: amountText,
+				searchIndex: searchIndex
+			)
+		}
+		
+		let currentAssets = assets
+		let sortedTransactions = history.ares.walletTransactions.sorted { $0.createdTime > $1.createdTime }
+		allWalletTransactions = sortedTransactions.map { tx in
+			let dateText = tx.createdTime.formatted(date: .abbreviated, time: .shortened)
+			var searchParts: [String] = [dateText]
+			let deltas: [PreparedWalletDelta] = tx.deltas.enumerated().map { idx, delta in
+				if let currency = currentAssets?.currencies[delta.type] {
+					searchParts.append(currency.displayNamePlural)
+					searchParts.append(currency.displayNameSingular)
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				searchParts.append(delta.type.description)
+				let amountText: String?
+				if let amt = delta.amount {
+					amountText = amt > 0 ? "+\(amt)" : "\(amt)"
+					searchParts.append("\(amt)")
+				} else {
+					amountText = nil
+				}
+				return PreparedWalletDelta(
+					id: idx,
+					currencyID: delta.type,
+					amountText: amountText,
+					isPositive: (delta.amount ?? 0) > 0
+				)
+			}
+			return PreparedWalletTransaction(
+				id: tx.id,
+				dateText: dateText,
+				deltas: deltas,
+				searchIndex: searchParts.joined(separator: " ").lowercased()
+			)
+		}
+		
+		applyFilter(query: debouncedSearch)
+	}
+	
+	private func applyFilter(query: String) {
+		let lowercased = query.lowercased()
+		if lowercased.isEmpty {
+			filteredPayments = allPayments
+			filteredWalletTransactions = allWalletTransactions
+		} else {
+			filteredPayments = allPayments.filter { $0.searchIndex.contains(lowercased) }
+			filteredWalletTransactions = allWalletTransactions.filter { $0.searchIndex.contains(lowercased) }
+		}
+		
+		var sumsByCurrency: [String: Decimal] = [:]
+		for payment in filteredPayments {
+			sumsByCurrency[payment.currency, default: Decimal(0)] += payment.amount
+		}
+		currencyTotals = sumsByCurrency.keys.sorted().map { currency in
+			let sum = sumsByCurrency[currency, default: Decimal(0)]
+			return CurrencyTotal(
+				currency: currency,
+				totalText: sum.formatted(.currency(code: currency))
+			)
+		}
+	}
+	
+	@ViewBuilder
+	private var paymentsSections: some View {
+		if !currencyTotals.isEmpty {
+			ReconSectionHeader("Total Spent", systemImage: "creditcard.fill", tint: .valorantPositive)
+				.padding(.bottom, 8)
+			
+			VStack(spacing: 0) {
+				ForEach(currencyTotals.indices, id: \.self) { index in
+					let total = currencyTotals[index]
+					if index > 0 {
+						SettingsRowDivider(leadingInset: 16)
+					}
+					HStack {
+						Text(total.currency)
+							.font(.headline.weight(.bold))
+						Spacer()
+						Text(total.totalText)
+							.font(.system(.title3, design: .rounded).weight(.heavy))
+							.monospacedDigit()
+							.foregroundStyle(Color.valorantPositive)
+					}
+					.padding(14)
+				}
+			}
+			.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantPositive)
+			.padding(.bottom, 18)
+		}
+		
+		ReconSectionHeader("Real-Money Payments", systemImage: "banknote.fill") {
+			Text("\(filteredPayments.count)")
+				.font(.caption.weight(.bold).monospacedDigit())
+				.foregroundStyle(.secondary)
+		}
+		.padding(.bottom, 8)
+		
+		if filteredPayments.isEmpty {
+			Text(debouncedSearch.isEmpty ? "No recorded real-money payments." : "No matching payments found.")
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(16)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		} else {
+			ForEach(filteredPayments.indices, id: \.self) { index in
+				let entry = filteredPayments[index]
+				PaymentRowView(
+					entry: entry,
+					position: GroupedRowPosition.forIndex(index, count: filteredPayments.count)
+				)
+				.equatable()
 			}
 		}
 	}
 	
 	@ViewBuilder
-	private func walletSections(_ transactions: [PurchaseHistory.WalletTransaction], query: String) -> some View {
-		let filtered = transactions
-			.sorted { $0.createdTime > $1.createdTime }
-			.filter { tx in
-				guard !query.isEmpty else { return true }
-				let formattedDate = tx.createdTime.formatted(date: .abbreviated, time: .shortened)
-				if formattedDate.localizedCaseInsensitiveContains(query) {
-					return true
-				}
-				return tx.deltas.contains { delta in
-					if let currency = assets?.currencies[delta.type],
-					   currency.displayNamePlural.localizedCaseInsensitiveContains(query)
-						|| currency.displayNameSingular.localizedCaseInsensitiveContains(query) {
-						return true
-					}
-					if delta.type.description.localizedCaseInsensitiveContains(query) {
-						return true
-					}
-					if let amt = delta.amount, "\(amt)".localizedCaseInsensitiveContains(query) {
-						return true
-					}
-					return false
-				}
-			}
+	private var walletSections: some View {
+		ReconSectionHeader("Wallet Transactions", systemImage: "arrow.left.arrow.right") {
+			Text("\(filteredWalletTransactions.count)")
+				.font(.caption.weight(.bold).monospacedDigit())
+				.foregroundStyle(.secondary)
+		}
+		.padding(.bottom, 8)
 		
-		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Wallet Transactions", systemImage: "arrow.left.arrow.right") {
-				Text("\(filtered.count)")
-					.font(.caption.weight(.bold).monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
-			
-			if filtered.isEmpty {
-				Text(query.isEmpty ? "No wallet delta entries recorded." : "No matching wallet transactions found.")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(16)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-			} else {
-				LazyVStack(spacing: 0) {
-					ForEach(Array(filtered.enumerated()), id: \.element.id) { index, tx in
-						if index > 0 {
-							SettingsRowDivider(leadingInset: 14)
-						}
-						HStack(alignment: .center) {
-							Text(tx.createdTime.formatted(date: .abbreviated, time: .shortened))
-								.font(.caption.monospacedDigit())
-								.foregroundStyle(.secondary)
-							Spacer()
-							VStack(alignment: .trailing, spacing: 4) {
-								ForEach(Array(tx.deltas.enumerated()), id: \.offset) { _, delta in
-									let amtColor: Color = (delta.amount ?? 0) > 0 ? .valorantPositive : .valorantRed
-									HStack(spacing: 6) {
-										if let amt = delta.amount {
-											Text(amt > 0 ? "+\(amt)" : "\(amt)")
-												.font(.subheadline.bold().monospacedDigit())
-												.foregroundStyle(amtColor)
-										}
-										(assets?.currencies[delta.type]?.displayIcon).view(bucket: .icon)
-											.frame(width: 16, height: 16)
-									}
-									.padding(.horizontal, 8)
-									.padding(.vertical, 3)
-									.background(amtColor.opacity(0.12), in: Capsule())
-								}
-							}
-						}
-						.padding(.horizontal, 14)
-						.padding(.vertical, 11)
-					}
-				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		if filteredWalletTransactions.isEmpty {
+			Text(debouncedSearch.isEmpty ? "No wallet delta entries recorded." : "No matching wallet transactions found.")
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(16)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		} else {
+			ForEach(filteredWalletTransactions.indices, id: \.self) { index in
+				let tx = filteredWalletTransactions[index]
+				WalletTransactionRowView(
+					transaction: tx,
+					position: GroupedRowPosition.forIndex(index, count: filteredWalletTransactions.count)
+				)
+				.equatable()
 			}
 		}
 	}
@@ -454,5 +551,97 @@ struct PurchaseHistoryView: View {
 			return
 		}
 		await loader.start(cookies: await client.getSessionCookies())
+	}
+}
+
+private struct PaymentRowView: View, Equatable {
+	let entry: PreparedPayment
+	let position: GroupedRowPosition
+	
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		lhs.entry == rhs.entry && lhs.position == rhs.position
+	}
+	
+	var body: some View {
+		VStack(spacing: 0) {
+			if position.showsDivider {
+				SettingsRowDivider(leadingInset: 58)
+			}
+			HStack(spacing: 12) {
+				Image(systemName: "creditcard.fill")
+					.font(.system(size: 13, weight: .bold))
+					.foregroundStyle(Color.accentColor)
+					.frame(width: 30, height: 30)
+					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				VStack(alignment: .leading, spacing: 3) {
+					Text(entry.title)
+						.font(.body.weight(.medium))
+					Text(entry.dateText)
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+				Text(entry.amountText)
+					.font(.subheadline.bold().monospacedDigit())
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+		}
+		.background(
+			Color.secondaryGroupedBackground,
+			in: GroupedRowBackgroundShape(corners: position.roundedCorners, radius: AppRadius.largeCard)
+		)
+	}
+}
+
+private struct WalletTransactionRowView: View, Equatable {
+	let transaction: PreparedWalletTransaction
+	let position: GroupedRowPosition
+	
+	@Environment(\.assets) private var assets
+	
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		lhs.transaction == rhs.transaction && lhs.position == rhs.position
+	}
+	
+	var body: some View {
+		VStack(spacing: 0) {
+			if position.showsDivider {
+				SettingsRowDivider(leadingInset: 14)
+			}
+			HStack(alignment: .center) {
+				Text(transaction.dateText)
+					.font(.caption.monospacedDigit())
+					.foregroundStyle(.secondary)
+				Spacer()
+				VStack(alignment: .trailing, spacing: 4) {
+					ForEach(transaction.deltas) { delta in
+						let amtColor: Color = delta.isPositive ? .valorantPositive : .valorantRed
+						HStack(spacing: 6) {
+							if let amountText = delta.amountText {
+								Text(amountText)
+									.font(.subheadline.bold().monospacedDigit())
+									.foregroundStyle(amtColor)
+							}
+							(assets?.currencies[delta.currencyID]?.displayIcon).view(bucket: .icon)
+								.frame(width: 16, height: 16)
+						}
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background(amtColor.opacity(Double(0.12)), in: Capsule())
+					}
+				}
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 11)
+		}
+		.background(
+			Color.secondaryGroupedBackground,
+			in: GroupedRowBackgroundShape(corners: position.roundedCorners, radius: AppRadius.largeCard)
+		)
 	}
 }

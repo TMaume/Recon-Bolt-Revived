@@ -61,27 +61,38 @@ struct LeaderboardView: View {
 					VStack(spacing: 0) {
 						ForEach(0..<8, id: \.self) { index in
 							if index > 0 {
-								Divider().padding(.leading, 56)
+								Divider().padding(.leading, 88)
 							}
-							HStack(spacing: 12) {
+							HStack(spacing: 8) {
 								RoundedRectangle(cornerRadius: 6, style: .continuous)
 									.fill(Color.secondary.opacity(Double(0.16)))
-									.frame(width: 32, height: 22)
+									.frame(width: 34, height: 22)
+								
+								RoundedRectangle(cornerRadius: 8, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.16)))
+									.frame(width: 36, height: 36)
 								
 								VStack(alignment: .leading, spacing: 4) {
-									Text("PlayerName#TAG")
-										.font(.subheadline.weight(.semibold))
-									Text("00 wins")
-										.font(.caption2)
-										.foregroundStyle(.secondary)
+									HStack(spacing: 6) {
+										Text("PlayerNameWithLong")
+											.font(.subheadline.weight(.bold))
+											.lineLimit(1)
+										Spacer(minLength: 6)
+										Text("000 RR")
+											.font(.subheadline.weight(.bold).monospacedDigit())
+									}
+									HStack(spacing: 6) {
+										Text("#TAG")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+										Spacer(minLength: 6)
+										Text("00 W")
+											.font(.caption.monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
 								}
-								
-								Spacer(minLength: 8)
-								
-								Text("000 RR")
-									.font(.subheadline.weight(.bold).monospacedDigit())
 							}
-							.padding(.horizontal, 14)
+							.padding(.horizontal, 10)
 							.padding(.vertical, 10)
 						}
 					}
@@ -139,8 +150,8 @@ struct LeaderboardView: View {
 								
 								if index < leaderboard.players.count - 1 {
 									Divider()
-										.padding(.leading, 66)
-										.opacity(0.45)
+										.padding(.leading, 88)
+										.opacity(Double(0.45))
 								}
 							}
 						}
@@ -378,67 +389,85 @@ private struct LeaderboardEntryRow: View, Equatable {
 	}
 	
 	var body: some View {
-		HStack(spacing: 10) {
+		HStack(spacing: 8) {
 			rankBadge(for: entry.leaderboardRank)
-				.frame(width: 42, alignment: .center)
+				.frame(width: 34, alignment: .center)
 			
 			PlayerCardImage.small(entry.playerCardID)
-				.frame(width: 44, height: 44)
-				.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+				.frame(width: 36, height: 36)
+				.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 3) {
-				if let gameName = entry.gameName, !gameName.isEmpty, !entry.isAnonymized {
-					Group {
-						if let tagLine = entry.tagLine, !tagLine.isEmpty {
-							(Text(gameName)
-								.font(.subheadline.weight(.bold))
-								.foregroundColor(.primary)
-							+ Text("#\(tagLine)")
-								.font(.subheadline)
-								.foregroundColor(.secondary))
-						} else {
-							Text(gameName)
-								.font(.subheadline.weight(.bold))
-								.foregroundColor(.primary)
-						}
+				HStack(alignment: .firstTextBaseline, spacing: 6) {
+					if let gameName = entry.gameName, !gameName.isEmpty, !entry.isAnonymized {
+						Text(gameName)
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+							.minimumScaleFactor(0.85)
+							.layoutPriority(1)
+					} else {
+						Text("Secret Agent")
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+							.layoutPriority(1)
 					}
-					.lineLimit(1)
-				} else {
-					Text("Secret Agent")
-						.font(.subheadline.weight(.bold))
+					
+					Spacer(minLength: 6)
+					
+					Text("\(entry.rankedRating.formatted()) RR")
+						.font(.subheadline.weight(.semibold).monospacedDigit())
 						.foregroundStyle(.primary)
 						.lineLimit(1)
+						.layoutPriority(2)
 				}
 				
-				if let titleText {
-					Text(titleText)
-						.font(.caption)
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
+				HStack(alignment: .center, spacing: 6) {
+					HStack(spacing: 4) {
+						if !entry.isAnonymized, let tagLine = entry.tagLine, !tagLine.isEmpty {
+							Text("#\(tagLine)")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+								.layoutPriority(1)
+						}
+						
+						if let titleText {
+							if !entry.isAnonymized, let tagLine = entry.tagLine, !tagLine.isEmpty {
+								Text("·")
+									.font(.caption)
+									.foregroundStyle(.tertiary)
+							}
+							Text(titleText)
+								.font(.caption)
+								.foregroundStyle(.tertiary)
+								.lineLimit(1)
+						}
+					}
+					
+					Spacer(minLength: 6)
+					
+					HStack(spacing: 4) {
+						CompetitiveTierImage(tierInfo: tierInfo)
+							.frame(width: 18, height: 18)
+						
+						Text("\(entry.numberOfWins) W")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+					.layoutPriority(2)
 				}
 			}
-			
-			Spacer(minLength: 6)
-			
-			VStack(alignment: .trailing, spacing: 2) {
-				Text("\(entry.rankedRating.formatted()) RR")
-					.font(.subheadline.weight(.semibold).monospacedDigit())
-					.foregroundStyle(.primary)
-				Text("\(entry.numberOfWins) W")
-					.font(.caption.monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
-			
-			CompetitiveTierImage(tierInfo: tierInfo)
-				.frame(width: 30, height: 30)
 			
 			Image(systemName: "chevron.right")
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(.tertiary)
-				.opacity(showChevron ? 1 : 0)
+				.opacity(showChevron ? Double(1) : Double(0))
 		}
-		.padding(.horizontal, 12)
-		.padding(.vertical, 11)
+		.padding(.horizontal, 10)
+		.padding(.vertical, 10)
 		.contentShape(Rectangle())
 	}
 	
@@ -450,16 +479,16 @@ private struct LeaderboardEntryRow: View, Equatable {
 				.font(.caption.weight(.heavy).monospacedDigit())
 				.foregroundStyle(accent)
 				.lineLimit(1)
-				.minimumScaleFactor(0.75)
-				.padding(.horizontal, 7)
-				.padding(.vertical, 4)
-				.background(accent.opacity(0.15), in: Capsule())
+				.minimumScaleFactor(0.7)
+				.padding(.horizontal, 5)
+				.padding(.vertical, 3)
+				.background(accent.opacity(Double(0.15)), in: Capsule())
 		} else {
 			Text("\(rank)")
 				.font(.subheadline.weight(.bold).monospacedDigit())
 				.foregroundStyle(.secondary)
 				.lineLimit(1)
-				.minimumScaleFactor(0.7)
+				.minimumScaleFactor(0.65)
 		}
 	}
 	
