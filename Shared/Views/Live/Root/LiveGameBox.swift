@@ -1,5 +1,5 @@
 import SwiftUI
-import ValorantAPI
+@preconcurrency import ValorantAPI
 import HandyOperators
 import AudioToolbox
 
@@ -133,16 +133,16 @@ struct LiveGameBox: View {
 				
 				if isExpanded {
 					AutoRefresher(isPaused: shownMatch != nil || !isTabActive) {
-						await load(refresh)
+						await load { try await refresh(using: $0) }
 					}
 					.padding()
 					.contentShape(Rectangle())
 					.onTapGesture {
-						Task { await load(refresh) }
+						Task { await load { try await refresh(using: $0) } }
 					}
 				} else {
 					AsyncButton {
-						await load(refresh)
+						await load { try await refresh(using: $0) }
 					} label: {
 						Image(systemName: "arrow.clockwise")
 							.padding()

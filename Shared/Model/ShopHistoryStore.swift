@@ -927,14 +927,25 @@ final class ShopHistoryStore: ObservableObject {
 		return replaceAll ? deduplicated.count : changedCount
 	}
 	
+	private nonisolated static let utcDayCalendar: Calendar = {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = TimeZone(secondsFromGMT: 0)! // safety:constant-utc
+		return calendar
+	}()
+	
+	private nonisolated static func formatDayUTC(_ date: Date) -> String {
+		let comps = utcDayCalendar.dateComponents([.year, .month, .day], from: date)
+		return String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
+	}
+	
 	nonisolated static func rotationKey(now: Date, remainingDuration: TimeInterval?) -> String {
 		if let remaining = remainingDuration, remaining > 0, remaining <= 172_800 {
 			let expiry = now.addingTimeInterval(remaining)
 			// Anchoring 12h before expiry maps every timestamp inside a 24h UTC shop window to the same yyyy-MM-dd key.
 			let midpoint = expiry.addingTimeInterval(-43_200)
-			return dayFormatter.string(from: midpoint)
+			return formatDayUTC(midpoint)
 		}
-		return dayFormatter.string(from: now)
+		return formatDayUTC(now)
 	}
 	
 	private nonisolated static func isSameRotation(

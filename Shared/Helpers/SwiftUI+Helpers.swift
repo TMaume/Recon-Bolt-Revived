@@ -227,13 +227,13 @@ private struct Measuring<Key: PreferenceKey>: ViewModifier where Key.Value == CG
 }
 
 extension View {
-	func onSceneActivation(perform task: @escaping () async -> Void) -> some View {
+	func onSceneActivation(perform task: @escaping @MainActor () async -> Void) -> some View {
 		modifier(OnSceneActivationModifier(task: task))
 	}
 }
 
 private struct OnSceneActivationModifier: ViewModifier {
-	var task: () async -> Void
+	var task: @MainActor () async -> Void
 	
 	@Environment(\.scenePhase) private var scenePhase
 	@State private var lastPhase: ScenePhase?

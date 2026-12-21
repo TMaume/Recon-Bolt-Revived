@@ -1,6 +1,6 @@
 import SwiftUI
 import Combine
-import ValorantAPI
+@preconcurrency import ValorantAPI
 
 extension View {
 	@MainActor
