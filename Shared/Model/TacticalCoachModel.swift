@@ -65,6 +65,7 @@ struct PostMatchDebrief: Equatable {
 	var firstBloodDiff: Int
 }
 
+// Sendable: wraps a thread-safe NSCache storing immutable value snapshots.
 final class PostMatchCoachCache: @unchecked Sendable {
 	static let shared = PostMatchCoachCache()
 	

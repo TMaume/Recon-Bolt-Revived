@@ -1461,6 +1461,7 @@ struct FavoritesPresetInspectorView: View {
 	@State private var applyError: String?
 	@State private var cachedResolvedItems: [ResolvedFavoriteRow] = []
 	
+	// Sendable: all fields are immutable value types (LowercaseUUID is non-Sendable in ValorantAPI).
 	private struct ResolvedFavoriteRow: Identifiable, @unchecked Sendable {
 		let id: LowercaseUUID
 		let title: String
@@ -1900,6 +1901,7 @@ struct FavoritesPresetInspectorView: View {
 	}
 }
 
+// Sendable: cached lookup is immutable after construction and replaced under NSLock.
 private final class FavoriteSkinLookupCache: @unchecked Sendable {
 	struct Lookup {
 		let version: AssetVersion

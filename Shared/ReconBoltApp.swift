@@ -174,27 +174,6 @@ private struct SocialSceneLifecycleModifier: ViewModifier {
 	@State private var backgroundSyncTask: Task<Void, Never>?
 	@State private var backgroundTaskToken = BackgroundTaskToken()
 	
-	private final class BackgroundTaskToken: @unchecked Sendable {
-		private let lock = NSLock()
-		private var identifier: UIBackgroundTaskIdentifier = .invalid
-		
-		func set(_ id: UIBackgroundTaskIdentifier) {
-			lock.lock()
-			identifier = id
-			lock.unlock()
-		}
-		
-		@MainActor
-		func endIfNeeded() {
-			lock.lock()
-			let id = identifier
-			identifier = .invalid
-			lock.unlock()
-			guard id != .invalid else { return }
-			UIApplication.shared.endBackgroundTask(id)
-		}
-	}
-	
 	func body(content: Content) -> some View {
 		content
 			.onReceive(socialManager.$myPresence) { presence in

@@ -98,7 +98,8 @@ struct LoadWithErrorAlerts {
 	}
 }
 
-extension LocalizedStringKey: @unchecked @retroactive Sendable {} // trust me bro, it's fine
+// Sendable: LocalizedStringKey is an immutable value key passed through EnvironmentValues.
+extension LocalizedStringKey: @unchecked @retroactive Sendable {}
 
 private struct PresentedError: Identifiable {
 	let id = UUID()

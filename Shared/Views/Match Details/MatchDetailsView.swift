@@ -42,6 +42,7 @@ struct MatchDetailsView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
+	// Sendable: NSCache is thread-safe and UIImage entries are immutable.
 	private final class MenuIconCache: @unchecked Sendable {
 		static let shared = MenuIconCache()
 		let cache = NSCache<NSString, UIImage>() <- {

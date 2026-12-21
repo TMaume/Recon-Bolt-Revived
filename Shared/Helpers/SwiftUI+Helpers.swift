@@ -111,6 +111,7 @@ extension View {
 	}
 }
 
+// Sendable: NSCache is thread-safe and missingNames is strictly guarded by NSLock.
 private final class BundledAssetCache: @unchecked Sendable {
 	static let shared = BundledAssetCache()
 	

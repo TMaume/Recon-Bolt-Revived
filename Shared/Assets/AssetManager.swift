@@ -14,7 +14,26 @@ public final class AssetManager: ObservableObject {
 		}
 	}
 	@Published private(set) var error: Error?
-	nonisolated(unsafe) fileprivate static var cachedWidgetAssets: AssetCollection?
+	// Sendable: cached value is strictly guarded by NSLock.
+	private final class LockedWidgetAssetsCache: @unchecked Sendable {
+		private let lock = NSLock()
+		private var value: AssetCollection?
+		
+		func get() -> AssetCollection? {
+			lock.withLock { value }
+		}
+		
+		func set(_ newValue: AssetCollection?) {
+			lock.withLock { value = newValue }
+		}
+	}
+	
+	private nonisolated static let widgetAssetsCache = LockedWidgetAssetsCache()
+	
+	fileprivate nonisolated static var cachedWidgetAssets: AssetCollection? {
+		get { widgetAssetsCache.get() }
+		set { widgetAssetsCache.set(newValue) }
+	}
 	private var isDownloading = false
 	private var initialDiskLoadTask: Task<Void, Never>?
 	private var missingBundleAttemptDates: [StoreBundle.Asset.ID: Date] = [:]

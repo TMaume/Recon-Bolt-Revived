@@ -1,6 +1,7 @@
 import Foundation
 
 public enum LocalJSONStore {
+	// Sendable: transfers a freshly decoded value once from ioQueue to the caller continuation.
 	private struct UncheckedBox<T>: @unchecked Sendable {
 		let value: T
 	}

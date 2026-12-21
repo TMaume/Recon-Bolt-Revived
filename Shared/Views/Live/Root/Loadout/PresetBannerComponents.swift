@@ -20,6 +20,7 @@ enum PresetBannerChoice: Equatable {
 	}
 }
 
+// Sendable: NSCache is thread-safe and decoded UIImage values are immutable.
 private final class PresetThumbnailImageCache: @unchecked Sendable {
 	static let shared = PresetThumbnailImageCache()
 	let cache: NSCache<NSString, UIImage> = {

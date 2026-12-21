@@ -39,6 +39,7 @@ public enum CrosshairTraitFilter: String, CaseIterable, Identifiable, Hashable, 
 	}
 }
 
+// Sendable: SQLite handle and cachedCounts are exclusively accessed on the serial queue.
 final class CrosshairSQLiteReader: @unchecked Sendable {
 	struct Counts: Sendable {
 		var all: Int

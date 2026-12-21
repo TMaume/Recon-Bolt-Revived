@@ -13,6 +13,7 @@ public enum ImageBucket: Int, Hashable, CaseIterable, Sendable {
 	public var maxPixelSize: Int { rawValue }
 }
 
+// Sendable: all mutable state is isolated behind NSLock or the Pipeline actor; NSCache is thread-safe.
 public final class ImageManager: @unchecked Sendable {
 	public static let shared = ImageManager()
 	
@@ -184,6 +185,7 @@ extension EnvironmentValues {
 
 // MARK: - Memory Cache
 
+// Sendable: NSCache instances are thread-safe and observer token is guarded by observerLock.
 private final class ImageMemoryCache: @unchecked Sendable {
 	private let hotCache: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
@@ -221,23 +223,28 @@ private final class ImageMemoryCache: @unchecked Sendable {
 		return cache
 	}()
 	
-	private nonisolated(unsafe) var memoryWarningObserver: NSObjectProtocol?
+	private let observerLock = NSLock()
+	private var memoryWarningObserver: NSObjectProtocol?
 	
 	init() {
 		if !RuntimeEnvironment.isWidgetExtension {
-			memoryWarningObserver = NotificationCenter.default.addObserver(
+			let observer = NotificationCenter.default.addObserver(
 				forName: UIApplication.didReceiveMemoryWarningNotification,
 				object: nil,
 				queue: nil
 			) { [weak self] _ in
 				self?.handleMemoryWarning()
 			}
+			observerLock.withLock {
+				memoryWarningObserver = observer
+			}
 		}
 	}
 	
 	deinit {
-		if let memoryWarningObserver {
-			NotificationCenter.default.removeObserver(memoryWarningObserver)
+		let observer = observerLock.withLock { memoryWarningObserver }
+		if let observer {
+			NotificationCenter.default.removeObserver(observer)
 		}
 	}
 	

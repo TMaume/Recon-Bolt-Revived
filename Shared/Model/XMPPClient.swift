@@ -211,6 +211,7 @@ enum XMPPEvent {
 	case archiveReceived(peerJID: String, messages: [XMPPChatMessage])
 }
 
+// Sendable: continuation, pendingResult, isResolved, and waitingTimer are guarded by NSLock.
 private final class ContinuationBox<Value: Sendable>: @unchecked Sendable {
 	private let lock = NSLock()
 	private var continuation: CheckedContinuation<Value, Error>?
