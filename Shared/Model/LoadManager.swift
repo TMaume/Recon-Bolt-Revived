@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftUIMissingPieces
 import HandyOperators
-import os
 
 extension View {
 	func withLoadErrorAlerts() -> some View {
@@ -31,8 +30,7 @@ private struct LoadWrapper: ViewModifier {
 			// ignore this type of cancellation too
 		} catch {
 			guard !Task.isCancelled else { return }
-			print("error running load task:")
-			dump(error)
+			AppLogger.network.error("error running load task: \(String(describing: error), privacy: .private)")
 			self.errorTitle = errorTitle
 			loadError = error
 		}
@@ -70,15 +68,13 @@ extension EnvironmentValues {
 	private enum Key: EnvironmentKey {
 		static let defaultValue: LoadWithErrorAlerts = .init { _, task in
 			guard !isInSwiftUIPreview else { return }
-			Logger(subsystem: "com.dtl21.Recon-Bolt", category: "Network")
-				.error("no load function provided in environment; running task with fallback handler")
+			AppLogger.network.error("no load function provided in environment; running task with fallback handler")
 			do {
 				try await task()
 			} catch is CancellationError {
 				// ignore cancellation
 			} catch {
-				Logger(subsystem: "com.dtl21.Recon-Bolt", category: "Network")
-					.error("fallback load task failed: \(error.localizedDescription, privacy: .private)")
+				AppLogger.network.error("fallback load task failed: \(error.localizedDescription, privacy: .private)")
 			}
 		}
 	}

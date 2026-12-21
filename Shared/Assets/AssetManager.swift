@@ -243,7 +243,7 @@ public final class AssetManager: ObservableObject {
 					try legacyData.write(to: storedFileURL, options: .atomic)
 					UserDefaults.shared.removeObject(forKey: legacyStoredDefaultsKey)
 				} catch {
-					print("Failed to migrate AssetCollection to file:", error)
+					AppLogger.assets.error("failed to migrate AssetCollection to file: \(String(describing: error), privacy: .private)")
 				}
 				return decoded
 			}

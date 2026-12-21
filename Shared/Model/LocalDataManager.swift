@@ -457,8 +457,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			do {
 				try save(entry)
 			} catch {
-				print("error saving \(entry) to disk: \(error)")
-				dump(error)
+				AppLogger.storage.error("error saving \(String(describing: entry.id), privacy: .private) to disk: \(String(describing: error), privacy: .private)")
 			}
 		}
 		
@@ -466,8 +465,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			do {
 				try saveEntries(entries)
 			} catch {
-				print("error saving \(entries.count) entries to disk: \(error)")
-				dump(error)
+				AppLogger.storage.error("error saving \(entries.count) entries to disk: \(String(describing: error), privacy: .private)")
 			}
 		}
 		
@@ -524,8 +522,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			do {
 				return try loadEntry(with: id)
 			} catch {
-				print("error loading entry with id \(id) from disk: \(error)")
-				dump(error)
+				AppLogger.storage.error("error loading entry with id \(String(describing: id), privacy: .private) from disk: \(String(describing: error), privacy: .private)")
 				return nil
 			}
 		}

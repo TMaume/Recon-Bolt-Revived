@@ -20,14 +20,15 @@ extension UserDefault {
 		// always try to migrate items that aren't present, since the migration clearly failed and this avoids a failed migration from one process preventing a would-be successful migration in another
 		guard !wasLoadedSuccessfully || !hasMigrated else { return }
 		
-		print(key, "needs migration", hasMigrated ? "because it failed to load" : "")
+		let migrationKey = key
+		AppLogger.storage.info("\(migrationKey, privacy: .public) needs migration\(hasMigrated ? " because it failed to load" : "", privacy: .public)")
 		
 		do {
-			let existingValue = try Value(defaultsRepresentation: .init(from: .standard, forKey: key))
+			let existingValue = try Value(defaultsRepresentation: .init(from: .standard, forKey: migrationKey))
 			self.wrappedValue = existingValue
-			print(key, "had existing value; migrated!")
+			AppLogger.storage.info("\(migrationKey, privacy: .public) had existing value; migrated")
 		} catch {
-			print(key, "migration failed!", error)
+			AppLogger.storage.error("\(migrationKey, privacy: .public) migration failed: \(String(describing: error), privacy: .private)")
 		}
 		
 		hasMigrated = true

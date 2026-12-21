@@ -95,9 +95,9 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 				try fileManager.createDirectory(at: localFolder.deletingLastPathComponent(), withIntermediateDirectories: true)
 				try fileManager.moveItem(at: oldLocalFolder, to: localFolder)
 			}
-			print("migration succeeded!")
+			AppLogger.assets.info("asset image cache migration succeeded")
 		} catch {
-			print("migration failed!", error)
+			AppLogger.assets.error("asset image cache migration failed: \(String(describing: error), privacy: .private)")
 			try? fileManager.removeItem(at: oldLocalFolder) // oh well
 		}
 	}
@@ -307,7 +307,7 @@ public extension AssetImage {
 		let client = AssetImageClient.shared
 		let imageData = try await client.imageData(at: url)
 		guard !imageData.isEmpty else {
-			print("got empty image data for \(self)")
+			AppLogger.assets.warning("got empty image data for \(self.url.absoluteString, privacy: .private)")
 			throw FetchError.noDataReceived
 		}
 		try fileManager.createDirectory(

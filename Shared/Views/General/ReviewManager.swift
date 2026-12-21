@@ -8,7 +8,7 @@ enum ReviewManager {
 	
 	static func registerUsage(points: Int) {
 		usageScore += points
-		print("usage score:", usageScore)
+		AppLogger.app.debug("usage score: \(usageScore)")
 	}
 	
 	static func requestReviewIfAppropriate() {

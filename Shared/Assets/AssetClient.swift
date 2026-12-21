@@ -21,13 +21,13 @@ struct AssetClient {
 		<- configureLanguage(of:)
 		
 		if shouldTrace {
-			print(request, "sending request to", urlRequest.url!)
+			AppLogger.network.debug("\(String(describing: request), privacy: .public) sending request to \(urlRequest.url?.absoluteString ?? "<nil>", privacy: .private)")
 		}
 		
 		let response = try await networkLayer.send(urlRequest)
 		
 		if shouldTrace {
-			print(request, "received response")
+			AppLogger.network.debug("\(String(describing: request), privacy: .public) received response")
 		}
 		
 		return try request.decodeResponse(from: response)

@@ -2,7 +2,7 @@ import Foundation
 
 extension AssetClient {
 	func collectAssets(for version: AssetVersion) async throws -> AssetCollection {
-		print("loading assets for version \(version) in language \(language)")
+		AppLogger.assets.info("loading assets for version \(String(describing: version), privacy: .public) in language \(language, privacy: .public)")
 		
 		async let maps = getMapInfo()
 		async let agents = getAgentInfo()

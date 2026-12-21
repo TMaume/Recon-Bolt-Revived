@@ -56,7 +56,7 @@ struct AssetsInfoView: View {
 			do {
 				newestVersion = try await AssetClient(language: "en-US").getCurrentVersion()
 			} catch {
-				print("could not fetch newest assets version:", error)
+				AppLogger.assets.error("could not fetch newest assets version: \(String(describing: error), privacy: .private)")
 			}
 		}
 	}

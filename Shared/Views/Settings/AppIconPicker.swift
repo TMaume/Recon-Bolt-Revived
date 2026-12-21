@@ -181,7 +181,7 @@ final class AppIconManager: ObservableObject {
 	private static func getCurrent() -> AppIcon {
 		let key = UIApplication.shared.alternateIconName
 		return AppIcon.all.first { $0.key == key } ?? {
-			print("unknown selected icon: \(key ?? "<nil>")")
+			AppLogger.app.warning("unknown selected icon: \(key ?? "<nil>", privacy: .public)")
 			return .default
 		}()
 	}

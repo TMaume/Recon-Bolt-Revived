@@ -28,8 +28,8 @@ extension EnvironmentValues {
 	}
 	
 	struct DeepLinkKey: EnvironmentKey {
-		static var defaultValue: (InAppLink) -> Void = {
-			print("no deep link handler installed; ignoring", $0)
+		static var defaultValue: (InAppLink) -> Void = { link in
+			AppLogger.deeplink.warning("no deep link handler installed; ignoring \(String(describing: link), privacy: .private)")
 		}
 	}
 }

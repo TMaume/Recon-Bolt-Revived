@@ -38,7 +38,7 @@ public final class InAppStore: ObservableObject {
 				var owned: Set<Product.ID> = []
 				for await existing in Transaction.currentEntitlements {
 					guard let transaction = try? existing.payloadValue else { continue }
-					print("found existing transaction for \(transaction.productID)")
+					AppLogger.iap.info("found existing transaction for \(transaction.productID, privacy: .public)")
 					update(&owned, from: transaction)
 				}
 				ownedProducts = owned
@@ -57,8 +57,7 @@ public final class InAppStore: ObservableObject {
 			let products = try await Product.products(for: [proVersion.id])
 			try proVersion.resolve(from: products)
 		} catch {
-			print("error fetching products!", error)
-			dump(error)
+			AppLogger.iap.error("error fetching products: \(String(describing: error), privacy: .private)")
 		}
 	}
 	
@@ -104,12 +103,12 @@ public final class InAppStore: ObservableObject {
 			for await result in Transaction.updates {
 				do {
 					guard let self else { break }
-					print("received", result)
+					AppLogger.iap.debug("received transaction update")
 					let transaction = try result.payloadValue
 					await self.update(from: transaction)
 					await transaction.finish()
 				} catch {
-					print("error processing listened transaction:", error)
+					AppLogger.iap.error("error processing listened transaction: \(String(describing: error), privacy: .private)")
 				}
 			}
 		}
@@ -175,7 +174,8 @@ struct ResolvableProduct {
 		if let match = products.first(where: { $0.id == id }) {
 			resolved = match
 		} else {
-			print("could not resolve product with id \(id)")
+			let productID = id
+			AppLogger.iap.warning("could not resolve product with id \(productID, privacy: .public)")
 		}
 	}
 	

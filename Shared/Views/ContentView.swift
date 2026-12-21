@@ -118,7 +118,7 @@ struct ContentView: View {
 	}
 	
 	func handle(_ url: URL) {
-		print("handling", url)
+		AppLogger.deeplink.info("handling opened URL: \(url.absoluteString, privacy: .private)")
 		if url.isFileURL, url.pathExtension.lowercased() == "rbbackup" {
 			incomingBackupFile = IncomingBackupFile(url: url)
 			return
@@ -128,13 +128,13 @@ struct ContentView: View {
 				handle(widgetLink)
 			}
 		} catch {
-			print("could not decode opened url: \(url)")
+			AppLogger.deeplink.error("could not decode opened url: \(url.absoluteString, privacy: .private)")
 		}
 	}
 	
 	func handle(_ link: WidgetLink) {
 		guard #available(iOS 16.0, *) else { return }
-		print("handling", link)
+		AppLogger.deeplink.info("handling widget link")
 		
 		if let kind = link.timelinesToReload {
 			WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue)
@@ -144,7 +144,7 @@ struct ContentView: View {
 			do {
 				try accountManager.setActive(user)
 			} catch {
-				print("error setting account to \(user) for widget link")
+				AppLogger.auth.error("error setting account to \(user, privacy: .private) for widget link")
 			}
 		}
 		

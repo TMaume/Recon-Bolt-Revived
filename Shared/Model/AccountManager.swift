@@ -71,9 +71,7 @@ public final class AccountManager: ObservableObject {
 				self.activeAccount = try loadAccount(for: accountID)
 				linkActiveAccount()
 			} catch {
-				print("Could not load active account!")
-				print(error.localizedDescription)
-				dump(error)
+				AppLogger.auth.error("could not load active account: \(error.localizedDescription, privacy: .private)")
 				accountLoadError = error.localizedDescription
 			}
 		}
@@ -297,7 +295,7 @@ public final class StoredAccount: ObservableObject, Identifiable {
 	) <- {
 		sessionUpdateListener = $0.onSessionUpdate { [weak self] session in
 			guard let self else { return }
-			print("storing updated session")
+			AppLogger.auth.debug("storing updated session")
 			self.session = session
 		}
 	}
@@ -328,9 +326,9 @@ public final class StoredAccount: ObservableObject, Identifiable {
 	func trySave() {
 		do {
 			try save()
-			print("saved account for \(id)")
+			AppLogger.auth.debug("saved account for \(self.id, privacy: .private)")
 		} catch {
-			print("error saving account for \(id):", error.localizedDescription)
+			AppLogger.auth.error("error saving account for \(self.id, privacy: .private): \(error.localizedDescription, privacy: .private)")
 		}
 	}
 	

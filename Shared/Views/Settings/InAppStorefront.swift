@@ -111,7 +111,7 @@ I would still be grateful for your support if you do purchase it! But it's at yo
 				do {
 					try await store.purchase(product)
 				} catch {
-					print(error)
+					AppLogger.iap.error("purchase failed: \(String(describing: error), privacy: .private)")
 					purchaseError = error
 				}
 			} label: {
@@ -155,7 +155,7 @@ I would still be grateful for your support if you do purchase it! But it's at yo
 			do {
 				try await store.restorePurchase(for: store.proVersion)
 			} catch {
-				print(error)
+				AppLogger.iap.error("restore purchase failed: \(String(describing: error), privacy: .private)")
 				restorationError = error
 			}
 		} label: {

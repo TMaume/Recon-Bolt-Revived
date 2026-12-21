@@ -46,7 +46,7 @@ public enum FolderLocations {
 				try copyMissingContents(from: source, to: destination)
 			}
 		} catch {
-			print("could not migrate from \(source) to \(destination):", error)
+			AppLogger.storage.error("could not migrate from \(source.path, privacy: .private) to \(destination.path, privacy: .private): \(String(describing: error), privacy: .private)")
 		}
 	}
 	

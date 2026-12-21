@@ -868,7 +868,7 @@ struct WishlistView: View {
 					}
 				}
 			} catch {
-				print("Wishlist daily check failed for \(accountID):", error)
+				AppLogger.store.error("wishlist daily check failed for \(accountID, privacy: .private): \(String(describing: error), privacy: .private)")
 			}
 		}
 		

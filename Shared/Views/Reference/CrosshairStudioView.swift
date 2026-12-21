@@ -1427,7 +1427,7 @@ struct AddCrosshairToGameSheet: View {
 				replacingSlot: slotIndex,
 				setActive: setAsActive
 			)
-			print("[CrosshairPush] format=\(result.wireFormat.rawValue) inBytes=\(rawData.utf8.count) outBytes=\(result.encodedData.utf8.count) targetSlot=\(result.targetIndex) name=\(profile.name)")
+			AppLogger.crosshair.debug("[CrosshairPush] format=\(result.wireFormat.rawValue, privacy: .public) inBytes=\(rawData.utf8.count) outBytes=\(result.encodedData.utf8.count) targetSlot=\(result.targetIndex) name=\(profile.name, privacy: .private)")
 			try await client.savePlayerSettings(result.encodedData)
 			
 			var finalSettings = PlayerSettings(data: result.encodedData)
@@ -1436,7 +1436,7 @@ struct AddCrosshairToGameSheet: View {
 			   let parsedBack = try? PlayerSettingsPayloadCodec.parse(readBack.data) {
 				let matchesSlot = parsedBack.crosshairProfiles.indices.contains(result.targetIndex)
 					&& parsedBack.crosshairProfiles[result.targetIndex].name == profile.name
-				print("[CrosshairPush] readBack bytes=\(readBack.data.utf8.count) slotCount=\(parsedBack.crosshairProfiles.count) active=\(parsedBack.activeCrosshairIndex) verified=\(matchesSlot)")
+				AppLogger.crosshair.debug("[CrosshairPush] readBack bytes=\(readBack.data.utf8.count) slotCount=\(parsedBack.crosshairProfiles.count) active=\(parsedBack.activeCrosshairIndex) verified=\(matchesSlot)")
 				if matchesSlot {
 					finalSettings = readBack
 					verifiedNote = " (Verified in Riot Cloud)"
@@ -1445,7 +1445,7 @@ struct AddCrosshairToGameSheet: View {
 					return
 				}
 			} else {
-				print("[CrosshairPush] readBack skipped or failed; trusting HTTP 2xx")
+				AppLogger.crosshair.notice("[CrosshairPush] readBack skipped or failed; trusting HTTP 2xx")
 			}
 			
 			let msg = if let slotIndex {
@@ -1456,7 +1456,7 @@ struct AddCrosshairToGameSheet: View {
 			onCompleted(finalSettings, msg)
 			dismiss()
 		} catch {
-			print("[CrosshairPush] error=\(error.localizedDescription)")
+			AppLogger.crosshair.error("[CrosshairPush] error=\(error.localizedDescription, privacy: .private)")
 			errorText = error.localizedDescription
 		}
 	}

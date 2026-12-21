@@ -80,7 +80,7 @@ public enum LocalJSONStore {
 			let data = try sharedEncoder.encode(value)
 			try data.write(to: fileURL, options: .atomic)
 		} catch {
-			print("Failed saving \(filename):", error)
+			AppLogger.storage.error("failed saving \(filename, privacy: .public): \(String(describing: error), privacy: .private)")
 		}
 	}
 	

@@ -34,7 +34,7 @@ public final class GameConfigManager: ObservableObject {
 			let config = try await client.getGameConfig()
 			stored.configs[location] = .init(lastUpdate: .now, config: config)
 		} catch {
-			print("error updating game config for \(location):", error)
+			AppLogger.network.error("error updating game config for \(String(describing: location), privacy: .private): \(String(describing: error), privacy: .private)")
 		}
 	}
 	

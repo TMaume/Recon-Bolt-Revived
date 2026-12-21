@@ -77,7 +77,7 @@ public final class OSKeychain: Keychain {
 			try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
 			try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
 		} catch {
-			print("failed writing widget session mirror:", error)
+			AppLogger.auth.error("failed writing widget session mirror: \(String(describing: error), privacy: .private)")
 		}
 	}
 	
@@ -131,7 +131,7 @@ public final class OSKeychain: Keychain {
 		
 		private func checkStatus(_ status: OSStatus) throws {
 			guard status == noErr else {
-				print(status)
+				AppLogger.auth.error("keychain operation failed with OSStatus \(status)")
 				throw error(reason: .osError(status))
 			}
 		}

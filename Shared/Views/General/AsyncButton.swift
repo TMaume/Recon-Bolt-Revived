@@ -46,14 +46,14 @@ extension AsyncButton where Label == Text {
 struct AsyncButton_Previews: PreviewProvider {
 	static var previews: some View {
 		Group {
-			AsyncButton { print("quick") } label: {
+			AsyncButton { AppLogger.app.debug("quick") } label: {
 				Text(verbatim: "Quick")
 			}
 			
 			AsyncButton {
-				print("long starting")
+				AppLogger.app.debug("long starting")
 				await Task.sleep(seconds: 2, tolerance: 0.1)
-				print("long done")
+				AppLogger.app.debug("long done")
 			} label: {
 				Text(verbatim: "Long")
 			}

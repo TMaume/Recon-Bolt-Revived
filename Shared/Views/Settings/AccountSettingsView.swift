@@ -408,7 +408,7 @@ struct AccountSettingsView: View {
 					do {
 						try accountManager.setActive(accountID)
 					} catch {
-						print(error)
+						AppLogger.auth.error("failed setting active account: \(String(describing: error), privacy: .private)")
 						loadError = error
 					}
 				}

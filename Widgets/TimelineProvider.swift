@@ -118,7 +118,7 @@ extension FetchingIntentTimelineProvider {
 				}
 			}
 		} catch {
-			print(error)
+			AppLogger.widgets.error("timeline load failed: \(String(describing: error), privacy: .private)")
 			result = .failure(error)
 		}
 		

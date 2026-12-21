@@ -157,7 +157,7 @@ public struct ReconBoltApp: App {
 		do {
 			try AVAudioSession.sharedInstance().setCategory(.playback)
 		} catch {
-			print("could not set audio session category: \(error)")
+			AppLogger.app.error("could not set audio session category: \(String(describing: error), privacy: .private)")
 		}
 	}
 }

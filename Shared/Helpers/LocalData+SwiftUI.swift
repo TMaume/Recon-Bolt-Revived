@@ -120,7 +120,7 @@ private struct LocalDataModifier<Value: LocalDataStored>: ViewModifier {
 		do {
 			try await autoUpdate?(id, client)
 		} catch {
-			print("error auto-updating \(Value.self) \(id)!", error)
+			AppLogger.storage.error("error auto-updating \(String(describing: Value.self), privacy: .public) \(String(describing: id), privacy: .private): \(String(describing: error), privacy: .private)")
 			if shouldReportErrors {
 				throw error
 			}
