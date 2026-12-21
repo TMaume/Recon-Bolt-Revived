@@ -505,7 +505,25 @@ struct LiveView: View {
 	) -> some View {
 		VStack(spacing: 12) {
 			if isLoading {
-				ProgressView()
+				VStack(alignment: .leading, spacing: 10) {
+					ForEach(0..<3, id: \.self) { _ in
+						HStack(spacing: 12) {
+							RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.16)))
+								.frame(width: 40, height: 40)
+							VStack(alignment: .leading, spacing: 4) {
+								Text("Placeholder Title")
+									.font(.subheadline.weight(.semibold))
+								Text("Placeholder Subtitle Value")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+							}
+							Spacer(minLength: 0)
+						}
+					}
+				}
+				.redacted(reason: .placeholder)
+				.accessibilityLabel("Loading")
 			} else {
 				Image(systemName: icon)
 					.font(.system(size: 26, weight: .semibold))
@@ -591,6 +609,8 @@ private extension LiveView {
 		}
 		isRefreshingContracts = true
 		defer { isRefreshingContracts = false }
+		let signpostState = PerformanceSignpost.begin("LiveContractsRefresh")
+		defer { PerformanceSignpost.end("LiveContractsRefresh", signpostState) }
 		await load { client in
 			guard client.userID == userID, !Task.isCancelled else { return }
 			async let progressTask = client.getContractsProgress()

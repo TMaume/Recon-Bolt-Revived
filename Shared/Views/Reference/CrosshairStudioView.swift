@@ -640,15 +640,23 @@ struct CrosshairStudioView: View {
 			}
 			
 			if !databaseStore.isLoaded {
-				HStack(spacing: 10) {
-					ProgressView()
-					Text("Loading crosshair database...")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
+				LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+					ForEach(0..<6, id: \.self) { _ in
+						VStack(alignment: .leading, spacing: 8) {
+							RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.16)))
+								.frame(height: 64)
+							Text("Crosshair Name")
+								.font(.caption.weight(.semibold))
+								.lineLimit(1)
+						}
+						.padding(10)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					}
 				}
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(14)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.redacted(reason: .placeholder)
+				.accessibilityLabel("Loading crosshair database")
 			} else if visibleSlice.isEmpty {
 				Text("No crosshairs match \"\(searchQuery)\".")
 					.font(.subheadline)

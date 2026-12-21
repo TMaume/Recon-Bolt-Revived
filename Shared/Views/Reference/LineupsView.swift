@@ -223,14 +223,27 @@ struct LineupsView: View {
 			guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
 		} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
 			VStack(spacing: 10) {
-				ProgressView()
-				Text("Loading line-ups...")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
+				ForEach(0..<5, id: \.self) { _ in
+					HStack(spacing: 12) {
+						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+							.fill(Color.secondary.opacity(Double(0.16)))
+							.frame(width: 72, height: 48)
+						VStack(alignment: .leading, spacing: 4) {
+							Text("Line-up Guide Title")
+								.font(.subheadline.weight(.semibold))
+								.lineLimit(1)
+							Text("Map • Agent • Side")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						Spacer(minLength: 0)
+					}
+					.padding(12)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
 			}
-			.frame(maxWidth: .infinity)
-			.padding(.vertical, 32)
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			.redacted(reason: .placeholder)
+			.accessibilityLabel("Loading line-ups")
 		} else if let errorMessage = lineupsManager.errorMessage {
 			LineupsErrorStateCard(errorMessage: errorMessage) {
 				reloadToken &+= 1
