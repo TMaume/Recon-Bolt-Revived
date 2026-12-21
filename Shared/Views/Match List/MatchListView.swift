@@ -464,6 +464,7 @@ struct MatchListView: View {
 		}
 		.anonymizing(additionally: shouldAnonymize(userID) ? .all : .none)
 		.navigationTitle(title)
+		.id(userID)
 	}
 	
 	private func recordProgressIfOwnAccount() {

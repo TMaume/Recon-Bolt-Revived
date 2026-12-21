@@ -186,10 +186,12 @@ struct StoreTabView: View {
 		isRefreshing = true
 		defer { isRefreshing = false }
 		await load { client in
+			guard client.userID == userID, !Task.isCancelled else { return }
 			async let fetchedStorefront = client.getStorefront()
 			async let fetchedWallet = client.getStoreWallet()
 			let resolvedStorefront = try await fetchedStorefront
 			let resolvedWallet = try await fetchedWallet
+			guard client.userID == userID, !Task.isCancelled else { return }
 			let now = Date.now
 			
 			storefront = resolvedStorefront
@@ -296,7 +298,6 @@ struct StoreDetailsView: View {
 							remainingTimeLabel(storefront.accessoryStore.remainingDuration)
 								.foregroundColor(.primary)
 							Spacer()
-							CurrencyLabel(amount: wallet[.kingdomCredits], currencyID: .kingdomCredits)
 						}
 					}
 				} label: {

@@ -87,6 +87,9 @@ struct MultiAccountStoreRadarView: View {
 		.task(id: accountManager.allKnownAccountIDs) {
 			await refreshStores(force: false)
 		}
+		.onChange(of: accountManager.activeAccount?.id) { newActiveID in
+			model.updateActiveAccount(newActiveID)
+		}
 		.onChange(of: wishlistManager.entries) { _ in
 			model.recomputeWishlistHits(wishlistManager: wishlistManager, assets: assets)
 		}
