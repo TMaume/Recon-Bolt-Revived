@@ -301,7 +301,7 @@ public extension View {
 							.fill(
 								LinearGradient(
 									colors: [
-										accentTint.opacity(colorScheme == .dark ? Double(0.12) : Double(0.06)),
+										accentTint.opacity(colorScheme == .dark ? Double(0.18) : Double(0.09)),
 										.clear
 									],
 									startPoint: .topLeading,

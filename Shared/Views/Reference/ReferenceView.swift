@@ -137,7 +137,7 @@ struct ReferenceView: View {
 			} label: {
 				heroActionCard(
 					icon: "trophy.fill",
-					tint: .purple,
+					tint: .valorantGold,
 					title: "Leaderboard",
 					subtitle: "Top Radiant Ranks"
 				)
@@ -242,7 +242,7 @@ struct ReferenceView: View {
 				NavigationLink {
 					MultiAccountStoreRadarView()
 				} label: {
-					hubRow(icon: "square.stack.3d.up.fill", tint: .accentColor, title: "Store Radar")
+					hubRow(icon: "square.stack.3d.up.fill", tint: .cyan, title: "Store Radar")
 				}
 				.buttonStyle(.reconCardPress)
 				SettingsRowDivider(leadingInset: 56)
@@ -270,9 +270,9 @@ struct ReferenceView: View {
 		return HStack(spacing: 12) {
 			Image(systemName: "square.stack.3d.up.fill")
 				.font(.system(size: 16, weight: .bold))
-				.foregroundStyle(Color.orange)
+				.foregroundStyle(Color.purple)
 				.frame(width: 36, height: 36)
-				.background(Color.orange.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(Color.purple.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Collection")
@@ -288,10 +288,10 @@ struct ReferenceView: View {
 			if let ownedCount {
 				Text("\(ownedCount) Skins")
 					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(Color.orange)
+					.foregroundStyle(Color.purple)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 4)
-					.background(Color.orange.opacity(Double(0.16)), in: Capsule())
+					.background(Color.purple.opacity(Double(0.16)), in: Capsule())
 			}
 			
 			Image(systemName: "chevron.right")
@@ -299,7 +299,7 @@ struct ReferenceView: View {
 				.foregroundStyle(.tertiary)
 		}
 		.padding(14)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .orange)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .purple)
 	}
 	
 	private func agentsShowcaseBanner(agents: [AgentInfo], totalCount: Int) -> some View {
@@ -432,7 +432,7 @@ struct ReferenceView: View {
 		.padding(12)
 		.frame(height: 118)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	// MARK: - Performance & Career Bento Grid
@@ -450,7 +450,7 @@ struct ReferenceView: View {
 						NavigationLink {
 							HubStatisticsLoaderView(userID: userID)
 						} label: {
-							quickCard(icon: "chart.bar.fill", tint: .accentColor, title: "Stats")
+							quickCard(icon: "chart.bar.fill", tint: .mint, title: "Stats")
 						}
 						.buttonStyle(.reconCardPress)
 						
@@ -501,7 +501,7 @@ struct ReferenceView: View {
 							NavigationLink {
 								SeasonGoalsView()
 							} label: {
-								quickCard(icon: "target", tint: .valorantGold, title: "Season Goals")
+								quickCard(icon: "target", tint: .yellow, title: "Season Goals")
 							}
 							.buttonStyle(.reconCardPress)
 						}
@@ -514,7 +514,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						SeasonGoalsView()
 					} label: {
-						hubRow(icon: "target", tint: .valorantGold, title: "Season Goals")
+						hubRow(icon: "target", tint: .yellow, title: "Season Goals")
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -543,7 +543,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						CrosshairStudioView()
 					} label: {
-						hubRow(icon: "scope", tint: .accentColor, title: "Crosshairs")
+						hubRow(icon: "scope", tint: .mint, title: "Crosshairs")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -559,7 +559,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						PlayerSettingsSnapshotsView()
 					} label: {
-						hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .secondary, title: "Player Settings")
+						hubRow(icon: "gearshape.arrow.triangle.2.circlepath", tint: .cyan, title: "Player Settings")
 					}
 					.buttonStyle(.reconCardPress)
 					
@@ -568,7 +568,7 @@ struct ReferenceView: View {
 						NavigationLink {
 							BookmarkListView(userID: userID)
 						} label: {
-							hubRow(icon: "bookmark.fill", tint: .valorantBlue, title: "Bookmarks")
+							hubRow(icon: "bookmark.fill", tint: .orange, title: "Bookmarks")
 						}
 						.buttonStyle(.reconCardPress)
 					}
@@ -582,7 +582,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						ProgressTimelinesView()
 					} label: {
-						hubRow(icon: "chart.xyaxis.line", tint: .valorantBlue, title: "Progress Timelines")
+						hubRow(icon: "chart.xyaxis.line", tint: .teal, title: "Progress Timelines")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
@@ -590,7 +590,7 @@ struct ReferenceView: View {
 					NavigationLink {
 						ContractArchiveView()
 					} label: {
-						hubRow(icon: "archivebox", tint: .orange, title: "Contracts")
+						hubRow(icon: "archivebox", tint: .valorantGold, title: "Contracts")
 					}
 					.buttonStyle(.reconCardPress)
 					SettingsRowDivider(leadingInset: 56)
