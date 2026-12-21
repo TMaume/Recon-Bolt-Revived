@@ -225,13 +225,14 @@ private struct SkinsList: View {
 	
 	var weapon: WeaponInfo
 	@State var search = ""
+	@State private var debouncedSearch = ""
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 		let skins = weapon.skins
 			.filter { !Self.specialThemes.contains($0.themeID) }
 			.filter { query.isEmpty || $0.displayName.localizedCaseInsensitiveContains(query) }
@@ -303,6 +304,15 @@ private struct SkinsList: View {
 		.navigationTitle(Text("Skins", comment: "Weapon Reference: skins list title"))
 		.navigationBarTitleDisplayMode(.inline)
 		.searchable(text: $search, prompt: Text("Search skins", comment: "Weapon Reference: skin search prompt"))
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 120_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
+		}
 	}
 }
 

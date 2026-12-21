@@ -1,6 +1,14 @@
 import SwiftUI
 import ValorantAPI
 
+private struct StoreWishlistToolbarIcon: View {
+	@EnvironmentObject private var wishlistManager: WishlistManager
+	
+	var body: some View {
+		Image(systemName: wishlistManager.entries.isEmpty ? "heart" : "heart.fill")
+	}
+}
+
 struct StoreTabView: View {
 	let userID: User.ID
 	var isTabActive: Bool = true
@@ -19,8 +27,6 @@ struct StoreTabView: View {
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
 	@Environment(\.wishlistManagerRef) private var wishlistManager
-	@EnvironmentObject private var wishlistManagerEnv: WishlistManager
-	@EnvironmentObject private var shopHistoryStoreEnv: ShopHistoryStore
 	
 	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
 	private let refreshCooldown: TimeInterval = 60
@@ -65,7 +71,7 @@ struct StoreTabView: View {
 				NavigationLink {
 					WishlistView()
 				} label: {
-					Image(systemName: wishlistManagerEnv.entries.isEmpty ? "heart" : "heart.fill")
+					StoreWishlistToolbarIcon()
 				}
 				
 				NavigationLink {
@@ -235,6 +241,8 @@ struct StoreTabView: View {
 		}
 		isRefreshing = true
 		defer { isRefreshing = false }
+		let signpostState = PerformanceSignpost.begin("StoreRefresh")
+		defer { PerformanceSignpost.end("StoreRefresh", signpostState) }
 		await load { client in
 			guard client.userID == userID, !Task.isCancelled else { return }
 			async let fetchedStorefront = client.getStorefront()
