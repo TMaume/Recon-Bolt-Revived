@@ -285,13 +285,6 @@ struct CareerBentoInsightRailView: View {
 			HStack(spacing: 10) {
 				CareerThisActTile(summary: summary, currentAct: currentAct)
 
-				CareerActWrappedTile(
-					userID: userID,
-					currentAct: currentAct,
-					shownMatches: shownMatches,
-					cachedDetailsSnapshot: cachedDetailsSnapshot
-				)
-
 				CareerSessionRecapTile(
 					userID: userID,
 					shownMatches: shownMatches,
@@ -326,6 +319,13 @@ struct CareerBentoInsightRailView: View {
 				if isRootCareerTab, accountCount > 1 {
 					CareerUnifiedAccountsTile(accountCount: accountCount)
 				}
+
+				CareerActWrappedTile(
+					userID: userID,
+					currentAct: currentAct,
+					shownMatches: shownMatches,
+					cachedDetailsSnapshot: cachedDetailsSnapshot
+				)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 2)
@@ -390,7 +390,7 @@ private struct CareerActWrappedTile: View {
 			)
 		} label: {
 			CareerInsightTile(icon: "sparkles", tint: .accentColor, title: "Act Wrapped") {
-				Text("Story Recap")
+				Text("Your Act")
 					.font(.title3.weight(.heavy))
 					.foregroundStyle(.primary)
 				Text(currentAct?.shortDisplayLabel ?? "6 Chapters")
