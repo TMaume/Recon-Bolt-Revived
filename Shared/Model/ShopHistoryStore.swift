@@ -222,8 +222,8 @@ final class ShopHistoryStore: ObservableObject {
 		return formatter
 	}()
 	
-	private static let expiryMatchTolerance: TimeInterval = 7_200 // 2h leeway for clock drift
-	private static let offerDuplicateWindow: TimeInterval = 26 * 3_600
+	nonisolated private static let expiryMatchTolerance: TimeInterval = 7_200 // 2h leeway for clock drift
+	nonisolated private static let offerDuplicateWindow: TimeInterval = 26 * 3_600
 	
 	private var hasLoadedFromDisk = false
 	private var initialLoadTask: Task<Void, Never>?

@@ -121,7 +121,7 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 		decidePolicyFor navigationAction: WKNavigationAction,
 		decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
 	) {
-		let url = navigationAction.request.url
+		let url = MainActor.assumeIsolated { navigationAction.request.url }
 		Task { @MainActor [weak self] in
 			if self?.handleRedirectIfTokenPresent(url) == true {
 				decisionHandler(.cancel)
