@@ -39,16 +39,31 @@ struct LiveGameContainer: View {
 				)
 			}
 			.onSceneActivation(perform: refreshActiveMatch)
-			.valorantLoadTask(id: details?.playerIDs) {
-				guard let playerIDs = details?.playerIDs else { return }
-				try await $0.fetchUsers(for: playerIDs)
+			.valorantLoadTask(id: pregameMatchID) { client in
+				guard case .pregame(let info, _) = details else { return }
+				await lobbyIntel.loadMatchLoadouts(
+					matchID: info.id,
+					players: info.team.players.map { ($0.id, $0.agentID) },
+					inPregame: true,
+					using: client
+				)
 			}
-			.valorantLoadTask(id: details?.partyDetectionKey) { client in
+			.valorantLoadTask(id: currentPlayerIDs) { client in
+				let ids = currentPlayerIDs
+				guard !ids.isEmpty else { return }
+				try await client.fetchUsers(for: ids)
+				let cachedUsers = await LocalDataProvider.shared.userManager.cachedObjects(for: ids)
+				let emptyIDs = cachedUsers.filter { $0.gameName.isEmpty && $0.tagLine.isEmpty }.map(\.id)
+				if !emptyIDs.isEmpty {
+					try? await client.fetchUsers(for: emptyIDs, forceFetch: true)
+				}
+			}
+			.valorantLoadTask(id: currentPartyDetectionKey) { client in
 				guard let details else { return }
 				await lobbyIntel.detectParties(
-					matchKey: details.partyDetectionKey,
+					matchKey: currentPartyDetectionKey ?? details.partyDetectionKey,
 					matchID: details.matchID,
-					players: details.lobbyPlayers,
+					players: currentLobbyPlayers,
 					localUserID: userID,
 					socialFriends: socialManager.friends,
 					using: client
@@ -219,6 +234,46 @@ struct LiveGameContainer: View {
 				await fetchDetails(for: pendingDetailsMatch)
 			}
 		} while needsFollowUpRefresh && !Task.isCancelled && !hasEnded
+	}
+	
+	private var pregameMatchID: Match.ID? {
+		if case .pregame(let info, _) = details {
+			return info.id
+		}
+		return nil
+	}
+	
+	private var activePregameEnemyIDs: [Player.ID] {
+		if case .pregame = details {
+			return lobbyIntel.pregameEnemyIDs
+		}
+		return []
+	}
+	
+	private var currentPlayerIDs: [Player.ID] {
+		guard let details else { return [] }
+		let enemies = activePregameEnemyIDs
+		guard !enemies.isEmpty else { return details.playerIDs }
+		return details.playerIDs + enemies
+	}
+	
+	private var currentLobbyPlayers: [(id: Player.ID, teamID: Team.ID?)] {
+		guard let details else { return [] }
+		switch details {
+		case .pregame(let info, _):
+			let allyTeam = info.team.id
+			let enemyTeam: Team.ID = (allyTeam == .blue) ? .red : .blue
+			let allies = info.team.players.map { (id: $0.id, teamID: Optional(allyTeam)) }
+			let enemies = lobbyIntel.pregameEnemyIDs.map { (id: $0, teamID: Optional(enemyTeam)) }
+			return allies + enemies
+		case .liveGame(let info):
+			return info.players.map { ($0.id, $0.teamID) }
+		}
+	}
+	
+	private var currentPartyDetectionKey: String? {
+		guard let details else { return nil }
+		return "\(details.matchID.description)-\(currentPlayerIDs.count)"
 	}
 	
 	private func detailsMatches(_ match: ActiveMatch) -> Bool {

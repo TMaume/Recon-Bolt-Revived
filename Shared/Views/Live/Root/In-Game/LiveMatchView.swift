@@ -373,6 +373,12 @@ struct LiveMatchView: View {
 								.lineLimit(1)
 								.fixedSize(horizontal: true, vertical: false)
 						}
+						if player.identity.isIncognito {
+							Image(systemName: "eye.slash.fill")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+								.accessibilityLabel("Hidden in-game")
+						}
 					}
 				}
 			}

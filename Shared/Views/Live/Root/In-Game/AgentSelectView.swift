@@ -78,14 +78,18 @@ struct AgentSelectView: View {
 				
 				VStack {
 					VStack(spacing: 10) {
+						let allyIDs = pregameInfo.team.players.map(\.id)
+						let enemyIDs = lobbyIntel.pregameEnemyIDs
+						let allLobbyIDs = allyIDs + enemyIDs
+						
 						LobbyScoutHeaderCard(
 							lobbyIntel: lobbyIntel,
-							playerIDs: pregameInfo.team.players.map(\.id),
-							enemyIDs: [],
-							allyIDs: pregameInfo.team.players.map(\.id),
+							playerIDs: allLobbyIDs,
+							enemyIDs: enemyIDs,
+							allyIDs: allyIDs,
 							accountLevels: accountLevelsByPlayer
 						) { force in
-							let ids = pregameInfo.team.players.map(\.id)
+							let ids = allLobbyIDs
 							let levels = accountLevelsByPlayer
 							let assetsSnapshot = assets
 							Task {
@@ -140,6 +144,64 @@ struct AgentSelectView: View {
 									inspectedPlayer = InspectedPlayerSelection(id: player.id)
 								}
 							)
+						}
+						
+						if !enemyIDs.isEmpty {
+							VStack(alignment: .leading, spacing: 8) {
+								HStack(spacing: 6) {
+									Text("Enemy Team")
+										.font(.caption.weight(.semibold))
+										.foregroundStyle(Color.valorantRed)
+										.textCase(.uppercase)
+									Spacer()
+									Text("\(pregameInfo.enemyTeamLockCount)/\(pregameInfo.enemyTeamSize) Locked")
+										.font(.caption2.weight(.medium))
+										.foregroundStyle(.secondary)
+										.monospacedDigit()
+								}
+								.padding(.horizontal, 4)
+								.padding(.top, 6)
+								
+								ForEach(enemyIDs, id: \.self) { enemyID in
+									EnemyPlayerView(
+										playerID: enemyID,
+										partyGroup: lobbyIntel.partyGroup(for: enemyID),
+										overviewState: lobbyIntel.overviewState(for: enemyID),
+										tags: lobbyIntel.playerTags(for: enemyID),
+										threatLevel: lobbyIntel.playerThreat(for: enemyID),
+										isExpanded: expandedPlayerIDs.contains(enemyID),
+										onToggleExpand: {
+											withAnimation(.easeInOut(duration: Double(0.2))) {
+												if expandedPlayerIDs.contains(enemyID) {
+													expandedPlayerIDs.remove(enemyID)
+												} else {
+													expandedPlayerIDs.insert(enemyID)
+												}
+											}
+										},
+										onLoadOverview: { force in
+											withAnimation(.easeInOut(duration: Double(0.2))) {
+												_ = expandedPlayerIDs.insert(enemyID)
+											}
+											let levels = accountLevelsByPlayer
+											let assetsSnapshot = assets
+											Task {
+												await load { client in
+													await lobbyIntel.loadOverview(for: enemyID, using: client, force: force)
+													lobbyIntel.recomputeTagsBatch(
+														for: [enemyID],
+														accountLevels: levels,
+														assets: assetsSnapshot
+													)
+												}
+											}
+										},
+										onInspectLoadout: {
+											inspectedPlayer = InspectedPlayerSelection(id: enemyID)
+										}
+									)
+								}
+							}
 						}
 					}
 					.padding()
@@ -519,6 +581,12 @@ struct AgentSelectView: View {
 								.lineLimit(1)
 								.fixedSize(horizontal: true, vertical: false)
 						}
+						if player.identity.isIncognito {
+							Image(systemName: "eye.slash.fill")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+								.accessibilityLabel("Hidden in-game")
+						}
 					}
 				}
 			}
@@ -638,6 +706,197 @@ struct AgentSelectView: View {
 					.opacity(0.25)
 					.blendMode(.plusLighter)
 			}
+		}
+	}
+	
+	struct EnemyPlayerView: View {
+		let playerID: Player.ID
+		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
+		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
+		var tags: [LobbyPlayerTag] = []
+		var threatLevel: LobbyThreatLevel? = nil
+		var isExpanded: Bool = false
+		var onToggleExpand: () -> Void = {}
+		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
+		var onInspectLoadout: () -> Void = {}
+		
+		@LocalData var playerUser: User?
+		@LocalData var summary: CareerSummary?
+		@Environment(\.shouldAnonymize) private var shouldAnonymize
+		@Environment(\.colorScheme) private var colorScheme
+		
+		init(
+			playerID: Player.ID,
+			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
+			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
+			tags: [LobbyPlayerTag] = [],
+			threatLevel: LobbyThreatLevel? = nil,
+			isExpanded: Bool = false,
+			onToggleExpand: @escaping () -> Void = {},
+			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
+			onInspectLoadout: @escaping () -> Void = {}
+		) {
+			self.playerID = playerID
+			self.partyGroup = partyGroup
+			self.overviewState = overviewState
+			self.tags = tags
+			self.threatLevel = threatLevel
+			self.isExpanded = isExpanded
+			self.onToggleExpand = onToggleExpand
+			self.onLoadOverview = onLoadOverview
+			self.onInspectLoadout = onInspectLoadout
+			self._playerUser = .init(id: playerID)
+			self._summary = .init(id: playerID)
+		}
+		
+		private let iconSize = 44.0
+		
+		var body: some View {
+			HStack(spacing: 0) {
+				if let partyGroup {
+					Rectangle()
+						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
+						.frame(width: 4)
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					HStack(spacing: 10) {
+						Image(systemName: "questionmark")
+							.font(.system(size: iconSize / 2, weight: .bold))
+							.foregroundColor(.white)
+							.opacity(0.35)
+							.frame(width: iconSize, height: iconSize)
+							.background {
+								Circle()
+									.fill(Color.valorantRed.opacity(Double(0.25)))
+									.padding(1)
+							}
+							.padding(3)
+							.background {
+								Circle()
+									.strokeBorder(Color.valorantRed.opacity(Double(0.75)), lineWidth: 1)
+									.padding(1)
+							}
+						
+						VStack(alignment: .leading, spacing: 3) {
+							if !shouldAnonymize(playerID), let playerUser {
+								if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
+									Text("Hidden Player")
+										.font(.subheadline.weight(.medium))
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								} else {
+									HStack(spacing: 4) {
+										Text(playerUser.gameName)
+											.font(.subheadline.weight(.semibold))
+											.lineLimit(1)
+											.truncationMode(.tail)
+										if !playerUser.tagLine.isEmpty {
+											Text("#\(playerUser.tagLine)")
+												.font(.caption)
+												.fontWeight(.light)
+												.foregroundStyle(.secondary)
+												.lineLimit(1)
+												.fixedSize(horizontal: true, vertical: false)
+										}
+									}
+								}
+							} else {
+								Text("Loading…")
+									.font(.subheadline.weight(.medium))
+									.foregroundStyle(.secondary)
+									.lineLimit(1)
+							}
+							
+							Text("Selecting…")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
+						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+						.layoutPriority(1)
+						
+						RankInfoView(summary: summary, size: 40)
+					}
+					.contentShape(Rectangle())
+					.onTapGesture {
+						onToggleExpand()
+					}
+					
+					HStack(spacing: 6) {
+						ScrollView(.horizontal, showsIndicators: false) {
+							HStack(spacing: 5) {
+								if let partyGroup {
+									LiveLobbyPartyBadge(group: partyGroup)
+								}
+								if !isExpanded {
+									ForEach(tags.prefix(3)) { tag in
+										LobbyPlayerTagBadge(tag: tag)
+									}
+								}
+								if partyGroup == nil && (tags.isEmpty || isExpanded) {
+									Text(isExpanded ? "Hide stats" : "Tap for stats")
+										.font(.caption2)
+										.foregroundStyle(.tertiary)
+										.contentShape(Rectangle())
+										.onTapGesture {
+											onToggleExpand()
+										}
+								}
+							}
+						}
+						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+						
+						HStack(spacing: 4) {
+							TransparentNavigationLink {
+								MatchListView(userID: playerID)
+							} label: {
+								Image(systemName: "person.crop.circle.fill")
+									.font(.subheadline)
+									.padding(4)
+							}
+							
+							Button {
+								onInspectLoadout()
+							} label: {
+								Image(systemName: "square.grid.2x2")
+									.font(.subheadline.weight(.medium))
+									.foregroundStyle(.secondary)
+									.padding(4)
+									.contentShape(Rectangle())
+							}
+							.buttonStyle(.plain)
+							
+							LiveLobbyPlayerMenuButton(
+								isDrawerExpanded: isExpanded,
+								overviewState: overviewState,
+								onToggleDrawer: onToggleExpand,
+								onLoadOverview: onLoadOverview,
+								onInspectLoadout: onInspectLoadout
+							)
+						}
+					}
+					
+					if isExpanded {
+						LiveLobbyPlayerDrawer(
+							playerID: playerID,
+							partyGroup: partyGroup,
+							overviewState: overviewState,
+							tags: tags,
+							threatLevel: threatLevel,
+							onRequestLoad: onLoadOverview
+						)
+					}
+				}
+				.padding(10)
+			}
+			.frame(minWidth: 0, maxWidth: .infinity)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+			.accentColor(.valorantRed)
+			.withLocalData($playerUser, id: playerID)
+			.withLocalData($summary, id: playerID, shouldAutoUpdate: true)
 		}
 	}
 }

@@ -6,7 +6,7 @@ struct LiveLoadoutInspectorSheet: View {
 	struct InspectorPlayer: Identifiable {
 		let id: Player.ID
 		let agentID: Agent.ID?
-		let identity: Player.Identity
+		let identity: Player.Identity?
 		let isAlly: Bool
 		let isSelf: Bool
 	}
@@ -75,7 +75,7 @@ struct LiveLoadoutInspectorSheet: View {
 	) {
 		self.matchID = pregameInfo.id
 		self.inPregame = true
-		self.players = pregameInfo.team.players.map {
+		let allies = pregameInfo.team.players.map {
 			InspectorPlayer(
 				id: $0.id,
 				agentID: $0.agentID,
@@ -84,6 +84,16 @@ struct LiveLoadoutInspectorSheet: View {
 				isSelf: $0.id == ownPlayerID
 			)
 		}
+		let enemies = lobbyIntel.pregameEnemyIDs.map {
+			InspectorPlayer(
+				id: $0,
+				agentID: nil,
+				identity: nil,
+				isAlly: false,
+				isSelf: false
+			)
+		}
+		self.players = allies + enemies
 		self._selectedPlayerID = State(initialValue: selectedPlayerID)
 		self.lobbyIntel = lobbyIntel
 	}
@@ -394,7 +404,7 @@ struct LiveLoadoutInspectorSheet: View {
 		
 		var body: some View {
 			let tint: Color = player.isSelf ? .valorantSelf : (player.isAlly ? .valorantBlue : .valorantRed)
-			let cardInfo = assets?.playerCards[player.identity.cardID]
+			let cardInfo = player.identity.flatMap { assets?.playerCards[$0.cardID] }
 			let agentInfo = player.agentID.flatMap { assets?.agents[$0] }
 			
 			HStack(spacing: 12) {
@@ -403,13 +413,23 @@ struct LiveLoadoutInspectorSheet: View {
 						onInspectCard(cardInfo)
 					}
 				} label: {
-					PlayerCardImage.small(player.identity.cardID)
-						.frame(width: 52, height: 52)
-						.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-						.overlay(
-							RoundedRectangle(cornerRadius: 10, style: .continuous)
-								.strokeBorder(tint.opacity(Double(0.6)), lineWidth: 1.5)
-						)
+					Group {
+						if let cardID = player.identity?.cardID {
+							PlayerCardImage.small(cardID)
+						} else {
+							Image(systemName: "questionmark")
+								.font(.title3.weight(.bold))
+								.foregroundStyle(.secondary)
+								.frame(maxWidth: .infinity, maxHeight: .infinity)
+								.background(tint.opacity(Double(0.18)))
+						}
+					}
+					.frame(width: 52, height: 52)
+					.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+					.overlay(
+						RoundedRectangle(cornerRadius: 10, style: .continuous)
+							.strokeBorder(tint.opacity(Double(0.6)), lineWidth: 1.5)
+					)
 				}
 				.buttonStyle(.plain)
 				.disabled(cardInfo == nil)
@@ -451,7 +471,8 @@ struct LiveLoadoutInspectorSheet: View {
 							.buttonStyle(.plain)
 						}
 						
-						if let title = assets?.playerTitles[player.identity.titleID]?.titleText {
+						if let titleID = player.identity?.titleID,
+						   let title = assets?.playerTitles[titleID]?.titleText {
 							if agentInfo != nil {
 								Text("·")
 									.font(.caption)
@@ -461,6 +482,10 @@ struct LiveLoadoutInspectorSheet: View {
 								.font(.caption)
 								.foregroundStyle(.secondary)
 								.lineLimit(1)
+						} else if agentInfo == nil && !player.isAlly {
+							Text("Selecting…")
+								.font(.caption)
+								.foregroundStyle(.secondary)
 						}
 					}
 				}

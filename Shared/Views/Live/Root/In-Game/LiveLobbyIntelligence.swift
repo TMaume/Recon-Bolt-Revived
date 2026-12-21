@@ -81,12 +81,14 @@ final class LiveLobbyIntelligence: ObservableObject {
 	@Published private(set) var scoutProgress: (done: Int, total: Int)? = nil
 	@Published private(set) var cachedTagsByPlayer: [Player.ID: [LobbyPlayerTag]] = [:]
 	@Published private(set) var cachedThreatByPlayer: [Player.ID: LobbyThreatLevel] = [:]
+	@Published private(set) var pregameEnemyIDs: [Player.ID] = []
 	
 	private var detectedMatchID: Match.ID?
 	private var detectedMatchKey: String?
 	private var inFlightOverviewPlayers: Set<Player.ID> = []
 	private var loadoutsCacheKey: String?
 	private var inFlightLoadoutsCacheKey: String?
+	private var pregameEnemyCacheMatchID: Match.ID?
 	
 	func partyGroup(for playerID: Player.ID) -> PartyGroup? {
 		partyByPlayer[playerID]
@@ -522,6 +524,12 @@ final class LiveLobbyIntelligence: ObservableObject {
 		if loadoutsCacheKey != cacheKey {
 			loadoutsCacheKey = cacheKey
 			loadoutsState = .idle
+			if !inPregame || pregameEnemyCacheMatchID != matchID {
+				pregameEnemyCacheMatchID = nil
+				if !pregameEnemyIDs.isEmpty {
+					pregameEnemyIDs = []
+				}
+			}
 		}
 		if !force {
 			if case .loaded = loadoutsState { return }
@@ -551,9 +559,18 @@ final class LiveLobbyIntelligence: ObservableObject {
 				}
 			}
 			
+			let allyIDSet = inPregame ? Set(players.map(\.id)) : []
+			var discoveredEnemies: [Player.ID] = []
+			var seenEnemyIDs: Set<Player.ID> = []
+			
 			for entry in rawLoadouts {
 				if let subject = entry.subject {
 					byPlayer[subject] = entry
+					if inPregame,
+					   !allyIDSet.contains(subject),
+					   seenEnemyIDs.insert(subject).inserted {
+						discoveredEnemies.append(subject)
+					}
 				} else if let agentID = entry.characterID,
 						  let candidates = playersByAgent[agentID],
 						  candidates.count == 1 {
@@ -561,9 +578,19 @@ final class LiveLobbyIntelligence: ObservableObject {
 				}
 			}
 			
+			if inPregame {
+				pregameEnemyCacheMatchID = matchID
+				if pregameEnemyIDs != discoveredEnemies {
+					pregameEnemyIDs = discoveredEnemies
+				}
+			}
+			
 			loadoutsState = .loaded(byPlayer)
 		} catch {
 			guard loadoutsCacheKey == cacheKey else { return }
+			if inPregame, pregameEnemyCacheMatchID != matchID, !pregameEnemyIDs.isEmpty {
+				pregameEnemyIDs = []
+			}
 			loadoutsState = .failed(error.localizedDescription)
 		}
 	}
