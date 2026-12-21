@@ -27,6 +27,8 @@ struct MatchListView: View {
 	@State private var deepLinkedPlayerID: User.ID? = nil
 	@State private var deepLinkedMatchID: Match.ID? = nil
 	@State private var isShowingSessionRecapDeepLink = false
+	@State private var showingHeadToHeadPicker = false
+	@State private var comparingOpponentID: User.ID? = nil
 	@ObservedObject private var filterStore = MatchListFilterStore.shared
 	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
 	
@@ -292,6 +294,21 @@ struct MatchListView: View {
 					BookmarkToolbarButton(userID: userID)
 				}
 				
+				if let myID = accountManager.activeAccount?.id {
+					Button {
+						if userID == myID {
+							showingHeadToHeadPicker = true
+						} else {
+							comparingOpponentID = userID
+						}
+					} label: {
+						Label(
+							String(localized: "Compare Head-to-Head", comment: "Career: compare stats with another player"),
+							systemImage: "arrow.left.arrow.right"
+						)
+					}
+				}
+				
 				Button {
 					isEditingFilter = true
 				} label: {
@@ -310,6 +327,23 @@ struct MatchListView: View {
 						systemImage: "square.and.arrow.up"
 					)
 				}
+			}
+		}
+		.sheet(isPresented: $showingHeadToHeadPicker) {
+			if let myID = accountManager.activeAccount?.id {
+				HeadToHeadPickerSheet(myUserID: myID) { opponentID in
+					comparingOpponentID = opponentID
+				}
+			}
+		}
+		.navigationDestination(
+			isPresented: Binding(
+				get: { comparingOpponentID != nil },
+				set: { if !$0 { comparingOpponentID = nil } }
+			)
+		) {
+			if let myID = accountManager.activeAccount?.id, let opponentID = comparingOpponentID {
+				HeadToHeadView(myUserID: myID, opponentUserID: opponentID)
 			}
 		}
 		.refreshable { await refresh() }
