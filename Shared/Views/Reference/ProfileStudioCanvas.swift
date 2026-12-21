@@ -820,20 +820,21 @@ struct ProfileStudioCanvas: View {
 		return ZStack(alignment: .bottomLeading) {
 			if isAgentGradient {
 				if !agentGradientColors.isEmpty {
-					LinearGradient(
-						stops: zip(agentGradientColors, [0, 0.4, 0.8, 1]).map(Gradient.Stop.init),
+					OKLCHGradient.linearGradient(
+						colors: agentGradientColors,
+						locations: [0, 0.4, 0.8, 1],
 						startPoint: .top,
 						endPoint: .bottom
 					)
 				} else {
-					LinearGradient(
+					OKLCHGradient.linearGradient(
 						colors: [agentGradientColor, agentGradientColor.opacity(Double(0.45))],
 						startPoint: .top,
 						endPoint: .bottom
 					)
 				}
 			} else if isBright {
-				LinearGradient(
+				OKLCHGradient.linearGradient(
 					colors: [
 						agentGradientColor.opacity(Double(0.82)),
 						agentGradientColor.opacity(Double(0.44)),

@@ -149,8 +149,9 @@ struct AgentInfoView: View {
 	var gradient: some View {
 		let colors = (agent.backgroundGradientColors ?? []).reversed().map { $0.wrappedValue ?? .clear }
 		if let firstColor = colors.first {
-			LinearGradient(
-				stops: zip(colors, [0, 0.4, 0.8, 1]).map(Gradient.Stop.init),
+			OKLCHGradient.linearGradient(
+				colors: colors,
+				locations: [0, 0.4, 0.8, 1],
 				startPoint: .top,
 				endPoint: .bottom
 			)

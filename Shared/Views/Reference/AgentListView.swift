@@ -136,7 +136,7 @@ struct AgentListView: View {
 			.frame(height: 196)
 			.frame(maxWidth: .infinity)
 			.overlay {
-				LinearGradient(
+				OKLCHGradient.linearGradient(
 					colors: gradientColors.map { $0.opacity(colorScheme == .dark ? Double(0.55) : Double(0.42)) },
 					startPoint: .topLeading,
 					endPoint: .bottomTrailing
