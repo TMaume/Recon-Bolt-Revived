@@ -601,7 +601,38 @@ struct SettingsView: View {
 					.contentShape(Rectangle())
 				}
 				.buttonStyle(.reconCardPress)
-
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				Link(destination: URL(string: "https://github.com/TMaume/Recon-Bolt-Revived")!) {
+					HStack(spacing: 12) {
+						Image(systemName: "star.fill")
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(.orange)
+							.frame(width: 30, height: 30)
+							.background(Color.orange.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Star on GitHub")
+								.font(.body.weight(.medium))
+								.foregroundStyle(.primary)
+							
+							Text("Enjoying the app? A star helps a lot!")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						
+						Spacer(minLength: 8)
+						
+						Image(systemName: "arrow.up.right")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.reconCardPress)
 			}
 		}
 	}
