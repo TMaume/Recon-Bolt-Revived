@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppIconPicker: View {
 	@ObservedObject var manager: AppIconManager
+	@ObservedObject private var secretCodeManager = SecretCodeManager.shared
 	@Environment(\.ownsProVersion) var ownsProVersion
 	@Environment(\.colorScheme) private var colorScheme
 	@State var selectionError: Error?
@@ -56,6 +57,21 @@ struct AppIconPicker: View {
 						cell(for: .crimsonStats)
 					}
 					SettingsFooter("v2.4 Overhaul colorways built on the classic Recon Bolt icon.")
+				}
+				
+				if !secretCodeManager.unlockedSecretIcons.isEmpty {
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Secret")
+						SettingsCard {
+							ForEach(Array(secretCodeManager.unlockedSecretIcons.enumerated()), id: \.element.id) { index, icon in
+								if index > 0 {
+									SettingsRowDivider(leadingInset: 94)
+								}
+								cell(for: icon)
+							}
+						}
+						SettingsFooter("Exclusive icons unlocked with secret codes.")
+					}
 				}
 				
 				HStack(spacing: 10) {
@@ -193,11 +209,15 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
+	static let secretIcons = [
+		france, chrome, template,
+	]
 	static let all = [
 		`default`, wrappedGold, radarEmerald,
 		revived, og,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson, crimsonStats,
+		france, chrome, template,
 		pride, proBlue, prideDark,
 	]
 	static let `default` = Self(
@@ -264,6 +284,21 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconPrideDark", isFree: false,
 		name: Text("Dark Rainbow", comment: "App Icon Name"),
 		description: Text("Celebrate LGBTQ Pride month, but in dark!", comment: "App Icon Description: pride")
+	)
+	static let france = Self(
+		key: "AppIconFrance", isFree: true,
+		name: Text("France", comment: "App Icon Name"),
+		description: Text("Tricolor edition built on the Recon Bolt silhouette.", comment: "App Icon Description: france")
+	)
+	static let chrome = Self(
+		key: "AppIconChrome", isFree: true,
+		name: Text("Chrome", comment: "App Icon Name"),
+		description: Text("Polished chrome edition of the Recon Bolt icon.", comment: "App Icon Description: chrome")
+	)
+	static let template = Self(
+		key: "AppIconTemplate", isFree: true,
+		name: Text("Template", comment: "App Icon Name"),
+		description: Text("Minimalist template edition of the Recon Bolt icon.", comment: "App Icon Description: template")
 	)
 	
 	var key: String?
