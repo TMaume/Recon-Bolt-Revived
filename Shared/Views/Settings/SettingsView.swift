@@ -9,12 +9,17 @@ struct SettingsView: View {
 	@ObservedObject var store: InAppStore
 	
 	@StateObject var iconManager = AppIconManager()
+	@ObservedObject private var secretCodeManager = SecretCodeManager.shared
 	/// Lives outside the scrolling hierarchy so re-renders never recreate the login sheet.
 	@State private var loginTarget: AccountSettingsView.LoginTarget?
 	@StateObject private var loginWebViewModel = RiotLoginWebViewModel()
 	@State private var showingAccentColorPicker = false
 	@State private var showingWidgetAccentColorPicker = false
 	@State private var isShowingReleaseShareCard = false
+	@State private var secretCodeInput = ""
+	@State private var secretCodeFeedback: SecretCodeFeedback?
+	@State private var unlockedPopupIcon: AppIcon?
+	@FocusState private var isSecretCodeFieldFocused: Bool
 	@StateObject private var updateChecker = GitHubUpdateChecker()
 	@Environment(\.colorScheme) private var colorScheme
 	
@@ -53,6 +58,8 @@ struct SettingsView: View {
 					aboutSection
 						.id(storefrontID)
 					
+					secretCodeSection
+					
 					releaseCardSection
 					
 					AccountSettingsView.legalBoilerplate
@@ -83,6 +90,14 @@ struct SettingsView: View {
 			}
 		}
 		.navigationTitle("Settings")
+		.overlay {
+			if let icon = unlockedPopupIcon {
+				secretCodeUnlockPopup(for: icon)
+					.transition(.opacity.combined(with: .scale(scale: Double(0.92))))
+					.zIndex(Double(50))
+			}
+		}
+		.animation(.spring(response: Double(0.32), dampingFraction: Double(0.82)), value: unlockedPopupIcon)
 		.task {
 			await updateChecker.checkIfNeeded()
 		}
@@ -551,6 +566,160 @@ struct SettingsView: View {
 					destination: "https://guns.lol/dt.l21"
 				)
 			}
+		}
+	}
+	
+	// MARK: - Secret Codes
+	
+	private struct SecretCodeFeedback: Equatable {
+		let message: Text
+		let icon: String
+		let color: Color
+	}
+	
+	private var secretCodeSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			SettingsSectionHeader("Secret Codes")
+			
+			SettingsCard {
+				VStack(alignment: .leading, spacing: 10) {
+					HStack(spacing: 12) {
+						Image(systemName: "key.fill")
+							.font(.system(size: 14, weight: .semibold))
+							.foregroundStyle(.indigo)
+							.frame(width: 30, height: 30)
+							.background(Color.indigo.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						
+						TextField("Enter secret code", text: $secretCodeInput)
+							.textInputAutocapitalization(.never)
+							.autocorrectionDisabled(true)
+							.submitLabel(.done)
+							.focused($isSecretCodeFieldFocused)
+							.onSubmit(redeemSecretCode)
+							.font(.body)
+						
+						Button(action: redeemSecretCode) {
+							Text("Unlock")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.white)
+								.padding(.horizontal, 12)
+								.padding(.vertical, 6)
+								.background(
+									secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+										? Color.secondary.opacity(Double(0.35))
+										: Color.accentColor,
+									in: Capsule()
+								)
+						}
+						.buttonStyle(.plain)
+						.disabled(secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+					}
+					
+					if let feedback = secretCodeFeedback {
+						HStack(spacing: 6) {
+							Image(systemName: feedback.icon)
+								.font(.caption.weight(.semibold))
+							feedback.message
+								.font(.caption.weight(.medium))
+						}
+						.foregroundStyle(feedback.color)
+						.padding(.leading, 42)
+						.transition(.opacity)
+					}
+				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 12)
+			}
+			
+			Text("Join our [Discord server](https://discord.gg/fk5MG2gtyS) to find secret codes and unlock hidden app icons.")
+				.font(.footnote)
+				.foregroundStyle(.secondary)
+				.tint(Color.accentColor)
+				.padding(.horizontal, 10)
+		}
+	}
+	
+	private func redeemSecretCode() {
+		isSecretCodeFieldFocused = false
+		let result = secretCodeManager.redeem(secretCodeInput)
+		withAnimation(.easeInOut(duration: Double(0.2))) {
+			switch result {
+			case .unlocked(let icon):
+				secretCodeFeedback = SecretCodeFeedback(
+					message: Text("Unlocked \(icon.name) icon! Check Appearance → App Icon."),
+					icon: "checkmark.circle.fill",
+					color: .green
+				)
+				secretCodeInput = ""
+				unlockedPopupIcon = icon
+			case .alreadyUnlocked(let icon):
+				secretCodeFeedback = SecretCodeFeedback(
+					message: Text("\(icon.name) icon is already unlocked."),
+					icon: "info.circle.fill",
+					color: .secondary
+				)
+				secretCodeInput = ""
+			case .invalid:
+				secretCodeFeedback = SecretCodeFeedback(
+					message: Text("Invalid code. Check the Discord for active codes."),
+					icon: "xmark.circle.fill",
+					color: .red
+				)
+			}
+		}
+	}
+	
+	private func secretCodeUnlockPopup(for icon: AppIcon) -> some View {
+		ZStack {
+			Color.black.opacity(Double(0.45))
+				.ignoresSafeArea()
+				.onTapGesture {
+					unlockedPopupIcon = nil
+				}
+			
+			VStack(spacing: 16) {
+				AppIcon.Thumbnail(icon: icon, size: 96)
+					.shadow(color: .black.opacity(Double(0.25)), radius: 12, x: 0, y: 6)
+				
+				VStack(spacing: 6) {
+					HStack(spacing: 6) {
+						Image(systemName: "sparkles")
+							.foregroundStyle(Color.accentColor)
+						Text("Icon Unlocked!")
+							.font(.title3.weight(.bold))
+					}
+					
+					icon.name
+						.font(.headline)
+						.foregroundStyle(.primary)
+					
+					icon.description
+						.font(.footnote)
+						.foregroundStyle(.secondary)
+						.multilineTextAlignment(.center)
+				}
+				
+				Button {
+					unlockedPopupIcon = nil
+				} label: {
+					Text("Awesome")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.white)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 11)
+						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				}
+				.buttonStyle(.reconCardPress)
+			}
+			.padding(22)
+			.frame(maxWidth: 290)
+			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+			.overlay {
+				RoundedRectangle(cornerRadius: 22, style: .continuous)
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
+			}
+			.shadow(color: .black.opacity(Double(0.25)), radius: 24, x: 0, y: 12)
+			.padding(.horizontal, 24)
 		}
 	}
 	

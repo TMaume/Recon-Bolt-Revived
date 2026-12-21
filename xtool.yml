@@ -43,6 +43,15 @@ resources:
   - Shared/BundledIcons/AppIconRadarEmerald60x60@2x.png
   - Shared/BundledIcons/AppIconRadarEmerald60x60@3x.png
   - Shared/BundledIcons/AppIconRadarEmerald76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconFrance60x60@2x.png
+  - Shared/BundledIcons/AppIconFrance60x60@3x.png
+  - Shared/BundledIcons/AppIconFrance76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconChrome60x60@2x.png
+  - Shared/BundledIcons/AppIconChrome60x60@3x.png
+  - Shared/BundledIcons/AppIconChrome76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconTemplate60x60@2x.png
+  - Shared/BundledIcons/AppIconTemplate60x60@3x.png
+  - Shared/BundledIcons/AppIconTemplate76x76@2x~ipad.png
   - Widgets/Base.lproj
 extensions:
   - product: Recon_Bolt_Widgets
