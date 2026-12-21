@@ -739,9 +739,7 @@ private struct HubStatisticsLoaderView: View {
 			if let user, let matchList {
 				StatisticsContainer(user: user, matchList: matchList)
 			} else {
-				ProgressView("Loading statistics…")
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
-					.background(Color.groupedBackground.ignoresSafeArea())
+				HubCardsSkeletonView(rowCount: 4)
 					.navigationTitle("Statistics")
 					.navigationBarTitleDisplayMode(.inline)
 			}
@@ -756,7 +754,14 @@ struct HubSessionRecapLoaderView: View {
 	
 	@LocalData var matchList: MatchList?
 	@State private var detailsByID: [Match.ID: MatchDetails] = [:]
+	@State private var loadedUserID: User.ID?
 	@State private var hasLoadedDetails = false
+	
+	private var loadKey: String {
+		let count = matchList?.matches.count ?? -1
+		let firstID = matchList?.matches.first?.id.description ?? "none"
+		return "\(userID.description)|\(count)|\(firstID)"
+	}
 	
 	init(userID: User.ID) {
 		self.userID = userID
@@ -765,28 +770,71 @@ struct HubSessionRecapLoaderView: View {
 	
 	var body: some View {
 		Group {
-			if let matchList, hasLoadedDetails {
+			if let matchList, hasLoadedDetails, loadedUserID == userID {
 				SessionRecapView(
 					userID: userID,
 					matches: matchList.matches,
 					detailsByID: detailsByID
 				)
 			} else {
-				ProgressView("Loading session recap…")
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
-					.background(Color.groupedBackground.ignoresSafeArea())
+				HubCardsSkeletonView(rowCount: 4)
 					.navigationTitle("Session Recap")
 					.navigationBarTitleDisplayMode(.inline)
 			}
 		}
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
-		.task(id: matchList?.matches.count) {
+		.task(id: loadKey) {
+			if loadedUserID != userID {
+				detailsByID = [:]
+				hasLoadedDetails = false
+				loadedUserID = nil
+			}
 			guard let matchList else { return }
 			let cached = await LocalDataProvider.shared.matchDetailsManager.cachedObjects(for: matchList.matches.map(\.id))
 			guard !Task.isCancelled else { return }
 			detailsByID = Dictionary(cached.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+			loadedUserID = userID
 			hasLoadedDetails = true
 		}
+	}
+}
+
+struct HubCardsSkeletonView: View {
+	let rowCount: Int
+	var inline: Bool = false
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		Group {
+			if inline {
+				cardsStack
+			} else {
+				ScrollView {
+					cardsStack
+						.padding(16)
+				}
+				.background(Color.groupedBackground.ignoresSafeArea())
+			}
+		}
+	}
+	
+	private var cardsStack: some View {
+		VStack(spacing: 12) {
+			ForEach(0..<rowCount, id: \.self) { _ in
+				VStack(alignment: .leading, spacing: 10) {
+					RoundedRectangle(cornerRadius: 6, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.2)))
+						.frame(width: 140, height: 14)
+					RoundedRectangle(cornerRadius: 6, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.14)))
+						.frame(maxWidth: .infinity)
+						.frame(height: 54)
+				}
+				.padding(14)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			}
+		}
+		.redacted(reason: .placeholder)
 	}
 }
 

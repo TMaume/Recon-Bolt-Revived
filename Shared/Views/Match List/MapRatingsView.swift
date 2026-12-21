@@ -552,9 +552,7 @@ struct MapRatingsView: View {
 						unplayedMapCard(report)
 					}
 				} else {
-					ProgressView("Calculating Map Ranks…")
-						.frame(maxWidth: .infinity)
-						.padding(40)
+					HubCardsSkeletonView(rowCount: 3, inline: true)
 				}
 			}
 			.padding(.horizontal, 16)

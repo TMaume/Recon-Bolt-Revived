@@ -5,6 +5,7 @@ struct AgentListView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@State private var selectedRole: AgentInfo.Role.ID? = nil
 	
 	private let columns = [
@@ -14,7 +15,7 @@ struct AgentListView: View {
 	
 	var body: some View {
 		AssetsUnwrappingView { assets in
-			let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+			let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 			let allAgents = assets.agents.values
 				.filter(\.isPlayableCharacter)
 				.sorted(on: \.displayName)
@@ -80,6 +81,15 @@ struct AgentListView: View {
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
 			.searchable(text: $search, prompt: Text("Search agents"))
+			.task(id: search) {
+				if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+					debouncedSearch = ""
+					return
+				}
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				guard !Task.isCancelled else { return }
+				debouncedSearch = search
+			}
 		}
 		.navigationTitle("Agents")
 	}
