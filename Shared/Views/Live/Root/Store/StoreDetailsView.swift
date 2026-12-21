@@ -296,7 +296,6 @@ struct StoreDetailsView: View {
 							remainingTimeLabel(storefront.accessoryStore.remainingDuration)
 								.foregroundColor(.primary)
 							Spacer()
-							CurrencyLabel(amount: wallet[.kingdomCredits], currencyID: .kingdomCredits)
 						}
 					}
 				} label: {
