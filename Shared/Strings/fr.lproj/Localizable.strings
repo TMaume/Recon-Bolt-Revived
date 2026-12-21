@@ -1467,3 +1467,17 @@ Round Details: killed by unknown/unspecified weapon */
 "The remaining %lld match(es) loaded correctly and are displayed below." = "Les %lld match(s) restants ont été chargés correctement et sont affichés ci-dessous.";
 "Using data from %lld match(es) (%lld filtered out)" = "Données issues de %lld match(s) (%lld filtré(s))";
 "Progression & History" = "Progression & Historique";
+"\"%@\"" = "\"%@\"";
+"#" = "#";
+"#%@" = "#%@";
+"%@" = "%@";
+"%@ %@" = "%@ %@";
+"%lf" = "%lf";
+"%lld" = "%lld";
+"+%lld" = "+%lld";
+"/" = "/";
+"//" = "//";
+"=" = "=";
+"cell tap trigger" = "cell tap trigger";
+"–" = "–";
+"•" = "•";
