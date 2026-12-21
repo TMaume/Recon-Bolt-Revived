@@ -58,13 +58,37 @@ struct LeaderboardView: View {
 				metadataHeader(act: currentAct)
 				
 				if isLoading && leaderboard == nil {
-					VStack {
-						ProgressView()
+					VStack(spacing: 0) {
+						ForEach(0..<8, id: \.self) { index in
+							if index > 0 {
+								Divider().padding(.leading, 56)
+							}
+							HStack(spacing: 12) {
+								RoundedRectangle(cornerRadius: 6, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.16)))
+									.frame(width: 32, height: 22)
+								
+								VStack(alignment: .leading, spacing: 4) {
+									Text("PlayerName#TAG")
+										.font(.subheadline.weight(.semibold))
+									Text("00 wins")
+										.font(.caption2)
+										.foregroundStyle(.secondary)
+								}
+								
+								Spacer(minLength: 8)
+								
+								Text("000 RR")
+									.font(.subheadline.weight(.bold).monospacedDigit())
+							}
+							.padding(.horizontal, 14)
+							.padding(.vertical, 10)
+						}
 					}
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 48)
+					.redacted(reason: .placeholder)
 					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+					.accessibilityLabel("Loading leaderboard")
 				} else if let errorMessage {
 					VStack(spacing: 8) {
 						Text(errorMessage)
