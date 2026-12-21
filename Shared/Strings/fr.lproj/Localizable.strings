@@ -1443,3 +1443,26 @@ Round Details: killed by unknown/unspecified weapon */
 "Pull to refresh to sync your owned VALORANT skins." = "Tirez vers le bas pour synchroniser vos skins VALORANT.";
 
 "Est. Wishlist Total" = "Total estimé Wishlist";
+
+/* Synced missing & Hub v2.6 keys */
+"%lld Error(s)" = "%lld erreur(s)";
+"%lld agents selected" = "%lld agents sélectionnés";
+"%lld map(s) selected" = "%lld carte(s) sélectionnée(s)";
+"%lld match(es)" = "%lld match(s)";
+"%lld previous act(s)" = "%lld acte(s) précédent(s)";
+"%lld queue(s) selected" = "%lld file(s) sélectionnée(s)";
+"%lld queues selected" = "%lld files sélectionnées";
+"Archives" = "Archives";
+"Count" = "Nombre";
+"Data from %lld game(s) (%lld skipped lacking data)" = "Données de %lld partie(s) (%lld ignorée(s) faute de données)";
+"ELO" = "ELO";
+"Hits" = "Touches";
+"Load Latest %lld Match(es)" = "Charger les %lld derniers match(s)";
+"Outcome" = "Résultat";
+"Part" = "Partie";
+"Series" = "Série";
+"Side" = "Côté";
+"Stats & Career" = "Stats & Carrière";
+"Store & Collection" = "Boutique & Collection";
+"The remaining %lld match(es) loaded correctly and are displayed below." = "Les %lld match(s) restants ont été chargés correctement et sont affichés ci-dessous.";
+"Using data from %lld match(es) (%lld filtered out)" = "Données issues de %lld match(s) (%lld filtré(s))";
