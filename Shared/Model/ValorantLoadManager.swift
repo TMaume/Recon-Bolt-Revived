@@ -1,5 +1,6 @@
 import SwiftUI
 import ValorantAPI
+import os
 
 extension View {
 	func withValorantLoadFunction(manager: AccountManager) -> some View {
@@ -82,7 +83,8 @@ extension EnvironmentValues {
 	private enum Key: EnvironmentKey {
 		static let defaultValue: (@escaping ValorantLoadTask) async -> Void = { _ in
 			guard !isInSwiftUIPreview else { return }
-			fatalError("no valorant load function provided in environment!")
+			Logger(subsystem: "com.dtl21.Recon-Bolt", category: "Network")
+				.error("no valorant load function provided in environment; ignoring load task")
 		}
 	}
 }

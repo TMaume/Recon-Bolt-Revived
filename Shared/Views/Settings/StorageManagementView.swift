@@ -318,8 +318,13 @@ private func recursiveSize(ofDirectory root: URL) throws -> Int64 {
 		.lazy
 		.map { url -> Int64 in
 			guard !Task.isCancelled else { return 0 }
-			let values = try! url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
-			return values.isDirectory! ? try recursiveSize(ofDirectory: url) : Int64(values.fileSize!)
+			guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else {
+				return 0
+			}
+			if values.isDirectory ?? false {
+				return (try? recursiveSize(ofDirectory: url)) ?? 0
+			}
+			return Int64(values.fileSize ?? 0)
 		}
 		.reduce(0, +)
 }

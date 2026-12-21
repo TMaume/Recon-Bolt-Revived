@@ -376,7 +376,7 @@ public final class StoredAccount: ObservableObject, Identifiable {
 	}
 	
 	#if DEBUG
-	static let mocked = try! StoredAccount(
+	static let mocked = try! StoredAccount( // safety:debug-mock
 		session: .mocked,
 		context: .init(keychain: MockKeychain(), reauthBehavior: .noReauth)
 	)

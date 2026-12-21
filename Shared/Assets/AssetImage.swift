@@ -65,13 +65,12 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 		.init(contentsOfFile: localURL.path)
 	}
 	
-	private static let oldLocalFolder = try! fileManager
-		.url(
-			for: .applicationSupportDirectory,
-			in: .userDomainMask,
-			appropriateFor: nil,
-			create: true
-		)
+	private static let oldLocalFolder = ((try? fileManager.url(
+		for: .applicationSupportDirectory,
+		in: .userDomainMask,
+		appropriateFor: nil,
+		create: true
+	)) ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fileManager.temporaryDirectory)
 		.appendingPathComponent("AssetImage", isDirectory: true)
 	
 	static var cacheFolderURL: URL { localFolder }

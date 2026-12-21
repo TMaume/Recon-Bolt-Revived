@@ -4,19 +4,22 @@ import HandyOperators
 public enum FolderLocations {
 	private static let fileManager = FileManager.default
 	
-	private static let oldLocalData = try! fileManager.url(
-		for: .cachesDirectory,
-		in: .userDomainMask,
-		appropriateFor: nil,
-		create: true
-	).appendingPathComponent("local")
+	private static func resolvedDirectory(
+		_ directory: FileManager.SearchPathDirectory,
+		component: String
+	) -> URL {
+		let baseURL = (try? fileManager.url(
+			for: directory,
+			in: .userDomainMask,
+			appropriateFor: nil,
+			create: true
+		)) ?? fileManager.urls(for: directory, in: .userDomainMask).first ?? fileManager.temporaryDirectory
+		return baseURL.appendingPathComponent(component, isDirectory: true)
+	}
 	
-	private static let appSupportLocalData = try! fileManager.url(
-		for: .applicationSupportDirectory,
-		in: .userDomainMask,
-		appropriateFor: nil,
-		create: true
-	).appendingPathComponent("local", isDirectory: true)
+	private static let oldLocalData = resolvedDirectory(.cachesDirectory, component: "local")
+	
+	private static let appSupportLocalData = resolvedDirectory(.applicationSupportDirectory, component: "local")
 	
 	private static let newLocalData: URL = {
 		if let groupURL = SharedAppGroup.containerURL {
@@ -65,6 +68,6 @@ public enum FolderLocations {
 	}
 	
 	public static let localData = isInSwiftUIPreview
-	? Bundle.main.resourceURL!.appendingPathComponent("Local", isDirectory: true)
+	? (Bundle.main.resourceURL ?? fileManager.temporaryDirectory).appendingPathComponent("Local", isDirectory: true)
 	: newLocalData
 }

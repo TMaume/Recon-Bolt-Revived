@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftUIMissingPieces
 import HandyOperators
+import os
 
 extension View {
 	func withLoadErrorAlerts() -> some View {
@@ -67,9 +68,18 @@ extension EnvironmentValues {
 	}
 	
 	private enum Key: EnvironmentKey {
-		static let defaultValue: LoadWithErrorAlerts = .init { _, _ in
+		static let defaultValue: LoadWithErrorAlerts = .init { _, task in
 			guard !isInSwiftUIPreview else { return }
-			fatalError("no load function provided in environment!")
+			Logger(subsystem: "com.dtl21.Recon-Bolt", category: "Network")
+				.error("no load function provided in environment; running task with fallback handler")
+			do {
+				try await task()
+			} catch is CancellationError {
+				// ignore cancellation
+			} catch {
+				Logger(subsystem: "com.dtl21.Recon-Bolt", category: "Network")
+					.error("fallback load task failed: \(error.localizedDescription, privacy: .private)")
+			}
 		}
 	}
 }

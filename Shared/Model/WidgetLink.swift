@@ -19,8 +19,12 @@ public struct WidgetLink: Codable, Sendable {
 	}
 	
 	public func makeURL() -> URL {
-		let data = try! JSONEncoder().encode(self)
-		return URL(string: "//widget#\(data.base64EncodedString())")!
+		var components = URLComponents()
+		components.host = "widget"
+		if let data = try? JSONEncoder().encode(self) {
+			components.fragment = data.base64EncodedString()
+		}
+		return components.url ?? URL(fileURLWithPath: "/")
 	}
 	
 	public enum Destination: Codable, Sendable {

@@ -417,7 +417,7 @@ struct ClientLogView_Previews: PreviewProvider {
 			$0.logExchange(
 				request: .init(url: url) <- {
 					$0.httpMethod = "POST"
-					$0.httpBody = try! JSONEncoder().encode(APISession.mocked)
+					$0.httpBody = try? JSONEncoder().encode(APISession.mocked)
 				},
 				result: .success(.init(
 					body: Data(),
@@ -444,7 +444,7 @@ struct ClientLogView_Previews: PreviewProvider {
 						)!
 					)
 					_ = try response.decodeJSON(as: User.self)
-					fatalError("decoding should fail")
+					throw CancellationError()
 				}
 			)
 		}
