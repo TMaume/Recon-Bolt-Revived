@@ -290,25 +290,31 @@ public extension View {
 		isElevated: Bool = false
 	) -> some View {
 		let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+		let baseColor = isElevated ? Color.tertiaryGroupedBackground : Color.secondaryGroupedBackground
 		return cardStroke(radius, colorScheme: colorScheme)
 			.background {
-				shape
-					.fill(isElevated ? Color.tertiaryGroupedBackground : Color.secondaryGroupedBackground)
-					.overlay {
-						if let accentTint {
-							ReconAmbientWash(
-								color: accentTint,
-								opacity: colorScheme == .dark ? Double(0.18) : Double(0.09),
-								center: .topLeading,
-								radius: 170
+				ZStack {
+					shape
+						.fill(baseColor)
+					if let accentTint {
+						shape
+							.fill(
+								LinearGradient(
+									colors: [
+										accentTint.opacity(colorScheme == .dark ? Double(0.18) : Double(0.09)),
+										.clear
+									],
+									startPoint: .topLeading,
+									endPoint: .bottomTrailing
+								)
 							)
-							.clipShape(shape)
-						}
+							.allowsHitTesting(false)
 					}
-					.shadow(
-						color: colorScheme == .light ? .black.opacity(0.05) : .clear,
-						radius: 10, x: 0, y: 4
-					)
+				}
+				.shadow(
+					color: colorScheme == .light ? .black.opacity(Double(0.05)) : .clear,
+					radius: 10, x: 0, y: 4
+				)
 			}
 	}
 }
