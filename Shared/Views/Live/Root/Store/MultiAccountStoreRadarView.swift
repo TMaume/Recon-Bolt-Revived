@@ -28,6 +28,8 @@ struct MultiAccountStoreRadarView: View {
 	
 	@State private var layoutMode: RadarLayoutMode = .byAccount
 	@State private var expandedNightMarketIDs: Set<User.ID> = []
+	@State private var cachedFlattenedOffers: [FlattenedOffer] = []
+	@State private var cachedWishlistedOfferIDs: Set<StoreOffer.ID> = []
 	
 	private static let offerColumns = [
 		GridItem(.flexible(), spacing: 12),
@@ -58,7 +60,23 @@ struct MultiAccountStoreRadarView: View {
 					emptyStateCard
 				} else if layoutMode == .byAccount {
 					ForEach(Array(model.entries.enumerated()), id: \.element.id) { idx, entry in
-						accountStoreCard(entry: entry, tint: accountTint(for: idx))
+						RadarAccountCardView(
+							entry: entry,
+							tint: accountTint(for: idx),
+							isNightMarketExpanded: expandedNightMarketIDs.contains(entry.accountID),
+							wishlistedOfferIDs: cachedWishlistedOfferIDs,
+							onSwitchAccount: {
+								try? accountManager.setActive(entry.accountID)
+							},
+							onToggleNightMarket: {
+								if expandedNightMarketIDs.contains(entry.accountID) {
+									expandedNightMarketIDs.remove(entry.accountID)
+								} else {
+									expandedNightMarketIDs.insert(entry.accountID)
+								}
+							}
+						)
+						.equatable()
 					}
 				} else {
 					allOffersGrid
@@ -90,11 +108,21 @@ struct MultiAccountStoreRadarView: View {
 		.task(id: accountManager.allKnownAccountIDs) {
 			await refreshStores(force: false)
 		}
+		.onAppear {
+			rebuildCaches()
+		}
+		.onChange(of: model.entries.count) { _ in
+			rebuildCaches()
+		}
+		.onChange(of: model.isRefreshingAll) { _ in
+			rebuildCaches()
+		}
 		.onChange(of: accountManager.activeAccount?.id) { newActiveID in
 			model.updateActiveAccount(newActiveID)
 		}
 		.onChange(of: wishlistManager.entries) { _ in
 			model.recomputeWishlistHits(wishlistManager: wishlistManager, assets: assets)
+			rebuildCaches()
 		}
 	}
 	
@@ -106,9 +134,144 @@ struct MultiAccountStoreRadarView: View {
 			assets: assets,
 			force: force
 		)
+		rebuildCaches()
 	}
 	
-	private func accountStoreCard(entry: AccountStoreRadarEntry, tint: Color) -> some View {
+	private func rebuildCaches() {
+		var flattened: [FlattenedOffer] = []
+		var wishlisted: Set<StoreOffer.ID> = []
+		
+		for (idx, entry) in model.entries.enumerated() {
+			guard case .loaded(let storefront, _, _) = entry.state else { continue }
+			let tint = accountTint(for: idx)
+			
+			for offer in storefront.dailySkinStore.offers {
+				let isWished = wishlistManager.isOfferWishlisted(offer, assets: assets)
+				if isWished {
+					wishlisted.insert(offer.id)
+				}
+				flattened.append(FlattenedOffer(
+					id: "\(entry.accountID.description):daily:\(offer.id)",
+					accountShortName: entry.shortName,
+					accountTint: tint,
+					offer: offer,
+					isWishlisted: isWished
+				))
+			}
+			
+			if let nightMarket = storefront.nightMarket {
+				for nmOffer in nightMarket.offers {
+					let isWished = wishlistManager.isOfferWishlisted(nmOffer.offer, assets: assets)
+					if isWished {
+						wishlisted.insert(nmOffer.offer.id)
+					}
+					flattened.append(FlattenedOffer(
+						id: "\(entry.accountID.description):nm:\(nmOffer.id)",
+						accountShortName: entry.shortName,
+						accountTint: tint,
+						offer: nmOffer.offer,
+						isWishlisted: isWished,
+						nightMarketDiscountPercent: nmOffer.discountPercent,
+						nightMarketDiscountedCost: nmOffer.discountedCosts
+					))
+				}
+			}
+		}
+		
+		cachedWishlistedOfferIDs = wishlisted
+		cachedFlattenedOffers = flattened.sorted { lhs, rhs in
+			if lhs.isWishlisted != rhs.isWishlisted { return lhs.isWishlisted }
+			return false
+		}
+	}
+	
+	private var allOffersGrid: some View {
+		LazyVGrid(columns: Self.offerColumns, spacing: 12) {
+			ForEach(cachedFlattenedOffers) { item in
+				VStack(alignment: .leading, spacing: 6) {
+					HStack(spacing: 5) {
+						Circle()
+							.fill(item.accountTint)
+							.frame(width: 6, height: 6)
+						Text(item.accountShortName)
+							.font(.system(size: 10, weight: .bold))
+							.foregroundStyle(item.accountTint)
+							.lineLimit(1)
+						Spacer()
+						if item.isNightMarket {
+							HStack(spacing: 3) {
+								Image(systemName: "moon.stars.fill")
+								Text("NM")
+							}
+							.font(.system(size: 9, weight: .bold))
+							.foregroundStyle(Color.accentColor)
+						}
+					}
+					.padding(.horizontal, 4)
+					
+					OfferCell(
+						offer: item.offer,
+						isWishlisted: item.isWishlisted,
+						nightMarketDiscountPercent: item.nightMarketDiscountPercent,
+						nightMarketDiscountedCost: item.nightMarketDiscountedCost,
+						imageBucket: .widgetCard,
+						usesFlatSurface: true
+					)
+				}
+			}
+		}
+	}
+	
+	private var emptyStateCard: some View {
+		VStack(spacing: 10) {
+			Image(systemName: "bag.badge.questionmark")
+				.font(.largeTitle)
+				.foregroundStyle(.secondary)
+			Text("No Linked Accounts")
+				.font(.headline)
+			Text("Sign in to your accounts in Settings to scan all daily stores side by side.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+				.multilineTextAlignment(.center)
+		}
+		.frame(maxWidth: .infinity)
+		.padding(24)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+}
+
+private struct RadarAccountCardView: View, Equatable {
+	let entry: AccountStoreRadarEntry
+	let tint: Color
+	let isNightMarketExpanded: Bool
+	let wishlistedOfferIDs: Set<StoreOffer.ID>
+	let onSwitchAccount: () -> Void
+	let onToggleNightMarket: () -> Void
+	
+	@Environment(\.colorScheme) private var colorScheme
+	
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		guard lhs.entry.accountID == rhs.entry.accountID,
+			  lhs.entry.displayName == rhs.entry.displayName,
+			  lhs.entry.isActive == rhs.entry.isActive,
+			  lhs.isNightMarketExpanded == rhs.isNightMarketExpanded,
+			  lhs.tint == rhs.tint,
+			  lhs.wishlistedOfferIDs == rhs.wishlistedOfferIDs else {
+			return false
+		}
+		switch (lhs.entry.state, rhs.entry.state) {
+		case (.idle, .idle), (.loading, .loading):
+			return true
+		case (.failed(let a), .failed(let b)):
+			return a == b
+		case (.loaded(_, _, let aDate), .loaded(_, _, let bDate)):
+			return aDate == bDate
+		default:
+			return false
+		}
+	}
+	
+	var body: some View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack(spacing: 8) {
 				Circle()
@@ -131,36 +294,24 @@ struct MultiAccountStoreRadarView: View {
 				Spacer()
 				
 				if !entry.isActive {
-					Button("Switch") {
-						try? accountManager.setActive(entry.accountID)
-					}
-					.font(.caption2.weight(.bold))
-					.foregroundStyle(Color.accentColor)
-					.padding(.horizontal, 9)
-					.padding(.vertical, 4)
-					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
-					.buttonStyle(.plain)
+					Button("Switch", action: onSwitchAccount)
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(Color.accentColor)
+						.padding(.horizontal, 9)
+						.padding(.vertical, 4)
+						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.buttonStyle(.plain)
 				}
 			}
 			
 			switch entry.state {
 			case .idle, .loading:
-				LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-					ForEach(0..<4, id: \.self) { _ in
-						VStack(alignment: .leading, spacing: 6) {
-							RoundedRectangle(cornerRadius: 6, style: .continuous)
-								.fill(Color.secondary.opacity(Double(0.16)))
-								.frame(height: 44)
-							Text("Weapon Skin")
-								.font(.caption2.weight(.semibold))
-								.lineLimit(1)
-							Text("0,000 VP")
-								.font(.caption2)
-								.foregroundStyle(.secondary)
+				VStack(spacing: 8) {
+					ForEach(0..<2, id: \.self) { _ in
+						HStack(spacing: 8) {
+							skeletonCell
+							skeletonCell
 						}
-						.padding(8)
-						.frame(maxWidth: .infinity, alignment: .leading)
-						.background(Color.secondary.opacity(Double(0.08)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 					}
 				}
 				.redacted(reason: .placeholder)
@@ -178,7 +329,6 @@ struct MultiAccountStoreRadarView: View {
 				
 			case .loaded(let storefront, let wallet, let fetchedAt):
 				loadedStoreBody(
-					entry: entry,
 					storefront: storefront,
 					wallet: wallet,
 					fetchedAt: fetchedAt
@@ -189,9 +339,25 @@ struct MultiAccountStoreRadarView: View {
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: entry.isActive ? .accentColor : nil)
 	}
 	
+	private var skeletonCell: some View {
+		VStack(alignment: .leading, spacing: 6) {
+			RoundedRectangle(cornerRadius: 6, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.16)))
+				.frame(height: 44)
+			Text("Weapon Skin")
+				.font(.caption2.weight(.semibold))
+				.lineLimit(1)
+			Text("0,000 VP")
+				.font(.caption2)
+				.foregroundStyle(.secondary)
+		}
+		.padding(8)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(Color.secondary.opacity(Double(0.08)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+	}
+	
 	@ViewBuilder
 	private func loadedStoreBody(
-		entry: AccountStoreRadarEntry,
 		storefront: Storefront,
 		wallet: StoreWallet?,
 		fetchedAt: Date
@@ -219,33 +385,24 @@ struct MultiAccountStoreRadarView: View {
 			.foregroundStyle(.secondary)
 		}
 		
-		LazyVGrid(columns: Self.offerColumns, spacing: 10) {
-			ForEach(storefront.dailySkinStore.offers) { offer in
-				OfferCell(
-					offer: offer,
-					isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
-				)
-			}
+		twoColumnOfferRows(storefront.dailySkinStore.offers) { offer in
+			OfferCell(
+				offer: offer,
+				isWishlisted: wishlistedOfferIDs.contains(offer.id),
+				imageBucket: .widgetCard,
+				usesFlatSurface: true
+			)
 		}
 		
 		if let nightMarket = storefront.nightMarket {
-			let isExpanded = expandedNightMarketIDs.contains(entry.accountID)
-			Button {
-				withAnimation(.easeInOut(duration: Double(0.18))) {
-					if isExpanded {
-						expandedNightMarketIDs.remove(entry.accountID)
-					} else {
-						expandedNightMarketIDs.insert(entry.accountID)
-					}
-				}
-			} label: {
+			Button(action: onToggleNightMarket) {
 				HStack(spacing: 6) {
 					Image(systemName: "moon.stars.fill")
 						.foregroundStyle(Color.accentColor)
 					Text("Night Market (\(nightMarket.offers.count) offers)")
 						.font(.caption.weight(.bold))
 					Spacer()
-					Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+					Image(systemName: isNightMarketExpanded ? "chevron.up" : "chevron.down")
 						.font(.caption2.weight(.semibold))
 						.foregroundStyle(.secondary)
 				}
@@ -254,105 +411,42 @@ struct MultiAccountStoreRadarView: View {
 			}
 			.buttonStyle(.plain)
 			
-			if isExpanded {
-				LazyVGrid(columns: Self.offerColumns, spacing: 10) {
-					ForEach(nightMarket.offers) { nmOffer in
-						OfferCell(
-							offer: nmOffer.offer,
-							isWishlisted: wishlistManager.isOfferWishlisted(nmOffer.offer, assets: assets),
-							nightMarketDiscountPercent: nmOffer.discountPercent,
-							nightMarketDiscountedCost: nmOffer.discountedCosts
-						)
-					}
-				}
-			}
-		}
-	}
-	
-	private var allOffersGrid: some View {
-		let flattened: [FlattenedOffer] = {
-			var items: [FlattenedOffer] = []
-			for (idx, entry) in model.entries.enumerated() {
-				guard case .loaded(let storefront, _, _) = entry.state else { continue }
-				let tint = accountTint(for: idx)
-				for offer in storefront.dailySkinStore.offers {
-					items.append(FlattenedOffer(
-						id: "\(entry.accountID.description):daily:\(offer.id)",
-						accountShortName: entry.shortName,
-						accountTint: tint,
-						offer: offer,
-						isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets)
-					))
-				}
-				if let nightMarket = storefront.nightMarket {
-					for nmOffer in nightMarket.offers {
-						items.append(FlattenedOffer(
-							id: "\(entry.accountID.description):nm:\(nmOffer.id)",
-							accountShortName: entry.shortName,
-							accountTint: tint,
-							offer: nmOffer.offer,
-							isWishlisted: wishlistManager.isOfferWishlisted(nmOffer.offer, assets: assets),
-							nightMarketDiscountPercent: nmOffer.discountPercent,
-							nightMarketDiscountedCost: nmOffer.discountedCosts
-						))
-					}
-				}
-			}
-			return items.sorted { lhs, rhs in
-				if lhs.isWishlisted != rhs.isWishlisted { return lhs.isWishlisted }
-				return false
-			}
-		}()
-		
-		return LazyVGrid(columns: Self.offerColumns, spacing: 12) {
-			ForEach(flattened) { item in
-				VStack(alignment: .leading, spacing: 6) {
-					HStack(spacing: 5) {
-						Circle()
-							.fill(item.accountTint)
-							.frame(width: 6, height: 6)
-						Text(item.accountShortName)
-							.font(.system(size: 10, weight: .bold))
-							.foregroundStyle(item.accountTint)
-							.lineLimit(1)
-						Spacer()
-						if item.isNightMarket {
-							HStack(spacing: 3) {
-								Image(systemName: "moon.stars.fill")
-								Text("NM")
-							}
-							.font(.system(size: 9, weight: .bold))
-							.foregroundStyle(Color.accentColor)
-						}
-					}
-					.padding(.horizontal, 4)
-					
+			if isNightMarketExpanded {
+				twoColumnOfferRows(nightMarket.offers) { nmOffer in
 					OfferCell(
-						offer: item.offer,
-						isWishlisted: item.isWishlisted,
-						nightMarketDiscountPercent: item.nightMarketDiscountPercent,
-						nightMarketDiscountedCost: item.nightMarketDiscountedCost
+						offer: nmOffer.offer,
+						isWishlisted: wishlistedOfferIDs.contains(nmOffer.offer.id),
+						nightMarketDiscountPercent: nmOffer.discountPercent,
+						nightMarketDiscountedCost: nmOffer.discountedCosts,
+						imageBucket: .widgetCard,
+						usesFlatSurface: true
 					)
 				}
+				.transition(.opacity)
 			}
 		}
 	}
 	
-	private var emptyStateCard: some View {
-		VStack(spacing: 10) {
-			Image(systemName: "bag.badge.questionmark")
-				.font(.largeTitle)
-				.foregroundStyle(.secondary)
-			Text("No Linked Accounts")
-				.font(.headline)
-			Text("Sign in to your accounts in Settings to scan all daily stores side by side.")
-				.font(.caption)
-				.foregroundStyle(.secondary)
-				.multilineTextAlignment(.center)
+	private func twoColumnOfferRows<Item: Identifiable, Cell: View>(
+		_ items: [Item],
+		@ViewBuilder cell: @escaping (Item) -> Cell
+	) -> some View {
+		let rowCount = (items.count + 1) / 2
+		return VStack(spacing: 10) {
+			ForEach(0..<rowCount, id: \.self) { row in
+				let leftIndex = row * 2
+				let rightIndex = leftIndex + 1
+				HStack(alignment: .top, spacing: 10) {
+					cell(items[leftIndex])
+					if rightIndex < items.count {
+						cell(items[rightIndex])
+					} else {
+						Color.clear
+							.frame(maxWidth: .infinity)
+					}
+				}
+			}
 		}
-		.frame(maxWidth: .infinity)
-		.padding(24)
-		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 }
 

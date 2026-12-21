@@ -766,6 +766,8 @@ struct OfferCell: View {
 	var nightMarketDiscountedCost: [Currency.ID: Int]? = nil
 	var appearanceLabel: String? = nil
 	var walletVP: Int? = nil
+	var imageBucket: ImageBucket = .banner
+	var usesFlatSurface: Bool = false
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.assetManager) private var assetManager
@@ -808,7 +810,7 @@ struct OfferCell: View {
 				
 				let chroma = resolved?.skin.chromas.first
 				(chroma?.fullRender ?? chroma?.displayIcon ?? resolved?.displayIcon)?
-					.view(bucket: .banner)
+					.view(bucket: imageBucket)
 					.frame(height: 68)
 					.frame(maxWidth: .infinity)
 					.padding(.horizontal, 4)
@@ -858,16 +860,45 @@ struct OfferCell: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
-			.overlay {
-				if let tierColor {
-					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.35 : 0.28), lineWidth: 0.75)
-				}
-			}
+			.modifier(OfferCellSurfaceModifier(
+				radius: AppRadius.card,
+				colorScheme: colorScheme,
+				tierColor: tierColor,
+				isFlat: usesFlatSurface
+			))
 		}
 		.buttonStyle(.reconCardPress)
 		.disabled(resolved == nil)
+	}
+}
+
+private struct OfferCellSurfaceModifier: ViewModifier {
+	let radius: CGFloat
+	let colorScheme: ColorScheme
+	let tierColor: Color?
+	let isFlat: Bool
+	
+	func body(content: Content) -> some View {
+		let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+		if isFlat {
+			content
+				.background(Color.tertiaryGroupedBackground.opacity(colorScheme == .dark ? Double(0.75) : Double(0.85)), in: shape)
+				.overlay {
+					shape.strokeBorder(
+						(tierColor ?? Color.cardBorder(for: colorScheme)).opacity(tierColor != nil ? (colorScheme == .dark ? Double(0.32) : Double(0.24)) : Double(1)),
+						lineWidth: 0.75
+					)
+				}
+		} else {
+			content
+				.reconSurface(radius: radius, colorScheme: colorScheme, accentTint: tierColor)
+				.overlay {
+					if let tierColor {
+						shape
+							.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.35) : Double(0.28)), lineWidth: 0.75)
+					}
+				}
+		}
 	}
 }
 
