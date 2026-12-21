@@ -527,6 +527,15 @@ struct SettingsView: View {
 				SettingsRowDivider(leadingInset: 58)
 				
 				externalLinkRow(
+					icon: "globe",
+					tint: .blue,
+					title: "Website",
+					destination: "https://tmaume.github.io/Recon-Bolt-Revived/"
+				)
+				
+				SettingsRowDivider(leadingInset: 58)
+				
+				externalLinkRow(
 					icon: "bubble.left.and.bubble.right.fill",
 					tint: .indigo,
 					title: "Discord Server",
@@ -592,6 +601,7 @@ struct SettingsView: View {
 					.contentShape(Rectangle())
 				}
 				.buttonStyle(.reconCardPress)
+
 			}
 		}
 	}
