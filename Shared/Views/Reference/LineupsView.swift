@@ -16,6 +16,7 @@ struct LineupsView: View {
 	@State private var displayMode: LineupsDisplayMode
 	@State private var favoritesOnly = false
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@State private var reloadToken = 0
 	@State private var mapSelectedGuide: LineupGuide?
 
@@ -129,6 +130,15 @@ struct LineupsView: View {
 			}
 		}
 		.modifier(LineupsSearchableModifier(isEnabled: !isLandscapeMap, search: $search))
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 120_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
+		}
 		.navigationTitle("Line-Ups")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -265,7 +275,7 @@ struct LineupsView: View {
 	}
 	
 	private func filtered(_ list: [LineupGuide]) -> [LineupGuide] {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !query.isEmpty else { return list }
 		return list.filter {
 			$0.title.localizedCaseInsensitiveContains(query)

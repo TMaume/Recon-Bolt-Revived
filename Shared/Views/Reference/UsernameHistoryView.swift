@@ -15,6 +15,7 @@ struct UsernameHistoryView: View {
 	@Environment(\.valorantLoad) private var load
 	
 	@State private var search = ""
+	@State private var debouncedSearch = ""
 	@State private var filterMode: FilterMode = .all
 	@State private var isEditing = false
 	@State private var isRefreshing = false
@@ -178,6 +179,15 @@ struct UsernameHistoryView: View {
 			await reconcileAndSyncInitialNames()
 		}
 		.searchable(text: $search, prompt: Text("Search Riot IDs"))
+		.task(id: search) {
+			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+				debouncedSearch = ""
+				return
+			}
+			try? await Task.sleep(nanoseconds: 120_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = search
+		}
 		.navigationTitle("Name History")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -327,7 +337,7 @@ struct UsernameHistoryView: View {
 	}
 	
 	private func filteredTimelines(from allTimelines: [PlayerNameTimeline]) -> [PlayerNameTimeline] {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+		let query = debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 		return allTimelines
 			.filter { filterMode == .all || $0.records.count > 1 }
 			.filter { timeline in

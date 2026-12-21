@@ -967,7 +967,11 @@ struct ShopHistoryBundlesView: View {
 			}
 			applyFilter()
 		}
-		.onChange(of: search) { _ in
+		.task(id: search) {
+			if !search.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				guard !Task.isCancelled else { return }
+			}
 			displayLimit = 15
 			applyFilter()
 		}
@@ -1196,7 +1200,11 @@ struct ShopHistorySkinsSeenView: View {
 			}
 			applyFilterAndSort()
 		}
-		.onChange(of: search) { _ in
+		.task(id: search) {
+			if !search.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				guard !Task.isCancelled else { return }
+			}
 			displayLimit = 25
 			applyFilterAndSort()
 		}
@@ -1410,7 +1418,11 @@ struct ShopHistoryAccessoriesSeenView: View {
 			}
 			applyFilterAndSort()
 		}
-		.onChange(of: search) { _ in
+		.task(id: search) {
+			if !search.isEmpty {
+				try? await Task.sleep(nanoseconds: 120_000_000)
+				guard !Task.isCancelled else { return }
+			}
 			displayLimit = 25
 			applyFilterAndSort()
 		}
