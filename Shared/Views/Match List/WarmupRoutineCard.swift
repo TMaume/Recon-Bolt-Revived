@@ -224,7 +224,7 @@ struct WarmupRoutineCard: View {
 			} else {
 				Button {
 					withAnimation(.easeInOut(duration: Double(0.2))) {
-						store.completeWarmup()
+						_ = store.completeWarmup()
 					}
 				} label: {
 					Label("Finish & Log Warmup", systemImage: "checkmark.circle.fill")

@@ -1,5 +1,5 @@
 import SwiftUI
-import ValorantAPI
+@preconcurrency import ValorantAPI
 
 struct AccountOverviewView: View {
 	@ObservedObject var accountManager: AccountManager

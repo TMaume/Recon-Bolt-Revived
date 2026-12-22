@@ -8,7 +8,7 @@ typealias LocalDataPublisher<Value> = AnyPublisher<(value: Value, wasCached: Boo
 /// - "no honey we have a database at home"
 /// - database at home:
 @MainActor
-public final class LocalDataManager<Object: Identifiable & Codable> where Object.ID: LosslessStringConvertible {
+public final class LocalDataManager<Object: Identifiable & Codable & Sendable> where Object.ID: LosslessStringConvertible & Sendable {
 	private typealias Subject = PassthroughSubject<Object, Never>
 	
 	// not @Published so we have manual control, avoiding many publishes when working in bulk
@@ -723,7 +723,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 
 extension LocalDataManager {
 	func diskUsage(for ids: some Sequence<Object.ID>) async throws -> DiskUsage {
-		try await storage.diskUsage(for: ids)
+		try await storage.diskUsage(for: Set(ids))
 	}
 	
 	func clearOut(idFilter: Set<Object.ID>? = nil) async throws {
@@ -742,12 +742,11 @@ extension LocalDataManager {
 }
 
 extension LocalDataManager.Storage {
-	func diskUsage(for ids: some Sequence<Object.ID>) throws -> LocalDataManager.DiskUsage {
+	func diskUsage(for knownIDs: Set<Object.ID>) throws -> LocalDataManager.DiskUsage {
 		let files = try FileManager.default.contentsOfDirectory(
 			at: folderURL,
 			includingPropertiesForKeys: [.fileSizeKey]
 		)
-		let knownIDs = Set(ids)
 		return .init() <- { usage in
 			for file in files {
 				guard file.pathExtension.lowercased() == "json",

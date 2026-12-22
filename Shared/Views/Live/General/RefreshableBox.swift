@@ -78,6 +78,7 @@ struct RefreshableBox<Content: View>: View {
 		await doRefresh(force: true)
 	}
 	
+	@MainActor
 	private func doRefresh(force: Bool) async {
 		guard !isRefreshing else { return }
 		if !force, let lastRefreshDate, Date.now.timeIntervalSince(lastRefreshDate) < refreshCooldown {

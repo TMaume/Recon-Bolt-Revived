@@ -115,6 +115,7 @@ private struct LocalDataModifier<Value: LocalDataStored>: ViewModifier {
 		}
 	}
 	
+	@MainActor
 	func attemptAutoUpdate(client: ValorantClient) async throws {
 		guard !isLocalDataLocked else { return }
 		do {
