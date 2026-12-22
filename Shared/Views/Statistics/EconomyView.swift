@@ -71,7 +71,7 @@ struct EconomyView: View {
 					if let stats = econ.byBuyType[buyType], stats.rounds > 0 {
 						VStack(alignment: .leading, spacing: 6) {
 							HStack {
-								Text(buyType.rawValue)
+								Text(buyType.localizedName)
 									.font(.subheadline.weight(.semibold))
 								Spacer()
 								Text("\(Int(stats.winRate.rounded()))% WR")
@@ -207,7 +207,7 @@ struct EconomyView: View {
 			("<-2k", Int.min ... -2001),
 			("-2k", -2000 ... -1001),
 			("-1k", -1000 ... -251),
-			("Even", -250 ... 250),
+			(String(localized: "Even"), -250 ... 250),
 			("+1k", 251 ... 1000),
 			("+2k", 1001 ... 2000),
 			("+2k+", 2001 ... Int.max),
@@ -223,7 +223,7 @@ struct EconomyView: View {
 		}
 	}
 	
-	private func econTile(_ title: String, value: String) -> some View {
+	private func econTile(_ title: LocalizedStringKey, value: String) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
 			Text(title)
 				.font(.caption.weight(.medium))
@@ -238,12 +238,12 @@ struct EconomyView: View {
 	
 	private func formattedCredits(_ amount: Int) -> String {
 		if amount >= 1_000_000 {
-			return String(format: "%.1fM cr", Double(amount) / Double(1_000_000))
+			return String(localized: "\(String(format: "%.1f", Double(amount) / Double(1_000_000)))M cr")
 		}
 		if amount >= 1_000 {
-			return String(format: "%.1fk cr", Double(amount) / Double(1_000))
+			return String(localized: "\(String(format: "%.1f", Double(amount) / Double(1_000)))k cr")
 		}
-		return "\(amount) cr"
+		return String(localized: "\(amount) cr")
 	}
 	
 	// MARK: - Overview Preview
@@ -251,7 +251,7 @@ struct EconomyView: View {
 	static func overview(statistics: Statistics) -> some View {
 		let rows: [(name: String, winRate: Double)] = Statistics.Economy.BuyType.allCases.compactMap { bt in
 			guard let s = statistics.economy.byBuyType[bt], s.rounds > 0 else { return nil }
-			return (bt.rawValue, s.winRate)
+			return (bt.localizedName, s.winRate)
 		}
 		return Group {
 			if rows.isEmpty {

@@ -285,6 +285,16 @@ final class MatchAnalytics {
 		case fullBuy = "Full Buy"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .pistol: return String(localized: "Pistol")
+			case .bonus: return String(localized: "Bonus")
+			case .eco: return String(localized: "Eco")
+			case .semiBuy: return String(localized: "Semi-Buy")
+			case .fullBuy: return String(localized: "Full Buy")
+			}
+		}
 	}
 	
 	struct BuyTypeSummary: Identifiable {
@@ -916,35 +926,35 @@ final class MatchAnalytics {
 				
 				var dmItems: [PerformanceBreakdownItem] = [
 					PerformanceBreakdownItem(
-						title: "Placement",
+						title: String(localized: "Placement"),
 						value: PlacementFormatter.ordinal(dmSummary.placement),
-						detail: "\(dmSummary.kills) / \(dm.targetKills) kills"
+						detail: String(localized: "\(dmSummary.kills) / \(dm.targetKills) kills")
 					),
 					PerformanceBreakdownItem(
-						title: "Kill / Death Ratio",
+						title: String(localized: "Kill / Death Ratio"),
 						value: String(format: "%.2f", kd),
-						detail: "\(kills) / \(deaths) · \(assists)A"
+						detail: String(localized: "\(kills) / \(deaths) · \(assists)A")
 					),
 					PerformanceBreakdownItem(
-						title: "Kills / Minute",
+						title: String(localized: "Kills / Minute"),
 						value: String(format: "%.2f", dmSummary.killsPerMinute),
-						detail: "\(DeathmatchAnalytics.formatDuration(TimeInterval(dm.durationMillis) / Double(1000))) match"
+						detail: String(localized: "\(DeathmatchAnalytics.formatDuration(TimeInterval(dm.durationMillis) / Double(1000))) match")
 					),
 					PerformanceBreakdownItem(
-						title: "Best Kill Streak",
+						title: String(localized: "Best Kill Streak"),
 						value: "\(dmSummary.bestKillStreak)",
-						detail: dmSummary.avgSecondsBetweenKills.map { String(format: "%.1fs avg pace", $0) } ?? "Peak spree"
+						detail: dmSummary.avgSecondsBetweenKills.map { String(localized: "\(String(format: "%.1f", $0))s avg pace") } ?? String(localized: "Peak spree")
 					),
 					PerformanceBreakdownItem(
-						title: "Match Score",
+						title: String(localized: "Match Score"),
 						value: "\(dmSummary.score)",
-						detail: "Total combat score"
+						detail: String(localized: "Total combat score")
 					),
 				]
 				if let avgRange = dmSummary.avgKillRangeMeters {
-					let longestStr = dmSummary.longestKillRangeMeters.map { String(format: "Max %.0fm", $0) } ?? "Kill distance"
+					let longestStr = dmSummary.longestKillRangeMeters.map { String(localized: "Max \(String(format: "%.0f", $0))m") } ?? String(localized: "Kill distance")
 					dmItems.append(PerformanceBreakdownItem(
-						title: "Avg Kill Range",
+						title: String(localized: "Avg Kill Range"),
 						value: String(format: "%.1fm", avgRange),
 						detail: longestStr
 					))
@@ -952,25 +962,25 @@ final class MatchAnalytics {
 				breakdownItems = dmItems
 				
 				if dmSummary.placement == 1 {
-					highlights.append(.init(label: "WINNER", isNegative: false))
+					highlights.append(.init(label: String(localized: "WINNER"), isNegative: false))
 				} else if dmSummary.placement <= 3 {
-					highlights.append(.init(label: "TOP \(dmSummary.placement)", isNegative: false))
+					highlights.append(.init(label: String(localized: "TOP \(dmSummary.placement)"), isNegative: false))
 				}
 				if dmSummary.bestKillStreak >= 5 {
-					highlights.append(.init(label: "STREAK ×\(dmSummary.bestKillStreak)", isNegative: false))
+					highlights.append(.init(label: String(localized: "STREAK ×\(dmSummary.bestKillStreak)"), isNegative: false))
 				}
-				if let k2 = dmSummary.rapidMultiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? "DOUBLE ×\(k2)" : "DOUBLE", isNegative: false)) }
-				if let k3 = dmSummary.rapidMultiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? "TRIPLE ×\(k3)" : "TRIPLE", isNegative: false)) }
-				if let k4 = dmSummary.rapidMultiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? "QUAD ×\(k4)" : "QUAD", isNegative: false)) }
-				if let k5 = dmSummary.rapidMultiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? "PENTA ×\(k5)" : "PENTA", isNegative: false)) }
+				if let k2 = dmSummary.rapidMultiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? String(localized: "DOUBLE ×\(k2)") : String(localized: "DOUBLE"), isNegative: false)) }
+				if let k3 = dmSummary.rapidMultiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? String(localized: "TRIPLE ×\(k3)") : String(localized: "TRIPLE"), isNegative: false)) }
+				if let k4 = dmSummary.rapidMultiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? String(localized: "QUAD ×\(k4)") : String(localized: "QUAD"), isNegative: false)) }
+				if let k5 = dmSummary.rapidMultiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? String(localized: "PENTA ×\(k5)") : String(localized: "PENTA"), isNegative: false)) }
 				if dmSummary.killsPerMinute >= Double(4.0) {
-					highlights.append(.init(label: "HIGH PACE", isNegative: false))
+					highlights.append(.init(label: String(localized: "HIGH PACE"), isNegative: false))
 				}
 				if dmSummary.kills >= dm.targetKills {
-					highlights.append(.init(label: "\(dmSummary.kills) KILLS", isNegative: false))
+					highlights.append(.init(label: String(localized: "\(dmSummary.kills) KILLS"), isNegative: false))
 				}
 				if dmSummary.isOpeningKill {
-					highlights.append(.init(label: "OPENING KILL", isNegative: false))
+					highlights.append(.init(label: String(localized: "OPENING KILL"), isNegative: false))
 				}
 			} else if let tdm, let tdmSummary {
 				let mins = max(Double(1.0), tdm.durationMinutes)
@@ -997,32 +1007,32 @@ final class MatchAnalytics {
 				performanceScore = min(500, max(0, Int((Double(fightsScore) * Double(0.75) + Double(supportScore) * Double(0.25)).rounded())))
 				
 				breakdownItems = [
-					PerformanceBreakdownItem(title: "Match Score", value: "\(tdmSummary.score)", detail: "Total combat score"),
-					PerformanceBreakdownItem(title: "Kill / Death Ratio", value: String(format: "%.2f", kd), detail: "\(kills) / \(deaths)"),
-					PerformanceBreakdownItem(title: "Kills / Minute", value: String(format: "%.2f", tdmSummary.killsPerMinute), detail: "\(TeamDeathmatchAnalytics.formatDuration(TimeInterval(tdm.durationMillis) / Double(1000))) match"),
-					PerformanceBreakdownItem(title: "Damage / Minute", value: "\(Int(tdmSummary.damagePerMinute.rounded()))", detail: "\(tdmSummary.totalDamage) total damage"),
-					PerformanceBreakdownItem(title: "Best Kill Streak", value: "\(tdmSummary.bestKillStreak)", detail: "\(trades) trades · \(assists) assists"),
-					PerformanceBreakdownItem(title: "Headshot Rate", value: String(format: "%.0f%%", hsPercent), detail: "\(headshots) headshots"),
+					PerformanceBreakdownItem(title: String(localized: "Match Score"), value: "\(tdmSummary.score)", detail: String(localized: "Total combat score")),
+					PerformanceBreakdownItem(title: String(localized: "Kill / Death Ratio"), value: String(format: "%.2f", kd), detail: "\(kills) / \(deaths)"),
+					PerformanceBreakdownItem(title: String(localized: "Kills / Minute"), value: String(format: "%.2f", tdmSummary.killsPerMinute), detail: String(localized: "\(TeamDeathmatchAnalytics.formatDuration(TimeInterval(tdm.durationMillis) / Double(1000))) match")),
+					PerformanceBreakdownItem(title: String(localized: "Damage / Minute"), value: "\(Int(tdmSummary.damagePerMinute.rounded()))", detail: String(localized: "\(tdmSummary.totalDamage) total damage")),
+					PerformanceBreakdownItem(title: String(localized: "Best Kill Streak"), value: "\(tdmSummary.bestKillStreak)", detail: String(localized: "\(trades) trades · \(assists) assists")),
+					PerformanceBreakdownItem(title: String(localized: "Headshot Rate"), value: String(format: "%.0f%%", hsPercent), detail: headshots == 1 ? String(localized: "1 headshot") : String(localized: "\(headshots) headshots")),
 				]
 				
 				if tdmSummary.bestKillStreak >= 4 {
-					highlights.append(.init(label: "STREAK ×\(tdmSummary.bestKillStreak)", isNegative: false))
+					highlights.append(.init(label: String(localized: "STREAK ×\(tdmSummary.bestKillStreak)"), isNegative: false))
 				}
-				if let k2 = tdmSummary.rapidMultiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? "DOUBLE ×\(k2)" : "DOUBLE", isNegative: false)) }
-				if let k3 = tdmSummary.rapidMultiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? "TRIPLE ×\(k3)" : "TRIPLE", isNegative: false)) }
-				if let k4 = tdmSummary.rapidMultiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? "QUAD ×\(k4)" : "QUAD", isNegative: false)) }
-				if let k5 = tdmSummary.rapidMultiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? "PENTA ×\(k5)" : "PENTA", isNegative: false)) }
+				if let k2 = tdmSummary.rapidMultiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? String(localized: "DOUBLE ×\(k2)") : String(localized: "DOUBLE"), isNegative: false)) }
+				if let k3 = tdmSummary.rapidMultiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? String(localized: "TRIPLE ×\(k3)") : String(localized: "TRIPLE"), isNegative: false)) }
+				if let k4 = tdmSummary.rapidMultiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? String(localized: "QUAD ×\(k4)") : String(localized: "QUAD"), isNegative: false)) }
+				if let k5 = tdmSummary.rapidMultiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? String(localized: "PENTA ×\(k5)") : String(localized: "PENTA"), isNegative: false)) }
 				if hsPercent >= 30 && totalHits >= 10 {
-					highlights.append(.init(label: "HIGH HS%", isNegative: false))
+					highlights.append(.init(label: String(localized: "HIGH HS%"), isNegative: false))
 				}
 				if tdmSummary.killsPerMinute >= 3.0 {
-					highlights.append(.init(label: "HIGH PACE", isNegative: false))
+					highlights.append(.init(label: String(localized: "HIGH PACE"), isNegative: false))
 				}
 				if kills >= 25 {
-					highlights.append(.init(label: "\(kills) KILLS", isNegative: false))
+					highlights.append(.init(label: String(localized: "\(kills) KILLS"), isNegative: false))
 				}
 				if tdmSummary.isOpeningKill {
-					highlights.append(.init(label: "OPENING KILL", isNegative: false))
+					highlights.append(.init(label: String(localized: "OPENING KILL"), isNegative: false))
 				}
 			} else {
 				// Calibrated 0...500 Fights & Support scores (250 = lobby average, 330+ = strong, 420+ = Masterful)
@@ -1054,37 +1064,37 @@ final class MatchAnalytics {
 				performanceScore = min(500, max(0, Int(perfRaw.rounded())))
 				
 				breakdownItems = [
-					PerformanceBreakdownItem(title: "Combat Score (ACS)", value: "\(Int(acs.rounded()))", detail: "Primary fight impact"),
-					PerformanceBreakdownItem(title: "Kill / Death Ratio", value: String(format: "%.2f", kd), detail: "\(kills) / \(deaths)"),
-					PerformanceBreakdownItem(title: "Damage / Round", value: "\(Int(adr.rounded()))", detail: "ADR across \(roundsPlayed) rounds"),
-					PerformanceBreakdownItem(title: "KAST %", value: String(format: "%.0f%%", effectiveKastPercent), detail: "Kills, Assists, Survived, Traded"),
-					PerformanceBreakdownItem(title: "First Bloods / Deaths", value: "\(firstBloods) / \(firstDeaths)", detail: String(format: "%.2f FK/round", fkPerRound)),
-					PerformanceBreakdownItem(title: "Clutches & Multi-Kills", value: "\(clutchesWon) / \(multiKills.values.reduce(0, +))", detail: "\(trades) trades"),
+					PerformanceBreakdownItem(title: String(localized: "Combat Score (ACS)"), value: "\(Int(acs.rounded()))", detail: String(localized: "Primary fight impact")),
+					PerformanceBreakdownItem(title: String(localized: "Kill / Death Ratio"), value: String(format: "%.2f", kd), detail: "\(kills) / \(deaths)"),
+					PerformanceBreakdownItem(title: String(localized: "Damage / Round"), value: "\(Int(adr.rounded()))", detail: roundsPlayed == 1 ? String(localized: "ADR across 1 round") : String(localized: "ADR across \(roundsPlayed) rounds")),
+					PerformanceBreakdownItem(title: String(localized: "KAST %"), value: String(format: "%.0f%%", effectiveKastPercent), detail: String(localized: "Kills, Assists, Survived, Traded")),
+					PerformanceBreakdownItem(title: String(localized: "First Bloods / Deaths"), value: "\(firstBloods) / \(firstDeaths)", detail: String(localized: "\(String(format: "%.2f", fkPerRound)) FK/round")),
+					PerformanceBreakdownItem(title: String(localized: "Clutches & Multi-Kills"), value: "\(clutchesWon) / \(multiKills.values.reduce(0, +))", detail: trades == 1 ? String(localized: "1 trade") : String(localized: "\(trades) trades")),
 				]
 				
-				if let k2 = multiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? "2K ×\(k2)" : "2K", isNegative: false)) }
-				if let k3 = multiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? "3K ×\(k3)" : "3K", isNegative: false)) }
-				if let k4 = multiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? "4K ×\(k4)" : "4K", isNegative: false)) }
-				if let k5 = multiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? "ACE ×\(k5)" : "ACE", isNegative: false)) }
+				if let k2 = multiKills[2], k2 > 0 { highlights.append(.init(label: k2 > 1 ? String(localized: "2K ×\(k2)") : String(localized: "2K"), isNegative: false)) }
+				if let k3 = multiKills[3], k3 > 0 { highlights.append(.init(label: k3 > 1 ? String(localized: "3K ×\(k3)") : String(localized: "3K"), isNegative: false)) }
+				if let k4 = multiKills[4], k4 > 0 { highlights.append(.init(label: k4 > 1 ? String(localized: "4K ×\(k4)") : String(localized: "4K"), isNegative: false)) }
+				if let k5 = multiKills[5], k5 > 0 { highlights.append(.init(label: k5 > 1 ? String(localized: "ACE ×\(k5)") : String(localized: "ACE"), isNegative: false)) }
 				for enemiesCount in clutchWonSizes.keys.sorted() {
 					let c = clutchWonSizes[enemiesCount, default: 0]
-					let base = "1V\(enemiesCount) CLUTCH"
-					highlights.append(.init(label: c > 1 ? "\(base) ×\(c)" : base, isNegative: false))
+					let base = String(localized: "1V\(enemiesCount) CLUTCH")
+					highlights.append(.init(label: c > 1 ? String(localized: "\(base) ×\(c)") : base, isNegative: false))
 				}
 				if effectiveKastPercent >= 80 && !details.roundResults.isEmpty {
-					highlights.append(.init(label: "HIGH KAST", isNegative: false))
+					highlights.append(.init(label: String(localized: "HIGH KAST"), isNegative: false))
 				}
 				if hsPercent >= 30 && totalHits >= 10 {
-					highlights.append(.init(label: "HIGH HS%", isNegative: false))
+					highlights.append(.init(label: String(localized: "HIGH HS%"), isNegative: false))
 				}
 				if firstBloods >= 3 {
-					highlights.append(.init(label: "FIRST BLOODS ×\(firstBloods)", isNegative: false))
+					highlights.append(.init(label: String(localized: "FIRST BLOODS ×\(firstBloods)"), isNegative: false))
 				}
 				for enemiesCount in clutchLostSizes.keys.sorted() {
 					guard enemiesCount >= 2 else { continue }
 					let c = clutchLostSizes[enemiesCount, default: 0]
-					let base = "1V\(enemiesCount) LOST"
-					highlights.append(.init(label: c > 1 ? "\(base) ×\(c)" : base, isNegative: true))
+					let base = String(localized: "1V\(enemiesCount) LOST")
+					highlights.append(.init(label: c > 1 ? String(localized: "\(base) ×\(c)") : base, isNegative: true))
 				}
 			}
 			
@@ -1859,16 +1869,16 @@ final class MatchAnalytics {
 		switch damage.type {
 		case .weapon:
 			let wid = UUID(uuidString: damage.source).flatMap { Weapon.ID($0.uuidString.lowercased()) }
-			return (wid, wid == nil ? "Weapon" : nil)
+			return (wid, wid == nil ? String(localized: "Weapon") : nil)
 		case .melee:
-			return (.melee, "Melee")
+			return (.melee, String(localized: "Melee"))
 		case .ability:
 			let slot = damage.remappedAbilitySlot
-			return (nil, slot.isEmpty ? "Ability" : slot)
+			return (nil, slot.isEmpty ? String(localized: "Ability") : slot)
 		case .bomb:
-			return (nil, "Spike")
+			return (nil, String(localized: "Spike"))
 		case .fall:
-			return (nil, "Fall")
+			return (nil, String(localized: "Fall"))
 		default:
 			return (nil, damage.source.isEmpty ? nil : damage.source)
 		}
@@ -2270,7 +2280,7 @@ extension Player {
 		if let cached = LocalDataProvider.shared.userManager.loadedObject(for: id), !cached.gameName.isEmpty {
 			return cached.gameName
 		}
-		return "Player"
+		return String(localized: "Player")
 	}
 	
 	@MainActor

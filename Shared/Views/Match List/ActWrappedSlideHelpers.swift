@@ -4,8 +4,9 @@ import ValorantAPI
 
 // MARK: - Shared Card & Typography Helpers
 
-func wrappedSectionLabel(_ text: String, tint: Color = .accentColor) -> some View {
-	Text(text.uppercased())
+func wrappedSectionLabel(_ text: LocalizedStringKey, tint: Color = .accentColor) -> some View {
+	Text(text)
+		.textCase(.uppercase)
 		.font(.system(size: 11, weight: .black))
 		.tracking(1.3)
 		.foregroundStyle(tint)
@@ -22,7 +23,7 @@ func wrappedCard<Content: View>(@ViewBuilder content: () -> Content) -> some Vie
 		}
 }
 
-func wrappedStatChip(title: String, value: String, tint: Color) -> some View {
+func wrappedStatChip(title: LocalizedStringKey, value: String, tint: Color) -> some View {
 	VStack(alignment: .leading, spacing: 3) {
 		Text(title)
 			.font(.system(size: 10, weight: .bold))
@@ -45,9 +46,10 @@ func wrappedStatChip(title: String, value: String, tint: Color) -> some View {
 	}
 }
 
-func wrappedMetricTile(title: String, value: String, subtitle: String? = nil, tint: Color = .white) -> some View {
+func wrappedMetricTile(title: LocalizedStringKey, value: String, subtitle: String? = nil, tint: Color = .white) -> some View {
 	VStack(alignment: .leading, spacing: 4) {
-		Text(title.uppercased())
+		Text(title)
+			.textCase(.uppercase)
 			.font(.system(size: 10, weight: .bold))
 			.tracking(0.6)
 			.foregroundStyle(.white.opacity(Double(0.55)))
@@ -85,9 +87,9 @@ func wrappedTintColor(_ name: String) -> Color {
 }
 
 func wrappedRankName(for tier: Int?, seasons: SeasonCollection.Accessor?, actID: Act.ID? = nil) -> String {
-	guard let tier, tier > 0 else { return "Unranked" }
+	guard let tier, tier > 0 else { return String(localized: "Unranked") }
 	let act = actID.flatMap { seasons?.act($0) } ?? seasons?.currentAct()
-	return seasons?.tierInfo(number: tier, in: act)?.name ?? "Tier \(tier)"
+	return seasons?.tierInfo(number: tier, in: act)?.name ?? String(localized: "Tier \(tier)")
 }
 
 func wrappedFormatDuration(_ seconds: TimeInterval) -> String {
@@ -95,9 +97,9 @@ func wrappedFormatDuration(_ seconds: TimeInterval) -> String {
 	let hours = mins / 60
 	let remMins = mins % 60
 	if hours > 0 {
-		return "\(hours)h \(remMins)m"
+		return String(localized: "\(hours)h \(remMins)m")
 	}
-	return "\(remMins)m"
+	return String(localized: "\(remMins)m")
 }
 
 // MARK: - Interactive Quiz Card

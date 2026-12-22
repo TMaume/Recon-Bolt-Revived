@@ -14,11 +14,22 @@ struct MatchDetailsView: View {
 		
 		var id: String { rawValue }
 		
+		var localizedTitle: String {
+			switch self {
+			case .summary: return String(localized: "Summary")
+			case .scoreboard: return String(localized: "Scoreboard")
+			case .rounds: return String(localized: "Rounds")
+			case .duels: return String(localized: "Duels")
+			case .performance: return String(localized: "Performance")
+			case .economy: return String(localized: "Economy")
+			}
+		}
+		
 		func displayTitle(for data: MatchViewData) -> String {
 			if self == .rounds && data.isTeamDeathmatch {
-				return "Stages"
+				return String(localized: "Stages")
 			}
-			return rawValue
+			return localizedTitle
 		}
 	}
 	
@@ -348,13 +359,13 @@ struct MatchDetailsView: View {
 	@ViewBuilder
 	private func compactHeaderTitle(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
 		let info = data.details.matchInfo
-		let mapName = assets?.maps[info.mapID]?.displayName ?? "Map"
+		let mapName = assets?.maps[info.mapID]?.displayName ?? String(localized: "Map")
 		HStack(spacing: 6) {
 			GameModeImage(id: info.modeID)
 				.frame(width: 18, height: 18)
 				.foregroundStyle(.secondary)
 			
-			Text(data.isGauntlet ? "Gauntlet" : mapName)
+			Text(data.isGauntlet ? String(localized: "Gauntlet") : mapName)
 				.font(.subheadline.weight(.bold))
 				.lineLimit(1)
 			
@@ -514,7 +525,7 @@ struct MatchDetailsView: View {
 							}
 						} label: {
 							Label(
-								groupedByTeam ? "Combined Lobby" : "Group by Team",
+								groupedByTeam ? String(localized: "Combined Lobby") : String(localized: "Group by Team"),
 								systemImage: groupedByTeam ? "person.2.fill" : "person.2"
 							)
 						}
@@ -526,7 +537,7 @@ struct MatchDetailsView: View {
 						}
 					} label: {
 						Label(
-							isCompactScoreboard ? "Standard View" : "Compact View",
+							isCompactScoreboard ? String(localized: "Standard View") : String(localized: "Compact View"),
 							systemImage: isCompactScoreboard
 								? "arrow.up.and.line.horizontal.and.arrow.down"
 								: "arrow.down.and.line.horizontal.and.arrow.up"
@@ -886,7 +897,7 @@ private struct MatchShareSheet: View {
 						renderedImage: renderedImage,
 						isPreparing: isRendering,
 						shareTitle: "Share Match Card",
-						previewTitle: "VALORANT Match",
+						previewTitle: String(localized: "VALORANT Match"),
 						didCopyImage: $didCopyImage
 					)
 				}
@@ -915,7 +926,7 @@ private struct MatchShareSheet: View {
 	
 	private func matchCardCanvas(images: [AssetImage: UIImage], clipCorners: Bool) -> some View {
 		let info = data.details.matchInfo
-		let mapName = assets?.maps[info.mapID]?.displayName ?? "Map"
+		let mapName = assets?.maps[info.mapID]?.displayName ?? String(localized: "Map")
 		let gauntlet = analytics.gauntlet
 		let tdm = data.isTeamDeathmatch ? analytics.tdm : nil
 		let tdmSummary = tdm?.summary(for: focusedPlayer.id)
@@ -925,7 +936,7 @@ private struct MatchShareSheet: View {
 		let gauntletBuild = data.isGauntlet ? gauntlet?.build(for: focusedPlayer.id) : nil
 		let agentName: String? = {
 			if data.isGauntlet {
-				return focusedPlayer.teamID.gauntletDisplayName ?? "Gauntlet Robot"
+				return focusedPlayer.teamID.gauntletDisplayName ?? String(localized: "Gauntlet Robot")
 			}
 			return focusedPlayer.agentID.flatMap { assets?.agents[$0]?.displayName }
 		}()
@@ -938,9 +949,9 @@ private struct MatchShareSheet: View {
 			if data.isTeamDeathmatch {
 				var labels: [String] = []
 				if analytics.matchMVPID == focusedPlayer.id {
-					labels.append("MATCH MVP")
+					labels.append(String(localized: "MATCH MVP"))
 				} else if analytics.teamMVPByTeam[focusedPlayer.teamID] == focusedPlayer.id {
-					labels.append("TEAM MVP")
+					labels.append(String(localized: "TEAM MVP"))
 				}
 				for item in highlights where !labels.contains(item.label) {
 					labels.append(item.label)
@@ -950,7 +961,7 @@ private struct MatchShareSheet: View {
 			if data.isDeathmatch, let dmSummary {
 				var labels: [String] = []
 				if dmSummary.placement == 1 {
-					labels.append("1ST PLACE")
+					labels.append(String(localized: "1ST PLACE"))
 				}
 				for item in highlights where !labels.contains(item.label) {
 					labels.append(item.label)
@@ -965,37 +976,37 @@ private struct MatchShareSheet: View {
 				let totalTeams = gauntlet?.orderedTeamSummaries.count ?? 8
 				let ordinal = PlacementFormatter.ordinal(gauntletTeam.placement).uppercased()
 				if gauntletTeam.won || gauntletTeam.placement == 1 {
-					return ("\(ordinal) OF \(totalTeams) · VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+					return (String(localized: "\(ordinal) OF \(totalTeams) · VICTORY"), Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 				}
-				return ("\(ordinal) OF \(totalTeams) · ELIMINATED", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+				return (String(localized: "\(ordinal) OF \(totalTeams) · ELIMINATED"), Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
 			}
 			if data.isDeathmatch, let dmSummary {
 				let ordinal = PlacementFormatter.ordinal(dmSummary.placement).uppercased()
 				if dmSummary.placement == 1 {
-					return ("\(ordinal) OF \(dmSummary.totalPlayers) · VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+					return (String(localized: "\(ordinal) OF \(dmSummary.totalPlayers) · VICTORY"), Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 				} else if dmSummary.placement <= 3 {
-					return ("\(ordinal) OF \(dmSummary.totalPlayers) · TOP 3", Color.valorantBlue)
+					return (String(localized: "\(ordinal) OF \(dmSummary.totalPlayers) · TOP 3"), Color.valorantBlue)
 				}
-				return ("\(ordinal) OF \(dmSummary.totalPlayers)", .white.opacity(Double(0.70)))
+				return (String(localized: "\(ordinal) OF \(dmSummary.totalPlayers)"), .white.opacity(Double(0.70)))
 			}
 			if data.isTeamDeathmatch, let own = ownTeam, let enemy = enemyTeam {
 				if own.won || own.pointCount > enemy.pointCount {
-					return ("VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+					return (String(localized: "VICTORY"), Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 				} else if enemy.won || own.pointCount < enemy.pointCount {
-					return ("DEFEAT", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+					return (String(localized: "DEFEAT"), Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
 				} else {
-					return ("DRAW", .white.opacity(Double(0.7)))
+					return (String(localized: "DRAW"), .white.opacity(Double(0.7)))
 				}
 			}
 			guard let own = ownTeam, let enemy = enemyTeam else {
-				return ("MATCH", .white.opacity(Double(0.7)))
+				return (String(localized: "MATCH"), .white.opacity(Double(0.7)))
 			}
 			if own.roundsWon > enemy.roundsWon {
-				return ("VICTORY", Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
+				return (String(localized: "VICTORY"), Color(red: Double(0.24), green: Double(0.85), blue: Double(0.50)))
 			} else if own.roundsWon < enemy.roundsWon {
-				return ("DEFEAT", Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
+				return (String(localized: "DEFEAT"), Color(red: Double(0.96), green: Double(0.34), blue: Double(0.42)))
 			} else {
-				return ("DRAW", .white.opacity(Double(0.7)))
+				return (String(localized: "DRAW"), .white.opacity(Double(0.7)))
 			}
 		}()
 		
@@ -1437,7 +1448,7 @@ private struct MatchShareSheet: View {
 			.frame(width: 1, height: 34)
 	}
 	
-	private func statColumn(value: String, label: String, delta: Int?, isPercent: Bool) -> some View {
+	private func statColumn(value: String, label: LocalizedStringKey, delta: Int?, isPercent: Bool) -> some View {
 		VStack(spacing: 3) {
 			Text(value)
 				.font(.system(size: 14.5, weight: .bold, design: .rounded))
@@ -1521,6 +1532,15 @@ private struct KeyRoundHighlightsBar: View {
 		case clutch = "Clutch"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: LocalizedStringKey {
+			switch self {
+			case .all: return "Key Rounds"
+			case .multiKill: return "3K+"
+			case .firstBlood: return "First Blood"
+			case .clutch: return "Clutch"
+			}
+		}
 	}
 	
 	struct HighlightRound: Identifiable {
@@ -1557,13 +1577,13 @@ private struct KeyRoundHighlightsBar: View {
 			guard isMultiKill || isFirstBlood || isClutch else { continue }
 			let tag: String
 			if playerKills >= 5 {
-				tag = "ACE"
+				tag = String(localized: "ACE")
 			} else if isMultiKill {
-				tag = "\(playerKills)K"
+				tag = String(localized: "\(playerKills)K")
 			} else if isClutch {
-				tag = "Clutch"
+				tag = String(localized: "Clutch")
 			} else {
-				tag = "FB"
+				tag = String(localized: "FB")
 			}
 			items.append(HighlightRound(
 				roundIndex: idx,
@@ -1597,7 +1617,7 @@ private struct KeyRoundHighlightsBar: View {
 							Button {
 								filter = kind
 							} label: {
-								Text(kind.rawValue)
+								Text(kind.localizedTitle)
 									.font(.caption2.weight(.semibold))
 									.foregroundStyle(isActive ? .white : .secondary)
 									.padding(.horizontal, 10)

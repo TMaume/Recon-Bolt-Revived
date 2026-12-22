@@ -25,35 +25,63 @@ enum MatchScoreboardSort: String, CaseIterable, Identifiable {
 	func displayTitle(isTeamDeathmatch: Bool, isDeathmatch: Bool = false) -> String {
 		if isDeathmatch {
 			switch self {
-			case .acs: return "Match Score"
-			default: return rawValue
+			case .acs: return String(localized: "Match Score")
+			case .score: return String(localized: "Performance Score")
+			case .kast: return String(localized: "KAST")
+			case .adr: return String(localized: "ADR")
+			case .deaths: return String(localized: "Deaths")
+			case .kills: return String(localized: "Kills")
 			}
 		}
-		guard isTeamDeathmatch else { return rawValue }
+		if isTeamDeathmatch {
+			switch self {
+			case .acs: return String(localized: "Match Score")
+			case .adr: return String(localized: "Total Damage")
+			case .score: return String(localized: "Performance Score")
+			case .kast: return String(localized: "KAST")
+			case .deaths: return String(localized: "Deaths")
+			case .kills: return String(localized: "Kills")
+			}
+		}
 		switch self {
-		case .acs: return "Match Score"
-		case .adr: return "Total Damage"
-		default: return rawValue
+		case .score: return String(localized: "Performance Score")
+		case .kast: return String(localized: "KAST")
+		case .adr: return String(localized: "ADR")
+		case .deaths: return String(localized: "Deaths")
+		case .kills: return String(localized: "Kills")
+		case .acs: return String(localized: "ACS")
 		}
 	}
 	
 	func compactTitle(isTeamDeathmatch: Bool, isDeathmatch: Bool = false) -> String {
 		if isDeathmatch {
 			switch self {
-			case .acs: return "Match Score"
-			case .score: return "Perf Score"
-			default: return rawValue
+			case .acs: return String(localized: "Match Score")
+			case .score: return String(localized: "Perf Score")
+			case .kast: return String(localized: "KAST")
+			case .adr: return String(localized: "ADR")
+			case .deaths: return String(localized: "Deaths")
+			case .kills: return String(localized: "Kills")
 			}
 		}
 		if isTeamDeathmatch {
 			switch self {
-			case .acs: return "Match Score"
-			case .adr: return "Damage"
-			case .score: return "Perf Score"
-			default: return rawValue
+			case .acs: return String(localized: "Match Score")
+			case .adr: return String(localized: "Damage")
+			case .score: return String(localized: "Perf Score")
+			case .kast: return String(localized: "KAST")
+			case .deaths: return String(localized: "Deaths")
+			case .kills: return String(localized: "Kills")
 			}
 		}
-		return self == .score ? "Score" : rawValue
+		switch self {
+		case .score: return String(localized: "Score")
+		case .kast: return String(localized: "KAST")
+		case .adr: return String(localized: "ADR")
+		case .deaths: return String(localized: "Deaths")
+		case .kills: return String(localized: "Kills")
+		case .acs: return String(localized: "ACS")
+		}
 	}
 }
 
@@ -140,7 +168,7 @@ struct ScoreboardView: View {
 		ForEach(orderedTeams) { team in
 			let teamPlayers = cachedTeamPlayers[team.id] ?? sortedPlayers(data.details.players.filter { $0.teamID == team.id })
 			let isOwnTeam = team.id == focusTeamID
-			let headerTitle = isOwnTeam ? "YOUR TEAM" : "ENEMY TEAM"
+			let headerTitle: LocalizedStringKey = isOwnTeam ? "YOUR TEAM" : "ENEMY TEAM"
 			
 			LazyVStack(alignment: .leading, spacing: 8) {
 				HStack {
@@ -514,7 +542,7 @@ struct ScoreboardRowView: View {
 	}
 	
 	private var resolvedName: String {
-		if shouldAnonymize(player.id) { return "Player" }
+		if shouldAnonymize(player.id) { return String(localized: "Player") }
 		if !player.gameName.isEmpty { return player.gameName }
 		if let u = resolvedUsers[player.id], !u.gameName.isEmpty { return u.gameName }
 		if let u = playerUser, !u.gameName.isEmpty { return u.gameName }
@@ -700,7 +728,7 @@ struct ScoreboardRowView: View {
 	private var rankLine: some View {
 		let curTier = resolvedTier
 		let curInfo = seasons?.currentTierInfo(number: curTier)
-		let curName = curInfo?.name ?? (curTier == 0 ? "UNRANKED" : "TIER \(curTier)")
+		let curName = curInfo?.name ?? (curTier == 0 ? String(localized: "UNRANKED") : String(localized: "TIER \(curTier)"))
 		let peakInfo = summary?.peakRankInfo(seasons: seasons)
 		
 		HStack(spacing: 4) {
@@ -812,7 +840,7 @@ struct ScoreboardRowView: View {
 		}
 	}
 	
-	private func metricColumn(value: String, label: String, valueColor: Color) -> some View {
+	private func metricColumn(value: String, label: LocalizedStringKey, valueColor: Color) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())
@@ -864,7 +892,7 @@ struct ScoreboardRowView: View {
 						expandedStatRow("Longest Kill", value: String(format: "%.0fm", longest))
 					}
 					if let topWeaponID = dmSummary.topWeaponID {
-						let wName = assets?.weapons[topWeaponID]?.displayName ?? (topWeaponID == .melee ? "Melee" : "Weapon")
+						let wName = assets?.weapons[topWeaponID]?.displayName ?? (topWeaponID == .melee ? String(localized: "Melee") : String(localized: "Weapon"))
 						expandedStatRow("Top Weapon", value: wName)
 					}
 				}
@@ -907,7 +935,7 @@ struct ScoreboardRowView: View {
 			
 			let accountLevel = player.accountLevel ?? 0
 			HStack {
-				Text(agentMasteryLevel != nil || accountLevel <= 0 ? "Agent Mastery Level" : "Account Level")
+				Text(agentMasteryLevel != nil || accountLevel <= 0 ? LocalizedStringKey("Agent Mastery Level") : LocalizedStringKey("Account Level"))
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 				Spacer()
@@ -941,7 +969,7 @@ struct ScoreboardRowView: View {
 		}
 	}
 	
-	private func expandedStatRow(_ label: String, value: String) -> some View {
+	private func expandedStatRow(_ label: LocalizedStringKey, value: String) -> some View {
 		HStack {
 			Text(label)
 				.font(.subheadline)
@@ -953,7 +981,7 @@ struct ScoreboardRowView: View {
 		}
 	}
 	
-	private func subScoreStatRow(_ label: String, value: Int) -> some View {
+	private func subScoreStatRow(_ label: LocalizedStringKey, value: Int) -> some View {
 		HStack(spacing: 6) {
 			Text(label)
 				.font(.subheadline)
@@ -1183,7 +1211,7 @@ struct GauntletPlayerRowView: View {
 	}
 	
 	private var displayName: String {
-		if shouldAnonymize(player.id) { return "Player" }
+		if shouldAnonymize(player.id) { return String(localized: "Player") }
 		if !player.gameName.isEmpty { return player.gameName }
 		if let u = resolvedUsers[player.id], !u.gameName.isEmpty { return u.gameName }
 		if let u = playerUser, !u.gameName.isEmpty { return u.gameName }
@@ -1336,7 +1364,7 @@ struct GauntletPlayerRowView: View {
 		.withLocalData($playerUser, id: player.id)
 	}
 	
-	private func compactMetric(label: String, value: String) -> some View {
+	private func compactMetric(label: LocalizedStringKey, value: String) -> some View {
 		VStack(alignment: .leading, spacing: 1) {
 			Text(value)
 				.font(.caption.weight(.bold).monospacedDigit())

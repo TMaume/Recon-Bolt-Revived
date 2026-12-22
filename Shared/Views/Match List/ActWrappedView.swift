@@ -36,15 +36,15 @@ struct ActWrappedView: View {
 	@State private var shareKind: ActWrappedShareKind = .fullPoster
 
 	private let slideTitles = [
-		"Overview",
-		"Rhythm",
-		"Mechanics",
-		"Agents",
-		"Heatmap",
-		"Clutch & Eco",
-		"Season",
-		"Social",
-		"Legacy",
+		String(localized: "Overview"),
+		String(localized: "Rhythm"),
+		String(localized: "Mechanics"),
+		String(localized: "Agents"),
+		String(localized: "Heatmap"),
+		String(localized: "Clutch & Eco"),
+		String(localized: "Season"),
+		String(localized: "Social"),
+		String(localized: "Legacy"),
 	]
 
 	init(
@@ -186,7 +186,7 @@ struct ActWrappedView: View {
 			}
 		} label: {
 			HStack(spacing: 4) {
-				Text(report?.actTitle ?? "Act")
+				Text(report?.actTitle ?? String(localized: "Act"))
 					.font(.caption.weight(.bold))
 				Image(systemName: "chevron.down")
 					.font(.caption2.weight(.bold))
@@ -310,7 +310,7 @@ struct ActWrappedView: View {
 		var matchesByU: [User.ID: [CompetitiveUpdate]] = [userID: activeMatches]
 		var summariesByU: [User.ID: CareerSummary] = [:]
 		if let summary { summariesByU[userID] = summary }
-		var namesByU: [User.ID: String] = [userID: user?.gameName ?? "Main"]
+		var namesByU: [User.ID: String] = [userID: user?.gameName ?? String(localized: "Main")]
 
 		var allMatchIDs = Set(activeMatches.map(\.id))
 		for entry in AccoladesCacheStore.shared.cachedEntriesSnapshot(for: userID) {
@@ -437,7 +437,7 @@ struct ActWrappedView: View {
 		}
 		var namesSnapshot = extraAccountNames
 		if namesSnapshot[userID] == nil {
-			namesSnapshot[userID] = user?.gameName ?? "Main"
+			namesSnapshot[userID] = user?.gameName ?? String(localized: "Main")
 		}
 
 		let resolvedNames = await resolveParticipantNames()

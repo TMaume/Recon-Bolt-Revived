@@ -61,7 +61,7 @@ struct RankedAnalysisPreviewCard: View {
 				
 				if let lastRR = analysis.lastRRChange {
 					let color: Color = lastRR > 0 ? .valorantPositive : (lastRR < 0 ? Color.valorantRed : .secondary)
-					Text(lastRR > 0 ? "+\(lastRR) RR" : "\(lastRR) RR")
+					Text(lastRR > 0 ? String(localized: "+\(lastRR) RR") : String(localized: "\(lastRR) RR"))
 						.font(.subheadline.weight(.bold).monospacedDigit())
 						.foregroundStyle(color)
 				}
@@ -93,10 +93,16 @@ struct RankedAnalysisPreviewCard: View {
 			if let perf = analysis.lobbyPerformance {
 				let pct = Int(round(perf.acsDiffPercent))
 				let pctText = pct >= 0 ? "+\(pct)%" : "\(pct)%"
-				Text("ACS \(Int(perf.userACS.rounded())) (\(pctText) vs lobby) · Avg #\(String(format: "%.1f", perf.avgLobbyPlace)) · \(analysis.wins)W–\(analysis.losses)L\(analysis.draws > 0 ? "–\(analysis.draws)D" : "")")
-					.font(.caption.monospacedDigit())
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
+				Group {
+					if analysis.draws > 0 {
+						Text("ACS \(Int(perf.userACS.rounded())) (\(pctText) vs lobby) · Avg #\(String(format: "%.1f", perf.avgLobbyPlace)) · \(analysis.wins)W–\(analysis.losses)L–\(analysis.draws)D")
+					} else {
+						Text("ACS \(Int(perf.userACS.rounded())) (\(pctText) vs lobby) · Avg #\(String(format: "%.1f", perf.avgLobbyPlace)) · \(analysis.wins)W–\(analysis.losses)L")
+					}
+				}
+				.font(.caption.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
 			}
 		}
 		.padding(14)
@@ -111,10 +117,10 @@ struct RankedAnalysisPreviewCard: View {
 			let win = mmr.avgRRPerWin.map { String(format: "+%.0fW", $0) }
 			let loss = mmr.avgRRPerLoss.map { String(format: "%.0fL", $0) }
 			switch (win, loss) {
-			case let (.some(w), .some(l)): return "\(w) / \(l) RR"
-			case let (.some(w), nil): return "\(w) avg RR"
-			case let (nil, .some(l)): return "\(l) avg RR"
-			case (nil, nil): return "Last \(analysis.matches.count) ranked"
+			case let (.some(w), .some(l)): return String(localized: "\(w) / \(l) RR")
+			case let (.some(w), nil): return String(localized: "\(w) avg RR")
+			case let (nil, .some(l)): return String(localized: "\(l) avg RR")
+			case (nil, nil): return String(localized: "Last \(analysis.matches.count) ranked")
 			}
 		}()
 		
@@ -148,16 +154,19 @@ struct RankedAnalysisPreviewCard: View {
 		let outlook = analysis.rankOutlook
 		let headline: String = {
 			if let est = outlook.estimatedMatchesToRankUp {
-				return "~\(est) match\(est == 1 ? "" : "es")"
+				return est == 1 ? String(localized: "~1 match") : String(localized: "~\(est) matches")
 			}
 			if analysis.matches.isEmpty { return "—" }
-			return String(format: "%+.1f RR/m", outlook.avgRRPerMatch)
+			return String(localized: "\(String(format: "%+.1f", outlook.avgRRPerMatch)) RR/m")
 		}()
 		let subtitle: String = {
 			if let next = outlook.nextTierName, outlook.estimatedMatchesToRankUp != nil {
-				return "to \(next)"
+				return String(localized: "to \(next)")
 			}
-			return "\(analysis.wins)W–\(analysis.losses)L\(analysis.draws > 0 ? "–\(analysis.draws)D" : "")"
+			if analysis.draws > 0 {
+				return String(localized: "\(analysis.wins)W–\(analysis.losses)L–\(analysis.draws)D")
+			}
+			return String(localized: "\(analysis.wins)W–\(analysis.losses)L")
 		}()
 		
 		return VStack(alignment: .leading, spacing: 6) {
@@ -255,7 +264,7 @@ struct RankedAnalysisView: View {
 			LazyVStack(alignment: .leading, spacing: 18) {
 				Picker("Window", selection: $window) {
 					ForEach(RankedAnalysis.Window.allCases) { option in
-						Text(option.rawValue).tag(option)
+						Text(option.localizedName).tag(option)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -372,8 +381,13 @@ struct RankedAnalysisView: View {
 				.foregroundStyle(Color.accentColor)
 			
 			VStack(alignment: .leading, spacing: 2) {
-				Text("\(missingIDs.count) match detail\(missingIDs.count == 1 ? "" : "s") not cached")
-					.font(.subheadline.weight(.semibold))
+				if missingIDs.count == 1 {
+					Text("1 match detail not cached")
+						.font(.subheadline.weight(.semibold))
+				} else {
+					Text("\(missingIDs.count) match details not cached")
+						.font(.subheadline.weight(.semibold))
+				}
 				Text("Load them to compute lobby ACS, placement, K/D, HS%, and agents.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
@@ -432,7 +446,7 @@ struct RankedAnalysisView: View {
 				VStack(alignment: .trailing, spacing: 4) {
 					if let lastRR = analysis.lastRRChange {
 						let color: Color = lastRR > 0 ? .valorantPositive : (lastRR < 0 ? Color.valorantRed : .secondary)
-						Text(lastRR > 0 ? "+\(lastRR) RR" : "\(lastRR) RR")
+						Text(lastRR > 0 ? String(localized: "+\(lastRR) RR") : String(localized: "\(lastRR) RR"))
 							.font(.subheadline.weight(.bold).monospacedDigit())
 							.foregroundStyle(color)
 							.padding(.horizontal, 9)
@@ -479,7 +493,7 @@ struct RankedAnalysisView: View {
 		let mmrColor: Color = mmr.signal.isPositive == true ? .valorantPositive : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("MATCH ANALYSIS SUMMARY · \(window.rawValue.uppercased())")
+			Text("MATCH ANALYSIS SUMMARY · \(window.localizedName.localizedUppercase)")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 4)
@@ -510,7 +524,7 @@ struct RankedAnalysisView: View {
 					if mmr.avgPerformanceBonus != nil || mmr.avgLobbyTierDelta != nil {
 						HStack(spacing: 8) {
 							if let bonus = mmr.avgPerformanceBonus {
-								Text(String(format: "Avg Bonus: +%.1f RR", bonus))
+								Text("Avg Bonus: +\(String(format: "%.1f", bonus)) RR")
 									.font(.caption2.weight(.semibold).monospacedDigit())
 									.foregroundStyle(Color.valorantGold)
 									.padding(.horizontal, 8)
@@ -568,17 +582,23 @@ struct RankedAnalysisView: View {
 	private func mmrSubtitle(_ mmr: RankedAnalysis.HiddenMMREstimate) -> String {
 		var parts: [String] = []
 		if let win = mmr.avgRRPerWin {
-			parts.append(String(format: "+%.0f RR per win", win))
+			parts.append(String(localized: "+\(String(format: "%.0f", win)) RR per win"))
 		}
 		if let loss = mmr.avgRRPerLoss {
-			parts.append(String(format: "−%.0f RR per loss", abs(loss)))
+			parts.append(String(localized: "−\(String(format: "%.0f", abs(loss))) RR per loss"))
 		}
-		parts.append("RR data from \(mmr.rrSampleCount) match\(mmr.rrSampleCount == 1 ? "" : "es")")
+		if mmr.rrSampleCount == 1 {
+			parts.append(String(localized: "RR data from 1 match"))
+		} else {
+			parts.append(String(localized: "RR data from \(mmr.rrSampleCount) matches"))
+		}
 		return parts.joined(separator: " · ")
 	}
 	
 	private func formTile(_ analysis: RankedAnalysis) -> some View {
-		let formText = "\(analysis.wins)W – \(analysis.losses)L" + (analysis.draws > 0 ? " – \(analysis.draws)D" : "")
+		let formText = analysis.draws > 0
+			? String(localized: "\(analysis.wins)W – \(analysis.losses)L – \(analysis.draws)D")
+			: String(localized: "\(analysis.wins)W – \(analysis.losses)L")
 		return VStack(alignment: .leading, spacing: 5) {
 			Text("Form")
 				.font(.caption.weight(.medium))
@@ -605,10 +625,16 @@ struct RankedAnalysisView: View {
 				Text(name)
 					.font(.subheadline.weight(.bold))
 					.lineLimit(1)
-				Text("\(best.wins)/\(best.total) win\(best.total == 1 ? "" : "s") (\(Int(best.winRate.rounded()))%)")
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
+				Group {
+					if best.total == 1 {
+						Text("\(best.wins)/1 win (\(Int(best.winRate.rounded()))%)")
+					} else {
+						Text("\(best.wins)/\(best.total) wins (\(Int(best.winRate.rounded()))%)")
+					}
+				}
+				.font(.caption2.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.lineLimit(1)
 			} else {
 				Text("—")
 					.font(.subheadline.weight(.bold))
@@ -710,7 +736,7 @@ struct RankedAnalysisView: View {
 		}
 	}
 	
-	private func miniStatTile(title: String, value: String, highlight: Bool?) -> some View {
+	private func miniStatTile(title: LocalizedStringKey, value: String, highlight: Bool?) -> some View {
 		VStack(alignment: .leading, spacing: 4) {
 			Text(title)
 				.font(.caption2.weight(.medium))
@@ -902,7 +928,7 @@ struct RankedAnalysisView: View {
 			
 			Spacer()
 			
-			Text(entry.ratingEarned > 0 ? "+\(entry.ratingEarned) RR" : "\(entry.ratingEarned) RR")
+			Text(entry.ratingEarned > 0 ? String(localized: "+\(entry.ratingEarned) RR") : String(localized: "\(entry.ratingEarned) RR"))
 				.font(.subheadline.weight(.bold).monospacedDigit())
 				.foregroundStyle(rrColor)
 				.padding(.horizontal, 8)
@@ -935,9 +961,23 @@ struct RankedAnalysisView: View {
 						VStack(alignment: .leading, spacing: 2) {
 							AgentLabel(agent: item.agentID)
 								.font(.subheadline.weight(.semibold))
-							Text("\(item.totalGames) game\(item.totalGames == 1 ? "" : "s") · \(item.wins)W – \(item.losses)L\(item.draws > 0 ? " – \(item.draws)D" : "")")
-								.font(.caption.monospacedDigit())
-								.foregroundStyle(.secondary)
+							Group {
+								if item.draws > 0 {
+									if item.totalGames == 1 {
+										Text("1 game · \(item.wins)W – \(item.losses)L – \(item.draws)D")
+									} else {
+										Text("\(item.totalGames) games · \(item.wins)W – \(item.losses)L – \(item.draws)D")
+									}
+								} else {
+									if item.totalGames == 1 {
+										Text("1 game · \(item.wins)W – \(item.losses)L")
+									} else {
+										Text("\(item.totalGames) games · \(item.wins)W – \(item.losses)L")
+									}
+								}
+							}
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
 						}
 						
 						Spacer()
@@ -1004,7 +1044,7 @@ private struct RankedAnalysisShareSheet: View {
 						renderedImage: renderedImage,
 						isPreparing: isRendering,
 						shareTitle: "Share MMR Summary",
-						previewTitle: "VALORANT Ranked Analysis",
+						previewTitle: String(localized: "VALORANT Ranked Analysis"),
 						didCopyImage: $didCopyImage
 					)
 				}
@@ -1057,7 +1097,7 @@ private struct RankedAnalysisShareSheet: View {
 				
 				Spacer()
 				
-				Text(analysis.window.rawValue)
+				Text(analysis.window.localizedName)
 					.font(.system(size: 11, weight: .semibold))
 					.foregroundStyle(.white.opacity(Double(0.7)))
 					.padding(.horizontal, 9)
@@ -1143,13 +1183,13 @@ private struct RankedAnalysisShareSheet: View {
 			if let perf = analysis.lobbyPerformance {
 				let pct = Int(round(perf.acsDiffPercent))
 				HStack(spacing: 0) {
-					shareMetric(value: "\(Int(perf.userACS.rounded()))", label: "ACS (\(pct >= 0 ? "+\(pct)" : "\(pct)")%)")
+					shareMetric(value: "\(Int(perf.userACS.rounded()))", label: String(localized: "ACS (\(pct >= 0 ? "+\(pct)" : "\(pct)")%)"))
 					shareDivider
-					shareMetric(value: String(format: "%.2f", perf.kd), label: "K/D")
+					shareMetric(value: String(format: "%.2f", perf.kd), label: String(localized: "K/D"))
 					shareDivider
-					shareMetric(value: String(format: "%.1f%%", perf.hsPercent), label: "HS%")
+					shareMetric(value: String(format: "%.1f%%", perf.hsPercent), label: String(localized: "HS%"))
 					shareDivider
-					shareMetric(value: "#\(String(format: "%.1f", perf.avgLobbyPlace))", label: "AVG PLACE")
+					shareMetric(value: "#\(String(format: "%.1f", perf.avgLobbyPlace))", label: String(localized: "AVG PLACE"))
 				}
 				.padding(.vertical, 12)
 				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1160,9 +1200,15 @@ private struct RankedAnalysisShareSheet: View {
 			}
 			
 			HStack {
-				Text("Form: \(analysis.wins)W – \(analysis.losses)L\(analysis.draws > 0 ? " – \(analysis.draws)D" : "")")
-					.font(.system(size: 11.5, weight: .semibold))
-					.foregroundStyle(.white.opacity(Double(0.7)))
+				if analysis.draws > 0 {
+					Text("Form: \(analysis.wins)W – \(analysis.losses)L – \(analysis.draws)D")
+						.font(.system(size: 11.5, weight: .semibold))
+						.foregroundStyle(.white.opacity(Double(0.7)))
+				} else {
+					Text("Form: \(analysis.wins)W – \(analysis.losses)L")
+						.font(.system(size: 11.5, weight: .semibold))
+						.foregroundStyle(.white.opacity(Double(0.7)))
+				}
 				if let best = analysis.bestMap {
 					let mapName = assets?.maps[best.mapID]?.displayName ?? best.mapID.rawValue
 					Text("• Best Map: \(mapName)")

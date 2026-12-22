@@ -7,6 +7,13 @@ struct TeamDeathmatchTimelineView: View {
 		case focusedPlayer = "Focused Player"
 		case allKills = "All Kills"
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .focusedPlayer: return String(localized: "Focused Player")
+			case .allKills: return String(localized: "All Kills")
+			}
+		}
 	}
 	
 	private enum StageFilter: Hashable, Identifiable {
@@ -22,7 +29,7 @@ struct TeamDeathmatchTimelineView: View {
 		
 		var label: String {
 			switch self {
-			case .all: return "All"
+			case .all: return String(localized: "All")
 			case .stage(let s): return "S\(s)"
 			}
 		}
@@ -61,7 +68,7 @@ struct TeamDeathmatchTimelineView: View {
 				ReconSegmentedBar(
 					options: ScopeMode.allCases,
 					selection: $scopeMode,
-					label: \.rawValue
+					label: \.localizedTitle
 				)
 				
 				scoreRaceCard(tdm: tdm)
@@ -127,7 +134,7 @@ struct TeamDeathmatchTimelineView: View {
 		}
 	}
 	
-	private func legendDot(color: Color, label: String) -> some View {
+	private func legendDot(color: Color, label: LocalizedStringKey) -> some View {
 		HStack(spacing: 6) {
 			Circle().fill(color).frame(width: 8, height: 8)
 			Text(label)
@@ -311,7 +318,7 @@ struct TeamDeathmatchTimelineView: View {
 						.lineLimit(1)
 				}
 			} else {
-				Text(entry.damageFallback ?? "Self")
+				Text(entry.damageFallback ?? String(localized: "Self"))
 					.font(.caption.weight(.medium))
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
@@ -383,7 +390,7 @@ struct TeamDeathmatchTimelineView: View {
 	}
 	
 	private func playerName(_ player: Player) -> String {
-		if shouldAnonymize(player.id) { return "Player" }
+		if shouldAnonymize(player.id) { return String(localized: "Player") }
 		return player.resolvedDisplayName(using: resolvedUsers)
 	}
 }

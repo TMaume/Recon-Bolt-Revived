@@ -15,12 +15,29 @@ struct KDRatioView: View {
 		case teammates = "Teammates"
 		case bestMatches = "Best Matches"
 		var id: String { rawValue }
+		
+		var localizedName: String {
+			switch self {
+			case .agents: return String(localized: "Agents")
+			case .maps: return String(localized: "Maps")
+			case .weapons: return String(localized: "Weapons")
+			case .teammates: return String(localized: "Teammates")
+			case .bestMatches: return String(localized: "Best Matches")
+			}
+		}
 	}
 	
 	private enum TimelineMetric: String, CaseIterable, Identifiable {
 		case kd = "K/D"
 		case kad = "KAD"
 		var id: String { rawValue }
+		
+		var localizedName: String {
+			switch self {
+			case .kd: return String(localized: "K/D")
+			case .kad: return String(localized: "KAD")
+			}
+		}
 	}
 	
 	private struct CachedBreakdowns {
@@ -59,7 +76,7 @@ struct KDRatioView: View {
 					options: availableTabs,
 					selection: $activeTab,
 					isScrollable: true,
-					label: { $0.rawValue }
+					label: { $0.localizedName }
 				)
 				
 				Group {
@@ -121,7 +138,7 @@ struct KDRatioView: View {
 				Spacer()
 				Picker("Metric", selection: $timelineMetric) {
 					ForEach(TimelineMetric.allCases) { metric in
-						Text(metric.rawValue).tag(metric)
+						Text(metric.localizedName).tag(metric)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -146,14 +163,14 @@ struct KDRatioView: View {
 							let val = timelineMetric == .kd ? entry.kd : entry.kad
 							LineMark(
 								x: .value("Match", index + 1),
-								y: .value(timelineMetric.rawValue, val)
+								y: .value(timelineMetric.localizedName, val)
 							)
 							.foregroundStyle(Color.accentColor)
 							.interpolationMethod(.monotone)
 							
 							AreaMark(
 								x: .value("Match", index + 1),
-								y: .value(timelineMetric.rawValue, val)
+								y: .value(timelineMetric.localizedName, val)
 							)
 							.foregroundStyle(
 								LinearGradient(
@@ -207,9 +224,15 @@ struct KDRatioView: View {
 							VStack(alignment: .leading, spacing: 2) {
 								AgentLabel(agent: item.key)
 									.font(.subheadline.weight(.semibold))
-								Text("\(item.value.matches) match\(item.value.matches == 1 ? "" : "es") · \(Int(item.value.winRate.rounded()))% WR")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
+								Group {
+									if item.value.matches == 1 {
+										Text("1 match · \(Int(item.value.winRate.rounded()))% WR")
+									} else {
+										Text("\(item.value.matches) matches · \(Int(item.value.winRate.rounded()))% WR")
+									}
+								}
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
 							}
 							
 							Spacer()
@@ -440,7 +463,7 @@ struct KDRatioView: View {
 							}
 						} label: {
 							HStack {
-								Text(showAllBestMatches ? "Show Top 8" : "Show All \(min(topMatches.count, 30))")
+								Text(showAllBestMatches ? String(localized: "Show Top 8") : String(localized: "Show All \(min(topMatches.count, 30))"))
 									.font(.subheadline.weight(.semibold))
 									.foregroundStyle(Color.accentColor)
 								Spacer()

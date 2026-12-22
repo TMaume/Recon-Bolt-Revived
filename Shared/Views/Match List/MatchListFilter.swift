@@ -16,7 +16,22 @@ final class MatchListFilterStore: ObservableObject {
 	private init() {
 		let storage = Storage()
 		self.storage = storage
-		self.filter = storage.filter
+		var loaded = storage.filter
+		if !loaded.isActive,
+		   let rawMode = UserDefaults.standard.string(forKey: AppSettings.InterfaceKeys.defaultCareerMode),
+		   let mode = AppSettings.DefaultCareerMode(rawValue: rawMode) {
+			switch mode {
+			case .all:
+				break
+			case .competitive:
+				loaded.queues.isEnabled = true
+				loaded.queues.allowed = [.competitive]
+			case .unrated:
+				loaded.queues.isEnabled = true
+				loaded.queues.allowed = [.unrated]
+			}
+		}
+		self.filter = loaded
 	}
 	
 	private struct Storage {

@@ -302,7 +302,7 @@ struct CareerSummaryView: View {
 					)
 				}
 			} else {
-				let actTitle = currentAct.map(formatActTitle) ?? "this act"
+				let actTitle = currentAct.map(formatActTitle) ?? String(localized: "this act")
 				VStack(spacing: 10) {
 					Image(systemName: "desktopcomputer")
 						.font(.system(size: 36))
@@ -345,7 +345,7 @@ struct CareerSummaryView: View {
 				VStack(spacing: 8) {
 					RankInfoView(summary: nil, dataOverride: info, size: 78, lineWidth: 4.5)
 					
-					Text((tierInfo?.name ?? "Unranked").uppercased())
+					Text((tierInfo?.name ?? String(localized: "Unranked")).uppercased())
 						.font(.subheadline.weight(.bold))
 						.lineLimit(1)
 						.minimumScaleFactor(0.8)
@@ -388,7 +388,7 @@ struct CareerSummaryView: View {
 								)
 								.frame(height: 112)
 								
-								Text(isCurrentTriangleExpanded ? "Tap to collapse" : "Tap to expand")
+								Text(isCurrentTriangleExpanded ? LocalizedStringKey("Tap to collapse") : LocalizedStringKey("Tap to expand"))
 									.font(.caption)
 									.foregroundStyle(.secondary)
 							}
@@ -559,9 +559,15 @@ struct CareerSummaryView: View {
 					.font(.subheadline.weight(.medium))
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text("\(actCount) \(actCount == 1 ? "Act" : "Acts")")
-					.font(.subheadline.monospacedDigit())
-					.foregroundStyle(.secondary)
+				Group {
+					if actCount == 1 {
+						Text("1 Act")
+					} else {
+						Text("\(actCount) Acts")
+					}
+				}
+				.font(.subheadline.monospacedDigit())
+				.foregroundStyle(.secondary)
 			}
 			.padding(.horizontal, 2)
 			
@@ -731,7 +737,7 @@ struct CareerSummaryView: View {
 	
 	private func queueDisplayName(_ queue: QueueID) -> String {
 		if isOtherModesQueue(queue) {
-			return "Other Modes"
+			return String(localized: "Other Modes")
 		}
 		if let name = assets?.queues[queue]?.name, !name.isEmpty {
 			return name
@@ -803,7 +809,7 @@ struct ExpandableActRankView: View {
 				ActRankView(seasonInfo: seasonInfo, isIcon: false, isShowingAllWins: isExpanded)
 					.frame(height: 112)
 				
-				Text(isExpanded ? "Tap to collapse" : "Tap to expand")
+				Text(isExpanded ? LocalizedStringKey("Tap to collapse") : LocalizedStringKey("Tap to expand"))
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}

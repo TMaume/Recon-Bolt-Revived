@@ -744,6 +744,15 @@ final class Statistics {
 			case fullBuy = "Full Buy"
 			
 			var id: String { rawValue }
+			
+			var localizedName: String {
+				switch self {
+				case .pistol: return String(localized: "Pistol")
+				case .eco: return String(localized: "Eco")
+				case .semiBuy: return String(localized: "Semi-Buy")
+				case .fullBuy: return String(localized: "Full Buy")
+				}
+			}
 		}
 		
 		struct BuyTypeStats {

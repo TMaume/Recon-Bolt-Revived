@@ -101,9 +101,15 @@ struct StatsHeatmapsView: View {
 
 			Spacer()
 
-			Text("\(entries.count) maps")
-				.font(.caption.weight(.semibold).monospacedDigit())
-				.foregroundStyle(.secondary)
+			if entries.count == 1 {
+				Text("1 map")
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			} else {
+				Text("\(entries.count) maps")
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+			}
 		}
 	}
 
@@ -113,9 +119,15 @@ struct StatsHeatmapsView: View {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(entry.mapName)
 						.font(.headline.weight(.bold))
-					Text("\(entry.matchesCount) match\(entry.matchesCount == 1 ? "" : "es") · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+					if entry.matchesCount == 1 {
+						Text("1 match · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					} else {
+						Text("\(entry.matchesCount) matches · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
 				}
 				Spacer()
 			}

@@ -20,7 +20,7 @@ struct StatisticsOverviewView: View {
 	
 	private struct MetricTooltip: Identifiable {
 		let id = UUID()
-		let title: String
+		let title: LocalizedStringKey
 		let message: String
 	}
 	
@@ -66,7 +66,9 @@ struct StatisticsOverviewView: View {
 				title: "Win Rate",
 				value: formatPercent(ov.winRate),
 				trend: ov.wins + ov.losses > 0 ? (ov.winRate >= Double(50) ? .up(winRateColor) : .down(winRateColor)) : nil,
-				detail: "\(ov.wins) wins, \(ov.losses) losses\(ov.draws > 0 ? ", \(ov.draws) draws" : "") across \(ov.matchesCount) matches."
+				detail: ov.draws > 0
+					? String(localized: "\(ov.wins) wins, \(ov.losses) losses, \(ov.draws) draws across \(ov.matchesCount) matches.")
+					: String(localized: "\(ov.wins) wins, \(ov.losses) losses across \(ov.matchesCount) matches.")
 			)
 			
 			metricTile(
@@ -74,7 +76,7 @@ struct StatisticsOverviewView: View {
 				title: "K/D Ratio",
 				value: String(format: "%.2f", ov.kdRatio),
 				trend: ov.totalDeaths > 0 || ov.totalKills > 0 ? (ov.kdRatio >= Double(1.0) ? .up(kdColor) : .down(kdColor)) : nil,
-				detail: "\(ov.totalKills) total kills and \(ov.totalDeaths) total deaths."
+				detail: String(localized: "\(ov.totalKills) total kills and \(ov.totalDeaths) total deaths.")
 			)
 			
 			metricTile(
@@ -82,7 +84,7 @@ struct StatisticsOverviewView: View {
 				title: "KAD",
 				value: String(format: "%.2f", ov.kadRatio),
 				trend: kadColor.map { ov.kadRatio >= Double(1.25) ? .up($0) : .down($0) },
-				detail: "\(ov.totalKills) kills + \(ov.totalAssists) assists per \(ov.totalDeaths) deaths."
+				detail: String(localized: "\(ov.totalKills) kills + \(ov.totalAssists) assists per \(ov.totalDeaths) deaths.")
 			)
 			
 			metricTile(
@@ -90,7 +92,7 @@ struct StatisticsOverviewView: View {
 				title: "HS %",
 				value: formatPercent(ov.hsPercent),
 				trend: nil,
-				detail: "\(ov.headshots) headshots out of \(ov.totalHits) total hits landed."
+				detail: String(localized: "\(ov.headshots) headshots out of \(ov.totalHits) total hits landed.")
 			)
 			
 			metricTile(
@@ -98,7 +100,9 @@ struct StatisticsOverviewView: View {
 				title: "Total Playtime",
 				value: formatDuration(ov.totalPlaytime),
 				trend: nil,
-				detail: "Total active in-match time across \(ov.matchesCount) analyzed match(es)."
+				detail: ov.matchesCount == 1
+					? String(localized: "Total active in-match time across 1 analyzed match.")
+					: String(localized: "Total active in-match time across \(ov.matchesCount) analyzed matches.")
 			)
 			
 			metricTile(
@@ -109,8 +113,10 @@ struct StatisticsOverviewView: View {
 					avgRRColor.map { avg >= 0 ? .up($0) : .down($0) }
 				},
 				detail: ov.rankedMatchCount > 0
-					? "Average rank rating change across \(ov.rankedMatchCount) ranked match(es)."
-					: "No ranked matches found in the current selection."
+					? (ov.rankedMatchCount == 1
+						? String(localized: "Average rank rating change across 1 ranked match.")
+						: String(localized: "Average rank rating change across \(ov.rankedMatchCount) ranked matches."))
+					: String(localized: "No ranked matches found in the current selection.")
 			)
 		}
 	}
@@ -122,7 +128,7 @@ struct StatisticsOverviewView: View {
 				title: "Avg RR Gain",
 				value: ov.avgRRGain.map { String(format: "+%.1f", $0) } ?? "—",
 				trend: ov.avgRRGain != nil ? .up(.valorantPositive) : nil,
-				detail: ov.bestRRGain.map { "Highest single-match gain: +\($0) RR." } ?? "No positive RR changes recorded yet."
+				detail: ov.bestRRGain.map { String(localized: "Highest single-match gain: +\($0) RR.") } ?? String(localized: "No positive RR changes recorded yet.")
 			)
 			
 			metricTile(
@@ -130,7 +136,7 @@ struct StatisticsOverviewView: View {
 				title: "Avg RR Loss",
 				value: ov.avgRRLoss.map { String(format: "%.1f", $0) } ?? "—",
 				trend: ov.avgRRLoss != nil ? .down(.valorantRed) : nil,
-				detail: ov.worstRRLoss.map { "Largest single-match loss: \($0) RR." } ?? "No negative RR changes recorded yet."
+				detail: ov.worstRRLoss.map { String(localized: "Largest single-match loss: \($0) RR.") } ?? String(localized: "No negative RR changes recorded yet.")
 			)
 			
 			metricTile(
@@ -138,18 +144,20 @@ struct StatisticsOverviewView: View {
 				title: "Net RR",
 				value: ov.rankedMatchCount > 0 ? (ov.netRR >= 0 ? "+\(ov.netRR)" : "\(ov.netRR)") : "—",
 				trend: ov.rankedMatchCount > 0 ? (ov.netRR >= 0 ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
-				detail: "Cumulative rank rating gained or lost over \(ov.rankedMatchCount) ranked match(es)."
+				detail: ov.rankedMatchCount == 1
+					? String(localized: "Cumulative rank rating gained or lost over 1 ranked match.")
+					: String(localized: "Cumulative rank rating gained or lost over \(ov.rankedMatchCount) ranked matches.")
 			)
 			
 			let streakText = ov.currentStreakCount > 0
-				? "\(ov.currentStreakCount) \(ov.currentStreakIsWin ? "W" : "L")"
+				? "\(ov.currentStreakCount) \(ov.currentStreakIsWin ? String(localized: "W") : String(localized: "L"))"
 				: "—"
 			metricTile(
 				icon: "flame.fill",
 				title: "Current Streak",
 				value: streakText,
 				trend: ov.currentStreakCount > 0 ? (ov.currentStreakIsWin ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
-				detail: "Longest win streak: \(ov.longestWinStreak) W · Longest loss streak: \(ov.longestLossStreak) L."
+				detail: String(localized: "Longest win streak: \(ov.longestWinStreak) W · Longest loss streak: \(ov.longestLossStreak) L.")
 			)
 		}
 	}
@@ -161,7 +169,7 @@ struct StatisticsOverviewView: View {
 				title: "Average ACS",
 				value: "\(Int(ov.averageACS.rounded()))",
 				trend: nil,
-				detail: "Average combat score per round across \(ov.totalRoundsPlayed) rounds."
+				detail: String(localized: "Average combat score per round across \(ov.totalRoundsPlayed) rounds.")
 			)
 			
 			metricTile(
@@ -169,7 +177,7 @@ struct StatisticsOverviewView: View {
 				title: "Average ADR",
 				value: "\(Int(ov.averageADR.rounded()))",
 				trend: nil,
-				detail: "Average damage dealt per round across \(ov.totalRoundsPlayed) rounds."
+				detail: String(localized: "Average damage dealt per round across \(ov.totalRoundsPlayed) rounds.")
 			)
 			
 			metricTile(
@@ -177,7 +185,7 @@ struct StatisticsOverviewView: View {
 				title: "KAST",
 				value: formatPercent(ov.averageKAST),
 				trend: nil,
-				detail: "Percentage of rounds with a Kill, Assist, Survival, or Trade."
+				detail: String(localized: "Percentage of rounds with a Kill, Assist, Survival, or Trade.")
 			)
 			
 			metricTile(
@@ -187,7 +195,7 @@ struct StatisticsOverviewView: View {
 				trend: ov.firstBloods + ov.firstDeaths > 0
 					? (ov.firstBloods >= ov.firstDeaths ? .up(.valorantPositive) : .down(.valorantRed))
 					: nil,
-				detail: "Opening duels: \(ov.firstBloods) First Bloods vs \(ov.firstDeaths) First Deaths."
+				detail: String(localized: "Opening duels: \(ov.firstBloods) First Bloods vs \(ov.firstDeaths) First Deaths.")
 			)
 			
 			metricTile(
@@ -195,7 +203,7 @@ struct StatisticsOverviewView: View {
 				title: "Clutches Won",
 				value: "\(ov.clutchesWon)",
 				trend: nil,
-				detail: "\(ov.clutchesWon) of \(ov.clutchesAttempted) clutch situations won (\(Int(ov.clutchWinRate.rounded()))%)."
+				detail: String(localized: "\(ov.clutchesWon) of \(ov.clutchesAttempted) clutch situations won (\(Int(ov.clutchWinRate.rounded()))%).")
 			)
 			
 			metricTile(
@@ -203,7 +211,9 @@ struct StatisticsOverviewView: View {
 				title: "Multi-Kills (3K+)",
 				value: "\(ov.tripleKills + ov.quadraKills + ov.aces)",
 				trend: nil,
-				detail: "\(ov.tripleKills) 3K · \(ov.quadraKills) 4K · \(ov.aces) Ace(s). Longest kill streak: \(ov.longestKillStreak)."
+				detail: ov.aces == 1
+					? String(localized: "\(ov.tripleKills) 3K · \(ov.quadraKills) 4K · 1 Ace. Longest kill streak: \(ov.longestKillStreak).")
+					: String(localized: "\(ov.tripleKills) 3K · \(ov.quadraKills) 4K · \(ov.aces) Aces. Longest kill streak: \(ov.longestKillStreak).")
 			)
 			
 			metricTile(
@@ -211,7 +221,7 @@ struct StatisticsOverviewView: View {
 				title: "Match MVPs",
 				value: "\(ov.matchMVPs)",
 				trend: nil,
-				detail: "\(ov.matchMVPs) Match MVP and \(ov.teamMVPs) additional Team MVP awards."
+				detail: String(localized: "\(ov.matchMVPs) Match MVP and \(ov.teamMVPs) additional Team MVP awards.")
 			)
 			
 			metricTile(
@@ -219,7 +229,7 @@ struct StatisticsOverviewView: View {
 				title: "Kill Streak",
 				value: "\(ov.longestKillStreak)",
 				trend: nil,
-				detail: "Longest consecutive kills without dying inside a single match."
+				detail: String(localized: "Longest consecutive kills without dying inside a single match.")
 			)
 		}
 	}
@@ -228,7 +238,7 @@ struct StatisticsOverviewView: View {
 		sectionCard("LOBBY OVERVIEW") {
 			let avgTierName: String = {
 				guard let tier = ov.averageLobbyTier else { return "—" }
-				return seasons?.currentTierInfo(number: tier)?.name ?? "Tier \(tier)"
+				return seasons?.currentTierInfo(number: tier)?.name ?? String(localized: "Tier \(tier)")
 			}()
 			
 			metricTile(
@@ -236,7 +246,7 @@ struct StatisticsOverviewView: View {
 				title: "Avg Lobby Rank",
 				value: avgTierName,
 				trend: nil,
-				detail: "Average competitive tier of players across analyzed matches."
+				detail: String(localized: "Average competitive tier of players across analyzed matches.")
 			)
 			
 			metricTile(
@@ -245,8 +255,8 @@ struct StatisticsOverviewView: View {
 				value: ov.acsVsLobbyPercent.map { String(format: "%+.0f%%", $0) } ?? "—",
 				trend: ov.acsVsLobbyPercent.map { $0 >= Double(0) ? .up(.valorantPositive) : .down(.valorantRed) },
 				detail: ov.averageLobbyACS.map {
-					"Your average ACS (\(Int(ov.averageACS.rounded()))) compared to the lobby average (\(Int($0.rounded())))."
-				} ?? "Not enough lobby comparison data yet."
+					String(localized: "Your average ACS (\(Int(ov.averageACS.rounded()))) compared to the lobby average (\(Int($0.rounded()))).")
+				} ?? String(localized: "Not enough lobby comparison data yet.")
 			)
 			
 			metricTile(
@@ -254,7 +264,9 @@ struct StatisticsOverviewView: View {
 				title: "Avg Lobby Place",
 				value: ov.averageLobbyPlace.map { String(format: "#%.1f", $0) } ?? "—",
 				trend: ov.averageLobbyPlace.map { $0 <= Double(4.5) ? .up(.valorantPositive) : .down(.valorantRed) },
-				detail: "Average ACS placement across \(ov.lobbyPlaceMatchCount) analyzed match(es)."
+				detail: ov.lobbyPlaceMatchCount == 1
+					? String(localized: "Average ACS placement across 1 analyzed match.")
+					: String(localized: "Average ACS placement across \(ov.lobbyPlaceMatchCount) analyzed matches.")
 			)
 			
 			metricTile(
@@ -262,7 +274,7 @@ struct StatisticsOverviewView: View {
 				title: "Top 3 in Lobby",
 				value: ov.lobbyPlaceMatchCount > 0 ? "\(ov.top3LobbyCount)/\(ov.lobbyPlaceMatchCount)" : "—",
 				trend: ov.lobbyPlaceMatchCount > 0 && ov.top3LobbyRate >= Double(50) ? .up(.valorantPositive) : nil,
-				detail: "\(Int(ov.top3LobbyRate.rounded()))% of matches finished in the top 3 of the lobby by ACS."
+				detail: String(localized: "\(Int(ov.top3LobbyRate.rounded()))% of matches finished in the top 3 of the lobby by ACS.")
 			)
 			
 			metricTile(
@@ -270,7 +282,7 @@ struct StatisticsOverviewView: View {
 				title: "Round Win Rate",
 				value: formatPercent(ov.roundWinRate),
 				trend: ov.totalRoundsPlayed > 0 ? (ov.roundWinRate >= Double(50) ? .up(.valorantPositive) : .down(.valorantRed)) : nil,
-				detail: "Round-level win percentage across \(ov.totalRoundsPlayed) played rounds."
+				detail: String(localized: "Round-level win percentage across \(ov.totalRoundsPlayed) played rounds.")
 			)
 			
 			metricTile(
@@ -278,7 +290,7 @@ struct StatisticsOverviewView: View {
 				title: "Avg Match Time",
 				value: formatShortDuration(ov.averageMatchDuration),
 				trend: nil,
-				detail: "Mean duration of an analyzed match."
+				detail: String(localized: "Mean duration of an analyzed match.")
 			)
 			
 			metricTile(
@@ -286,7 +298,7 @@ struct StatisticsOverviewView: View {
 				title: "Avg Account Lvl",
 				value: ov.averageAccountLevel.map(String.init) ?? "—",
 				trend: nil,
-				detail: "Average account level of participants in your matches."
+				detail: String(localized: "Average account level of participants in your matches.")
 			)
 			
 			metricTile(
@@ -294,7 +306,9 @@ struct StatisticsOverviewView: View {
 				title: "Total Matches",
 				value: "\(ov.matchesCount)",
 				trend: nil,
-				detail: "\(ov.matchesCount) analyzed match(es) matching your active filters (\(ov.rankedMatchCount) ranked)."
+				detail: ov.matchesCount == 1
+					? String(localized: "1 analyzed match matching your active filters (\(ov.rankedMatchCount) ranked).")
+					: String(localized: "\(ov.matchesCount) analyzed matches matching your active filters (\(ov.rankedMatchCount) ranked).")
 			)
 		}
 	}
@@ -320,11 +334,11 @@ struct StatisticsOverviewView: View {
 	}
 	
 	private func sectionCard<Content: View>(
-		_ header: String,
+		_ header: LocalizedStringKey,
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader(LocalizedStringKey(header))
+			ReconSectionHeader(header)
 			
 			LazyVGrid(
 				columns: [
@@ -342,7 +356,7 @@ struct StatisticsOverviewView: View {
 	
 	private func metricTile(
 		icon: String,
-		title: String,
+		title: LocalizedStringKey,
 		value: String,
 		trend: Trend?,
 		detail: String

@@ -219,13 +219,13 @@ struct TeamDeathmatchAnalytics {
 				switch kill.finishingDamage.type {
 				case .ability:
 					let slot = kill.finishingDamage.remappedAbilitySlot
-					return slot.isEmpty ? "Ability" : slot
+					return slot.isEmpty ? String(localized: "Ability") : slot
 				case .fall:
-					return "Fall"
+					return String(localized: "Fall")
 				case .bomb:
-					return "Spike"
+					return String(localized: "Spike")
 				default:
-					return weaponID == nil ? (kill.finishingDamage.source.isEmpty ? "Elimination" : kill.finishingDamage.source) : nil
+					return weaponID == nil ? (kill.finishingDamage.source.isEmpty ? String(localized: "Elimination") : kill.finishingDamage.source) : nil
 				}
 			}()
 

@@ -13,6 +13,15 @@ struct StatisticsView: View {
 		case last90Days = "Last 90 Days"
 		var id: String { rawValue }
 		
+		var localizedName: String {
+			switch self {
+			case .allTime: return String(localized: "All Time")
+			case .last7Days: return String(localized: "Last 7 Days")
+			case .last30Days: return String(localized: "Last 30 Days")
+			case .last90Days: return String(localized: "Last 90 Days")
+			}
+		}
+		
 		var cutoffDate: Date? {
 			switch self {
 			case .allTime: return nil
@@ -105,8 +114,11 @@ struct StatisticsView: View {
 	private var filteredMatches: [MatchDetails] {
 		let cutoff = dateRange.cutoffDate
 		let ids = activeUserIDs
+		let excludeQuick = UserDefaults.standard.bool(forKey: AppSettings.InterfaceKeys.excludeQuickModesFromStats)
 		return fetchedMatches.filter { match in
-			guard !excludedQueues.contains(match.matchInfo.queueID ?? .custom) else { return false }
+			let queue = match.matchInfo.queueID ?? .custom
+			guard !excludedQueues.contains(queue) else { return false }
+			if excludeQuick, AppSettings.quickModeQueues.contains(queue) { return false }
 			guard !excludedMaps.contains(match.matchInfo.mapID) else { return false }
 			if let cutoff, match.matchInfo.gameStart < cutoff { return false }
 			if let selectedSeasonID, match.matchInfo.seasonID != selectedSeasonID { return false }
@@ -260,7 +272,7 @@ struct StatisticsView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle(isMergedMode ? "Merged Stats" : "Statistics")
+		.navigationTitle(isMergedMode ? String(localized: "Merged Stats") : String(localized: "Statistics"))
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -459,7 +471,7 @@ struct StatisticsView: View {
 				value: String(format: "%.1f%%", ov.winRate),
 				iconColor: wrColor,
 				valueColor: wrColor,
-				subtitle: "\(ov.wins)W · \(ov.losses)L",
+				subtitle: String(localized: "\(ov.wins)W · \(ov.losses)L"),
 				ambientTint: wrColor
 			)
 			
@@ -478,7 +490,7 @@ struct StatisticsView: View {
 				title: "Avg ACS",
 				value: "\(Int(ov.averageACS.rounded()))",
 				iconColor: .valorantBlue,
-				subtitle: String(format: "%.1f%% HS", ov.hsPercent),
+				subtitle: String(localized: "\(String(format: "%.1f", ov.hsPercent))% HS"),
 				ambientTint: .valorantBlue
 			)
 		}
@@ -545,7 +557,7 @@ struct StatisticsView: View {
 		.buttonStyle(.reconCardPress)
 	}
 	
-	private func previewTile(icon: String, title: String, value: String, trendUp: Bool?) -> some View {
+	private func previewTile(icon: String, title: LocalizedStringKey, value: String, trendUp: Bool?) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack(spacing: 5) {
 				Image(systemName: icon)
@@ -637,7 +649,7 @@ struct StatisticsView: View {
 		.buttonStyle(.reconCardPress)
 	}
 	
-	private func emptyDataCard(title: String, subtitle: String) -> some View {
+	private func emptyDataCard(title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
 		VStack(spacing: 12) {
 			Image(systemName: "chart.bar.xaxis")
 				.font(.system(size: 38, weight: .light))
@@ -671,7 +683,19 @@ struct StatisticsView: View {
 			if let statistics {
 				let allowed = statistics.matches.count
 				let excluded = fetchedMatches.count - allowed
-				Text("Analyzing \(allowed) match(es)\(excluded > 0 ? " (\(excluded) filtered)" : "")")
+				if excluded > 0 {
+					if allowed == 1 {
+						Text("Analyzing 1 match (\(excluded) filtered)")
+					} else {
+						Text("Analyzing \(allowed) matches (\(excluded) filtered)")
+					}
+				} else {
+					if allowed == 1 {
+						Text("Analyzing 1 match")
+					} else {
+						Text("Analyzing \(allowed) matches")
+					}
+				}
 			} else {
 				Text("\(fetchedMatches.count) of \(matchList.matches.count) cached matches")
 			}
@@ -711,7 +735,7 @@ struct StatisticsView: View {
 							options: DateRangeFilter.allCases,
 							selection: $dateRange,
 							isScrollable: true,
-							label: \.rawValue
+							label: \.localizedName
 						)
 					}
 					
@@ -738,7 +762,7 @@ struct StatisticsView: View {
 											selectedSeasonID = seasonID
 										} label: {
 											HStack {
-												Text(act?.nameWithEpisode ?? act?.name ?? "Unknown Act")
+												Text(act?.nameWithEpisode ?? act?.name ?? String(localized: "Unknown Act"))
 												if selectedSeasonID == seasonID {
 													Image(systemName: "checkmark")
 												}
@@ -760,7 +784,7 @@ struct StatisticsView: View {
 										Spacer(minLength: 8)
 										
 										let selectedAct = selectedSeasonID.flatMap { seasons?.act($0) }
-										Text(selectedSeasonID == nil ? "All Acts" : (selectedAct?.nameWithEpisode ?? selectedAct?.name ?? "Unknown Act"))
+										Text(selectedSeasonID == nil ? String(localized: "All Acts") : (selectedAct?.nameWithEpisode ?? selectedAct?.name ?? String(localized: "Unknown Act")))
 											.font(.subheadline)
 											.foregroundStyle(.secondary)
 											.lineLimit(1)
@@ -798,7 +822,7 @@ struct StatisticsView: View {
 								title: String(localized: "Maps", comment: "Statistics filter: button"),
 								systemImage: "map",
 								allAllowedLabel: String(localized: "Any Map"),
-								allowedLabel: { "\($0) maps selected" },
+								allowedLabel: { String(localized: "\($0) maps selected") },
 								allowAllButton: String(localized: "Allow All"),
 								allowNoneButton: String(localized: "Exclude All"),
 								excluded: $excludedMaps
@@ -994,8 +1018,8 @@ extension Agent.ID: FilterableID {
 	static func knownIDs(assets: AssetCollection?) -> [Self] {
 		assets?.agents
 			.sorted {
-				let lhsName = $0.key == .abilityDraftAgent ? "Gauntlet Robot" : $0.value.displayName
-				let rhsName = $1.key == .abilityDraftAgent ? "Gauntlet Robot" : $1.value.displayName
+				let lhsName = $0.key == .abilityDraftAgent ? String(localized: "Gauntlet Robot") : $0.value.displayName
+				let rhsName = $1.key == .abilityDraftAgent ? String(localized: "Gauntlet Robot") : $1.value.displayName
 				return lhsName < rhsName
 			}
 			.map(\.key) ?? []

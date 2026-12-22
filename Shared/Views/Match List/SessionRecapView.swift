@@ -178,9 +178,15 @@ struct SessionRecapView: View {
 						VStack(alignment: .leading, spacing: 2) {
 							Text(session.startTime.formatted(.dateTime.day().month(.abbreviated)))
 								.font(.caption.weight(.bold))
-							Text("\(session.items.count) \(session.items.count == 1 ? "match" : "matches") · \(session.wins)W-\(session.losses)L")
-								.font(.caption2.monospacedDigit())
-								.foregroundStyle(isSelected ? .white.opacity(Double(0.85)) : .secondary)
+							Group {
+								if session.items.count == 1 {
+									Text("1 match · \(session.wins)W-\(session.losses)L")
+								} else {
+									Text("\(session.items.count) matches · \(session.wins)W-\(session.losses)L")
+								}
+							}
+							.font(.caption2.monospacedDigit())
+							.foregroundStyle(isSelected ? .white.opacity(Double(0.85)) : .secondary)
 						}
 						.padding(.horizontal, 12)
 						.padding(.vertical, 8)
@@ -230,7 +236,7 @@ struct SessionRecapView: View {
 							
 							VStack(alignment: .leading, spacing: 2) {
 								HStack(spacing: 6) {
-									Text(assets?.maps[match.matchInfo.mapID]?.displayName ?? "Map")
+									Text(assets?.maps[match.matchInfo.mapID]?.displayName ?? String(localized: "Map"))
 										.font(.subheadline.weight(.semibold))
 										.foregroundStyle(.primary)
 									match.matchInfo.queueLabel
@@ -249,11 +255,11 @@ struct SessionRecapView: View {
 							Spacer()
 							
 							if let upd = item.update, upd.isRanked {
-								Text(upd.ratingEarned > 0 ? "+\(upd.ratingEarned) RR" : "\(upd.ratingEarned) RR")
+								Text(upd.ratingEarned > 0 ? String(localized: "+\(upd.ratingEarned) RR") : String(localized: "\(upd.ratingEarned) RR"))
 									.font(.caption.bold().monospacedDigit())
 									.foregroundStyle(upd.ratingEarned > 0 ? Color.valorantPositive : (upd.ratingEarned < 0 ? Color.valorantRed : Color.secondary))
 							} else {
-								Text(isDraw ? "DRAW" : (won ? "WIN" : "LOSS"))
+								Text(isDraw ? LocalizedStringKey("DRAW") : (won ? LocalizedStringKey("WIN") : LocalizedStringKey("LOSS")))
 									.font(.caption2.bold())
 									.foregroundStyle(isDraw ? Color.secondary : (won ? Color.valorantPositive : Color.valorantRed))
 							}
@@ -339,9 +345,15 @@ private struct SessionRecapCard: View {
 			Spacer()
 			
 			VStack(alignment: .trailing, spacing: 3) {
-				Text("\(session.items.count) \(session.items.count == 1 ? "MATCH" : "MATCHES")")
-					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(.primary.opacity(Double(0.85)))
+				Group {
+					if session.items.count == 1 {
+						Text("1 MATCH")
+					} else {
+						Text("\(session.items.count) MATCHES")
+					}
+				}
+				.font(.caption2.weight(.bold).monospacedDigit())
+				.foregroundStyle(.primary.opacity(Double(0.85)))
 				
 				Text(queueDisplayName.uppercased())
 					.font(.caption2.weight(.semibold))
@@ -351,7 +363,7 @@ private struct SessionRecapCard: View {
 	}
 	
 	private var queueDisplayName: String {
-		if session.isMixedQueues { return "Mixed Queues" }
+		if session.isMixedQueues { return String(localized: "Mixed Queues") }
 		if let q = session.primaryQueueID, let name = assets?.queues[q]?.name {
 			return name
 		}
@@ -380,7 +392,7 @@ private struct SessionRecapCard: View {
 				}
 			}
 			
-			Text(session.draws > 0 ? "WINS – LOSSES – DRAWS" : "WINS – LOSSES")
+			Text(session.draws > 0 ? LocalizedStringKey("WINS – LOSSES – DRAWS") : LocalizedStringKey("WINS – LOSSES"))
 				.font(.caption2.weight(.semibold))
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
@@ -403,7 +415,7 @@ private struct SessionRecapCard: View {
 			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 1) {
-				Text(user?.gameName ?? "Player")
+				Text(user?.gameName ?? String(localized: "Player"))
 					.font(.headline.weight(.bold))
 					.foregroundStyle(.primary)
 					.lineLimit(1)
@@ -442,7 +454,7 @@ private struct SessionRecapCard: View {
 		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 	}
 	
-	private func metricCell(_ value: String, label: String) -> some View {
+	private func metricCell(_ value: String, label: LocalizedStringKey) -> some View {
 		VStack(spacing: 3) {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())

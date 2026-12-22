@@ -83,25 +83,25 @@ struct MatchEconomyTabView: View {
 				overviewTile(
 					title: "Avg Loadout",
 					value: "\(Int(comparison.playerAvgLoadout.rounded()).formatted())",
-					detail: deltaLabel(loadoutDelta, suffix: "vs lobby"),
+					detail: deltaLabel(loadoutDelta, suffix: String(localized: "vs lobby")),
 					detailColor: loadoutDelta > 0 ? .valorantPositive : (loadoutDelta < 0 ? .valorantRed : .secondary)
 				)
 				overviewTile(
 					title: "Avg Spend / Rd",
 					value: "\(Int(comparison.playerAvgSpend.rounded()).formatted())",
-					detail: deltaLabel(spendDelta, suffix: "vs lobby"),
+					detail: deltaLabel(spendDelta, suffix: String(localized: "vs lobby")),
 					detailColor: .secondary
 				)
 				overviewTile(
 					title: "Dmg / 1k Spent",
 					value: "\(Int(comparison.playerDmgPer1kSpent.rounded()))",
-					detail: deltaLabel(dmgDelta, suffix: "vs lobby"),
+					detail: deltaLabel(dmgDelta, suffix: String(localized: "vs lobby")),
 					detailColor: dmgDelta > 0 ? .valorantPositive : (dmgDelta < 0 ? .valorantRed : .secondary)
 				)
 				overviewTile(
 					title: "Total Spent",
 					value: formattedCredits(totalSpent),
-					detail: "\(roundCount) rounds",
+					detail: roundCount == 1 ? String(localized: "1 round") : String(localized: "\(roundCount) rounds"),
 					detailColor: .secondary
 				)
 			}
@@ -112,7 +112,7 @@ struct MatchEconomyTabView: View {
 	}
 	
 	private func overviewTile(
-		title: String,
+		title: LocalizedStringKey,
 		value: String,
 		detail: String,
 		detailColor: Color
@@ -215,7 +215,7 @@ struct MatchEconomyTabView: View {
 				ForEach(rows) { item in
 					VStack(alignment: .leading, spacing: 6) {
 						HStack {
-							Text(item.type.rawValue)
+							Text(item.type.localizedTitle)
 								.font(.subheadline.weight(.semibold))
 							Spacer()
 							Text("\(item.wins)–\(item.losses)")
@@ -287,7 +287,7 @@ struct MatchEconomyTabView: View {
 					let lobbyFrac = min(Double(1), max(Double(0), row.lobbyDmgPer1k / maxVal))
 					
 					HStack(spacing: 12) {
-						Text(row.type.rawValue)
+						Text(row.type.localizedTitle)
 							.font(.subheadline.weight(.medium))
 							.frame(width: 74, alignment: .leading)
 						
@@ -421,7 +421,7 @@ private struct MoneyPerRoundSection: View {
 		.font(.caption)
 	}
 	
-	private func legendSwatch(color: Color, title: String) -> some View {
+	private func legendSwatch(color: Color, title: LocalizedStringKey) -> some View {
 		HStack(spacing: 5) {
 			RoundedRectangle(cornerRadius: 2.5, style: .continuous)
 				.fill(color)
@@ -548,7 +548,7 @@ private struct MoneyPerRoundSection: View {
 				Text("Round \(round.roundNumber + 1)")
 					.font(.headline)
 				
-				Text(round.allyWon ? "Won" : "Lost")
+				Text(round.allyWon ? LocalizedStringKey("Won") : LocalizedStringKey("Lost"))
 					.font(.caption.weight(.bold))
 					.foregroundStyle(round.allyWon ? Color.valorantBlue : Color.valorantRed)
 					.padding(.horizontal, 8)
@@ -588,10 +588,10 @@ private struct MoneyPerRoundSection: View {
 			}
 			
 			HStack(spacing: 6) {
-				Text(round.allyAttacking ? "Attack" : "Defense")
+				Text(round.allyAttacking ? LocalizedStringKey("Attack") : LocalizedStringKey("Defense"))
 				if !round.outcome.isEmpty {
 					Text("·")
-					Text(round.outcome)
+					Text(LocalizedStringKey(round.outcome))
 				}
 			}
 			.font(.caption)
@@ -604,7 +604,7 @@ private struct MoneyPerRoundSection: View {
 						.foregroundStyle(.secondary)
 					
 					if let myBuyType {
-						Text(myBuyType.rawValue)
+						Text(myBuyType.localizedTitle)
 							.font(.subheadline.weight(.semibold))
 					}
 					
@@ -626,7 +626,7 @@ private struct MoneyPerRoundSection: View {
 						.font(.subheadline)
 						.foregroundStyle(Color.valorantBlue)
 					Spacer()
-					Text(round.allyBuyType.rawValue)
+					Text(round.allyBuyType.localizedTitle)
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 					Text("\(round.allyAvgLoadout.formatted())")
@@ -639,7 +639,7 @@ private struct MoneyPerRoundSection: View {
 						.font(.subheadline)
 						.foregroundStyle(Color.valorantRed)
 					Spacer()
-					Text(round.enemyBuyType.rawValue)
+					Text(round.enemyBuyType.localizedTitle)
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 					Text("\(round.enemyAvgLoadout.formatted())")
@@ -663,7 +663,7 @@ private struct MoneyPerRoundSection: View {
 		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
-	private func roundDetailRow(label: String, value: String) -> some View {
+	private func roundDetailRow(label: LocalizedStringKey, value: String) -> some View {
 		HStack {
 			Text(label)
 				.font(.subheadline)
@@ -686,7 +686,7 @@ private struct MoneyPerRoundSection: View {
 // MARK: - Collapsible You vs. Lobby Row
 
 private struct CollapsibleEconomyComparisonRow: View {
-	let title: String
+	let title: LocalizedStringKey
 	let playerValue: Double
 	let otherValue: Double
 	let higherIsBetter: Bool?

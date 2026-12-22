@@ -70,7 +70,7 @@ struct MatchDuelsTabView: View {
 	
 	private func highlightCard(
 		icon: String,
-		title: String,
+		title: LocalizedStringKey,
 		matchup: MatchAnalytics.DuelMatchup
 	) -> some View {
 		NavigationLink {
@@ -200,7 +200,7 @@ struct MatchDuelsTabView: View {
 			.frame(maxWidth: .infinity)
 			
 			VStack(spacing: 4) {
-				Text(data.isTeamDeathmatch ? "KILLS / DEATHS" : "FIRST BLOODS")
+				Text(data.isTeamDeathmatch ? LocalizedStringKey("KILLS / DEATHS") : LocalizedStringKey("FIRST BLOODS"))
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.secondary)
 				Text(data.isTeamDeathmatch ? "\(totalAllyKills) / \(totalEnemyKills)" : "\(matrix.allyFirstBloods)")
@@ -397,7 +397,7 @@ struct MatchDuelsTabView: View {
 		}
 	}
 	
-	private func multiStatCol(_ title: String, _ value: String, _ color: Color) -> some View {
+	private func multiStatCol(_ title: LocalizedStringKey, _ value: String, _ color: Color) -> some View {
 		VStack(spacing: 4) {
 			Text(title)
 				.font(.caption2.weight(.semibold))
@@ -545,7 +545,7 @@ private struct DuelHistoryView: View {
 			.opacity(Double(0.28))
 	}
 	
-	private func kpiColumn(title: String, value: String, valueColor: Color) -> some View {
+	private func kpiColumn(title: LocalizedStringKey, value: String, valueColor: Color) -> some View {
 		VStack(spacing: 4) {
 			Text(title)
 				.font(.caption2)
@@ -603,7 +603,7 @@ private struct DuelEventCard: View {
 		}
 	}
 	
-	private var outcomeLabel: String {
+	private var outcomeLabel: LocalizedStringKey {
 		switch event.outcome {
 		case .kill: return "Kill"
 		case .death: return "Death"
@@ -616,7 +616,7 @@ private struct DuelEventCard: View {
 			Button(action: onToggle) {
 				HStack(alignment: .center, spacing: 10) {
 					VStack(alignment: .leading, spacing: 4) {
-						Text(isTeamDeathmatch ? "TIME" : "ROUND")
+						Text(isTeamDeathmatch ? LocalizedStringKey("TIME") : LocalizedStringKey("ROUND"))
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.secondary)
 						HStack(spacing: 5) {
@@ -639,7 +639,7 @@ private struct DuelEventCard: View {
 					.frame(maxWidth: .infinity)
 					
 					VStack(alignment: .trailing, spacing: 4) {
-						Text(isTeamDeathmatch ? "STAGE" : "DAMAGE")
+						Text(isTeamDeathmatch ? LocalizedStringKey("STAGE") : LocalizedStringKey("DAMAGE"))
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.secondary)
 						HStack(spacing: 4) {
@@ -717,7 +717,7 @@ private struct DuelEventCard: View {
 				
 				rowDivider
 				
-				breakdownRow(title: "RANGE") {
+				breakdownRow(title: "DUEL RANGE") {
 					Text(event.rangeMeters.map { String(format: "%.1fm", $0) } ?? "—")
 						.font(.subheadline.weight(.semibold).monospacedDigit())
 						.foregroundStyle(event.rangeMeters != nil ? .primary : .secondary)
@@ -753,7 +753,7 @@ private struct DuelEventCard: View {
 			
 			rowDivider
 			
-			breakdownRow(title: isTeamDeathmatch ? "TIME" : "ROUND") {
+			breakdownRow(title: isTeamDeathmatch ? LocalizedStringKey("TIME") : LocalizedStringKey("ROUND")) {
 				if isTeamDeathmatch {
 					let stage = TeamDeathmatchAnalytics.stageNumber(forTimeMillis: event.roundTimeMillis)
 					Text("\(TeamDeathmatchAnalytics.formatMatchTime(event.roundTimeMillis)) · Stage \(stage)")
@@ -780,7 +780,7 @@ private struct DuelEventCard: View {
 			.padding(.horizontal, 14)
 	}
 	
-	private func breakdownRow<Trailing: View>(title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
+	private func breakdownRow<Trailing: View>(title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing) -> some View {
 		HStack(spacing: 10) {
 			Text(title)
 				.font(.caption.weight(.medium))
@@ -796,8 +796,8 @@ private struct DuelEventCard: View {
 	private func weaponLabel(weaponID: Weapon.ID?, fallbackName: String?) -> some View {
 		if let weaponID {
 			let name = assets?.weapons[weaponID]?.displayName
-				?? (weaponID == .melee ? "Melee" : fallbackName)
-				?? "Weapon"
+				?? (weaponID == .melee ? String(localized: "Melee") : fallbackName)
+				?? String(localized: "Weapon")
 			HStack(spacing: 6) {
 				WeaponImage.killStreamIcon(weaponID)
 					.scaledToFit()
@@ -912,9 +912,9 @@ struct ValorantShieldBadge: View {
 	static func displayName(for armorID: Armor.ID?) -> String? {
 		guard let raw = armorID?.description.lowercased() else { return nil }
 		switch raw {
-		case "822bcab2-40a2-324e-c137-e09195ad7692": return "Heavy Armor"
-		case "4dec83d5-4902-9ab3-bed6-a7a390761157": return "Light Armor"
-		case "b1b9086d-41bd-a516-5d29-e3b34a6f1644": return "Regen Shield"
+		case "822bcab2-40a2-324e-c137-e09195ad7692": return String(localized: "Heavy Armor")
+		case "4dec83d5-4902-9ab3-bed6-a7a390761157": return String(localized: "Light Armor")
+		case "b1b9086d-41bd-a516-5d29-e3b34a6f1644": return String(localized: "Regen Shield")
 		default: return nil
 		}
 	}

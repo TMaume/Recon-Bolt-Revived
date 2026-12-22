@@ -27,12 +27,12 @@ struct WarmupRoutineCard: View {
 
 	private var statusLabel: String {
 		if store.activeStartDate != nil {
-			return "In Progress"
+			return String(localized: "In Progress")
 		}
 		if store.todayLog != nil {
-			return "Warmed Up"
+			return String(localized: "Warmed Up")
 		}
-		return "\(store.totalTargetMinutes) min"
+		return String(localized: "\(store.totalTargetMinutes) min")
 	}
 
 	private var statusTint: Color {
@@ -288,11 +288,15 @@ struct WarmupRoutineCard: View {
 				Image(systemName: "chart.line.uptrend.xyaxis")
 					.font(.caption.weight(.semibold))
 					.foregroundStyle(.orange)
-				Text(
-					impact.warmedSessionCount == 0
-						? "Log a warmup before queuing to measure its impact on your Win Rate, ACS, and HS%."
-						: "Warmup tracked for \(impact.warmedSessionCount) session(s). Play another session to compare warmed vs cold stats."
-				)
+				Group {
+					if impact.warmedSessionCount == 0 {
+						Text("Log a warmup before queuing to measure its impact on your Win Rate, ACS, and HS%.")
+					} else if impact.warmedSessionCount == 1 {
+						Text("Warmup tracked for 1 session. Play another session to compare warmed vs cold stats.")
+					} else {
+						Text("Warmup tracked for \(impact.warmedSessionCount) sessions. Play another session to compare warmed vs cold stats.")
+					}
+				}
 				.font(.caption2)
 				.foregroundStyle(.secondary)
 				.fixedSize(horizontal: false, vertical: true)
@@ -306,7 +310,7 @@ struct WarmupRoutineCard: View {
 		}
 	}
 
-	private func impactCell(title: String, value: String, delta: String?, isPositive: Bool) -> some View {
+	private func impactCell(title: LocalizedStringKey, value: String, delta: String?, isPositive: Bool) -> some View {
 		VStack(alignment: .leading, spacing: 2) {
 			Text(title)
 				.font(.system(size: 9, weight: .bold))

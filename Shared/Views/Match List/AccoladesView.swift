@@ -128,6 +128,13 @@ struct AccoladesView: View {
 		case allActs = "All Acts"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: LocalizedStringKey {
+			switch self {
+			case .thisAct: return "This Act"
+			case .allActs: return "All Acts"
+			}
+		}
 	}
 	
 	var userID: User.ID
@@ -185,7 +192,7 @@ struct AccoladesView: View {
 			VStack(spacing: 14) {
 				Picker("Scope", selection: $scope) {
 					ForEach(Scope.allCases) { item in
-						Text(item.rawValue).tag(item)
+						Text(item.localizedTitle).tag(item)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -226,7 +233,7 @@ struct AccoladesView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground)
-		.navigationTitle(isMergedMode ? "Merged Accolades" : "Accolades")
+		.navigationTitle(isMergedMode ? String(localized: "Merged Accolades") : String(localized: "Accolades"))
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: reportKey) {
 			let act = scope == .thisAct ? seasons?.currentAct() : nil
@@ -314,7 +321,7 @@ struct AccoladesView: View {
 					} label: {
 						VStack(alignment: .leading, spacing: 10) {
 							HStack {
-								Text(assets?.maps[entry.mapID]?.displayName ?? "Map")
+								Text(assets?.maps[entry.mapID]?.displayName ?? String(localized: "Map"))
 									.font(.headline)
 									.foregroundStyle(.primary)
 								Spacer()
@@ -452,7 +459,7 @@ struct AccoladeDetailView: View {
 			statColumn(
 				label: "This Act",
 				value: "×\(item.thisActCount)",
-				subtitle: item.thisActBest.map { "Best \(item.type.formattedValue($0))" } ?? "—"
+				subtitle: item.thisActBest.map { String(localized: "Best \(item.type.formattedValue($0))") } ?? "—"
 			)
 			
 			Divider().frame(height: 44).opacity(Double(0.35))
@@ -460,7 +467,7 @@ struct AccoladeDetailView: View {
 			statColumn(
 				label: "All Acts",
 				value: "×\(item.allTimeCount)",
-				subtitle: item.allTimeBest.map { "Best \(item.type.formattedValue($0))" } ?? "—"
+				subtitle: item.allTimeBest.map { String(localized: "Best \(item.type.formattedValue($0))") } ?? "—"
 			)
 			
 			Divider().frame(height: 44).opacity(Double(0.35))
@@ -475,7 +482,7 @@ struct AccoladeDetailView: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 	}
 	
-	private func statColumn(label: String, value: String, subtitle: String) -> some View {
+	private func statColumn(label: LocalizedStringKey, value: String, subtitle: String) -> some View {
 		VStack(spacing: 4) {
 			Text(label)
 				.font(.caption)
@@ -546,7 +553,7 @@ struct AccoladeDetailView: View {
 					} label: {
 						HStack(spacing: 10) {
 							VStack(alignment: .leading, spacing: 3) {
-								Text(assets?.maps[record.mapID]?.displayName ?? "Map")
+								Text(assets?.maps[record.mapID]?.displayName ?? String(localized: "Map"))
 									.font(.subheadline.weight(.semibold))
 								Text(record.gameStart.formatted(.relative(presentation: .named)))
 									.font(.caption)

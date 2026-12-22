@@ -137,7 +137,7 @@ private struct CareerHeroBannerView: View {
 		.onTapGesture {
 			guard canCopyName, let user, !isAnonymized else { return }
 			UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
-			UIImpactFeedbackGenerator(style: .light).impactOccurred()
+			AppHaptics.impact(.light)
 			withAnimation(.easeInOut(duration: Double(0.15))) {
 				didCopyName = true
 			}
@@ -356,7 +356,7 @@ private struct CareerThisActTile: View {
 			CareerInsightTile(icon: "medal.fill", tint: .valorantBlue, title: "This Act") {
 				if thisActGames > 0 {
 					let winRate = Double(thisActWins) * Double(100) / Double(thisActGames)
-					Text(String(format: "%.1f%% WR", winRate))
+					Text("\(String(format: "%.1f", winRate))% WR")
 						.font(.title3.weight(.heavy).monospacedDigit())
 						.foregroundStyle(winRate >= Double(50) ? Color.valorantBlue : .primary)
 					Text("\(thisActWins)W · \(thisActLosses)L (\(playedActsCount) Acts)")
@@ -395,7 +395,7 @@ private struct CareerActWrappedTile: View {
 				Text("Your Act")
 					.font(.title3.weight(.heavy))
 					.foregroundStyle(.primary)
-				Text(currentAct?.shortDisplayLabel ?? "6 Chapters")
+				Text(currentAct?.shortDisplayLabel ?? String(localized: "6 Chapters"))
 					.font(.caption2)
 					.foregroundStyle(.secondary)
 			}
@@ -426,7 +426,7 @@ private struct CareerSessionRecapTile: View {
 			CareerInsightTile(icon: "clock.badge.checkmark", tint: tint, title: "Session Recap") {
 				if let latest = computedLatestSession {
 					if latest.netRRDelta != 0 {
-						Text(latest.netRRDelta > 0 ? "+\(latest.netRRDelta) RR" : "\(latest.netRRDelta) RR")
+						Text(latest.netRRDelta > 0 ? String(localized: "+\(latest.netRRDelta) RR") : String(localized: "\(latest.netRRDelta) RR"))
 							.font(.title3.weight(.heavy).monospacedDigit())
 							.foregroundStyle(latest.netRRDelta > 0 ? Color.valorantPositive : Color.valorantRed)
 					} else {
@@ -607,9 +607,15 @@ private struct CareerAccoladesLinkTile: View {
 				Text("\(accoladesReport.earnedTypesCount)/\(accoladesReport.totalTypesCount)")
 					.font(.title3.weight(.heavy).monospacedDigit())
 					.foregroundStyle(.primary)
-				Text(accoladesReport.totalEarned > 0 ? "\(accoladesReport.totalEarned) earned this Act" : "Medals & Feats")
-					.font(.caption2.monospacedDigit())
-					.foregroundStyle(.secondary)
+				Group {
+					if accoladesReport.totalEarned > 0 {
+						Text("\(accoladesReport.totalEarned) earned this Act")
+					} else {
+						Text("Medals & Feats")
+					}
+				}
+				.font(.caption2.monospacedDigit())
+				.foregroundStyle(.secondary)
 			}
 		}
 		.buttonStyle(.reconCardPress)

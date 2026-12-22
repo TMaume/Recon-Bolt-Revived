@@ -12,10 +12,10 @@ enum ActWrappedShareKind: String, CaseIterable, Identifiable {
 
 	var label: String {
 		switch self {
-		case .fullPoster: return "Poster"
-		case .topAgent: return "Agent"
-		case .bestDuo: return "Duo"
-		case .heatmap: return "Heatmap"
+		case .fullPoster: return String(localized: "Poster")
+		case .topAgent: return String(localized: "Agent")
+		case .bestDuo: return String(localized: "Duo")
+		case .heatmap: return String(localized: "Heatmap")
 		}
 	}
 }
@@ -30,10 +30,10 @@ enum ActWrappedShareTheme: String, CaseIterable, Identifiable {
 
 	var label: String {
 		switch self {
-		case .crimsonTactical: return "Crimson"
-		case .agentSignature: return "Agent"
-		case .blueprint: return "Blueprint"
-		case .oledMinimal: return "OLED"
+		case .crimsonTactical: return String(localized: "Crimson")
+		case .agentSignature: return String(localized: "Agent")
+		case .blueprint: return String(localized: "Blueprint")
+		case .oledMinimal: return String(localized: "OLED")
 		}
 	}
 
@@ -145,7 +145,7 @@ struct ActWrappedStoryCanvas: View {
 					.font(.system(size: 10, weight: .black))
 					.tracking(1.2)
 					.foregroundStyle(theme.accent)
-				Text(hideUsername ? "Anonymous Agent" : (user.map { "\($0.gameName)#\($0.tagLine)" } ?? "Recon Bolt Player"))
+				Text(hideUsername ? String(localized: "Anonymous Agent") : (user.map { "\($0.gameName)#\($0.tagLine)" } ?? String(localized: "Recon Bolt Player")))
 					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
 					.lineLimit(1)
@@ -196,8 +196,8 @@ struct ActWrappedStoryCanvas: View {
 		LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
 			posterCell(label: "K/D RATIO", value: String(format: "%.2f", report.kd), detail: "\(report.totalKills) K / \(report.totalDeaths) D")
 			posterCell(label: "AVG ACS", value: "\(report.averageACS)", detail: "\(String(format: "%.1f", report.headshotPercent))% HS")
-			posterCell(label: "TOP AGENT", value: topAgentName ?? "—", detail: report.topAgent.map { "\($0.matches)G · \(Int($0.winRate.rounded()))% WR" } ?? "No data")
-			posterCell(label: "BEST MAP", value: bestMapName ?? "—", detail: report.bestMap.map { "\(Int($0.winRate.rounded()))% WR" } ?? "No data")
+			posterCell(label: "TOP AGENT", value: topAgentName ?? "—", detail: report.topAgent.map { String(localized: "\($0.matches)G · \(Int($0.winRate.rounded()))% WR") } ?? String(localized: "No data"))
+			posterCell(label: "BEST MAP", value: bestMapName ?? "—", detail: report.bestMap.map { String(localized: "\(Int($0.winRate.rounded()))% WR") } ?? String(localized: "No data"))
 		}
 
 		HStack(spacing: 8) {
@@ -219,7 +219,7 @@ struct ActWrappedStoryCanvas: View {
 						.frame(width: 108, height: 108)
 						.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 				}
-				Text(topAgentName ?? "Signature Agent")
+				Text(topAgentName ?? String(localized: "Signature Agent"))
 					.font(.system(size: 28, weight: .black, design: .rounded))
 					.foregroundStyle(.white)
 				Text(report.persona.subtitle(for: tone))
@@ -233,7 +233,7 @@ struct ActWrappedStoryCanvas: View {
 
 			LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
 				posterCell(label: "MATCHES", value: "\(top.matches)", detail: "\(top.wins) wins")
-				posterCell(label: "WIN RATE", value: "\(Int(top.winRate.rounded()))%", detail: "With \(topAgentName ?? "Agent")")
+				posterCell(label: "WIN RATE", value: "\(Int(top.winRate.rounded()))%", detail: String(localized: "With \(topAgentName ?? String(localized: "Agent"))"))
 				posterCell(label: "K/D RATIO", value: String(format: "%.2f", top.kd), detail: "\(top.kills) kills")
 				posterCell(label: "AVG ACS", value: "\(top.avgACS)", detail: "\(report.firstBloodsCount) First Bloods")
 			}
@@ -249,11 +249,11 @@ struct ActWrappedStoryCanvas: View {
 			Image(systemName: "person.2.fill")
 				.font(.system(size: 42, weight: .bold))
 				.foregroundStyle(theme.accent)
-			Text(duo?.displayName ?? "SoloQ Warrior")
+			Text(duo?.displayName ?? String(localized: "SoloQ Warrior"))
 				.font(.system(size: 28, weight: .black, design: .rounded))
 				.foregroundStyle(.white)
 				.multilineTextAlignment(.center)
-			Text(duo.map { "\($0.matches) games together · \(Int($0.winRate.rounded()))% Win Rate" } ?? "Braved the Act solo.")
+			Text(duo.map { String(localized: "\($0.matches) games together · \(Int($0.winRate.rounded()))% Win Rate") } ?? String(localized: "Braved the Act solo."))
 				.font(.subheadline.weight(.semibold))
 				.foregroundStyle(Color.valorantPositive)
 		}
@@ -281,7 +281,7 @@ struct ActWrappedStoryCanvas: View {
 	private var heatmapContent: some View {
 		let spatial = report.spatial
 		VStack(alignment: .leading, spacing: 8) {
-			Text("HEATMAP · \((topMapName ?? "TOP MAP").uppercased())")
+			Text("HEATMAP · \((topMapName ?? String(localized: "TOP MAP")).uppercased())")
 				.font(.system(size: 11, weight: .black))
 				.foregroundStyle(theme.accent)
 
@@ -320,7 +320,7 @@ struct ActWrappedStoryCanvas: View {
 		}
 	}
 
-	private func posterCell(label: String, value: String, detail: String) -> some View {
+	private func posterCell(label: LocalizedStringKey, value: String, detail: String) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(label)
 				.font(.system(size: 9, weight: .black))
@@ -341,7 +341,7 @@ struct ActWrappedStoryCanvas: View {
 		.background(Color.white.opacity(Double(0.07)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 	}
 
-	private func miniBadge(title: String, value: String) -> some View {
+	private func miniBadge(title: LocalizedStringKey, value: String) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.subheadline.weight(.black).monospacedDigit())

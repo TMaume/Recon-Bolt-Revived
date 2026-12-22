@@ -59,7 +59,7 @@ struct MatchCell: View {
 			.id(match.id)
 			.withLocalData($matchDetails, id: match.id)
 			.task(id: match.id) {
-				guard autoDownloadMatches, matchDetails == nil, match.mapID != nil else { return }
+				guard autoDownloadMatches, AppSettings.shouldAutoDownloadMatches(), matchDetails == nil, match.mapID != nil else { return }
 				guard await !LocalDataProvider.shared.matchDetailsManager.hasCachedFile(for: match.id) else { return }
 				await load { client in
 					_ = try? await client.fetchMatchDetails(for: match.id)
@@ -151,7 +151,7 @@ struct MatchCell: View {
 		let agentID = myself?.agentID
 		let isOVariant = metrics?.isOVariant ?? true
 		let outcomeColor = metrics?.outcomeColor ?? fallbackRankedOutcomeColor()
-		let mvpTitle = metrics?.mvpTitle
+		let mvpBadge = metrics?.mvpBadge
 		let portraitSize: CGFloat = isCompact ? 40 : 52
 		let portraitRadius: CGFloat = isCompact ? 10 : 12
 		
@@ -198,20 +198,20 @@ struct MatchCell: View {
 				
 				VStack(alignment: .leading, spacing: isCompact ? 2 : 3) {
 					HStack(spacing: 6) {
-						Text(isGauntlet ? "Gauntlet" : (assets?.maps[mapID]?.displayName ?? "Map"))
+						Text(isGauntlet ? String(localized: "Gauntlet") : (assets?.maps[mapID]?.displayName ?? String(localized: "Map")))
 							.font(isCompact ? .subheadline.weight(.bold) : .headline.weight(.bold))
 							.foregroundStyle(.white)
 							.lineLimit(1)
 							.minimumScaleFactor(0.85)
 						
-						if let mvpTitle {
-							Text(mvpTitle)
+						if let mvpBadge {
+							Text(mvpBadge.title)
 								.font(.system(size: 9.5, weight: .heavy))
-								.foregroundStyle(mvpTitle == "Match MVP" ? .black : .white)
+								.foregroundStyle(mvpBadge == .matchMVP ? .black : .white)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
 								.background(
-									mvpTitle == "Match MVP" ? Color.valorantGold : Color.white.opacity(Double(0.22)),
+									mvpBadge == .matchMVP ? Color.valorantGold : Color.white.opacity(Double(0.22)),
 									in: Capsule()
 								)
 								.lineLimit(1)
@@ -224,7 +224,7 @@ struct MatchCell: View {
 							matchDetails.matchInfo.queueLabel
 								.lineLimit(1)
 						} else {
-							Text(match.isRanked ? "Competitive" : "Match")
+							Text(match.isRanked ? LocalizedStringKey("Competitive") : LocalizedStringKey("Match"))
 						}
 						Text("·")
 						Text(Self.compactRelativeFormatter.string(from: match.startTime, to: .now) ?? "")
@@ -285,7 +285,7 @@ struct MatchCell: View {
 									.fixedSize(horizontal: true, vertical: false)
 							}
 						} else if matchDetails == nil && !match.isRanked {
-							Text(inList ? "Swipe" : "Open")
+							Text(inList ? LocalizedStringKey("Swipe") : LocalizedStringKey("Open"))
 								.font(.caption2.weight(.medium))
 								.foregroundStyle(.white.opacity(Double(0.65)))
 								.lineLimit(1)
@@ -467,6 +467,18 @@ extension MatchCell {
 	}
 }
 
+private enum MatchMVPBadge {
+	case matchMVP
+	case teamMVP
+	
+	var title: LocalizedStringKey {
+		switch self {
+		case .matchMVP: return "Match MVP"
+		case .teamMVP: return "Team MVP"
+		}
+	}
+}
+
 private struct MatchCellDerivedMetrics {
 	let myself: Player?
 	let isGauntlet: Bool
@@ -474,7 +486,7 @@ private struct MatchCellDerivedMetrics {
 	let isDM: Bool
 	let isOVariant: Bool
 	let outcomeColor: Color?
-	let mvpTitle: String?
+	let mvpBadge: MatchMVPBadge?
 	let scorePair: (ally: Int, enemy: Int)?
 	let gauntletPlacement: Int?
 	let gauntletWon: Bool
@@ -524,7 +536,7 @@ private enum MatchCellMetricsCache {
 			return winner.id == player.teamID ? .valorantPositive : .valorantRed
 		}
 		
-		let mvpTitle = computeMVPTitle(details: details, myself: myself, isDM: isDM)
+		let mvpBadge = computeMVPBadge(details: details, myself: myself, isDM: isDM)
 		
 		let scorePair: (ally: Int, enemy: Int)? = {
 			guard !isGauntlet, let myself, details.teams.count <= 2 else { return nil }
@@ -559,7 +571,7 @@ private enum MatchCellMetricsCache {
 			isDM: isDM,
 			isOVariant: isOVariant,
 			outcomeColor: outcomeColor,
-			mvpTitle: mvpTitle,
+			mvpBadge: mvpBadge,
 			scorePair: scorePair,
 			gauntletPlacement: gauntletPlacement,
 			gauntletWon: gauntletWon,
@@ -569,10 +581,10 @@ private enum MatchCellMetricsCache {
 		)
 	}
 	
-	private static func computeMVPTitle(details: MatchDetails, myself: Player?, isDM: Bool) -> String? {
+	private static func computeMVPBadge(details: MatchDetails, myself: Player?, isDM: Bool) -> MatchMVPBadge? {
 		guard let myself, let myStats = myself.stats, myStats.roundsPlayed > 0 else { return nil }
 		if isDM {
-			return DeathmatchAnalytics.rankedPlayers(in: details).first?.id == myself.id ? "Match MVP" : nil
+			return DeathmatchAnalytics.rankedPlayers(in: details).first?.id == myself.id ? .matchMVP : nil
 		}
 		let myACS = Double(myStats.score) / Double(myStats.roundsPlayed)
 		var maxAll = Double(0)
@@ -587,8 +599,8 @@ private enum MatchCellMetricsCache {
 				if acs > teamMax { teamMax = acs }
 			}
 		}
-		if myACS >= maxAll - Double(0.01) { return "Match MVP" }
-		if teammateCount > 1, myACS >= teamMax - Double(0.01) { return "Team MVP" }
+		if myACS >= maxAll - Double(0.01) { return .matchMVP }
+		if teammateCount > 1, myACS >= teamMax - Double(0.01) { return .teamMVP }
 		return nil
 	}
 }

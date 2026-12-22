@@ -11,6 +11,15 @@ struct RankedAnalysis {
 		case currentAct = "Current Act"
 		
 		var id: String { rawValue }
+		
+		var localizedName: String {
+			switch self {
+			case .last5: return String(localized: "Last 5")
+			case .last10: return String(localized: "Last 10")
+			case .last20: return String(localized: "Last 20")
+			case .currentAct: return String(localized: "Current Act")
+			}
+		}
 	}
 	
 	enum Outcome: String, Hashable {
@@ -18,9 +27,9 @@ struct RankedAnalysis {
 		
 		var badgeText: String {
 			switch self {
-			case .win: return "WIN"
-			case .loss: return "LOSS"
-			case .draw: return "DRAW"
+			case .win: return String(localized: "WIN")
+			case .loss: return String(localized: "LOSS")
+			case .draw: return String(localized: "DRAW")
 			}
 		}
 	}
@@ -64,28 +73,28 @@ struct RankedAnalysis {
 			var headline: String {
 				switch self {
 				case .muchHigher:
-					return "Your hidden MMR looks clearly higher than your rank"
+					return String(localized: "Your hidden MMR looks clearly higher than your rank")
 				case .slightlyHigher:
-					return "Your hidden MMR looks slightly higher than your rank"
+					return String(localized: "Your hidden MMR looks slightly higher than your rank")
 				case .aligned:
-					return "Your hidden MMR looks aligned with your rank"
+					return String(localized: "Your hidden MMR looks aligned with your rank")
 				case .slightlyLower:
-					return "Your hidden MMR looks slightly lower than your rank"
+					return String(localized: "Your hidden MMR looks slightly lower than your rank")
 				case .muchLower:
-					return "Your hidden MMR looks lower than your rank"
+					return String(localized: "Your hidden MMR looks lower than your rank")
 				case .insufficientData:
-					return "Play ranked matches to estimate your hidden MMR"
+					return String(localized: "Play ranked matches to estimate your hidden MMR")
 				}
 			}
 			
 			var shortLabel: String {
 				switch self {
-				case .muchHigher: return "Much Higher"
-				case .slightlyHigher: return "Slightly Higher"
-				case .aligned: return "Aligned"
-				case .slightlyLower: return "Slightly Lower"
-				case .muchLower: return "Lower"
-				case .insufficientData: return "No Data"
+				case .muchHigher: return String(localized: "Much Higher")
+				case .slightlyHigher: return String(localized: "Slightly Higher")
+				case .aligned: return String(localized: "Aligned")
+				case .slightlyLower: return String(localized: "Slightly Lower")
+				case .muchLower: return String(localized: "Lower")
+				case .insufficientData: return String(localized: "No Data")
 				}
 			}
 			
@@ -136,10 +145,10 @@ struct RankedAnalysis {
 			
 			var headline: String {
 				switch self {
-				case .carrying: return "You're carrying your lobbies"
-				case .aboveAverage: return "You're outperforming your lobbies"
-				case .onPar: return "You're holding your own in your lobbies"
-				case .belowAverage: return "Your lobbies have been tough lately"
+				case .carrying: return String(localized: "You're carrying your lobbies")
+				case .aboveAverage: return String(localized: "You're outperforming your lobbies")
+				case .onPar: return String(localized: "You're holding your own in your lobbies")
+				case .belowAverage: return String(localized: "Your lobbies have been tough lately")
 				}
 			}
 		}
@@ -225,7 +234,7 @@ struct RankedAnalysis {
 		self.currentTier = resolvedRank.tier
 		self.currentRR = resolvedRank.rr
 		self.currentTierName = tiers?.tier(resolvedRank.tier)?.name
-			?? (resolvedRank.tier == 0 ? "Unranked" : "Tier \(resolvedRank.tier)")
+			?? (resolvedRank.tier == 0 ? String(localized: "Unranked") : String(localized: "Tier \(resolvedRank.tier)"))
 		self.currentELO = resolvedELO
 		self.isImmortalPlus = resolvedRank.tier >= lowestImm && resolvedRank.tier >= 3
 		self.lastRRChange = allRanked.first?.ratingEarned
@@ -389,13 +398,19 @@ struct RankedAnalysis {
 			}
 			self.streakCount = sCount
 			self.streakOutcome = firstOutcome
-			self.streakDescription = firstOutcome == .win
-				? "\(sCount) win\(sCount == 1 ? "" : "s") in a row"
-				: "\(sCount) loss\(sCount == 1 ? "" : "es") in a row"
+			if firstOutcome == .win {
+				self.streakDescription = sCount == 1
+					? String(localized: "1 win in a row")
+					: String(localized: "\(sCount) wins in a row")
+			} else {
+				self.streakDescription = sCount == 1
+					? String(localized: "1 loss in a row")
+					: String(localized: "\(sCount) losses in a row")
+			}
 		} else {
 			self.streakCount = 0
 			self.streakOutcome = firstOutcome
-			self.streakDescription = firstOutcome == .draw ? "Last match drawn" : nil
+			self.streakDescription = firstOutcome == .draw ? String(localized: "Last match drawn") : nil
 		}
 		
 		// Best Map
@@ -541,8 +556,8 @@ struct RankedAnalysis {
 		let highestTier = sortedTierNumbers.last ?? 27
 		let nextTierNumber = sortedTierNumbers.first(where: { $0 > resolvedRank.tier })
 		let nextTierName = (resolvedRank.tier >= 3 && resolvedRank.tier < highestTier)
-			? (nextTierNumber.flatMap { tiers?.tier($0)?.name } ?? "Next Rank")
-			: (resolvedRank.tier < 3 ? (tiers?.tier(sortedTierNumbers.first ?? 3)?.name ?? "Iron 1") : nil)
+			? (nextTierNumber.flatMap { tiers?.tier($0)?.name } ?? String(localized: "Next Rank"))
+			: (resolvedRank.tier < 3 ? (tiers?.tier(sortedTierNumbers.first ?? 3)?.name ?? String(localized: "Iron 1")) : nil)
 		
 		let rrToGo: Int = {
 			if resolvedRank.tier < 3 { return 100 }
@@ -559,16 +574,20 @@ struct RankedAnalysis {
 		
 		let outlookText: String = {
 			if resolvedRank.tier < 3 {
-				return "Complete your placement matches to establish a current rank and projection."
+				return String(localized: "Complete your placement matches to establish a current rank and projection.")
 			}
 			guard let nextTierName else {
-				return "You've reached the highest rank."
+				return String(localized: "You've reached the highest rank.")
 			}
 			let paceStr = String(format: "%+.1f", avgRRPerMatch)
 			if let estMatches {
-				return "At this pace (\(paceStr) RR per match) you could reach \(nextTierName) in about \(estMatches) match\(estMatches == 1 ? "" : "es")."
+				if estMatches == 1 {
+					return String(localized: "At this pace (\(paceStr) RR per match) you could reach \(nextTierName) in about 1 match.")
+				} else {
+					return String(localized: "At this pace (\(paceStr) RR per match) you could reach \(nextTierName) in about \(estMatches) matches.")
+				}
 			}
-			return "At your current pace (\(paceStr) RR per match), a positive RR trend is needed to climb to \(nextTierName)."
+			return String(localized: "At your current pace (\(paceStr) RR per match), a positive RR trend is needed to climb to \(nextTierName).")
 		}()
 		
 		self.rankOutlook = RankOutlook(
@@ -625,20 +644,20 @@ struct RankedAnalysis {
 		switch (mmr, verdict) {
 		case (.muchHigher, .carrying), (.slightlyHigher, .carrying),
 			 (.muchHigher, .aboveAverage), (.slightlyHigher, .aboveAverage):
-			return "Your MMR and your performance both point up. Keep queuing; your rank should catch up soon."
+			return String(localized: "Your MMR and your performance both point up. Keep queuing; your rank should catch up soon.")
 		case (.muchHigher, _), (.slightlyHigher, _):
-			return "Your RR gains outweigh your losses. Staying consistent in your lobbies should let you keep climbing."
+			return String(localized: "Your RR gains outweigh your losses. Staying consistent in your lobbies should let you keep climbing.")
 		case (.aligned, .carrying), (.aligned, .aboveAverage):
-			return "You're consistently outperforming your lobbies. Keep up the high individual impact and your MMR will push upward."
+			return String(localized: "You're consistently outperforming your lobbies. Keep up the high individual impact and your MMR will push upward.")
 		case (.slightlyLower, .carrying), (.muchLower, .carrying),
 			 (.slightlyLower, .aboveAverage), (.muchLower, .aboveAverage):
-			return "Your in-game impact is strong even if RR gains are lagging. Turning close rounds into wins will pull your hidden MMR back up."
+			return String(localized: "Your in-game impact is strong even if RR gains are lagging. Turning close rounds into wins will pull your hidden MMR back up.")
 		case (.slightlyLower, _), (.muchLower, _):
-			return "Focus on your highest win-rate agents and tighter round fundamentals to stabilize your RR gains and rebuild MMR."
+			return String(localized: "Focus on your highest win-rate agents and tighter round fundamentals to stabilize your RR gains and rebuild MMR.")
 		case (.insufficientData, _):
-			return "Play a few ranked matches to unlock personalized MMR and lobby performance guidance."
+			return String(localized: "Play a few ranked matches to unlock personalized MMR and lobby performance guidance.")
 		default:
-			return "Your results and MMR are balanced right now. Focus on your best maps and agents to build momentum."
+			return String(localized: "Your results and MMR are balanced right now. Focus on your best maps and agents to build momentum.")
 		}
 	}
 }

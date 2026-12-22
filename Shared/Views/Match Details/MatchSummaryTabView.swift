@@ -27,7 +27,7 @@ struct MatchHeroBanner: View {
 	
 	var body: some View {
 		let matchInfo = data.details.matchInfo
-		let mapName = assets?.maps[matchInfo.mapID]?.displayName ?? "Map"
+		let mapName = assets?.maps[matchInfo.mapID]?.displayName ?? String(localized: "Map")
 		let subtitle = analytics.serverDisplayName.map { "\(mapName) · \($0)" } ?? mapName
 		let lengthText = Self.durationFormatter.string(from: matchInfo.gameLength) ?? ""
 		let ownTeam = data.details.teams.first(where: { $0.id == focusedPlayer.teamID })
@@ -44,7 +44,7 @@ struct MatchHeroBanner: View {
 		}()
 		let outcomeTitle: String? = {
 			if isTwoTeam, let ownTeam {
-				return !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
+				return !anyWon ? String(localized: "DRAW") : (ownTeam.won ? String(localized: "VICTORY") : String(localized: "DEFEAT"))
 			} else if let placement = data.placement(of: focusedPlayer.teamID) {
 				return PlacementFormatter.ordinal(placement).uppercased()
 			}
@@ -149,17 +149,29 @@ struct MatchHeroBanner: View {
 								.font(.caption2)
 								.foregroundStyle(.white.opacity(Double(0.45)))
 							
-							Text(data.isTeamDeathmatch || data.isDeathmatch ? "\(stats.score) PTS" : "\(Int(stats.acs.rounded())) ACS")
-								.font(.caption.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(Double(0.92)))
+							Group {
+								if data.isTeamDeathmatch || data.isDeathmatch {
+									Text("\(stats.score) PTS")
+								} else {
+									Text("\(Int(stats.acs.rounded())) ACS")
+								}
+							}
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.white.opacity(Double(0.92)))
 							
 							Text("•")
 								.font(.caption2)
 								.foregroundStyle(.white.opacity(Double(0.45)))
 							
-							Text(data.isDeathmatch ? String(format: "%.2f K/D", stats.kd) : String(format: "%.0f%% HS", stats.hsPercent))
-								.font(.caption.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(Double(0.86)))
+							Group {
+								if data.isDeathmatch {
+									Text("\(String(format: "%.2f", stats.kd)) K/D")
+								} else {
+									Text("\(String(format: "%.0f", stats.hsPercent))% HS")
+								}
+							}
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.white.opacity(Double(0.86)))
 						}
 						.padding(.horizontal, 12)
 						.padding(.vertical, 6)
@@ -244,7 +256,7 @@ struct MatchHeroBanner: View {
 						.foregroundStyle(dmSummary.placement == 1 ? Color.valorantPositive : .white.opacity(Double(0.88)))
 					Text("•")
 						.foregroundStyle(.white.opacity(Double(0.45)))
-					Text(String(format: "%.2f K/min", dmSummary.killsPerMinute))
+					Text("\(String(format: "%.2f", dmSummary.killsPerMinute)) K/min")
 						.foregroundStyle(.white.opacity(Double(0.84)))
 				}
 				.font(.caption.weight(.bold).monospacedDigit())
@@ -432,7 +444,7 @@ struct MatchSummaryTabView: View {
 				
 				if focusedPlayer.competitiveTier >= 3 {
 					let tierName = seasons?.currentTierInfo(number: focusedPlayer.competitiveTier)?.name
-						?? "TIER \(focusedPlayer.competitiveTier)"
+						?? String(localized: "TIER \(focusedPlayer.competitiveTier)")
 					HStack(spacing: 5) {
 						CompetitiveTierImage(tier: focusedPlayer.competitiveTier, time: data.details.matchInfo.gameStart)
 							.frame(width: 16, height: 16)
@@ -460,7 +472,7 @@ struct MatchSummaryTabView: View {
 						.font(.subheadline.weight(.bold).monospacedDigit())
 				} else if let ownTeam, data.details.teams.count == 2 {
 					let anyWon = data.details.teams.contains(where: \.won)
-					let title = !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
+					let title: LocalizedStringKey = !anyWon ? "DRAW" : (ownTeam.won ? "VICTORY" : "DEFEAT")
 					let color: Color = !anyWon ? .secondary : (ownTeam.won ? .valorantPositive : Color.valorantRed)
 					Text(title)
 						.font(.caption.weight(.heavy))
@@ -527,10 +539,10 @@ struct MatchSummaryTabView: View {
 		
 		let afterTierName = seasons?.currentTierInfo(number: update.tierAfterUpdate, at: data.details.matchInfo.gameStart)?.name
 			?? seasons?.currentTierInfo(number: update.tierAfterUpdate)?.name
-			?? "Tier \(update.tierAfterUpdate)"
+			?? String(localized: "Tier \(update.tierAfterUpdate)")
 		let beforeTierName = seasons?.currentTierInfo(number: update.tierBeforeUpdate, at: data.details.matchInfo.gameStart)?.name
 			?? seasons?.currentTierInfo(number: update.tierBeforeUpdate)?.name
-			?? "Tier \(update.tierBeforeUpdate)"
+			?? String(localized: "Tier \(update.tierBeforeUpdate)")
 		
 		let delta = update.ratingEarned
 		let deltaText = delta > 0 ? "+\(delta) RR" : "\(delta) RR"
@@ -562,7 +574,7 @@ struct MatchSummaryTabView: View {
 							
 							if tierChanged {
 								let promoted = update.tierAfterUpdate > update.tierBeforeUpdate
-								Text(promoted ? "PROMOTED" : "DEMOTED")
+								Text(promoted ? LocalizedStringKey("PROMOTED") : LocalizedStringKey("DEMOTED"))
 									.font(.system(size: 9.5, weight: .heavy))
 									.foregroundStyle(promoted ? Color.valorantPositive : Color.valorantRed)
 									.padding(.horizontal, 6)
@@ -631,7 +643,7 @@ struct MatchSummaryTabView: View {
 				if let avgLobbyTier {
 					let avgTierName = seasons?.currentTierInfo(number: avgLobbyTier, at: data.details.matchInfo.gameStart)?.name
 						?? seasons?.currentTierInfo(number: avgLobbyTier)?.name
-						?? "Tier \(avgLobbyTier)"
+						?? String(localized: "Tier \(avgLobbyTier)")
 					
 					Divider().opacity(Double(0.25))
 					
@@ -655,10 +667,12 @@ struct MatchSummaryTabView: View {
 									.padding(.vertical, 3)
 									.background(Color.tertiaryGroupedBackground, in: Capsule())
 							} else {
-								let unit = abs(tierDiff) == 1 ? "tier" : "tiers"
 								let sign = tierDiff > 0 ? "+" : ""
 								let color: Color = tierDiff > 0 ? .valorantPositive : Color.valorantRed
-								Text("\(sign)\(tierDiff) \(unit)")
+								let diffText = abs(tierDiff) == 1
+									? String(localized: "\(sign)\(tierDiff) tier")
+									: String(localized: "\(sign)\(tierDiff) tiers")
+								Text(diffText)
 									.font(.caption2.weight(.bold).monospacedDigit())
 									.foregroundStyle(color)
 									.padding(.horizontal, 8)
@@ -778,7 +792,7 @@ struct MatchSummaryTabView: View {
 		}
 	}
 	
-	private func subScoreRow(title: String, value: Int) -> some View {
+	private func subScoreRow(title: LocalizedStringKey, value: Int) -> some View {
 		HStack {
 			Text(title)
 				.font(.subheadline.weight(.medium))
@@ -824,7 +838,7 @@ struct MatchSummaryTabView: View {
 				let scoreDelta = Int((Double(dmSummary.score) - dm.lobbyAvgScore).rounded())
 				return [
 					(
-						"perf", "Performance Score",
+						"perf", String(localized: "Performance Score"),
 						Double(stats.performanceScore), comparison.avgPerformanceScore,
 						"\(stats.performanceScore)",
 						String(format: "%.0f", comparison.avgPerformanceScore),
@@ -832,7 +846,7 @@ struct MatchSummaryTabView: View {
 						comparison.perfRank
 					),
 					(
-						"kills", "Kills",
+						"kills", String(localized: "Kills"),
 						Double(dmSummary.kills), dm.lobbyAvgKills,
 						"\(dmSummary.kills)",
 						String(format: "%.1f", dm.lobbyAvgKills),
@@ -840,7 +854,7 @@ struct MatchSummaryTabView: View {
 						dm.killsRank(for: focusedPlayer.id)
 					),
 					(
-						"score", "Match Score",
+						"score", String(localized: "Match Score"),
 						Double(dmSummary.score), dm.lobbyAvgScore,
 						"\(dmSummary.score)",
 						String(format: "%.0f", dm.lobbyAvgScore),
@@ -848,7 +862,7 @@ struct MatchSummaryTabView: View {
 						dm.scoreRank(for: focusedPlayer.id)
 					),
 					(
-						"kpm", "Kills / Min",
+						"kpm", String(localized: "Kills / Min"),
 						dmSummary.killsPerMinute, dm.lobbyAvgKPM,
 						String(format: "%.2f", dmSummary.killsPerMinute),
 						String(format: "%.2f", dm.lobbyAvgKPM),
@@ -856,7 +870,7 @@ struct MatchSummaryTabView: View {
 						dm.kpmRank(for: focusedPlayer.id)
 					),
 					(
-						"kd", "K/D",
+						"kd", String(localized: "K/D"),
 						stats.kd, dm.lobbyAvgKD,
 						String(format: "%.2f", stats.kd),
 						String(format: "%.2f", dm.lobbyAvgKD),
@@ -864,7 +878,7 @@ struct MatchSummaryTabView: View {
 						comparison.kdRank
 					),
 					(
-						"streak", "Best Streak",
+						"streak", String(localized: "Best Streak"),
 						Double(dmSummary.bestKillStreak), dm.lobbyAvgBestStreak,
 						"\(dmSummary.bestKillStreak)",
 						String(format: "%.1f", dm.lobbyAvgBestStreak),
@@ -877,7 +891,7 @@ struct MatchSummaryTabView: View {
 				let scoreDelta = Int((Double(tdmSummary.score) - tdm.lobbyAvgScore).rounded())
 				return [
 					(
-						"perf", "Performance Score",
+						"perf", String(localized: "Performance Score"),
 						Double(stats.performanceScore), comparison.avgPerformanceScore,
 						"\(stats.performanceScore)",
 						String(format: "%.0f", comparison.avgPerformanceScore),
@@ -885,7 +899,7 @@ struct MatchSummaryTabView: View {
 						comparison.perfRank
 					),
 					(
-						"score", "Match Score",
+						"score", String(localized: "Match Score"),
 						Double(tdmSummary.score), tdm.lobbyAvgScore,
 						"\(tdmSummary.score)",
 						String(format: "%.0f", tdm.lobbyAvgScore),
@@ -893,7 +907,7 @@ struct MatchSummaryTabView: View {
 						tdm.scoreRank(for: focusedPlayer.id)
 					),
 					(
-						"kpm", "Kills / Min",
+						"kpm", String(localized: "Kills / Min"),
 						tdmSummary.killsPerMinute, tdm.lobbyAvgKPM,
 						String(format: "%.2f", tdmSummary.killsPerMinute),
 						String(format: "%.2f", tdm.lobbyAvgKPM),
@@ -901,7 +915,7 @@ struct MatchSummaryTabView: View {
 						tdm.kpmRank(for: focusedPlayer.id)
 					),
 					(
-						"dpm", "Damage / Min",
+						"dpm", String(localized: "Damage / Min"),
 						tdmSummary.damagePerMinute, tdm.lobbyAvgDPM,
 						String(format: "%.0f", tdmSummary.damagePerMinute),
 						String(format: "%.0f", tdm.lobbyAvgDPM),
@@ -909,7 +923,7 @@ struct MatchSummaryTabView: View {
 						tdm.dpmRank(for: focusedPlayer.id)
 					),
 					(
-						"kd", "K/D",
+						"kd", String(localized: "K/D"),
 						stats.kd, comparison.avgKD,
 						String(format: "%.2f", stats.kd),
 						String(format: "%.2f", comparison.avgKD),
@@ -917,7 +931,7 @@ struct MatchSummaryTabView: View {
 						comparison.kdRank
 					),
 					(
-						"hs", "HS%",
+						"hs", String(localized: "HS%"),
 						stats.hsPercent, comparison.avgHSPercent,
 						String(format: "%.0f%%", stats.hsPercent),
 						String(format: "%.0f%%", comparison.avgHSPercent),
@@ -925,7 +939,7 @@ struct MatchSummaryTabView: View {
 						comparison.hsRank
 					),
 					(
-						"streak", "Best Streak",
+						"streak", String(localized: "Best Streak"),
 						Double(tdmSummary.bestKillStreak), tdm.lobbyAvgBestStreak,
 						"\(tdmSummary.bestKillStreak)",
 						String(format: "%.1f", tdm.lobbyAvgBestStreak),
@@ -936,7 +950,7 @@ struct MatchSummaryTabView: View {
 			}
 			return [
 				(
-					"perf", "Performance Score",
+					"perf", String(localized: "Performance Score"),
 					Double(stats.performanceScore), comparison.avgPerformanceScore,
 					"\(stats.performanceScore)",
 					String(format: "%.0f", comparison.avgPerformanceScore),
@@ -944,7 +958,7 @@ struct MatchSummaryTabView: View {
 					comparison.perfRank
 				),
 				(
-					"acs", "ACS",
+					"acs", String(localized: "ACS"),
 					stats.acs, comparison.avgACS,
 					String(format: "%.0f", stats.acs),
 					String(format: "%.0f", comparison.avgACS),
@@ -952,7 +966,7 @@ struct MatchSummaryTabView: View {
 					comparison.acsRank
 				),
 				(
-					"adr", "ADR",
+					"adr", String(localized: "ADR"),
 					stats.adr, comparison.avgADR,
 					String(format: "%.0f", stats.adr),
 					String(format: "%.0f", comparison.avgADR),
@@ -960,7 +974,7 @@ struct MatchSummaryTabView: View {
 					comparison.adrRank
 				),
 				(
-					"hs", "HS%",
+					"hs", String(localized: "HS%"),
 					stats.hsPercent, comparison.avgHSPercent,
 					String(format: "%.0f%%", stats.hsPercent),
 					String(format: "%.0f%%", comparison.avgHSPercent),
@@ -968,7 +982,7 @@ struct MatchSummaryTabView: View {
 					comparison.hsRank
 				),
 				(
-					"kast", "KAST",
+					"kast", String(localized: "KAST"),
 					stats.kastPercent, comparison.avgKASTPercent,
 					String(format: "%.0f%%", stats.kastPercent),
 					String(format: "%.0f%%", comparison.avgKASTPercent),
@@ -976,7 +990,7 @@ struct MatchSummaryTabView: View {
 					comparison.kastRank
 				),
 				(
-					"kd", "K/D",
+					"kd", String(localized: "K/D"),
 					stats.kd, comparison.avgKD,
 					String(format: "%.2f", stats.kd),
 					String(format: "%.2f", comparison.avgKD),
@@ -984,7 +998,7 @@ struct MatchSummaryTabView: View {
 					comparison.kdRank
 				),
 				(
-					"fk", "FK / round",
+					"fk", String(localized: "FK / round"),
 					stats.fkPerRound, comparison.avgFKPerRound,
 					String(format: "%.2f", stats.fkPerRound),
 					String(format: "%.2f", comparison.avgFKPerRound),
@@ -1118,7 +1132,7 @@ struct MatchSummaryTabView: View {
 		}
 	}
 	
-	private func halfCard(title: String, half: MatchAnalytics.HalfStats) -> some View {
+	private func halfCard(title: LocalizedStringKey, half: MatchAnalytics.HalfStats) -> some View {
 		VStack(spacing: 10) {
 			Text(title)
 				.font(.caption.weight(.semibold))
@@ -1153,7 +1167,7 @@ struct MatchSummaryTabView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func halfStatRow(_ label: String, _ value: Int) -> some View {
+	private func halfStatRow(_ label: LocalizedStringKey, _ value: Int) -> some View {
 		HStack {
 			Text(label)
 				.font(.caption)
@@ -1350,7 +1364,7 @@ struct MatchSummaryTabView: View {
 			}
 			return "—"
 		}()
-		let thirdBottomTitle = dmSummary.avgKillRangeMeters != nil ? "AVG RANGE" : "KILL PACE"
+		let thirdBottomTitle: LocalizedStringKey = dmSummary.avgKillRangeMeters != nil ? "AVG RANGE" : "KILL PACE"
 		
 		return VStack(alignment: .leading, spacing: 8) {
 			Text("DEATHMATCH PACE & COMBAT")
@@ -1462,11 +1476,11 @@ struct MatchSummaryTabView: View {
 						.frame(height: 8)
 						
 						HStack {
-							hitZoneLabel(color: .valorantBlue, title: "Head", count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
+							hitZoneLabel(color: .valorantBlue, title: String(localized: "Head"), count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
 							Spacer()
-							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: "Body", count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
+							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: String(localized: "Body"), count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
 							Spacer()
-							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: "Leg", count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
+							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: String(localized: "Leg"), count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
 						}
 					}
 				}
@@ -1517,11 +1531,11 @@ struct MatchSummaryTabView: View {
 						.frame(height: 8)
 						
 						HStack {
-							hitZoneLabel(color: .valorantBlue, title: "Head", count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
+							hitZoneLabel(color: .valorantBlue, title: String(localized: "Head"), count: stats.headshots, pct: Int((hsFraction * Double(100)).rounded()))
 							Spacer()
-							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: "Body", count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
+							hitZoneLabel(color: Color.accentColor.opacity(Double(0.75)), title: String(localized: "Body"), count: stats.bodyshots, pct: Int((bodyFraction * Double(100)).rounded()))
 							Spacer()
-							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: "Leg", count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
+							hitZoneLabel(color: .secondary.opacity(Double(0.6)), title: String(localized: "Leg"), count: stats.legshots, pct: Int((legFraction * Double(100)).rounded()))
 						}
 					}
 				}
@@ -1551,7 +1565,7 @@ struct MatchSummaryTabView: View {
 		}
 	}
 	
-	private func compactStatColumn(title: String, value: String) -> some View {
+	private func compactStatColumn(title: LocalizedStringKey, value: String) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())
@@ -1772,7 +1786,7 @@ private struct UnrankedPlayerTierLabel: View {
 			return fallbackTier
 		}()
 		let tierName = seasons?.currentTierInfo(number: resolvedTier)?.name
-			?? (resolvedTier == 0 ? "UNRANKED" : "TIER \(resolvedTier)")
+			?? (resolvedTier == 0 ? String(localized: "UNRANKED") : String(localized: "TIER \(resolvedTier)"))
 		
 		HStack(spacing: 5) {
 			CompetitiveTierImage(tier: resolvedTier, time: matchStart)

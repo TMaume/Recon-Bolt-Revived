@@ -427,9 +427,15 @@ struct MapRatingSummaryBox: View {
 					Text("\(report.score)")
 						.font(.subheadline.weight(.bold))
 						.monospacedDigit()
-					Text(report.isCalibrating ? "Calib. (\(report.matchesRemainingForCalibration))" : report.tier.displayCode)
-						.font(.caption2)
-						.foregroundStyle(report.tier == .uncalibrated ? .secondary : report.tier.accentColor)
+					Group {
+						if report.isCalibrating {
+							Text("Calib. (\(report.matchesRemainingForCalibration))")
+						} else {
+							Text(report.tier.displayCode)
+						}
+					}
+					.font(.caption2)
+					.foregroundStyle(report.tier == .uncalibrated ? .secondary : report.tier.accentColor)
 				}
 				
 				MapTierBadgeView(tier: report.tier, size: 32)
@@ -677,8 +683,14 @@ struct MapRatingsView: View {
 					Text("Downloading match history (\(syncedProgress.done)/\(syncedProgress.total))…")
 						.font(.caption.weight(.semibold))
 				} else {
-					Text("History Sync · \(cachedUncachedIDs.count) match detail\(cachedUncachedIDs.count == 1 ? "" : "s") missing")
-						.font(.caption.weight(.semibold))
+					Group {
+						if cachedUncachedIDs.count == 1 {
+							Text("History Sync · 1 match detail missing")
+						} else {
+							Text("History Sync · \(cachedUncachedIDs.count) match details missing")
+						}
+					}
+					.font(.caption.weight(.semibold))
 					Text("Optional: download past match files from your history (different from the 5 placement matches needed to unlock a map tier).")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
@@ -852,10 +864,24 @@ struct MapRatingsView: View {
 								.font(.caption.weight(.bold))
 								.foregroundStyle(.white)
 							
-							Text("Play \(report.matchesRemainingForCalibration) more \(queueScope == .competitiveAndPremier ? "Competitive/Premier" : "eligible") match\(report.matchesRemainingForCalibration == 1 ? "" : "es") on \(mapName) to unlock your tier (C–S).")
-								.font(.caption2)
-								.foregroundStyle(.white.opacity(Double(0.78)))
-								.fixedSize(horizontal: false, vertical: true)
+							Group {
+								if queueScope == .competitiveAndPremier {
+									if report.matchesRemainingForCalibration == 1 {
+										Text("Play 1 more Competitive/Premier match on \(mapName) to unlock your tier (C–S).")
+									} else {
+										Text("Play \(report.matchesRemainingForCalibration) more Competitive/Premier matches on \(mapName) to unlock your tier (C–S).")
+									}
+								} else {
+									if report.matchesRemainingForCalibration == 1 {
+										Text("Play 1 more eligible match on \(mapName) to unlock your tier (C–S).")
+									} else {
+										Text("Play \(report.matchesRemainingForCalibration) more eligible matches on \(mapName) to unlock your tier (C–S).")
+									}
+								}
+							}
+							.font(.caption2)
+							.foregroundStyle(.white.opacity(Double(0.78)))
+							.fixedSize(horizontal: false, vertical: true)
 						}
 						
 						Spacer(minLength: 0)
@@ -1031,7 +1057,7 @@ struct MapRatingsView: View {
 	}
 	
 	private func bestAgentCardContent(_ stat: MapAgentBestStat, hasMultiplePages: Bool) -> some View {
-		let agentName = assets?.agents[stat.id]?.displayName ?? "Agent"
+		let agentName = assets?.agents[stat.id]?.displayName ?? String(localized: "Agent")
 		return ZStack(alignment: .bottomLeading) {
 			AgentImage.fullPortrait(stat.id, bucket: .medium)
 				.scaledToFill()
@@ -1118,7 +1144,7 @@ struct MapRatingsView: View {
 		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
-	private func miniMetric(_ title: String, value: String) -> some View {
+	private func miniMetric(_ title: LocalizedStringKey, value: String) -> some View {
 		VStack(spacing: 3) {
 			Text(title)
 				.font(.system(size: 10, weight: .semibold))
@@ -1147,13 +1173,19 @@ struct MapRatingsView: View {
 				Label("Match History", systemImage: "list.bullet.rectangle")
 					.font(.subheadline.weight(.bold))
 				Spacer()
-				Text("\(report.totalMatches) match\(report.totalMatches == 1 ? "" : "es") (+\(report.actMatches) this Act)")
-					.font(.caption2.weight(.semibold))
-					.monospacedDigit()
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 8)
-					.padding(.vertical, 4)
-					.background(Color.tertiaryGroupedBackground, in: Capsule())
+				Group {
+					if report.totalMatches == 1 {
+						Text("1 match (+\(report.actMatches) this Act)")
+					} else {
+						Text("\(report.totalMatches) matches (+\(report.actMatches) this Act)")
+					}
+				}
+				.font(.caption2.weight(.semibold))
+				.monospacedDigit()
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 8)
+				.padding(.vertical, 4)
+				.background(Color.tertiaryGroupedBackground, in: Capsule())
 			}
 			
 			LazyVStack(spacing: 10) {
@@ -1270,7 +1302,7 @@ struct MapRatingsView: View {
 		.buttonStyle(.plain)
 	}
 	
-	private func matchStatChip(label: String, value: String) -> some View {
+	private func matchStatChip(label: LocalizedStringKey, value: String) -> some View {
 		HStack(spacing: 4) {
 			Text(label)
 				.font(.system(size: 10, weight: .bold))

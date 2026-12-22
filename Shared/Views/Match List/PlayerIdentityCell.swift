@@ -11,6 +11,7 @@ struct PlayerIdentityCell: View {
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
 	@Environment(\.colorScheme) private var colorScheme
 	@AppStorage("UserLabel.canCopy") private var canCopy = true
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State private var didCopyName = false
 	@State private var copyResetTask: Task<Void, Never>?
 	
@@ -20,13 +21,23 @@ struct PlayerIdentityCell: View {
 				HStack(spacing: 6) {
 					HStack(spacing: 4) {
 						if let user, !shouldAnonymize(user.id) {
-							Text(user.gameName)
-								.fontWeight(.semibold)
-								.lineLimit(1)
-							
-							Text("#\(user.tagLine)")
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
+							if streamerMode {
+								Text("•••••")
+									.fontWeight(.semibold)
+									.lineLimit(1)
+								
+								Text("#••••")
+									.foregroundStyle(.secondary)
+									.lineLimit(1)
+							} else {
+								Text(user.gameName)
+									.fontWeight(.semibold)
+									.lineLimit(1)
+								
+								Text("#\(user.tagLine)")
+									.foregroundStyle(.secondary)
+									.lineLimit(1)
+							}
 						} else {
 							Text("Player")
 								.fontWeight(.semibold)
@@ -46,9 +57,9 @@ struct PlayerIdentityCell: View {
 				}
 				.contentShape(Rectangle())
 				.onTapGesture {
-					guard canCopy, let user, !shouldAnonymize(user.id) else { return }
+					guard canCopy, !streamerMode, let user, !shouldAnonymize(user.id) else { return }
 					UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
-					UIImpactFeedbackGenerator(style: .light).impactOccurred()
+					AppHaptics.impact(.light)
 					withAnimation(.easeInOut(duration: Double(0.15))) {
 						didCopyName = true
 					}

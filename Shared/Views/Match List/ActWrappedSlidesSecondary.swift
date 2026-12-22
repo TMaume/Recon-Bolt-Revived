@@ -45,18 +45,22 @@ struct ActWrappedSpatialSlide: View {
 	}
 
 	private func heatmapCard(mapID: MapID, spatial: ActWrappedSpatial) -> some View {
-		let mapName = assets?.maps[mapID]?.displayName ?? "Top Map"
+		let mapName = assets?.maps[mapID]?.displayName ?? String(localized: "Top Map")
 		return wrappedCard {
 			VStack(alignment: .leading, spacing: 10) {
 				HStack {
 					VStack(alignment: .leading, spacing: 2) {
 						wrappedSectionLabel("Heatmap · \(mapName) (\(spatial.topMapMatches)G)", tint: .accentColor)
 						if let cem = spatial.cemeteryCallout {
-							Text(tone == .hype
-								? "Hotspot: \(spatial.topKillCallout ?? mapName) · Cemetery: \(cem)"
-								: "Your personal cemetery: died \(spatial.cemeteryDeathCount)x near \(cem).")
-								.font(.caption)
-								.foregroundStyle(.white.opacity(Double(0.76)))
+							Group {
+								if tone == .hype {
+									Text("Hotspot: \(spatial.topKillCallout ?? mapName) · Cemetery: \(cem)")
+								} else {
+									Text("Your personal cemetery: died \(spatial.cemeteryDeathCount)x near \(cem).")
+								}
+							}
+							.font(.caption)
+							.foregroundStyle(.white.opacity(Double(0.76)))
 						}
 					}
 					Spacer()
@@ -200,13 +204,13 @@ struct ActWrappedEconomySlide: View {
 					wrappedMetricTile(
 						title: "Pistol Rounds",
 						value: "\(Int(eco.pistolWinRate.rounded()))% WR",
-						subtitle: pistolName.map { "\($0) · \(eco.pistolWins)/\(eco.pistolTotal)" } ?? "\(eco.pistolWins)/\(eco.pistolTotal) won",
+						subtitle: pistolName.map { String(localized: "\($0) · \(eco.pistolWins)/\(eco.pistolTotal)") } ?? String(localized: "\(eco.pistolWins)/\(eco.pistolTotal) won"),
 						tint: eco.pistolWinRate >= Double(50) ? Color.valorantPositive : Color.valorantRed
 					)
 					wrappedMetricTile(
 						title: "Clutches",
 						value: "\(report.clutchesCount)",
-						subtitle: report.biggestClutchSize > 0 ? "Best: 1v\(report.biggestClutchSize)" : "Rounds saved",
+						subtitle: report.biggestClutchSize > 0 ? String(localized: "Best: 1v\(report.biggestClutchSize)") : String(localized: "Rounds saved"),
 						tint: Color.valorantGold
 					)
 				}
@@ -270,9 +274,17 @@ struct ActWrappedEconomySlide: View {
 							Text("\(longest.finalScore) (\(longest.totalRounds) rounds · \(wrappedFormatDuration(longest.durationSeconds)))")
 								.font(.headline.weight(.bold))
 								.foregroundStyle(.white)
-							Text(longest.won ? "Endured to take the win." : (tone == .hype ? "Fought to the bitter end." : "All that overtime just to lose."))
-								.font(.caption)
-								.foregroundStyle(.white.opacity(Double(0.72)))
+							Group {
+								if longest.won {
+									Text("Endured to take the win.")
+								} else if tone == .hype {
+									Text("Fought to the bitter end.")
+								} else {
+									Text("All that overtime just to lose.")
+								}
+							}
+							.font(.caption)
+							.foregroundStyle(.white.opacity(Double(0.72)))
 						}
 					}
 				}
@@ -315,7 +327,8 @@ struct ActWrappedNarrativeSlide: View {
 										.font(.title3.weight(.black))
 										.foregroundStyle(.white)
 									if let peak = journey.peakTier {
-										Text("Peak: \(wrappedRankName(for: peak, seasons: seasons, actID: report.actID)) · Net \(journey.netRR >= 0 ? "+" : "")\(journey.netRR) RR")
+										let sign = journey.netRR >= 0 ? "+" : ""
+										Text("Peak: \(wrappedRankName(for: peak, seasons: seasons, actID: report.actID)) · Net \(sign)\(journey.netRR) RR")
 											.font(.caption)
 											.foregroundStyle(.white.opacity(Double(0.72)))
 									}
@@ -340,13 +353,13 @@ struct ActWrappedNarrativeSlide: View {
 					wrappedMetricTile(
 						title: "Streaks",
 						value: "\(nar.longestWinStreak)W / \(nar.longestLossStreak)L",
-						subtitle: nar.bounceBackTotal > 0 ? "Bounce-back: \(Int(nar.bounceBackRate.rounded()))%" : "Best & worst runs",
+						subtitle: nar.bounceBackTotal > 0 ? String(localized: "Bounce-back: \(Int(nar.bounceBackRate.rounded()))%") : String(localized: "Best & worst runs"),
 						tint: Color.valorantGold
 					)
 					wrappedMetricTile(
 						title: "Stolen vs Carried",
 						value: "\(nar.stolenLosses) / \(nar.carriedWins)",
-						subtitle: tone == .hype ? "MVP losses vs team carries" : "\(nar.stolenLosses) robbed · \(nar.carriedWins) backpacked",
+						subtitle: tone == .hype ? String(localized: "MVP losses vs team carries") : String(localized: "\(nar.stolenLosses) robbed · \(nar.carriedWins) backpacked"),
 						tint: nar.stolenLosses > nar.carriedWins ? Color.valorantRed : Color.valorantPositive
 					)
 				}
@@ -386,11 +399,15 @@ struct ActWrappedNarrativeSlide: View {
 									.font(.caption.weight(.black).monospacedDigit())
 									.foregroundStyle(goal.isReached ? Color.valorantPositive : Color.valorantGold)
 							}
-							Text(goal.isReached
-								? "Goal Reached: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))!"
-								: "Target: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))")
-								.font(.subheadline.weight(.bold))
-								.foregroundStyle(.white)
+							Group {
+								if goal.isReached {
+									Text("Goal Reached: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))!")
+								} else {
+									Text("Target: \(wrappedRankName(for: goal.targetTier, seasons: seasons, actID: report.actID))")
+								}
+							}
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.white)
 							ProgressView(value: goal.progress)
 								.tint(goal.isReached ? Color.valorantPositive : Color.valorantGold)
 						}
@@ -484,7 +501,7 @@ struct ActWrappedSocialSlide: View {
 				}
 
 				if let nemesisAgent = social.nemesisAgentID {
-					let agentName = assets?.agents[nemesisAgent]?.displayName ?? "Enemy Agent"
+					let agentName = assets?.agents[nemesisAgent]?.displayName ?? String(localized: "Enemy Agent")
 					wrappedCard {
 						HStack(spacing: 12) {
 							AgentImage.icon(nemesisAgent)
@@ -526,11 +543,15 @@ struct ActWrappedLegacySlide: View {
 					Text("\(report.actTitle) Complete")
 						.font(.system(size: 30, weight: .black, design: .rounded))
 						.foregroundStyle(.white)
-					Text(tone == .hype
-						? "Pick a custom card to export and flex your Act."
-						: "Export the receipts — even the cursed ones.")
-						.font(.subheadline)
-						.foregroundStyle(.white.opacity(Double(0.75)))
+					Group {
+						if tone == .hype {
+							Text("Pick a custom card to export and flex your Act.")
+						} else {
+							Text("Export the receipts — even the cursed ones.")
+						}
+					}
+					.font(.subheadline)
+					.foregroundStyle(.white.opacity(Double(0.75)))
 				}
 
 				wrappedCard {
@@ -558,9 +579,15 @@ struct ActWrappedLegacySlide: View {
 							wrappedStatChip(title: "YOUR MATCHES", value: "\(report.reconStats.yourCachedMatchesCount)", tint: Color.valorantPositive)
 							wrappedStatChip(title: "GLOBAL CACHED", value: "\(report.reconStats.globalCachedMatchesCount)", tint: .accentColor)
 						}
-						Text("\(report.reconStats.wishlistItemsCount) wishlist items · \(report.reconStats.totalNightMarketsRecorded) Night Markets · \(report.reconStats.linkedAccountsCount) linked account\(report.reconStats.linkedAccountsCount == 1 ? "" : "s")")
-							.font(.caption2)
-							.foregroundStyle(.white.opacity(Double(0.68)))
+						Group {
+							if report.reconStats.linkedAccountsCount == 1 {
+								Text("\(report.reconStats.wishlistItemsCount) wishlist items · \(report.reconStats.totalNightMarketsRecorded) Night Markets · 1 linked account")
+							} else {
+								Text("\(report.reconStats.wishlistItemsCount) wishlist items · \(report.reconStats.totalNightMarketsRecorded) Night Markets · \(report.reconStats.linkedAccountsCount) linked accounts")
+							}
+						}
+						.font(.caption2)
+						.foregroundStyle(.white.opacity(Double(0.68)))
 					}
 				}
 
@@ -579,7 +606,7 @@ struct ActWrappedLegacySlide: View {
 		}
 	}
 
-	private func shareTile(kind: ActWrappedShareKind, title: String, icon: String) -> some View {
+	private func shareTile(kind: ActWrappedShareKind, title: LocalizedStringKey, icon: String) -> some View {
 		Button {
 			onShareKind(kind)
 		} label: {

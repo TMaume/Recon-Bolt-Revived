@@ -210,16 +210,27 @@ struct ActWrappedChronotypeSlide: View {
 			VStack(alignment: .leading, spacing: 16) {
 				VStack(alignment: .leading, spacing: 4) {
 					wrappedSectionLabel("Chronotype & Rhythm", tint: .accentColor)
-					Text(chrono.peakWindowLabel.map { "Peak Window: \($0)" } ?? "Your Performance Clock")
-						.font(.system(size: 28, weight: .black, design: .rounded))
-						.foregroundStyle(.white)
+					Group {
+						if let peak = chrono.peakWindowLabel {
+							Text("Peak Window: \(peak)")
+						} else {
+							Text("Your Performance Clock")
+						}
+					}
+					.font(.system(size: 28, weight: .black, design: .rounded))
+					.foregroundStyle(.white)
 					if let peak = chrono.peakWindowLabel {
 						let sign = chrono.peakWindowDeltaPercent >= Double(0) ? "+" : ""
-						Text(tone == .hype
-							? "You win \(sign)\(Int(chrono.peakWindowDeltaPercent.rounded()))% more during \(peak) compared to your average."
-							: "At \(peak) you somehow lock in (\(sign)\(Int(chrono.peakWindowDeltaPercent.rounded()))% WR). Outside that? Questionable.")
-							.font(.subheadline)
-							.foregroundStyle(.white.opacity(Double(0.75)))
+						let pct = Int(chrono.peakWindowDeltaPercent.rounded())
+						Group {
+							if tone == .hype {
+								Text("You win \(sign)\(pct)% more during \(peak) compared to your average.")
+							} else {
+								Text("At \(peak) you somehow lock in (\(sign)\(pct)% WR). Outside that? Questionable.")
+							}
+						}
+						.font(.subheadline)
+						.foregroundStyle(.white.opacity(Double(0.75)))
 					}
 				}
 
@@ -292,11 +303,17 @@ struct ActWrappedChronotypeSlide: View {
 							}
 						}
 						if let drop = chrono.fatigueDropGameIndex {
-							Text(tone == .hype
-								? "Fatigue alert: after game \(drop - 1) in a session, K/D shifts from \(String(format: "%.2f", chrono.preDropKD)) to \(String(format: "%.2f", chrono.postDropKD))."
-								: "Stop queuing at game \(drop): your K/D collapses from \(String(format: "%.2f", chrono.preDropKD)) down to \(String(format: "%.2f", chrono.postDropKD)).")
-								.font(.caption)
-								.foregroundStyle(Color.valorantRed)
+							let pre = String(format: "%.2f", chrono.preDropKD)
+							let post = String(format: "%.2f", chrono.postDropKD)
+							Group {
+								if tone == .hype {
+									Text("Fatigue alert: after game \(drop - 1) in a session, K/D shifts from \(pre) to \(post).")
+								} else {
+									Text("Stop queuing at game \(drop): your K/D collapses from \(pre) down to \(post).")
+								}
+							}
+							.font(.caption)
+							.foregroundStyle(Color.valorantRed)
 						}
 					}
 				}
@@ -410,7 +427,7 @@ struct ActWrappedMechanicsSlide: View {
 						WeaponImage.killStreamIcon(fav.weaponID)
 							.frame(width: 78, height: 30)
 						VStack(alignment: .leading, spacing: 2) {
-							Text(weapon?.displayName ?? "Top Weapon")
+							Text(weapon?.displayName ?? String(localized: "Top Weapon"))
 								.font(.headline.weight(.bold))
 								.foregroundStyle(.white)
 							Text("\(fav.kills) kills (\(Int(fav.sharePercent.rounded()))% of weapon kills)")
@@ -437,12 +454,16 @@ struct ActWrappedMechanicsSlide: View {
 				}
 
 				if let enemyWeapon = mech.deadliestEnemyWeapon {
-					let name = assets?.weapons[enemyWeapon.weaponID]?.displayName ?? "Enemy Weapon"
-					Text(tone == .hype
-						? "Most killed by: \(name) (\(enemyWeapon.kills) deaths)"
-						: "Your personal kryptonite: \(name) ended you \(enemyWeapon.kills) times.")
-						.font(.caption)
-						.foregroundStyle(Color.valorantRed)
+					let name = assets?.weapons[enemyWeapon.weaponID]?.displayName ?? String(localized: "Enemy Weapon")
+					Group {
+						if tone == .hype {
+							Text("Most killed by: \(name) (\(enemyWeapon.kills) deaths)")
+						} else {
+							Text("Your personal kryptonite: \(name) ended you \(enemyWeapon.kills) times.")
+						}
+					}
+					.font(.caption)
+					.foregroundStyle(Color.valorantRed)
 				}
 			}
 		}
@@ -462,7 +483,7 @@ struct ActWrappedMechanicsSlide: View {
 				HStack(spacing: 10) {
 					if let fast = mech.fastestKillSeconds {
 						let mapName = mech.fastestKillMapID.flatMap { assets?.maps[$0]?.displayName } ?? ""
-						Label(String(format: "Fastest kill: %.1fs %@", fast, mapName), systemImage: "stopwatch.fill")
+						Label("Fastest kill: \(String(format: "%.1f", fast))s \(mapName)", systemImage: "stopwatch.fill")
 							.font(.caption.weight(.bold))
 							.foregroundStyle(Color.valorantGold)
 					}
@@ -481,13 +502,13 @@ struct ActWrappedMechanicsSlide: View {
 			wrappedMetricTile(
 				title: "Entry Impact",
 				value: "\(mech.firstBloods) FB / \(mech.firstDeaths) FD",
-				subtitle: mech.firstBloods >= mech.firstDeaths ? "Opening duel winner" : "Aggressive opener",
+				subtitle: mech.firstBloods >= mech.firstDeaths ? String(localized: "Opening duel winner") : String(localized: "Aggressive opener"),
 				tint: mech.firstBloods >= mech.firstDeaths ? Color.valorantPositive : Color.valorantRed
 			)
 			wrappedMetricTile(
 				title: "Trade Efficiency",
-				value: "\(mech.tradesGotten) Trades",
-				subtitle: "\(mech.untradedDeaths) untraded deaths",
+				value: String(localized: "\(mech.tradesGotten) Trades"),
+				subtitle: mech.untradedDeaths == 1 ? String(localized: "1 untraded death") : String(localized: "\(mech.untradedDeaths) untraded deaths"),
 				tint: .accentColor
 			)
 		}
@@ -551,7 +572,7 @@ struct ActWrappedAgentSlide: View {
 									.background(Color.valorantGold, in: Capsule())
 							}
 						}
-						Text(agent?.displayName ?? "Top Agent")
+						Text(agent?.displayName ?? String(localized: "Top Agent"))
 							.font(.title2.weight(.black))
 							.foregroundStyle(.white)
 						Text("\(top.matches) games · \(Int(top.winRate.rounded()))% WR · \(String(format: "%.2f", top.kd)) K/D · \(top.avgACS) ACS")
@@ -563,7 +584,7 @@ struct ActWrappedAgentSlide: View {
 
 			VStack(spacing: 8) {
 				ForEach(Array(report.topAgents.prefix(5).enumerated()), id: \.element.id) { idx, stat in
-					let name = assets?.agents[stat.agentID]?.displayName ?? "Agent"
+					let name = assets?.agents[stat.agentID]?.displayName ?? String(localized: "Agent")
 					HStack(spacing: 10) {
 						Text("#\(idx + 1)")
 							.font(.caption.weight(.black).monospacedDigit())

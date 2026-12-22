@@ -19,12 +19,30 @@ struct WinRateView: View {
 		case agent = "Agent"
 		case teammate = "Teammate"
 		var id: String { rawValue }
+		
+		var localizedName: String {
+			switch self {
+			case .overTime: return String(localized: "Over Time")
+			case .map: return String(localized: "Map")
+			case .side: return String(localized: "Side")
+			case .loadoutDelta: return String(localized: "Loadout Delta")
+			case .agent: return String(localized: "Agent")
+			case .teammate: return String(localized: "Teammate")
+			}
+		}
 	}
 	
 	private enum AgentSort: String, CaseIterable, Identifiable {
 		case matches = "Matches"
 		case winRate = "Win Rate"
 		var id: String { rawValue }
+		
+		var localizedTitle: LocalizedStringKey {
+			switch self {
+			case .matches: return "Matches"
+			case .winRate: return "Win Rate"
+			}
+		}
 	}
 	
 	var statistics: Statistics
@@ -67,7 +85,7 @@ struct WinRateView: View {
 				options: availableTabs,
 				selection: $activeTab,
 				isScrollable: true,
-				label: { $0.rawValue }
+				label: { $0.localizedName }
 			)
 			.padding(.horizontal, 16)
 			.padding(.top, 8)
@@ -115,7 +133,7 @@ struct WinRateView: View {
 					}
 				} label: {
 					Label(
-						shouldNormalize ? "Normalized" : "Raw Counts",
+						shouldNormalize ? String(localized: "Normalized") : String(localized: "Raw Counts"),
 						systemImage: shouldNormalize ? "percent" : "chart.bar"
 					)
 				}
@@ -176,15 +194,15 @@ struct WinRateView: View {
 							agentSort = option
 						} label: {
 							if agentSort == option {
-								Label(option.rawValue, systemImage: "checkmark")
+								Label(option.localizedTitle, systemImage: "checkmark")
 							} else {
-								Text(option.rawValue)
+								Text(option.localizedTitle)
 							}
 						}
 					}
 				} label: {
 					HStack(spacing: 4) {
-						Text(agentSort.rawValue)
+						Text(agentSort.localizedTitle)
 						Image(systemName: "chevron.up.chevron.down")
 					}
 					.font(.caption.weight(.semibold))
@@ -287,7 +305,7 @@ struct WinRateView: View {
 	func byMap() -> some View {
 		Group {
 			let data: [MapID: Tally] = startingSideFilter.map { winRate.byStartingSide[$0] ?? [:] } ?? winRate.byMap
-			winRateByMap(entries: [("All Maps", data.values.reduce(into: .zero, +=) )])
+			winRateByMap(entries: [(String(localized: "All Maps"), data.values.reduce(into: .zero, +=) )])
 				.chartLegend(.hidden)
 			
 			let maps = winRate.byMap.keys

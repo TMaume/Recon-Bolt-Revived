@@ -7,6 +7,13 @@ struct GauntletRoundsView: View {
 		case focusedTeam = "Focused Team"
 		case allArenas = "All Arenas"
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .focusedTeam: return String(localized: "Focused Team")
+			case .allArenas: return String(localized: "All Arenas")
+			}
+		}
 	}
 	
 	let data: MatchViewData
@@ -41,7 +48,7 @@ struct GauntletRoundsView: View {
 				ReconSegmentedBar(
 					options: ScopeMode.allCases,
 					selection: $scopeMode,
-					label: \.rawValue
+					label: \.localizedTitle
 				)
 				
 				teamStandingsTimelineCard(gauntlet: gauntlet)
@@ -81,9 +88,15 @@ struct GauntletRoundsView: View {
 					.font(.caption.weight(.semibold))
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text("\(gauntlet.rounds.count) Rounds")
-					.font(.caption2.weight(.semibold).monospacedDigit())
-					.foregroundStyle(.secondary)
+				if gauntlet.rounds.count == 1 {
+					Text("1 Round")
+						.font(.caption2.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				} else {
+					Text("\(gauntlet.rounds.count) Rounds")
+						.font(.caption2.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
 			}
 			.padding(.horizontal, 4)
 			
@@ -204,7 +217,7 @@ struct GauntletRoundsView: View {
 										.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 										.opacity(Double(0.75))
 								} else if let arena {
-									Text(arena.winningTeamID == focusedPlayer.teamID ? "WIN" : "LOSS")
+									Text(arena.winningTeamID == focusedPlayer.teamID ? LocalizedStringKey("WIN") : LocalizedStringKey("LOSS"))
 										.scaledFont(size: 8.5, weight: .bold, relativeTo: .caption2, maxSize: 11.5)
 								} else {
 									Text("—")
@@ -285,7 +298,11 @@ struct GauntletRoundsView: View {
 					HStack(spacing: 3) {
 						Image(systemName: "sparkles")
 							.scaledFont(size: 9, relativeTo: .caption2, maxSize: 13)
-						Text("\(round.abilityKillCount) Ability Kills")
+						if round.abilityKillCount == 1 {
+							Text("1 Ability Kill")
+						} else {
+							Text("\(round.abilityKillCount) Ability Kills")
+						}
 					}
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(Color.valorantBlue)
@@ -298,7 +315,7 @@ struct GauntletRoundsView: View {
 					arenaCard(arena: focusedArena, round: round, isFocusedHighlight: true)
 				} else {
 					VStack(spacing: 8) {
-						Text("\(focusedPlayer.teamID.gauntletDisplayName ?? "This team") did not fight in Round \(round.roundNumber + 1)")
+						Text("\(focusedPlayer.teamID.gauntletDisplayName ?? String(localized: "This team")) did not fight in Round \(round.roundNumber + 1)")
 							.font(.subheadline.weight(.medium))
 							.foregroundStyle(.secondary)
 							.multilineTextAlignment(.center)
@@ -647,7 +664,7 @@ struct GauntletRoundsView: View {
 					.frame(width: 16, height: 16)
 					.clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 			}
-			Text(killer.map(playerDisplayName) ?? "Unknown")
+			Text(killer.map(playerDisplayName) ?? String(localized: "Unknown"))
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(killerTeamColor)
 				.lineLimit(1)
@@ -674,7 +691,7 @@ struct GauntletRoundsView: View {
 			
 			Spacer(minLength: 2)
 			
-			Text(victim.map(playerDisplayName) ?? "Unknown")
+			Text(victim.map(playerDisplayName) ?? String(localized: "Unknown"))
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(victimTeamColor)
 				.lineLimit(1)
@@ -725,7 +742,7 @@ struct GauntletRoundsView: View {
 								}
 								
 								VStack(alignment: .leading, spacing: 1) {
-									Text("vs \(oppID?.gauntletDisplayName ?? "Arena")")
+									Text("vs \(oppID?.gauntletDisplayName ?? String(localized: "Arena"))")
 										.font(.caption.weight(.semibold))
 										.foregroundStyle(.primary)
 										.lineLimit(1)
@@ -743,7 +760,7 @@ struct GauntletRoundsView: View {
 									hpTransitionBadge(hpState)
 								}
 								
-								Text(arena.winningTeamID == focusedPlayer.teamID ? "WIN" : "LOSS")
+								Text(arena.winningTeamID == focusedPlayer.teamID ? LocalizedStringKey("WIN") : LocalizedStringKey("LOSS"))
 									.scaledFont(size: 9.5, weight: .bold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(arena.winningTeamID == focusedPlayer.teamID ? .green : Color.valorantRed)
 									.frame(width: 32, alignment: .trailing)
@@ -786,7 +803,7 @@ struct GauntletRoundsView: View {
 	}
 	
 	private func playerDisplayName(_ player: Player) -> String {
-		if shouldAnonymize(player.id) { return "Player" }
+		if shouldAnonymize(player.id) { return String(localized: "Player") }
 		return player.resolvedDisplayName(using: resolvedUsers)
 	}
 }

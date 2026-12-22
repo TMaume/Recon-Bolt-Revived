@@ -63,7 +63,7 @@ struct MatchPerformanceTabView: View {
 		}
 	}
 	
-	private func roundDetailMetric(_ title: String, _ value: String) -> some View {
+	private func roundDetailMetric(_ title: LocalizedStringKey, _ value: String) -> some View {
 		VStack(alignment: .leading, spacing: 1) {
 			Text(title)
 				.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14)
@@ -216,9 +216,15 @@ struct MatchPerformanceTabView: View {
 										.foregroundStyle(.primary)
 										.frame(width: 24, alignment: .leading)
 									
-									Text(site.plants == 1 ? "1 plant" : "\(site.plants) plants")
-										.font(.subheadline)
-										.foregroundStyle(.secondary)
+									if site.plants == 1 {
+										Text("1 plant")
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+									} else {
+										Text("\(site.plants) plants")
+											.font(.subheadline)
+											.foregroundStyle(.secondary)
+									}
 									
 									Spacer()
 									
@@ -331,9 +337,9 @@ struct MatchPerformanceTabView: View {
 			return name
 		}
 		if id == .melee {
-			return "Melee"
+			return String(localized: "Melee")
 		}
-		return "Weapon"
+		return String(localized: "Weapon")
 	}
 	
 	private func gauntletBuildCastsSection(build: GauntletPlayerBuild) -> some View {
@@ -414,7 +420,7 @@ struct MatchPerformanceTabView: View {
 					.font(.caption.weight(.semibold))
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text(String(format: "%.2f K/min · Streak %d", dmSummary.killsPerMinute, dmSummary.bestKillStreak))
+				Text("\(String(format: "%.2f", dmSummary.killsPerMinute)) K/min · Streak \(dmSummary.bestKillStreak)")
 					.font(.caption2.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
@@ -481,12 +487,12 @@ struct MatchPerformanceTabView: View {
 			guard let count = dmSummary.rapidMultiKills[size], count > 0 else { return nil }
 			let title: String
 			switch size {
-			case 2: title = "DOUBLE"
-			case 3: title = "TRIPLE"
-			case 4: title = "QUAD"
-			default: title = "PENTA"
+			case 2: title = String(localized: "DOUBLE")
+			case 3: title = String(localized: "TRIPLE")
+			case 4: title = String(localized: "QUAD")
+			default: title = String(localized: "PENTA")
 			}
-			return count > 1 ? "\(title) ×\(count)" : title
+			return count > 1 ? String(localized: "\(title) ×\(count)") : title
 		}
 		
 		return VStack(alignment: .leading, spacing: 8) {
@@ -532,11 +538,11 @@ struct MatchPerformanceTabView: View {
 						.frame(height: 8)
 						
 						HStack {
-							dmRangeLegend(color: .valorantBlue, title: "Close <15m", count: dmSummary.closeRangeKills, pct: Int((closeFraction * Double(100)).rounded()))
+							dmRangeLegend(color: .valorantBlue, title: String(localized: "Close <15m"), count: dmSummary.closeRangeKills, pct: Int((closeFraction * Double(100)).rounded()))
 							Spacer()
-							dmRangeLegend(color: Color.accentColor.opacity(Double(0.75)), title: "Mid 15–30m", count: dmSummary.midRangeKills, pct: Int((midFraction * Double(100)).rounded()))
+							dmRangeLegend(color: Color.accentColor.opacity(Double(0.75)), title: String(localized: "Mid 15–30m"), count: dmSummary.midRangeKills, pct: Int((midFraction * Double(100)).rounded()))
 							Spacer()
-							dmRangeLegend(color: .valorantGold, title: "Long 30m+", count: dmSummary.longRangeKills, pct: Int((longFraction * Double(100)).rounded()))
+							dmRangeLegend(color: .valorantGold, title: String(localized: "Long 30m+"), count: dmSummary.longRangeKills, pct: Int((longFraction * Double(100)).rounded()))
 						}
 					}
 				}
@@ -633,7 +639,7 @@ struct MatchPerformanceTabView: View {
 		}
 	}
 	
-	private func dmCompactMetricColumn(title: String, value: String) -> some View {
+	private func dmCompactMetricColumn(title: LocalizedStringKey, value: String) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())
@@ -666,7 +672,7 @@ struct MatchPerformanceTabView: View {
 					.font(.caption.weight(.semibold))
 					.foregroundStyle(.secondary)
 				Spacer()
-				Text(String(format: "%.2f K/min · %d DMG/min", tdmSummary.killsPerMinute, Int(tdmSummary.damagePerMinute.rounded())))
+				Text("\(String(format: "%.2f", tdmSummary.killsPerMinute)) K/min · \(Int(tdmSummary.damagePerMinute.rounded())) DMG/min")
 					.font(.caption2.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
@@ -832,6 +838,14 @@ private struct RoundByRoundSection: View {
 		case kills = "Kills"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: LocalizedStringKey {
+			switch self {
+			case .acs: return "Combat score"
+			case .damage: return "Damage"
+			case .kills: return "Kills"
+			}
+		}
 	}
 	
 	enum SideFilter: String, CaseIterable, Identifiable {
@@ -840,6 +854,14 @@ private struct RoundByRoundSection: View {
 		case defense = "Defense"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: LocalizedStringKey {
+			switch self {
+			case .all: return "All Rounds"
+			case .attack: return "Attack"
+			case .defense: return "Defense"
+			}
+		}
 	}
 	
 	let data: MatchViewData
@@ -910,7 +932,7 @@ private struct RoundByRoundSection: View {
 				VStack(spacing: 14) {
 					Picker("Metric", selection: $metric) {
 						ForEach(Metric.allCases) { item in
-							Text(item.rawValue).tag(item)
+							Text(item.localizedTitle).tag(item)
 						}
 					}
 					.pickerStyle(.segmented)
@@ -1025,15 +1047,15 @@ private struct RoundByRoundSection: View {
 							sideFilter = side
 						} label: {
 							if sideFilter == side {
-								Label(side.rawValue, systemImage: "checkmark")
+								Label(side.localizedTitle, systemImage: "checkmark")
 							} else {
-								Text(side.rawValue)
+								Text(side.localizedTitle)
 							}
 						}
 					}
 				} label: {
 					HStack(spacing: 4) {
-						Text(sideFilter.rawValue)
+						Text(sideFilter.localizedTitle)
 						Image(systemName: "chevron.up.chevron.down")
 							.font(.caption2.weight(.bold))
 					}
@@ -1387,7 +1409,7 @@ private struct SelectedRoundDetailCard: View {
 			Text("Round \(entry.roundNumber + 1)")
 				.font(.headline.weight(.bold))
 			
-			Text(entry.won ? "Won" : "Lost")
+			Text(entry.won ? LocalizedStringKey("Won") : LocalizedStringKey("Lost"))
 				.font(.caption.weight(.bold))
 				.foregroundStyle(entry.won ? .white : Color.valorantRed)
 				.padding(.horizontal, 9)
@@ -1427,7 +1449,7 @@ private struct SelectedRoundDetailCard: View {
 			if data.isGauntlet, let oppTeamID = entry.opponentTeamID {
 				Text("vs \(oppTeamID.gauntletDisplayName ?? oppTeamID.rawID)")
 			} else {
-				Text(entry.isAttack ? "Attack" : "Defense")
+				Text(entry.isAttack ? LocalizedStringKey("Attack") : LocalizedStringKey("Defense"))
 			}
 			
 			if !entry.outcome.isEmpty {
@@ -1471,7 +1493,7 @@ private struct SelectedRoundDetailCard: View {
 		.padding(.vertical, 2)
 	}
 	
-	private func statCell(value: String, label: String) -> some View {
+	private func statCell(value: String, label: LocalizedStringKey) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.title3.weight(.bold).monospacedDigit())
@@ -1544,10 +1566,10 @@ private struct SelectedRoundDetailCard: View {
 			VStack(spacing: 10) {
 				ForEach(entry.opponentDamages) { row in
 					let opponent = playersByID[row.opponentID]
-					let oppName = resolvedUsers[row.opponentID]?.name ?? opponent?.gameName ?? "Opponent"
+					let oppName = resolvedUsers[row.opponentID]?.name ?? opponent?.gameName ?? String(localized: "Opponent")
 					let statusText: String? = row.iKilledThem
-						? "You killed them"
-						: (row.theyKilledMe ? "Killed you" : (row.iAssisted ? "Assisted" : nil))
+						? String(localized: "You killed them")
+						: (row.theyKilledMe ? String(localized: "Killed you") : (row.iAssisted ? String(localized: "Assisted") : nil))
 					
 					HStack(spacing: 10) {
 						if let agentID = opponent?.agentID {
@@ -1665,8 +1687,8 @@ private struct SelectedRoundDetailCard: View {
 	}
 	
 	private func weaponName(for id: Weapon.ID) -> String {
-		if id == .melee { return "Melee" }
-		return assets?.weapons[id]?.displayName ?? "Weapon"
+		if id == .melee { return String(localized: "Melee") }
+		return assets?.weapons[id]?.displayName ?? String(localized: "Weapon")
 	}
 	
 	private func outcomeSymbol(for outcome: String) -> String {
@@ -1680,10 +1702,14 @@ private struct SelectedRoundDetailCard: View {
 		}
 	}
 	
-	private func displayOutcome(for outcome: String) -> String {
+	private func displayOutcome(for outcome: String) -> LocalizedStringKey {
 		switch outcome {
 		case "Eliminated": return "Elimination"
-		default: return outcome
+		case "Bomb detonated": return "Bomb detonated"
+		case "Bomb defused": return "Bomb defused"
+		case "Round timer expired": return "Round timer expired"
+		case "Surrendered": return "Surrendered"
+		default: return LocalizedStringKey(outcome)
 		}
 	}
 }
