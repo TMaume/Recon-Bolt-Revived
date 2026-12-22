@@ -9,24 +9,30 @@ struct UserLabel: View {
 	
 	@LocalData var user: User?
 	@AppStorage("UserLabel.canCopy") private var canCopy = true
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State private var didCopy = false
 	@State private var copyResetTask: Task<Void, Never>?
 	
 	var body: some View {
 		HStack(spacing: 4) {
 			if let user {
-				let tagLine = Text("#\(user.tagLine)")
-					.fontWeight(.regular)
-					.foregroundColor(.secondary)
-				
-				Text("\(user.gameName) \(tagLine)")
-					.fontWeight(.semibold)
-				
-				if didCopy {
-					Image(systemName: "checkmark.circle.fill")
-						.font(.caption)
-						.foregroundStyle(Color.valorantPositive)
-						.transition(.scale.combined(with: .opacity))
+				if streamerMode {
+					Text(verbatim: "•••••")
+						.fontWeight(.semibold)
+				} else {
+					let tagLine = Text(verbatim: "#\(user.tagLine)")
+						.fontWeight(.regular)
+						.foregroundColor(.secondary)
+					
+					Text("\(user.gameName) \(tagLine)")
+						.fontWeight(.semibold)
+					
+					if didCopy {
+						Image(systemName: "checkmark.circle.fill")
+							.font(.caption)
+							.foregroundStyle(Color.valorantPositive)
+							.transition(.scale.combined(with: .opacity))
+					}
 				}
 			} else {
 				Text("Unknown Player")
@@ -35,14 +41,14 @@ struct UserLabel: View {
 					.placeholder(if: user == nil)
 			}
 		}
-		.if(allowTapToCopy && canCopy && user != nil) { view in
+		.if(allowTapToCopy && canCopy && !streamerMode && user != nil) { view in
 			view
 				.contentShape(Rectangle())
 				.onTapGesture {
 					copyUserName()
 				}
 		}
-		.if(canCopy && user != nil) { view in
+		.if(canCopy && !streamerMode && user != nil) { view in
 			view.contextMenu {
 				Button {
 					copyUserName()
@@ -59,9 +65,9 @@ struct UserLabel: View {
 	}
 	
 	private func copyUserName() {
-		guard let user else { return }
+		guard let user, !streamerMode else { return }
 		UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
-		UIImpactFeedbackGenerator(style: .light).impactOccurred()
+		AppHaptics.impact(.light)
 		withAnimation(.spring(response: Double(0.25), dampingFraction: Double(0.8))) {
 			didCopy = true
 		}

@@ -45,10 +45,16 @@ struct ScoreSummaryView: View {
 				.lineLimit(1)
 				.fixedSize(horizontal: true, vertical: false)
 			} else if let onlyTeam = sorted.first {
-				Text(verbatim: "\(onlyTeam.pointCount) points")
-					.monospacedDigit()
-					.lineLimit(1)
-					.fixedSize(horizontal: true, vertical: false)
+				Group {
+					if onlyTeam.pointCount == 1 {
+						Text("1 point")
+					} else {
+						Text("\(onlyTeam.pointCount) points")
+					}
+				}
+				.monospacedDigit()
+				.lineLimit(1)
+				.fixedSize(horizontal: true, vertical: false)
 			}
 		}
 	}

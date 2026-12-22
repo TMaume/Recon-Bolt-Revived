@@ -138,7 +138,7 @@ struct HeadToHeadView: View {
 		userID: User.ID,
 		identity: Player.Identity?,
 		summary: CareerSummary?,
-		badge: String,
+		badge: LocalizedStringKey,
 		tint: Color
 	) -> some View {
 		VStack(spacing: 8) {
@@ -218,7 +218,7 @@ struct HeadToHeadView: View {
 	}
 
 	private func statComparisonRow(
-		title: String,
+		title: LocalizedStringKey,
 		myValue: Double?,
 		oppValue: Double?,
 		format: (Double) -> String
@@ -279,7 +279,7 @@ struct HeadToHeadView: View {
 				VStack(spacing: 8) {
 					ForEach(maps) { row in
 						commonSplitRow(
-							title: assets?.maps[row.mapID]?.displayName ?? "Map",
+							title: assets?.maps[row.mapID]?.displayName ?? String(localized: "Map"),
 							myRecord: row.me,
 							oppRecord: row.opponent
 						) {
@@ -315,7 +315,7 @@ struct HeadToHeadView: View {
 				VStack(spacing: 8) {
 					ForEach(agents) { row in
 						commonSplitRow(
-							title: assets?.agents[row.agentID]?.displayName ?? "Agent",
+							title: assets?.agents[row.agentID]?.displayName ?? String(localized: "Agent"),
 							myRecord: row.me,
 							oppRecord: row.opponent
 						) {

@@ -176,7 +176,7 @@ struct AccountOverviewView: View {
 		guard let client else {
 			return AccountSnapshot(
 				user: cachedUser,
-				loadError: "Session missing — switch to sign in.",
+				loadError: String(localized: "Session missing — switch to sign in."),
 				isAuthError: true,
 				isLoading: false
 			)
@@ -222,11 +222,11 @@ struct AccountOverviewView: View {
 			let hasOfflineFailure = failures.contains { $0 is URLError }
 			if hasAuthFailure {
 				isAuthError = true
-				loadError = "Session expired — switch to sign in."
+				loadError = String(localized: "Session expired — switch to sign in.")
 			} else if hasOfflineFailure {
-				loadError = "Offline — could not refresh."
+				loadError = String(localized: "Offline — could not refresh.")
 			} else {
-				loadError = failures.first?.localizedDescription ?? "Could not refresh account."
+				loadError = failures.first?.localizedDescription ?? String(localized: "Could not refresh account.")
 			}
 		}
 		
@@ -246,7 +246,7 @@ struct AccountOverviewView: View {
 				details: bpContract,
 				includeEpilogue: true
 			)
-			return "Level \(progress.currentLevel) / \(progress.totalLevels)"
+			return String(localized: "Level \(progress.currentLevel) / \(progress.totalLevels)")
 		}
 		
 		return AccountSnapshot(
@@ -472,7 +472,7 @@ private struct AcrossAccountsSummaryCard: View {
 		   !user.gameName.isEmpty {
 			return "\(user.gameName)#\(user.tagLine)"
 		}
-		return "Unknown Player"
+		return String(localized: "Unknown Player")
 	}
 }
 
@@ -606,8 +606,13 @@ private struct AccountOverviewCard: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 2) {
-					Text(tier >= 3 ? (tierInfo?.name ?? "Ranked") : "Unranked")
-						.font(.subheadline.weight(.semibold))
+					if tier >= 3 {
+						Text(tierInfo?.name ?? String(localized: "Ranked"))
+							.font(.subheadline.weight(.semibold))
+					} else {
+						Text("Unranked")
+							.font(.subheadline.weight(.semibold))
+					}
 					if tier >= 3 {
 						Text("\(rr) RR")
 							.font(.caption.monospacedDigit())
@@ -619,8 +624,14 @@ private struct AccountOverviewCard: View {
 			Spacer(minLength: 12)
 			
 			VStack(alignment: .trailing, spacing: 5) {
-				Text(level.map { "Level \($0)" } ?? "Level —")
-					.font(.subheadline.weight(.semibold).monospacedDigit())
+				Group {
+					if let level {
+						Text("Level \(level)")
+					} else {
+						Text("Level —")
+					}
+				}
+				.font(.subheadline.weight(.semibold).monospacedDigit())
 				
 				ZStack(alignment: .leading) {
 					Capsule()

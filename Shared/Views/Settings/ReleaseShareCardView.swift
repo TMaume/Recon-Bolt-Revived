@@ -183,7 +183,7 @@ struct ReleaseShareCardSheet: View {
 						isPreparing: isPreparing,
 						shareTitle: selectedFormat.shareButtonTitle,
 						previewTitle: selectedFormat == .instagramStory
-							? "Recon Bolt Revived \(selectedRelease.versionTag) Story"
+							? String(localized: "Recon Bolt Revived \(selectedRelease.versionTag) Story")
 							: "Recon Bolt Revived \(selectedRelease.versionTag)",
 						didCopyImage: $didCopyImage
 					)
@@ -328,8 +328,12 @@ struct ReleaseShareCardSheet: View {
 						if isLoadingPhotos {
 							ProgressView()
 								.controlSize(.small)
+						} else if attachedScreenshots.isEmpty {
+							Text("Up to 2")
+								.font(.caption.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.secondary)
 						} else {
-							Text(attachedScreenshots.isEmpty ? "Up to 2" : "\(attachedScreenshots.count)/2")
+							Text(verbatim: "\(attachedScreenshots.count)/2")
 								.font(.caption.weight(.semibold).monospacedDigit())
 								.foregroundStyle(.secondary)
 						}

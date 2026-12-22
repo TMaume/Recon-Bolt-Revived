@@ -80,9 +80,9 @@ struct BackupPlayerPickerView: View {
 	
 	private var selectionSummaryText: String {
 		if draftSelection.count == allPlayerIDs.count && !players.isEmpty {
-			return "All \(players.count) selected"
+			return String(localized: "All \(players.count) selected")
 		}
-		return "\(draftSelection.count) of \(players.count) selected"
+		return String(localized: "\(draftSelection.count) of \(players.count) selected")
 	}
 	
 	var body: some View {
@@ -106,9 +106,15 @@ struct BackupPlayerPickerView: View {
 					HStack(spacing: 10) {
 						Image(systemName: showSelectedOnly && trimmedSearch.isEmpty ? "person.crop.circle.badge.xmark" : "magnifyingglass")
 							.foregroundStyle(.secondary)
-						Text(showSelectedOnly && trimmedSearch.isEmpty ? "No players selected." : "No players match your search.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
+						Group {
+							if showSelectedOnly && trimmedSearch.isEmpty {
+								Text("No players selected.")
+							} else {
+								Text("No players match your search.")
+							}
+						}
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
 						Spacer()
 					}
 					.padding(.vertical, 6)
@@ -245,7 +251,7 @@ struct BackupPlayerPickerView: View {
 							.frame(width: 22)
 						
 						VStack(alignment: .leading, spacing: 2) {
-							Text("Show \(section.players.count) \(section.group.collapsedNoun)")
+							Text(section.group.showMoreLabel(count: section.players.count))
 								.font(.body.weight(.medium))
 								.foregroundStyle(.primary)
 							
@@ -287,7 +293,7 @@ struct BackupPlayerPickerView: View {
 					.buttonStyle(.borderless)
 				}
 				
-				Button(allSectionSelected ? "Deselect" : "Select All") {
+				Button(allSectionSelected ? String(localized: "Deselect") : String(localized: "Select All")) {
 					toggleSection(section, selectAll: !allSectionSelected)
 				}
 				.font(.caption.weight(.semibold))
@@ -308,9 +314,15 @@ struct BackupPlayerPickerView: View {
 						.font(.subheadline.weight(.semibold).monospacedDigit())
 						.foregroundStyle(.primary)
 					
-					Text(persistenceMode == .exportSaved ? "Saved for future exports" : "Applied to this import")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+					Group {
+						if persistenceMode == .exportSaved {
+							Text("Saved for future exports")
+						} else {
+							Text("Applied to this import")
+						}
+					}
+					.font(.caption)
+					.foregroundStyle(.secondary)
 				}
 				
 				Spacer(minLength: 8)
@@ -333,7 +345,7 @@ struct BackupPlayerPickerView: View {
 		}
 	}
 	
-	private func quickButton(title: String, action: @escaping () -> Void) -> some View {
+	private func quickButton(title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
 			Text(title)
 				.font(.caption.weight(.semibold))

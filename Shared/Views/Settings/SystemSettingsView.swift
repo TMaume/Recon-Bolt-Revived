@@ -14,6 +14,8 @@ struct SystemSettingsView: View {
 	@State private var didRefreshWidgets = false
 	@State private var showResetSecretsConfirm = false
 	@State private var didResetSecrets = false
+	@State private var showResetSettingsConfirm = false
+	@State private var didResetSettings = false
 	
 	var body: some View {
 		ScrollView {
@@ -183,6 +185,28 @@ struct SystemSettingsView: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Privacy & Security")
+					
+					SettingsCard {
+						Toggle(isOn: $settings.biometricLockEnabled) {
+							SettingsIconLabel(icon: "faceid", title: "Face ID / Touch ID Lock")
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+						
+						SettingsRowDivider()
+						
+						Toggle(isOn: $settings.streamerMode) {
+							SettingsIconLabel(icon: "eye.slash", title: "Streamer Mode")
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 12)
+					}
+					
+					SettingsFooter("Require Face ID or Touch ID when reopening Recon Bolt. Streamer Mode masks sensitive identifiers for sharing or streaming.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
 					SettingsCard {
 						Button {
 							showResetSecretsConfirm = true
@@ -214,6 +238,33 @@ struct SystemSettingsView: View {
 					}
 					
 					SettingsFooter("Locks all redeemed secret codes and hides the Secret category in the App Icon picker again.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsCard {
+						Button {
+							showResetSettingsConfirm = true
+						} label: {
+							HStack(spacing: 14) {
+								Image(systemName: "arrow.counterclockwise")
+									.font(.system(size: 18))
+									.foregroundStyle(Color.red)
+									.frame(width: 24)
+								
+								Text("Reset All Settings")
+									.font(.body)
+									.foregroundStyle(Color.red)
+								
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 14)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.tactileRow)
+					}
+					
+					SettingsFooter("Restores all app preferences to their defaults without signing out or deleting your match or shop history.")
 				}
 				
 				if let activeAccount = accountManager.activeAccount {
@@ -274,6 +325,20 @@ struct SystemSettingsView: View {
 			Button("OK", role: .cancel) {}
 		} message: {
 			Text("All secret codes have been reset.")
+		}
+		.alert("Reset All Settings?", isPresented: $showResetSettingsConfirm) {
+			Button("Cancel", role: .cancel) {}
+			Button("Reset", role: .destructive) {
+				settings.resetAll()
+				didResetSettings = true
+			}
+		} message: {
+			Text("Your accounts, match history, and shop history will not be deleted.")
+		}
+		.alert("Settings Reset", isPresented: $didResetSettings) {
+			Button("OK", role: .cancel) {}
+		} message: {
+			Text("All app settings have been restored to their default values.")
 		}
 	}
 }

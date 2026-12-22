@@ -91,7 +91,7 @@ struct BookmarkListView: View {
 		.toolbar {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
 				if !bookmarkList.bookmarks.isEmpty || !history.entries.isEmpty {
-					Button(isEditing ? "Done" : "Edit") {
+					Button(isEditing ? String(localized: "Done") : String(localized: "Edit")) {
 						withAnimation(.easeInOut(duration: Double(0.2))) {
 							isEditing.toggle()
 						}

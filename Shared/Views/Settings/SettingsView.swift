@@ -152,7 +152,7 @@ struct SettingsView: View {
 				.background(
 					AccentColorPickerPresenter(
 						isPresented: $showingAccentColorPicker,
-						title: "Accent Color",
+						title: String(localized: "Accent Color"),
 						selectedColor: settings.pickerSelectedUIColor,
 						currentComponents: { settings.customAccentColorComponents },
 						onSelectColor: { settings.setCustomAccentColor($0) },
@@ -205,7 +205,7 @@ struct SettingsView: View {
 					.background(
 						AccentColorPickerPresenter(
 							isPresented: $showingWidgetAccentColorPicker,
-							title: "Widget Accent Color",
+							title: String(localized: "Widget Accent Color"),
 							selectedColor: settings.widgetPickerSelectedUIColor,
 							currentComponents: { settings.widgetCustomAccentColorComponents },
 							onSelectColor: { settings.setCustomWidgetAccentColor($0, reloadWidgets: false) },
@@ -943,33 +943,33 @@ struct SettingsView: View {
 		case .checking:
 			return (
 				color: .secondary,
-				title: "Checking for updates…",
-				subtitle: "Installed \(updateChecker.currentVersion)",
-				linkLabel: "Releases",
+				title: String(localized: "Checking for updates…"),
+				subtitle: String(localized: "Installed \(updateChecker.currentVersion)"),
+				linkLabel: String(localized: "Releases"),
 				releaseURL: updateChecker.fallbackReleasesURL
 			)
 		case .upToDate(let latestVersion, let releaseURL):
 			return (
 				color: .green,
-				title: "Up to date",
-				subtitle: "Installed \(updateChecker.currentVersion)",
+				title: String(localized: "Up to date"),
+				subtitle: String(localized: "Installed \(updateChecker.currentVersion)"),
 				linkLabel: latestVersion,
 				releaseURL: releaseURL
 			)
 		case .updateAvailable(let latestVersion, let releaseURL):
 			return (
 				color: .orange,
-				title: "Update available",
+				title: String(localized: "Update available"),
 				subtitle: "\(updateChecker.currentVersion) → \(latestVersion)",
-				linkLabel: "Download",
+				linkLabel: String(localized: "Download"),
 				releaseURL: releaseURL
 			)
 		case .error(let message, let releaseURL):
 			return (
 				color: .red,
-				title: "Update check failed",
+				title: String(localized: "Update check failed"),
 				subtitle: message,
-				linkLabel: "Releases",
+				linkLabel: String(localized: "Releases"),
 				releaseURL: releaseURL
 			)
 		}
@@ -1047,11 +1047,14 @@ private struct NotificationStatusLabel: View {
 			.foregroundStyle(statusColor)
 	}
 	
-	private var statusText: String {
+	private var statusText: LocalizedStringKey {
 		if notificationManager.authorizationStatus == .denied {
 			return "Blocked"
 		}
-		return settings.anyStoreNotificationEnabled ? "On" : "Off"
+		if settings.anyStoreNotificationEnabled {
+			return "On"
+		}
+		return "Off"
 	}
 	
 	private var statusColor: Color {

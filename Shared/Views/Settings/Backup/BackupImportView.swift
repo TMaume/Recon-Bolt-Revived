@@ -237,11 +237,19 @@ struct BackupImportView: View {
 	
 	private var batchReadyView: some View {
 		VStack(spacing: 16) {
-			SettingsHeroCard(
-				icon: "doc.on.doc.fill",
-				title: "Batch Import (\(batchItems.count) File\(batchItems.count == 1 ? "" : "s"))",
-				subtitle: "Files will be verified, decompressed, and merged sequentially one by one to keep memory usage low."
-			)
+			if batchItems.count == 1 {
+				SettingsHeroCard(
+					icon: "doc.on.doc.fill",
+					title: "Batch Import (1 File)",
+					subtitle: "Files will be verified, decompressed, and merged sequentially one by one to keep memory usage low."
+				)
+			} else {
+				SettingsHeroCard(
+					icon: "doc.on.doc.fill",
+					title: "Batch Import (\(batchItems.count) Files)",
+					subtitle: "Files will be verified, decompressed, and merged sequentially one by one to keep memory usage low."
+				)
+			}
 			
 			VStack(alignment: .leading, spacing: 8) {
 				SettingsSectionHeader("Queued Archives")
@@ -321,8 +329,14 @@ struct BackupImportView: View {
 			Button {
 				runBatchImport(onlyFailed: false)
 			} label: {
-				Label("Import \(batchItems.count) File\(batchItems.count == 1 ? "" : "s")", systemImage: "square.and.arrow.down.on.square.fill")
-					.font(.headline)
+				Group {
+					if batchItems.count == 1 {
+						Label("Import 1 File", systemImage: "square.and.arrow.down.on.square.fill")
+					} else {
+						Label("Import \(batchItems.count) Files", systemImage: "square.and.arrow.down.on.square.fill")
+					}
+				}
+				.font(.headline)
 					.foregroundStyle(.white)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 15)
@@ -350,17 +364,27 @@ struct BackupImportView: View {
 		let fraction = Double(doneCount) / Double(totalCount)
 		
 		return VStack(spacing: 16) {
-			SettingsHeroCard(
-				icon: isFinished
-					? (failedCount == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-					: "arrow.triangle.2.circlepath",
-				title: isFinished
-					? (failedCount == 0 ? "Batch Import Complete" : "Batch Import Finished with Errors")
-					: "Importing \(min(doneCount + 1, batchItems.count)) of \(batchItems.count)…",
-				subtitle: isFinished
-					? "\(succeededCount) passed, \(failedCount) failed • \(batchTotalImportedItems) total items imported."
-					: "Verifying, decompressing, and merging files sequentially."
-			)
+			if isFinished {
+				if failedCount == 0 {
+					SettingsHeroCard(
+						icon: "checkmark.seal.fill",
+						title: "Batch Import Complete",
+						subtitle: "\(succeededCount) passed, \(failedCount) failed • \(batchTotalImportedItems) total items imported."
+					)
+				} else {
+					SettingsHeroCard(
+						icon: "exclamationmark.triangle.fill",
+						title: "Batch Import Finished with Errors",
+						subtitle: "\(succeededCount) passed, \(failedCount) failed • \(batchTotalImportedItems) total items imported."
+					)
+				}
+			} else {
+				SettingsHeroCard(
+					icon: "arrow.triangle.2.circlepath",
+					title: "Importing \(min(doneCount + 1, batchItems.count)) of \(batchItems.count)…",
+					subtitle: "Verifying, decompressing, and merging files sequentially."
+				)
+			}
 			
 			SettingsCard {
 				VStack(alignment: .leading, spacing: 10) {
@@ -433,7 +457,7 @@ struct BackupImportView: View {
 		}
 	}
 	
-	private func batchPasswordField(placeholder: String) -> some View {
+	private func batchPasswordField(placeholder: LocalizedStringKey) -> some View {
 		SecureField(placeholder, text: $batchPassword)
 			.textContentType(.password)
 			.padding(.horizontal, 12)
@@ -441,7 +465,7 @@ struct BackupImportView: View {
 			.background(Color.groupedBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 	}
 	
-	private func batchCounterPill(label: String, count: Int, tint: Color) -> some View {
+	private func batchCounterPill(label: LocalizedStringKey, count: Int, tint: Color) -> some View {
 		HStack(spacing: 5) {
 			Text("\(count)")
 				.font(.subheadline.bold().monospacedDigit())
@@ -491,9 +515,19 @@ struct BackupImportView: View {
 						.font(.caption)
 						.foregroundStyle(.tint)
 				case .succeeded(let items, let modules):
-					Text("Imported \(items) item\(items == 1 ? "" : "s") across \(modules) categor\(modules == 1 ? "y" : "ies")")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(Color.valorantPositive)
+					Group {
+						if items == 1 && modules == 1 {
+							Text("Imported 1 item across 1 category")
+						} else if items == 1 {
+							Text("Imported 1 item across \(modules) categories")
+						} else if modules == 1 {
+							Text("Imported \(items) items across 1 category")
+						} else {
+							Text("Imported \(items) items across \(modules) categories")
+						}
+					}
+					.font(.caption.monospacedDigit())
+					.foregroundStyle(Color.valorantPositive)
 				case .failed(let message):
 					Text(message)
 						.font(.caption)
@@ -508,7 +542,7 @@ struct BackupImportView: View {
 		.padding(.vertical, 11)
 	}
 	
-	private func progressCard(title: String, subtitle: String) -> some View {
+	private func progressCard(title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
 		SettingsCard {
 			HStack(spacing: 14) {
 				ProgressView()
@@ -612,8 +646,13 @@ struct BackupImportView: View {
 								ProgressView()
 									.tint(.white)
 							}
-							Text(isUnlocking ? "Deriving Key…" : "Unlock Backup")
-								.font(.headline)
+							if isUnlocking {
+								Text("Deriving Key…")
+									.font(.headline)
+							} else {
+								Text("Unlock Backup")
+									.font(.headline)
+							}
 						}
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
@@ -641,8 +680,14 @@ struct BackupImportView: View {
 			return (descriptor, kind)
 		}
 		let unknownModules = manifest.modules.filter { $0.knownKind == nil }
-		let unknownModuleSummary: String? = unknownModules.isEmpty ? nil :
-			"This archive contains \(unknownModules.count) newer module\(unknownModules.count == 1 ? "" : "s") (\(unknownModules.map(\.id).joined(separator: ", "))) not recognized by this version of Recon Bolt. They will be skipped."
+		let joinedUnknown = unknownModules.map(\.id).joined(separator: ", ")
+		let unknownModuleSummary: String? = if unknownModules.isEmpty {
+			nil
+		} else if unknownModules.count == 1 {
+			String(localized: "This archive contains 1 newer module (\(joinedUnknown)) not recognized by this version of Recon Bolt. It will be skipped.")
+		} else {
+			String(localized: "This archive contains \(unknownModules.count) newer modules (\(joinedUnknown)) not recognized by this version of Recon Bolt. They will be skipped.")
+		}
 		
 		var sortablePlayers: [(player: BackupSelectablePlayer, sortKey: String)] = []
 		sortablePlayers.reserveCapacity(manifest.players.count)
@@ -775,11 +820,15 @@ struct BackupImportView: View {
 								
 								Spacer()
 								
-								Text(selectedPlayerIDs.count == selectablePlayers.count
-									 ? "All (\(selectablePlayers.count))"
-									 : "\(selectedPlayerIDs.count) of \(selectablePlayers.count)")
-									.font(.body.monospacedDigit())
-									.foregroundStyle(.secondary)
+								Group {
+									if selectedPlayerIDs.count == selectablePlayers.count {
+										Text("All (\(selectablePlayers.count))")
+									} else {
+										Text("\(selectedPlayerIDs.count) of \(selectablePlayers.count)")
+									}
+								}
+								.font(.body.monospacedDigit())
+								.foregroundStyle(.secondary)
 								
 								Image(systemName: "chevron.right")
 									.font(.caption.weight(.semibold))
@@ -799,7 +848,7 @@ struct BackupImportView: View {
 					SettingsSectionHeader("Data in Archive")
 					Spacer()
 					let allKnown = summary.allKnownModules
-					Button(selectedModules == allKnown ? "Deselect All" : "Select All") {
+					Button(selectedModules == allKnown ? String(localized: "Deselect All") : String(localized: "Select All")) {
 						if selectedModules == allKnown {
 							selectedModules.removeAll()
 						} else {
@@ -823,9 +872,16 @@ struct BackupImportView: View {
 								VStack(alignment: .leading, spacing: 2) {
 									Text(kind.displayName)
 										.font(.body)
-									Text("\(descriptor.itemCount) item\(descriptor.itemCount == 1 ? "" : "s") • \(Int64(descriptor.uncompressedBytes).formatted(.byteCount(style: .file)))")
-										.font(.caption.monospacedDigit())
-										.foregroundStyle(.secondary)
+									let bytesStr = Int64(descriptor.uncompressedBytes).formatted(.byteCount(style: .file))
+									Group {
+										if descriptor.itemCount == 1 {
+											Text("1 item • \(bytesStr)")
+										} else {
+											Text("\(descriptor.itemCount) items • \(bytesStr)")
+										}
+									}
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
 								}
 							}
 						}
@@ -847,7 +903,7 @@ struct BackupImportView: View {
 				}
 			} label: {
 				Label(
-					importMode == .replace ? "Replace & Import Backup" : "Merge & Import Backup",
+					importMode == .replace ? String(localized: "Replace & Import Backup") : String(localized: "Merge & Import Backup"),
 					systemImage: "square.and.arrow.down.fill"
 				)
 				.font(.headline)
@@ -885,8 +941,8 @@ struct BackupImportView: View {
 		let isThisDevice = archive.trustStatus.isThisDevice
 		let accentColor: Color = isThisDevice ? .valorantPositive : .valorantBlue
 		let title = isThisDevice
-			? "Verified — Signed by This Device"
-			: "Integrity Verified — Another Recon Bolt Device"
+			? String(localized: "Verified — Signed by This Device")
+			: String(localized: "Integrity Verified — Another Recon Bolt Device")
 		
 		return VStack(alignment: .leading, spacing: 10) {
 			HStack(spacing: 10) {
@@ -931,11 +987,20 @@ struct BackupImportView: View {
 			.sorted { $0.key.displayName < $1.key.displayName }
 		
 		return VStack(spacing: 16) {
-			SettingsHeroCard(
-				icon: "checkmark.circle.fill",
-				title: "Import Complete",
-				subtitle: "Validated and restored \(summary.totalImportedItems) item\(summary.totalImportedItems == 1 ? "" : "s") using \(summary.mode.title.lowercased())."
-			)
+			let modeLower = summary.mode.title.lowercased()
+			if summary.totalImportedItems == 1 {
+				SettingsHeroCard(
+					icon: "checkmark.circle.fill",
+					title: "Import Complete",
+					subtitle: "Validated and restored 1 item using \(modeLower)."
+				)
+			} else {
+				SettingsHeroCard(
+					icon: "checkmark.circle.fill",
+					title: "Import Complete",
+					subtitle: "Validated and restored \(summary.totalImportedItems) items using \(modeLower)."
+				)
+			}
 			
 			if !sortedEntries.isEmpty {
 				SettingsCard {

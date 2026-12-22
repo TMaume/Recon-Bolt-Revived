@@ -185,7 +185,7 @@ struct AppIconPicker: View {
 						.textCase(.uppercase)
 					
 					if let badge {
-						Text(badge)
+						Text(verbatim: badge)
 							.font(.caption2.weight(.semibold).monospacedDigit())
 							.foregroundStyle(.secondary)
 							.padding(.horizontal, 6)

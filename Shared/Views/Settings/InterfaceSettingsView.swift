@@ -14,6 +14,43 @@ struct InterfaceSettingsView: View {
 				)
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Startup & Haptics")
+					
+					SettingsCard {
+						HStack(spacing: 14) {
+							Image(systemName: "arrow.right.to.line")
+								.font(.system(size: 18))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							Text("Startup Tab")
+								.font(.body)
+							
+							Spacer(minLength: 8)
+							
+							Picker("Startup Tab", selection: $settings.startupTab) {
+								ForEach(AppSettings.StartupTab.allCases) { tab in
+									Text(tab.label).tag(tab)
+								}
+							}
+							.pickerStyle(.menu)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 10)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
+							icon: "waveform",
+							title: "Haptic Feedback",
+							isOn: $settings.hapticsEnabled
+						)
+					}
+					
+					SettingsFooter("Choose which tab opens when launching Recon Bolt, and enable or disable subtle haptic feedback across the app.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Matches")
 					
 					SettingsCard {
@@ -37,6 +74,70 @@ struct InterfaceSettingsView: View {
 							icon: "arrow.down.circle",
 							title: "Auto-Download Matches",
 							isOn: $settings.autoDownloadMatches
+						)
+						
+						if settings.autoDownloadMatches {
+							SettingsRowDivider()
+							
+							toggleRow(
+								icon: "wifi",
+								title: "Auto-Download on Wi-Fi Only",
+								isOn: $settings.wifiOnlyAutoDownload
+							)
+						}
+						
+						SettingsRowDivider()
+						
+						HStack(spacing: 14) {
+							Image(systemName: "arrow.clockwise")
+								.font(.system(size: 18))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							Text("Live Refresh Rate")
+								.font(.body)
+							
+							Spacer(minLength: 8)
+							
+							Picker("Live Refresh Rate", selection: $settings.liveRefreshInterval) {
+								ForEach(AppSettings.LiveRefreshInterval.allCases) { interval in
+									Text(interval.label).tag(interval)
+								}
+							}
+							.pickerStyle(.menu)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 10)
+						
+						SettingsRowDivider()
+						
+						HStack(spacing: 14) {
+							Image(systemName: "line.3.horizontal.decrease.circle")
+								.font(.system(size: 18))
+								.foregroundStyle(.tint)
+								.frame(width: 24)
+							
+							Text("Default Career Mode")
+								.font(.body)
+							
+							Spacer(minLength: 8)
+							
+							Picker("Default Career Mode", selection: $settings.defaultCareerMode) {
+								ForEach(AppSettings.DefaultCareerMode.allCases) { mode in
+									Text(mode.label).tag(mode)
+								}
+							}
+							.pickerStyle(.menu)
+						}
+						.padding(.horizontal, 16)
+						.padding(.vertical, 10)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
+							icon: "chart.bar.xaxis",
+							title: "Exclude Quick Modes from Stats",
+							isOn: $settings.excludeQuickModesFromStats
 						)
 						
 						if LiveMatchActivityManager.isFeatureEnabled {

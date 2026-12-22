@@ -242,9 +242,15 @@ struct AssetStorageView: View {
 						.foregroundStyle(.tint)
 						.frame(width: 24)
 					
-					Text(isCheckingUpdates ? "Checking for Updates..." : "Check for Updates")
-						.font(.body)
-						.foregroundStyle(.tint)
+					if isCheckingUpdates {
+						Text("Checking for Updates...")
+							.font(.body)
+							.foregroundStyle(.tint)
+					} else {
+						Text("Check for Updates")
+							.font(.body)
+							.foregroundStyle(.tint)
+					}
 					
 					Spacer()
 					
@@ -265,14 +271,11 @@ struct AssetStorageView: View {
 	private func statusDetailLine(assets: AssetCollection) -> String {
 		let langName = Locale.current.localizedString(forIdentifier: assets.language) ?? assets.language
 		let cleanVersion = Self.shortVersion(assets.version.version)
-		let datePart: String
 		if let installedAt = assetManager.installedAt {
 			let formatted = installedAt.formatted(.dateTime.day().month(.abbreviated))
-			datePart = " · installed \(formatted)"
-		} else {
-			datePart = ""
+			return String(localized: "VALORANT \(cleanVersion) · \(langName) · installed \(formatted)")
 		}
-		return "VALORANT \(cleanVersion) · \(langName)\(datePart)"
+		return "VALORANT \(cleanVersion) · \(langName)"
 	}
 	
 	private static func shortVersion(_ raw: String) -> String {
@@ -319,8 +322,8 @@ struct AssetStorageView: View {
 				newestVersion = try? await AssetClient(language: assetManager.resolvedLanguage).getCurrentVersion()
 				await refreshSizes()
 				updateStatusMessage = updated
-					? "Downloaded the latest game assets."
-					: "Your game assets are already up to date."
+					? String(localized: "Downloaded the latest game assets.")
+					: String(localized: "Your game assets are already up to date.")
 			} catch {
 				updateStatusMessage = error.localizedDescription
 			}
@@ -397,8 +400,13 @@ struct RepairGameAssetsView: View {
 						ProgressView()
 							.tint(.white)
 					}
-					Text(isRepairing ? "Repairing Game Assets..." : "Repair Game Assets")
-						.font(.headline)
+					if isRepairing {
+						Text("Repairing Game Assets...")
+							.font(.headline)
+					} else {
+						Text("Repair Game Assets")
+							.font(.headline)
+					}
 				}
 				.foregroundStyle(.white)
 				.frame(maxWidth: .infinity)

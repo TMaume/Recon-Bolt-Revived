@@ -21,7 +21,7 @@ struct ExpressionDetailsView: View {
 			}
 		}
 		
-		var sectionTitle: String {
+		var sectionTitle: LocalizedStringKey {
 			switch self {
 			case .spray: return "Spray"
 			case .totem: return "Totem"
@@ -107,7 +107,7 @@ struct ExpressionDetailsView: View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 14) {
 				ReconSectionHeader(
-					LocalizedStringKey(subject.sectionTitle),
+					subject.sectionTitle,
 					systemImage: subject.supportsFavorites ? "paintbrush.pointed.fill" : "cube.fill"
 				)
 				

@@ -140,7 +140,7 @@ struct NotificationDiagnosticsView: View {
 						Button(role: .destructive) {
 							Task {
 								await notificationManager.cancelTestNotifications()
-								testFeedback = "Cancelled pending test notifications."
+								testFeedback = String(localized: "Cancelled pending test notifications.")
 							}
 						} label: {
 							HStack {
@@ -308,22 +308,22 @@ struct NotificationDiagnosticsView: View {
 				SettingsCard {
 					VStack(alignment: .leading, spacing: 6) {
 						diagnosticRow("Checked", value: report.checkedAt.formatted(date: .omitted, time: .standard))
-						diagnosticRow("Accounts", value: "\(report.accountsSucceeded)/\(report.accountsAttempted) succeeded")
+						diagnosticRow("Accounts", value: String(localized: "\(report.accountsSucceeded)/\(report.accountsAttempted) succeeded"))
 						if let key = report.rotationKey {
 							diagnosticRow("Rotation", value: key)
 						}
 						diagnosticRow(
 							"Wishlist Matches",
-							value: report.wishlistMatchNames.isEmpty ? "None" : report.wishlistMatchNames.joined(separator: ", ")
+							value: report.wishlistMatchNames.isEmpty ? String(localized: "None") : report.wishlistMatchNames.joined(separator: ", ")
 						)
 						diagnosticRow(
 							"Bundles",
-							value: report.activeBundleNames.isEmpty ? "None" : report.activeBundleNames.joined(separator: ", ")
+							value: report.activeBundleNames.isEmpty ? String(localized: "None") : report.activeBundleNames.joined(separator: ", ")
 						)
-						diagnosticRow("Night Market", value: report.nightMarketActive ? "Active" : "Inactive")
+						diagnosticRow("Night Market", value: report.nightMarketActive ? String(localized: "Active") : String(localized: "Inactive"))
 						diagnosticRow(
 							"Notifications Posted",
-							value: report.notificationsPosted.isEmpty ? "None" : report.notificationsPosted.joined(separator: ", ")
+							value: report.notificationsPosted.isEmpty ? String(localized: "None") : report.notificationsPosted.joined(separator: ", ")
 						)
 						if !report.errors.isEmpty {
 							diagnosticRow("Errors", value: report.errors.joined(separator: " | "))
@@ -337,12 +337,16 @@ struct NotificationDiagnosticsView: View {
 				VStack(alignment: .leading, spacing: 6) {
 					diagnosticRow("Background Refresh", value: backgroundRefreshLabel)
 					if let lastBg = notificationManager.state.lastBackgroundCheckAt {
+						let formattedDate = lastBg.formatted(date: .abbreviated, time: .shortened)
+						let sourceLabel = notificationManager.state.lastBackgroundCheckSource.map {
+							StoreCheckSource(rawValue: $0)?.localizedTitle ?? $0
+						} ?? String(localized: "Auto")
 						diagnosticRow(
 							"Last Check",
-							value: "\(lastBg.formatted(date: .abbreviated, time: .shortened)) (\(notificationManager.state.lastBackgroundCheckSource ?? "Auto"))"
+							value: String(localized: "\(formattedDate) (\(sourceLabel))")
 						)
 					} else {
-						diagnosticRow("Last Check", value: "Never run")
+						diagnosticRow("Last Check", value: String(localized: "Never run"))
 					}
 					if let summary = notificationManager.state.lastBackgroundCheckSummary {
 						diagnosticRow("Last Result", value: summary)
@@ -433,7 +437,7 @@ struct NotificationDiagnosticsView: View {
 		}
 	}
 	
-	private func diagnosticRow(_ label: String, value: String) -> some View {
+	private func diagnosticRow(_ label: LocalizedStringKey, value: String) -> some View {
 		HStack(alignment: .top, spacing: 8) {
 			Text(label)
 				.font(.caption.weight(.medium))
@@ -448,10 +452,10 @@ struct NotificationDiagnosticsView: View {
 	
 	private var backgroundRefreshLabel: String {
 		switch notificationManager.backgroundRefreshStatus {
-		case .available: return "Available"
-		case .denied: return "Disabled in iOS Settings"
-		case .restricted: return "Restricted"
-		@unknown default: return "Unknown"
+		case .available: return String(localized: "Available")
+		case .denied: return String(localized: "Disabled in iOS Settings")
+		case .restricted: return String(localized: "Restricted")
+		@unknown default: return String(localized: "Unknown")
 		}
 	}
 	
@@ -464,9 +468,10 @@ struct NotificationDiagnosticsView: View {
 				delay: selectedDelay
 			)
 			if selectedDelay == .now {
-				testFeedback = "Test notification triggered (\(selectedKind.title))."
+				testFeedback = String(localized: "Test notification triggered (\(selectedKind.title)).")
 			} else {
-				testFeedback = "Scheduled \(selectedKind.title) for \(fireDate.formatted(date: .omitted, time: .standard)). Lock your screen now to inspect it on the Lock Screen."
+				let timeText = fireDate.formatted(date: .omitted, time: .standard)
+				testFeedback = String(localized: "Scheduled \(selectedKind.title) for \(timeText). Lock your screen now to inspect it on the Lock Screen.")
 			}
 		} catch {
 			testError = error.localizedDescription

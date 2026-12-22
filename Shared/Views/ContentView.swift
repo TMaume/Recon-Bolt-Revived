@@ -2,6 +2,7 @@ import ReconBoltWidgetCore
 import SwiftUI
 import Combine
 import HandyOperators
+import LocalAuthentication
 import ValorantAPI
 import WidgetKit
 
@@ -12,12 +13,16 @@ struct ContentView: View {
 	let store: InAppStore
 	
 	@Environment(\.backupStores) private var backupStores
+	@Environment(\.scenePhase) private var scenePhase
 	
 	@SceneStorage("tab")
 	var tab = Tab.career
 	
 	@State private var deepLinkBox = DeepLinkHandlerBox()
 	@State private var incomingBackupFile: IncomingBackupFile?
+	@State private var didApplyStartupTab = false
+	@State private var isUnlocked = false
+	@State private var isAuthenticating = false
 	
 	private final class DeepLinkHandlerBox {
 		var handler: DeepLink.Handler?
@@ -97,10 +102,77 @@ struct ContentView: View {
 			}
 		}
 		.onAppear {
+			if !didApplyStartupTab {
+				didApplyStartupTab = true
+				switch settings.startupTab {
+				case .lastUsed: break
+				case .career: tab = .career
+				case .live: tab = .live
+				case .store: tab = .store
+				case .reference: tab = .reference
+				}
+			}
 			consumeNotificationRouteIfNeeded()
+			if settings.biometricLockEnabled && !isUnlocked {
+				authenticateWithBiometrics()
+			}
 		}
 		.onReceive(StoreNotificationManager.shared.$pendingRoute.removeDuplicates().compactMap { $0 }) { _ in
 			consumeNotificationRouteIfNeeded()
+		}
+		.onChange(of: scenePhase) { newPhase in
+			if newPhase == .background && settings.biometricLockEnabled {
+				isUnlocked = false
+			} else if newPhase == .active && settings.biometricLockEnabled && !isUnlocked {
+				authenticateWithBiometrics()
+			}
+		}
+		.overlay {
+			if settings.biometricLockEnabled && !isUnlocked {
+				ZStack {
+					Color.groupedBackground.ignoresSafeArea()
+					VStack(spacing: 20) {
+						Image(systemName: "lock.shield.fill")
+							.font(.system(size: 52))
+							.foregroundStyle(.tint)
+						Text("Recon Bolt is Locked")
+							.font(.title2.weight(.semibold))
+						Button {
+							authenticateWithBiometrics()
+						} label: {
+							Label("Unlock", systemImage: "faceid")
+								.font(.headline)
+								.padding(.horizontal, 24)
+								.padding(.vertical, 12)
+						}
+						.buttonStyle(.borderedProminent)
+						.disabled(isAuthenticating)
+					}
+					.padding()
+				}
+			}
+		}
+	}
+	
+	private func authenticateWithBiometrics() {
+		guard !isAuthenticating else { return }
+		let context = LAContext()
+		var error: NSError?
+		guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+			isUnlocked = true
+			return
+		}
+		isAuthenticating = true
+		context.evaluatePolicy(
+			.deviceOwnerAuthentication,
+			localizedReason: String(localized: "Unlock Recon Bolt to access your Valorant stats and accounts.")
+		) { success, _ in
+			DispatchQueue.main.async {
+				isAuthenticating = false
+				if success {
+					isUnlocked = true
+				}
+			}
 		}
 	}
 	

@@ -41,10 +41,10 @@ struct BackupExportView: View {
 	private var passwordValidationError: String? {
 		guard encryptWithPassword else { return nil }
 		if password.isEmpty {
-			return "Enter a password to encrypt the backup."
+			return String(localized: "Enter a password to encrypt the backup.")
 		}
 		if password != confirmPassword {
-			return "Passwords do not match."
+			return String(localized: "Passwords do not match.")
 		}
 		return nil
 	}
@@ -270,12 +270,12 @@ struct BackupExportView: View {
 	
 	private func playerSummaryLabel(inventory: BackupInventory) -> String {
 		if inventory.players.isEmpty {
-			return "None"
+			return String(localized: "None")
 		}
 		if selectedPlayerIDs.count == inventory.players.count {
-			return "All (\(inventory.players.count))"
+			return String(localized: "All (\(inventory.players.count))")
 		}
-		return "\(selectedPlayerIDs.count) of \(inventory.players.count)"
+		return String(localized: "\(selectedPlayerIDs.count) of \(inventory.players.count)")
 	}
 	
 	private func presetsBar(inventory: BackupInventory) -> some View {
@@ -296,7 +296,7 @@ struct BackupExportView: View {
 		}
 	}
 	
-	private func presetChip(title: String, action: @escaping () -> Void) -> some View {
+	private func presetChip(title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
 			Text(title)
 				.font(.caption.weight(.medium))
@@ -367,7 +367,11 @@ struct BackupExportView: View {
 					}
 					
 					HStack(spacing: 6) {
-						Text("\(count) item\(count == 1 ? "" : "s")")
+						if count == 1 {
+							Text("1 item")
+						} else {
+							Text("\(count) items")
+						}
 						if let bytes, bytes > 0 {
 							Text("•")
 							Text(bytes, format: .byteCount(style: .file))
@@ -395,23 +399,33 @@ struct BackupExportView: View {
 			SettingsSectionHeader("Match History Splitting")
 			
 			SettingsCard {
+				let totalEstStr = totalMatchesEst.formatted(.byteCount(style: .file))
+				let totalRawStr = totalMatchesRaw.formatted(.byteCount(style: .file))
 				splitModeRow(
 					mode: .none,
-					subtitle: "1 archive • ~\(totalMatchesEst.formatted(.byteCount(style: .file))) est. (\(totalMatchesRaw.formatted(.byteCount(style: .file))) raw)"
+					subtitle: String(localized: "1 archive • ~\(totalEstStr) est. (\(totalRawStr) raw)")
 				)
 				
 				SettingsRowDivider(leadingInset: 54)
 				
+				let monthlyCount = cachedMonthlyBuckets.count
+				let maxMonthlyStr = maxMonthlyEst.formatted(.byteCount(style: .file))
 				splitModeRow(
 					mode: .monthly,
-					subtitle: "\(cachedMonthlyBuckets.count) period\(cachedMonthlyBuckets.count == 1 ? "" : "s") • up to ~\(maxMonthlyEst.formatted(.byteCount(style: .file)))/file"
+					subtitle: monthlyCount == 1
+						? String(localized: "1 period • up to ~\(maxMonthlyStr)/file")
+						: String(localized: "\(monthlyCount) periods • up to ~\(maxMonthlyStr)/file")
 				)
 				
 				SettingsRowDivider(leadingInset: 54)
 				
+				let weeklyCount = cachedWeeklyBuckets.count
+				let maxWeeklyStr = maxWeeklyEst.formatted(.byteCount(style: .file))
 				splitModeRow(
 					mode: .weekly,
-					subtitle: "\(cachedWeeklyBuckets.count) week\(cachedWeeklyBuckets.count == 1 ? "" : "s") • up to ~\(maxWeeklyEst.formatted(.byteCount(style: .file)))/file"
+					subtitle: weeklyCount == 1
+						? String(localized: "1 week • up to ~\(maxWeeklyStr)/file")
+						: String(localized: "\(weeklyCount) weeks • up to ~\(maxWeeklyStr)/file")
 				)
 				
 				if splitMode != .none && !activeBuckets.isEmpty {
@@ -511,7 +525,7 @@ struct BackupExportView: View {
 				
 				VStack(alignment: .leading, spacing: 2) {
 					HStack(spacing: 6) {
-						Text(mode.rawValue)
+						Text(mode.localizedTitle)
 							.font(.body)
 							.foregroundStyle(.primary)
 						
@@ -703,16 +717,18 @@ struct BackupExportView: View {
 	
 	private var exportButtonTitle: String {
 		if isExporting {
-			return exportProgressText ?? "Building Verified Archive…"
+			return exportProgressText ?? String(localized: "Building Verified Archive…")
 		}
 		guard splitMode != .none,
 		      selectedModules.contains(.matchDetails),
 		      !activeSelectedBuckets.isEmpty else {
-			return "Create .rbbackup Archive"
+			return String(localized: "Create .rbbackup Archive")
 		}
 		let coreCount = selectedModules.contains { $0 != .matchDetails && effectiveItemCount(for: $0) > 0 } ? 1 : 0
 		let totalFiles = coreCount + activeSelectedBuckets.count
-		return totalFiles > 1 ? "Create \(totalFiles) .rbbackup Archives" : "Create .rbbackup Archive"
+		return totalFiles > 1
+			? String(localized: "Create \(totalFiles) .rbbackup Archives")
+			: String(localized: "Create .rbbackup Archive")
 	}
 	
 	private var exportActionSection: some View {
@@ -768,9 +784,16 @@ struct BackupExportView: View {
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
 							.truncationMode(.middle)
-						Text("\(part.itemCount) item\(part.itemCount == 1 ? "" : "s") • \(part.byteCount.formatted(.byteCount(style: .file)))")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
+						let formattedBytes = part.byteCount.formatted(.byteCount(style: .file))
+						Group {
+							if part.itemCount == 1 {
+								Text("1 item • \(formattedBytes)")
+							} else {
+								Text("\(part.itemCount) items • \(formattedBytes)")
+							}
+						}
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
 					}
 					
 					Spacer()
@@ -810,13 +833,19 @@ struct BackupExportView: View {
 	private func exportReadySheet(result: BackupExportResult) -> some View {
 		ScrollView {
 			VStack(spacing: 16) {
-				SettingsHeroCard(
-					icon: "checkmark.seal.fill",
-					title: result.isMultiFile ? "Backups Ready" : "Backup Ready",
-					subtitle: result.isMultiFile
-						? "\(result.parts.count) signed .rbbackup archives have been created and sealed against tampering."
-						: "Your verified .rbbackup archive has been created and sealed against tampering."
-				)
+				if result.isMultiFile {
+					SettingsHeroCard(
+						icon: "checkmark.seal.fill",
+						title: "Backups Ready",
+						subtitle: "\(result.parts.count) signed .rbbackup archives have been created and sealed against tampering."
+					)
+				} else {
+					SettingsHeroCard(
+						icon: "checkmark.seal.fill",
+						title: "Backup Ready",
+						subtitle: "Your verified .rbbackup archive has been created and sealed against tampering."
+					)
+				}
 				
 				SettingsCard {
 					if result.isMultiFile {
@@ -835,7 +864,10 @@ struct BackupExportView: View {
 					SettingsRowDivider(leadingInset: 16)
 					summaryRow(title: "Players", value: "\(result.playerCount)")
 					SettingsRowDivider(leadingInset: 16)
-					summaryRow(title: "Protection", value: result.isEncrypted ? "AES-256-GCM + ECDSA" : "SHA-256 + ECDSA")
+					summaryRow(
+						title: "Protection",
+						value: result.isEncrypted ? String(localized: "AES-256-GCM + ECDSA") : String(localized: "SHA-256 + ECDSA")
+					)
 					SettingsRowDivider(leadingInset: 16)
 					summaryRow(title: "Device Key ID", value: result.fingerprint, monospaced: true)
 				}
@@ -862,7 +894,9 @@ struct BackupExportView: View {
 						documentExportURLs = result.fileURLs
 					} label: {
 						Label(
-							result.isMultiFile ? "Save All \(result.parts.count) Files to Files…" : "Save to Files…",
+							result.isMultiFile
+								? String(localized: "Save All \(result.parts.count) Files to Files…")
+								: String(localized: "Save to Files…"),
 							systemImage: "folder.badge.plus"
 						)
 						.font(.headline)
@@ -922,7 +956,7 @@ struct BackupExportView: View {
 		)
 	}
 	
-	private func summaryRow(title: String, value: String, monospaced: Bool = false) -> some View {
+	private func summaryRow(title: LocalizedStringKey, value: String, monospaced: Bool = false) -> some View {
 		HStack {
 			Text(title)
 				.font(.body)

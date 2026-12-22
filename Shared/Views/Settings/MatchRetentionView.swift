@@ -12,7 +12,7 @@ struct MatchRetentionView: View {
 	@State private var resultMessage: String?
 	@State private var isDeleting = false
 	
-	private let retentionOptions: [(days: Int, label: String)] = [
+	private let retentionOptions: [(days: Int, label: LocalizedStringKey)] = [
 		(0, "Off"),
 		(3, "3 Days"),
 		(7, "7 Days"),
@@ -210,9 +210,13 @@ struct MatchRetentionView: View {
 					accountManager: accountManager,
 					bookmarkList: bookmarkList
 				)
-				resultMessage = count == 0
-					? "No unlinked matches were found on this device."
-					: "Deleted \(count) unlinked match\(count == 1 ? "" : "es")."
+				if count == 0 {
+					resultMessage = String(localized: "No unlinked matches were found on this device.")
+				} else if count == 1 {
+					resultMessage = String(localized: "Deleted 1 unlinked match.")
+				} else {
+					resultMessage = String(localized: "Deleted \(count) unlinked matches.")
+				}
 			} catch {
 				resultMessage = error.localizedDescription
 			}
@@ -225,7 +229,7 @@ struct MatchRetentionView: View {
 			defer { isDeleting = false }
 			do {
 				try await MatchRetentionManager.deleteAllMatches()
-				resultMessage = "Deleted all downloaded match details from this device."
+				resultMessage = String(localized: "Deleted all downloaded match details from this device.")
 			} catch {
 				resultMessage = error.localizedDescription
 			}

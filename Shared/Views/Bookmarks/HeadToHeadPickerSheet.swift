@@ -122,7 +122,7 @@ struct HeadToHeadPickerSheet: View {
 						.foregroundStyle(.primary)
 						.lineLimit(1)
 					if !friend.tagLine.isEmpty {
-						Text("#\(friend.tagLine)")
+						Text(verbatim: "#\(friend.tagLine)")
 							.font(.caption)
 							.foregroundStyle(.secondary)
 							.lineLimit(1)

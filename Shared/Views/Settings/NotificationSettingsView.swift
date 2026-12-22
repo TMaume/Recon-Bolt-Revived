@@ -318,15 +318,19 @@ struct NotificationSettingsView: View {
 						hour.wrappedValue = candidate
 					} label: {
 						if hour.wrappedValue == candidate {
-							Label(formatHour(candidate), systemImage: "checkmark")
+							Label {
+								Text(verbatim: formatHour(candidate))
+							} icon: {
+								Image(systemName: "checkmark")
+							}
 						} else {
-							Text(formatHour(candidate))
+							Text(verbatim: formatHour(candidate))
 						}
 					}
 				}
 			} label: {
 				HStack(spacing: 5) {
-					Text(formatHour(hour.wrappedValue))
+					Text(verbatim: formatHour(hour.wrappedValue))
 						.monospacedDigit()
 					Image(systemName: "chevron.up.chevron.down")
 						.font(.caption2.weight(.semibold))
@@ -431,16 +435,26 @@ struct NotificationSettingsView: View {
 	private var statusSummaryText: String {
 		let bundleCount = notificationManager.state.trackedBundles.count
 		if let nextRefresh = notificationManager.state.lastKnownDailyRefreshDate, nextRefresh > Date() {
-			return "Next reset \(nextRefresh.formatted(date: .omitted, time: .shortened)) · \(bundleCount) tracked bundle\(bundleCount == 1 ? "" : "s")"
+			let resetTime = nextRefresh.formatted(date: .omitted, time: .shortened)
+			return bundleCount == 1
+				? String(localized: "Next reset \(resetTime) · 1 tracked bundle")
+				: String(localized: "Next reset \(resetTime) · \(bundleCount) tracked bundles")
 		}
-		return "\(bundleCount) tracked bundle\(bundleCount == 1 ? "" : "s") · Open Live Store once to sync timers"
+		return bundleCount == 1
+			? String(localized: "1 tracked bundle · Open Live Store once to sync timers")
+			: String(localized: "\(bundleCount) tracked bundles · Open Live Store once to sync timers")
 	}
 	
 	private func leadTimeLabel(for hours: Int) -> String {
 		if hours >= 48 && hours % 24 == 0 {
-			return "\(hours / 24) days before"
+			let days = hours / 24
+			return days == 1
+				? String(localized: "1 day before")
+				: String(localized: "\(days) days before")
 		}
-		return "\(hours) hours before"
+		return hours == 1
+			? String(localized: "1 hour before")
+			: String(localized: "\(hours) hours before")
 	}
 	
 	private func handleToggleChanged(isOn: Bool) async {
