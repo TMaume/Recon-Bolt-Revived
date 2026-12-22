@@ -34,6 +34,7 @@ struct MatchDetailsView: View {
 	@State private var scoreboardSort: MatchScoreboardSort = .acs
 	@State private var resolvedUsers: [Player.ID: User] = [:]
 	@State private var menuAgentIcons: [Player.ID: UIImage] = [:]
+	@State private var cachedMenuPlayers: [Player] = []
 	@State private var isRefreshingProfiles = false
 	@State private var refreshProfilesTask: Task<Void, Never>?
 	@State private var isShowingShareSheet = false
@@ -80,6 +81,21 @@ struct MatchDetailsView: View {
 				let oldest = order.removeFirst()
 				entries.removeValue(forKey: oldest)
 			}
+		}
+	}
+	
+	@MainActor
+	static func prewarmAnalyticsIfNeeded(for matches: [MatchDetails]) async {
+		for details in matches.prefix(2) {
+			guard !Task.isCancelled else { return }
+			if AnalyticsCache.shared.cachedAnalytics(for: details) != nil {
+				continue
+			}
+			let built = await Task.detached(priority: .utility) {
+				MatchAnalytics(details: details)
+			}.value
+			guard !Task.isCancelled else { return }
+			AnalyticsCache.shared.store(built, for: details)
 		}
 	}
 	
@@ -173,6 +189,17 @@ struct MatchDetailsView: View {
 			guard !Task.isCancelled else { return }
 			AnalyticsCache.shared.store(built, for: details)
 			analytics = built
+			recomputeMenuPlayers(for: focusedPlayerID, analytics: built)
+		}
+		.onAppear {
+			if let analytics, cachedMenuPlayers.isEmpty {
+				recomputeMenuPlayers(for: focusedPlayerID, analytics: analytics)
+			}
+		}
+		.onChange(of: focusedPlayerID) { newFocusedID in
+			if let analytics {
+				recomputeMenuPlayers(for: newFocusedID, analytics: analytics)
+			}
 		}
 	}
 	
@@ -452,8 +479,9 @@ struct MatchDetailsView: View {
 	
 	// MARK: - Floating Focused Player Bar & Menu
 	
-	private func focusedPlayerFloatingBar(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
-		let menuPlayers = data.details.players
+	private func recomputeMenuPlayers(for focusedID: Player.ID, analytics: MatchAnalytics) {
+		let focusTeamID = data.players[focusedID]?.teamID ?? data.myself?.teamID
+		cachedMenuPlayers = data.details.players
 			.filter { $0.teamID != .neutral }
 			.sorted { lhs, rhs in
 				if data.isDeathmatch,
@@ -462,12 +490,18 @@ struct MatchDetailsView: View {
 				   lRank != rRank {
 					return lRank < rRank
 				}
-				let lOwn = lhs.teamID == focusedPlayer.teamID
-				let rOwn = rhs.teamID == focusedPlayer.teamID
+				let lOwn = lhs.teamID == focusTeamID
+				let rOwn = rhs.teamID == focusTeamID
 				if lOwn != rOwn { return lOwn }
 				return (analytics.byPlayer[lhs.id]?.acs ?? Double(lhs.score))
 					> (analytics.byPlayer[rhs.id]?.acs ?? Double(rhs.score))
 			}
+	}
+	
+	private func focusedPlayerFloatingBar(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
+		let menuPlayers = cachedMenuPlayers.isEmpty
+			? data.details.players.filter { $0.teamID != .neutral }
+			: cachedMenuPlayers
 		
 		return Menu {
 			if activeTab == .scoreboard {
@@ -699,12 +733,17 @@ struct MatchDetailsView: View {
 	}
 	
 	private func syncCachedUsers() async {
-		let incognitoIDs = data.details.players.filter(\.gameName.isEmpty).map(\.id)
+		let allPlayerIDs = data.details.players.map(\.id)
+		guard !allPlayerIDs.isEmpty else { return }
+		async let warmedUsers = LocalDataProvider.shared.userManager.prewarmCache(for: allPlayerIDs)
+		async let warmedSummaries = LocalDataProvider.shared.careerSummaryManager.prewarmCache(for: allPlayerIDs)
+		let cachedUsers = await warmedUsers
+		_ = await warmedSummaries
+		let incognitoIDs = Set(data.details.players.filter(\.gameName.isEmpty).map(\.id))
 		guard !incognitoIDs.isEmpty else { return }
-		let cachedUsers = await LocalDataProvider.shared.userManager.cachedObjects(for: incognitoIDs)
 		var updated = resolvedUsers
 		var changed = false
-		for cached in cachedUsers where !cached.gameName.isEmpty {
+		for cached in cachedUsers where incognitoIDs.contains(cached.id) && !cached.gameName.isEmpty {
 			if updated[cached.id]?.gameName != cached.gameName || updated[cached.id]?.tagLine != cached.tagLine {
 				updated[cached.id] = cached
 				changed = true

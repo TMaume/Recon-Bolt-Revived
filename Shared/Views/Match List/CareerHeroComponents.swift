@@ -278,7 +278,6 @@ struct CareerBentoInsightRailView: View {
 	let computedMastery: [AgentMasterySummary]
 	let computedLatestSession: SessionRecapBuilder.LatestSessionPreview?
 	let computedMapRatings: [MapRatingReport]
-	let accoladesReport: AccoladesReport
 
 	var body: some View {
 		ScrollView(.horizontal, showsIndicators: false) {
@@ -310,10 +309,10 @@ struct CareerBentoInsightRailView: View {
 					computedMapRatings: computedMapRatings
 				)
 
-				CareerAccoladesLinkTile(
+				CareerAccoladesLinkTileContainer(
 					userID: userID,
-					shownMatches: shownMatches,
-					accoladesReport: accoladesReport
+					currentAct: currentAct,
+					shownMatches: shownMatches
 				)
 
 				if isRootCareerTab, accountCount > 1 {
@@ -574,6 +573,23 @@ private struct CareerMapRatingsTile: View {
 			}
 		}
 		.buttonStyle(.reconCardPress)
+	}
+}
+
+private struct CareerAccoladesLinkTileContainer: View {
+	let userID: User.ID
+	let currentAct: Act?
+	let shownMatches: [CompetitiveUpdate]
+	
+	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
+	@Environment(\.seasons) private var seasons
+	
+	var body: some View {
+		CareerAccoladesLinkTile(
+			userID: userID,
+			shownMatches: shownMatches,
+			accoladesReport: accoladesCache.report(for: userID, act: currentAct, seasons: seasons)
+		)
 	}
 }
 

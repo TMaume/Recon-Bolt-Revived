@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import ValorantAPI
 
 private struct StoreWishlistToolbarIcon: View {
@@ -6,6 +7,23 @@ private struct StoreWishlistToolbarIcon: View {
 	
 	var body: some View {
 		Image(systemName: wishlistManager.entries.isEmpty ? "heart" : "heart.fill")
+	}
+}
+
+private struct StoreWishlistFooterRow: View {
+	@EnvironmentObject private var wishlistManager: WishlistManager
+	
+	var body: some View {
+		NavigationLink {
+			WishlistView()
+		} label: {
+			StoreFeatureRow(
+				icon: "heart",
+				title: "Wishlist",
+				trailingText: wishlistManager.entries.isEmpty ? nil : "\(wishlistManager.entries.count)"
+			)
+		}
+		.buttonStyle(.tactileRow)
 	}
 }
 
@@ -27,6 +45,16 @@ struct StoreTabView: View {
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
 	@Environment(\.wishlistManagerRef) private var wishlistManager
+	
+	private struct StorefrontCacheSnapshot: Codable {
+		var storefront: Storefront
+		var wallet: StoreWallet
+		var updateTime: Date
+	}
+	
+	private static func storefrontCacheFilename(for userID: User.ID) -> String {
+		"StorefrontCache.\(userID.rawID.description).v1.json"
+	}
 	
 	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
 	private let refreshCooldown: TimeInterval = 60
@@ -98,6 +126,7 @@ struct StoreTabView: View {
 		}
 		.task(id: LoadTrigger(userID: userID, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
+			await hydrateStoreSnapshotIfNeeded()
 			await refreshStore(force: false)
 		}
 		.onSceneActivation {
@@ -232,6 +261,21 @@ struct StoreTabView: View {
 		.accessibilityLabel("Loading Storefront")
 	}
 	
+	private func hydrateStoreSnapshotIfNeeded() async {
+		guard storefront == nil else { return }
+		let filename = Self.storefrontCacheFilename(for: userID)
+		guard let cached = await LocalJSONStore.loadAsync(
+			StorefrontCacheSnapshot.self,
+			from: filename,
+			qos: .userInitiated
+		), !Task.isCancelled, storefront == nil else {
+			return
+		}
+		storefront = cached.storefront
+		wallet = cached.wallet
+		updateTime = cached.updateTime
+	}
+	
 	@Sendable
 	private func refreshStore(force: Bool) async {
 		guard !isRefreshing else { return }
@@ -256,6 +300,15 @@ struct StoreTabView: View {
 			wallet = resolvedWallet
 			updateTime = now
 			lastRefreshDate = now
+			
+			LocalJSONStore.save(
+				StorefrontCacheSnapshot(
+					storefront: resolvedStorefront,
+					wallet: resolvedWallet,
+					updateTime: now
+				),
+				to: Self.storefrontCacheFilename(for: userID)
+			)
 			
 			progressTimelineStore?.record(wallet: resolvedWallet, for: userID)
 			shopHistoryStore?.record(storefront: resolvedStorefront, for: userID)
@@ -301,12 +354,16 @@ struct StoreDetailsView: View {
 	var showWalletFooter: Bool = true
 	
 	@State var isNightMarketExpanded = false
+	@State private var cachedWishlistMatches: [ResolvedLevel] = []
+	@State private var cachedWishlistedOfferIDs: Set<StoreOffer.ID> = []
+	@State private var cachedAppearanceLabels: [Weapon.Skin.ID: String] = [:]
+	@State private var storeMetadataGeneration = 0
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.assetManager) private var assetManager
 	@Environment(\.colorScheme) private var colorScheme
-	@EnvironmentObject private var wishlistManager: WishlistManager
-	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
+	@Environment(\.wishlistManagerRef) private var wishlistManager
+	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
 	
 	init(
 		updateTime: Date,
@@ -322,6 +379,16 @@ struct StoreDetailsView: View {
 		self.userID = userID
 		self._autoExpandNightMarket = autoExpandNightMarket
 		self.showWalletFooter = showWalletFooter
+	}
+	
+	private struct StorefrontCacheSnapshot: Codable {
+		var storefront: Storefront
+		var wallet: StoreWallet
+		var updateTime: Date
+	}
+	
+	private static func storefrontCacheFilename(for userID: User.ID) -> String {
+		"StorefrontCache.\(userID.rawID.description).v1.json"
 	}
 	
 	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
@@ -406,15 +473,14 @@ struct StoreDetailsView: View {
 					remainingTimeLabel(storefront.dailySkinStore.remainingDuration)
 				}
 				
-				let wishlistMatches = wishlistManager.matchingDailyOffers(in: storefront, assets: assets)
-				if !wishlistMatches.isEmpty {
+				if !cachedWishlistMatches.isEmpty {
 					HStack(spacing: 10) {
 						Image(systemName: "heart.fill")
 							.foregroundStyle(Color.accentColor)
 						VStack(alignment: .leading, spacing: 2) {
 							Text("Wishlist Match in Today's Shop!")
 								.font(.subheadline.weight(.semibold))
-							Text(wishlistMatches.map(\.skin.displayName).joined(separator: ", "))
+							Text(cachedWishlistMatches.map(\.skin.displayName).joined(separator: ", "))
 								.font(.caption)
 								.foregroundStyle(.secondary)
 						}
@@ -428,12 +494,10 @@ struct StoreDetailsView: View {
 					ForEach(storefront.dailySkinStore.offers) { offer in
 						let reward = offer.rewards.first
 						let resolved = reward.flatMap { assets?.resolveSkin(.init(rawID: $0.itemID)) }
-						let appearanceText = resolved.map {
-							dailyOfferAppearanceText(for: $0.skin.id)
-						}
+						let appearanceText = resolved.flatMap { cachedAppearanceLabels[$0.skin.id] }
 						OfferCell(
 							offer: offer,
-							isWishlisted: wishlistManager.isOfferWishlisted(offer, assets: assets),
+							isWishlisted: cachedWishlistedOfferIDs.contains(offer.id),
 							appearanceLabel: appearanceText,
 							walletVP: wallet[.valorantPoints]
 						)
@@ -443,21 +507,27 @@ struct StoreDetailsView: View {
 			
 			if showWalletFooter {
 				VStack(spacing: 8) {
-					NavigationLink {
-						WishlistView()
-					} label: {
-						StoreFeatureRow(
-							icon: "heart",
-							title: "Wishlist",
-							trailingText: wishlistManager.entries.isEmpty ? nil : "\(wishlistManager.entries.count)"
-						)
-					}
-					.buttonStyle(.tactileRow)
+					StoreWishlistFooterRow()
 					
 					StoreShopHistoryLink(userID: userID)
 				}
 				.padding(.top, 2)
 			}
+		}
+		.onReceive(
+			wishlistManager?.$entries.dropFirst().eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			storeMetadataGeneration &+= 1
+		}
+		.onReceive(
+			shopHistoryStore?.$revision.dropFirst().eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			storeMetadataGeneration &+= 1
+		}
+		.task(id: metadataTaskKey) {
+			recomputeStoreMetadata()
 		}
 		.onAppear {
 			if autoExpandNightMarket {
@@ -627,7 +697,7 @@ struct StoreDetailsView: View {
 		ForEach(market.offers) { offer in
 			OfferCell(
 				offer: offer.offer,
-				isWishlisted: wishlistManager.isOfferWishlisted(offer.offer, assets: assets),
+				isWishlisted: cachedWishlistedOfferIDs.contains(offer.offer.id),
 				nightMarketDiscountPercent: offer.discountPercent,
 				nightMarketDiscountedCost: offer.discountedCosts,
 				walletVP: wallet[.valorantPoints]
@@ -635,19 +705,57 @@ struct StoreDetailsView: View {
 		}
 	}
 	
-	private func dailyOfferAppearanceText(for skinID: Weapon.Skin.ID) -> String {
-		let stats = shopHistoryStore.appearanceStats(for: WishlistEntry(skinID: skinID), accountID: userID, assets: assets)
-		if stats.count <= 1, stats.lastSeenDate == nil {
-			return "First time"
-		}
-		if let lastSeen = stats.lastSeenDate {
-			let days = max(0, Calendar.current.dateComponents([.day], from: lastSeen, to: .now).day ?? 0)
-			if days == 0 {
-				return "Seen \(stats.count)×"
+	private var metadataTaskKey: Int {
+		var hasher = Hasher()
+		hasher.combine(updateTime)
+		hasher.combine(userID)
+		hasher.combine(assets?.version)
+		hasher.combine(storeMetadataGeneration)
+		return hasher.finalize()
+	}
+	
+	private func recomputeStoreMetadata() {
+		if let wishlistManager {
+			cachedWishlistMatches = wishlistManager.matchingDailyOffers(in: storefront, assets: assets)
+			var wishlisted: Set<StoreOffer.ID> = []
+			for offer in storefront.dailySkinStore.offers {
+				if wishlistManager.isOfferWishlisted(offer, assets: assets) {
+					wishlisted.insert(offer.id)
+				}
 			}
-			return "Seen \(stats.count)× · \(days)d ago"
+			if let nmOffers = storefront.nightMarket?.offers {
+				for nmOffer in nmOffers {
+					if wishlistManager.isOfferWishlisted(nmOffer.offer, assets: assets) {
+						wishlisted.insert(nmOffer.offer.id)
+					}
+				}
+			}
+			cachedWishlistedOfferIDs = wishlisted
+		} else {
+			cachedWishlistMatches = []
+			cachedWishlistedOfferIDs = []
 		}
-		return "Seen \(stats.count)×"
+		
+		var labels: [Weapon.Skin.ID: String] = [:]
+		if let shopHistoryStore {
+			let calendar = Calendar.current
+			let now = Date.now
+			for offer in storefront.dailySkinStore.offers {
+				guard let reward = offer.rewards.first,
+				      let resolved = assets?.resolveSkin(.init(rawID: reward.itemID)) else { continue }
+				let skinID = resolved.skin.id
+				let stats = shopHistoryStore.appearanceStats(for: WishlistEntry(skinID: skinID), accountID: userID, assets: assets)
+				if stats.count <= 1, stats.lastSeenDate == nil {
+					labels[skinID] = "First time"
+				} else if let lastSeen = stats.lastSeenDate {
+					let days = max(0, calendar.dateComponents([.day], from: lastSeen, to: now).day ?? 0)
+					labels[skinID] = days == 0 ? "Seen \(stats.count)×" : "Seen \(stats.count)× · \(days)d ago"
+				} else {
+					labels[skinID] = "Seen \(stats.count)×"
+				}
+			}
+		}
+		cachedAppearanceLabels = labels
 	}
 	
 	func remainingTimeLabel(_ seconds: TimeInterval) -> some View {

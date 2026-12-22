@@ -52,6 +52,19 @@ struct LiveView: View {
 	@Environment(\.favoritesManagerRef) private var favoritesManager
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	
+	private struct LiveContractsCacheSnapshot: Codable {
+		var contracts: ContractDetails
+		var daily: DailyTicketProgress
+		var fetchTime: Date
+		var accountXP: AccountXP?
+		var activeRecruitment: ActiveRecruitmentEvent?
+		var agentMastery: AgentMastery?
+	}
+	
+	private static func contractsCacheFilename(for userID: User.ID) -> String {
+		"LiveContractsCache.\(userID.rawID.description).v1.json"
+	}
+	
 	private let refreshCooldown: TimeInterval = 60
 	
 	private enum MissionControlSegment: String, CaseIterable, Identifiable {
@@ -199,6 +212,7 @@ struct LiveView: View {
 			guard isTabActive else { return }
 			switch selectedSegment {
 			case .contracts:
+				await hydrateContractsSnapshotIfNeeded()
 				await refreshContracts(force: false)
 			case .loadout:
 				await refreshLoadout(force: false)
@@ -399,8 +413,7 @@ struct LiveView: View {
 	private var segmentContent: some View {
 		switch selectedSegment {
 		case .contracts:
-			if let progress = contractsProgress {
-				let resolved = resolvedContracts ?? ResolvedContracts(progress: progress, assets: assets, seasons: seasons)
+			if let resolved = resolvedContracts {
 				ContractDetailsView(
 					contracts: resolved,
 					userID: userID,
@@ -417,7 +430,7 @@ struct LiveView: View {
 					icon: "checklist",
 					title: "Contracts not loaded",
 					subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery.",
-					isLoading: isRefreshingContracts
+					isLoading: isRefreshingContracts || contractsProgress != nil
 				) {
 					await refreshContracts(force: true)
 				}
@@ -602,6 +615,39 @@ private extension LiveView {
 		}
 	}
 	
+	func hydrateContractsSnapshotIfNeeded() async {
+		guard contractsProgress == nil else { return }
+		let filename = Self.contractsCacheFilename(for: userID)
+		guard let snapshot = await LocalJSONStore.loadAsync(
+			LiveContractsCacheSnapshot.self,
+			from: filename,
+			qos: .userInitiated
+		), !Task.isCancelled, contractsProgress == nil else {
+			return
+		}
+		var progress = ContractsProgress(contracts: snapshot.contracts, daily: snapshot.daily)
+		progress.fetchTime = snapshot.fetchTime
+		let assetsSnapshot = assets
+		let seasonsSnapshot = seasons
+		let nextGeneration = contractsGeneration &+ 1
+		let key = ContractRefreshKey(
+			generation: nextGeneration,
+			assetsVersion: assetsSnapshot?.version,
+			currentActID: seasonsSnapshot?.currentAct()?.id
+		)
+		let resolved = await Task.detached(priority: .userInitiated) {
+			ResolvedContracts(progress: progress, assets: assetsSnapshot, seasons: seasonsSnapshot)
+		}.value
+		guard !Task.isCancelled, contractsProgress == nil else { return }
+		contractsProgress = progress
+		contractsGeneration = nextGeneration
+		resolvedContracts = resolved
+		resolvedContractsKey = key
+		accountXP = snapshot.accountXP
+		activeRecruitment = snapshot.activeRecruitment
+		agentMastery = snapshot.agentMastery
+	}
+	
 	func refreshContracts(force: Bool) async {
 		guard !isRefreshingContracts else { return }
 		if !force, contractsProgress != nil,
@@ -642,6 +688,18 @@ private extension LiveView {
 			activeRecruitment = recruitment
 			agentMastery = mastery
 			lastContractsRefresh = .now
+			
+			LocalJSONStore.save(
+				LiveContractsCacheSnapshot(
+					contracts: progress.contracts,
+					daily: progress.daily,
+					fetchTime: progress.fetchTime,
+					accountXP: xp,
+					activeRecruitment: recruitment,
+					agentMastery: mastery
+				),
+				to: Self.contractsCacheFilename(for: userID)
+			)
 			
 			let missionsSnap = WidgetSnapshotStore.buildMissionsSnapshot(
 				contracts: resolved,

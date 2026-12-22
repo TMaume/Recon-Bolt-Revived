@@ -30,7 +30,7 @@ struct MatchListView: View {
 	@State private var showingHeadToHeadPicker = false
 	@State private var comparingOpponentID: User.ID? = nil
 	@ObservedObject private var filterStore = MatchListFilterStore.shared
-	@ObservedObject private var accoladesCache = AccoladesCacheStore.shared
+	@State private var analyticsPrewarmTask: Task<Void, Never>?
 	
 	private struct AccoladesSyncKey: Equatable {
 		var userID: User.ID
@@ -48,8 +48,8 @@ struct MatchListView: View {
 	@Environment(\.seasons) private var seasons
 	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
+	@Environment(\.accountManagerRef) private var accountManager
 	@EnvironmentObject private var goalStore: SeasonGoalStore
-	@EnvironmentObject private var accountManager: AccountManager
 	
 	private var shownMatches: [CompetitiveUpdate] {
 		matchList?.matches ?? []
@@ -80,7 +80,7 @@ struct MatchListView: View {
 		let currentAct = seasons?.currentAct()
 		let prevAct = assets?.seasons.actBefore(currentAct)
 		let activeGoal: SeasonGoal? = {
-			guard userID == accountManager.activeAccount?.id else { return nil }
+			guard userID == accountManager?.activeAccount?.id else { return nil }
 			let goal = goalStore.goal(for: userID, actID: currentAct?.id)
 			return (goal?.showsOnProfile == true) ? goal : nil
 		}()
@@ -120,14 +120,13 @@ struct MatchListView: View {
 						summary: summary,
 						currentAct: currentAct,
 						isRootCareerTab: isRootCareerTab,
-						isOwnAccount: userID == accountManager.activeAccount?.id,
-						accountCount: accountManager.allKnownAccountIDs.count,
+						isOwnAccount: userID == accountManager?.activeAccount?.id,
+						accountCount: accountManager?.allKnownAccountIDs.count ?? 0,
 						shownMatches: shownMatches,
 						cachedDetailsSnapshot: cachedDetailsSnapshot,
 						computedMastery: computedMastery,
 						computedLatestSession: computedLatestSession,
-						computedMapRatings: computedMapRatings,
-						accoladesReport: accoladesCache.report(for: userID, act: currentAct, seasons: seasons)
+						computedMapRatings: computedMapRatings
 					)
 				}
 				.padding(.bottom, 4)
@@ -294,7 +293,7 @@ struct MatchListView: View {
 					BookmarkToolbarButton(userID: userID)
 				}
 				
-				if let myID = accountManager.activeAccount?.id {
+				if let myID = accountManager?.activeAccount?.id {
 					Button {
 						if userID == myID {
 							showingHeadToHeadPicker = true
@@ -330,7 +329,7 @@ struct MatchListView: View {
 			}
 		}
 		.sheet(isPresented: $showingHeadToHeadPicker) {
-			if let myID = accountManager.activeAccount?.id {
+			if let myID = accountManager?.activeAccount?.id {
 				HeadToHeadPickerSheet(myUserID: myID) { opponentID in
 					comparingOpponentID = opponentID
 				}
@@ -342,7 +341,7 @@ struct MatchListView: View {
 				set: { if !$0 { comparingOpponentID = nil } }
 			)
 		) {
-			if let myID = accountManager.activeAccount?.id, let opponentID = comparingOpponentID {
+			if let myID = accountManager?.activeAccount?.id, let opponentID = comparingOpponentID {
 				HeadToHeadView(myUserID: myID, opponentUserID: opponentID)
 			}
 		}
@@ -357,7 +356,7 @@ struct MatchListView: View {
 				titleID: identity?.titleID,
 				accountLevel: identity?.accountLevel ?? 0,
 				summary: summary,
-				isOwnAccount: userID == accountManager.activeAccount?.id
+				isOwnAccount: userID == accountManager?.activeAccount?.id
 			)
 		}
 		.withLocalData($user, id: userID, shouldAutoUpdate: true)
@@ -388,21 +387,23 @@ struct MatchListView: View {
 			guard lastComputedKey != computeKey else { return }
 			let topIDs = shownMatches.prefix(40).map(\.id)
 			let manager = LocalDataProvider.shared.matchDetailsManager
+			let warmIDs = Array(topIDs.prefix(15))
+			let coldIDs = Array(topIDs.dropFirst(15))
+			
 			var detailsByID: [Match.ID: MatchDetails] = Dictionary(minimumCapacity: topIDs.count)
-			var missingDiskIDs: [Match.ID] = []
-			for id in topIDs {
-				if let loaded = manager.loadedObject(for: id) {
-					detailsByID[id] = loaded
-				} else {
-					missingDiskIDs.append(id)
+			if !warmIDs.isEmpty {
+				let warmed = await manager.prewarmCache(for: warmIDs)
+				for item in warmed {
+					detailsByID[item.id] = item
 				}
 			}
-			if !missingDiskIDs.isEmpty {
-				let diskLoaded = await manager.loadFromDiskOnly(for: missingDiskIDs)
+			if !coldIDs.isEmpty {
+				let diskLoaded = await manager.loadFromDiskOnly(for: coldIDs)
 				for item in diskLoaded {
 					detailsByID[item.id] = item
 				}
 			}
+			guard !Task.isCancelled else { return }
 			let details = topIDs.compactMap { detailsByID[$0] }
 			let uid = userID
 			let allUpdates = shownMatches
@@ -458,6 +459,16 @@ struct MatchListView: View {
 			computedLatestSession = computed.1
 			computedGoalTrajectory = computed.2
 			computedMapRatings = computed.3
+			
+			let recentTwo = Array(details.prefix(2))
+			analyticsPrewarmTask?.cancel()
+			if !recentTwo.isEmpty {
+				analyticsPrewarmTask = Task {
+					try? await Task.sleep(nanoseconds: 500_000_000)
+					guard !Task.isCancelled else { return }
+					await MatchDetailsView.prewarmAnalyticsIfNeeded(for: recentTwo)
+				}
+			}
 		}
 		.task(id: AccoladesSyncKey(userID: userID, matchIDs: shownMatches.map(\.id))) {
 			let syncKey = AccoladesSyncKey(userID: userID, matchIDs: shownMatches.map(\.id))
@@ -502,7 +513,7 @@ struct MatchListView: View {
 	}
 	
 	private func recordProgressIfOwnAccount() {
-		guard accountManager.storedAccounts.contains(userID) else { return }
+		guard accountManager?.storedAccounts.contains(userID) == true else { return }
 		if let summary {
 			progressTimelineStore?.record(summary: summary, seasons: seasons, for: userID)
 		}
