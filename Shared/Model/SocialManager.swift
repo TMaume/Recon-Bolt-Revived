@@ -87,6 +87,46 @@ final class SocialOnlineCount: ObservableObject {
 }
 
 @MainActor
+final class SocialRosterModel: ObservableObject {
+	@Published var friendsByJID: [String: XMPPFriend] = [:] {
+		didSet { friendsRevision &+= 1 }
+	}
+	@Published var unreadByJID: [String: Int] = [:]
+	@Published var pinnedFriendJIDs: Set<String> = []
+	@Published var myPresence: XMPPPresenceUpdate?
+	private(set) var friendsRevision: Int = 0
+	
+	var friends: [XMPPFriend] { Array(friendsByJID.values) }
+	
+	func isPinned(_ friend: XMPPFriend) -> Bool {
+		pinnedFriendJIDs.contains(friend.jid)
+	}
+}
+
+@MainActor
+final class SocialChatModel: ObservableObject {
+	@Published var messagesByJID: [String: [XMPPChatMessage]] = [:]
+	@Published var loadingHistoryJIDs: Set<String> = []
+	@Published var activeChatJID: String?
+	
+	func messages(for jid: String) -> [XMPPChatMessage] {
+		messagesByJID[jid] ?? []
+	}
+	
+	func isLoadingHistory(for jid: String) -> Bool {
+		loadingHistoryJIDs.contains(jid)
+	}
+}
+
+@MainActor
+final class SocialConnectionModel: ObservableObject {
+	@Published var connectionState: SocialManager.ConnectionState = .disconnected
+	@Published var isRefreshing: Bool = false
+	@Published var lastSyncedAt: Date?
+	@Published var myJID: String = ""
+}
+
+@MainActor
 final class FriendChangesFeedModel: ObservableObject {
 	@Published private(set) var events: [FriendListChangeEvent] = []
 	@Published private(set) var revision: Int = 0
@@ -202,20 +242,77 @@ final class SocialManager: ObservableObject {
 	private static let maxCachedMessagesPerConversation = 300
 	static let maxFriendNoteLength = 256
 	
-	@Published var connectionState: ConnectionState = .disconnected
-	@Published var friendsByJID: [String: XMPPFriend] = [:]
-	@Published var messagesByJID: [String: [XMPPChatMessage]] = [:]
-	@Published var unreadByJID: [String: Int] = [:]
-	@Published var loadingHistoryJIDs: Set<String> = []
+	@Published var connectionState: ConnectionState = .disconnected {
+		didSet {
+			if connectionModel.connectionState != connectionState {
+				connectionModel.connectionState = connectionState
+			}
+		}
+	}
+	@Published var friendsByJID: [String: XMPPFriend] = [:] {
+		didSet { rosterModel.friendsByJID = friendsByJID }
+	}
+	@Published var messagesByJID: [String: [XMPPChatMessage]] = [:] {
+		didSet { chatModel.messagesByJID = messagesByJID }
+	}
+	@Published var unreadByJID: [String: Int] = [:] {
+		didSet {
+			if rosterModel.unreadByJID != unreadByJID {
+				rosterModel.unreadByJID = unreadByJID
+			}
+		}
+	}
+	@Published var loadingHistoryJIDs: Set<String> = [] {
+		didSet {
+			if chatModel.loadingHistoryJIDs != loadingHistoryJIDs {
+				chatModel.loadingHistoryJIDs = loadingHistoryJIDs
+			}
+		}
+	}
 	@Published var changeEvents: [FriendListChangeEvent] = []
-	@Published var pinnedFriendJIDs: Set<String> = []
-	@Published var activeChatJID: String?
-	@Published var myJID: String = ""
-	@Published var myPresence: XMPPPresenceUpdate?
-	@Published var lastSyncedAt: Date?
-	@Published var isRefreshing = false
+	@Published var pinnedFriendJIDs: Set<String> = [] {
+		didSet {
+			if rosterModel.pinnedFriendJIDs != pinnedFriendJIDs {
+				rosterModel.pinnedFriendJIDs = pinnedFriendJIDs
+			}
+		}
+	}
+	@Published var activeChatJID: String? {
+		didSet {
+			if chatModel.activeChatJID != activeChatJID {
+				chatModel.activeChatJID = activeChatJID
+			}
+		}
+	}
+	@Published var myJID: String = "" {
+		didSet {
+			if connectionModel.myJID != myJID {
+				connectionModel.myJID = myJID
+			}
+		}
+	}
+	@Published var myPresence: XMPPPresenceUpdate? {
+		didSet { rosterModel.myPresence = myPresence }
+	}
+	@Published var lastSyncedAt: Date? {
+		didSet {
+			if connectionModel.lastSyncedAt != lastSyncedAt {
+				connectionModel.lastSyncedAt = lastSyncedAt
+			}
+		}
+	}
+	@Published var isRefreshing = false {
+		didSet {
+			if connectionModel.isRefreshing != isRefreshing {
+				connectionModel.isRefreshing = isRefreshing
+			}
+		}
+	}
 	
 	let onlineCountModel = SocialOnlineCount()
+	let rosterModel = SocialRosterModel()
+	let chatModel = SocialChatModel()
+	let connectionModel = SocialConnectionModel()
 	let changesFeed = FriendChangesFeedModel()
 	
 	private let client = XMPPClient()

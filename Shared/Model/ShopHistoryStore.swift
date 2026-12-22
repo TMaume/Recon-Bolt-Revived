@@ -171,20 +171,33 @@ final class ShopHistoryStore: ObservableObject {
 		var week: Int
 	}
 	
-	private static let isoWeekCalendar: Calendar = {
+	private nonisolated static let isoWeekCalendar: Calendar = {
 		var cal = Calendar(identifier: .iso8601)
 		cal.timeZone = TimeZone(secondsFromGMT: 0)!
 		return cal
 	}()
 	
-	private static func accessoryWeekKey(for day: ShopHistoryDay) -> WeekKey {
-		let utcDate: Date
-		if day.id.count == 10, let parsed = dayFormatter.date(from: day.id) {
-			// dayFormatter is UTC (00:00 UTC); add 12h so it sits cleanly inside the UTC rotation day.
-			utcDate = parsed.addingTimeInterval(43_200)
-		} else {
-			utcDate = day.date
+	private nonisolated static func parseDayIDMiddayUTC(_ dayID: String) -> Date? {
+		guard dayID.count == 10 else { return nil }
+		let parts = dayID.split(separator: "-")
+		guard parts.count == 3,
+		      let year = Int(parts[0]),
+		      let month = Int(parts[1]),
+		      let day = Int(parts[2]) else {
+			return nil
 		}
+		var comps = DateComponents()
+		comps.calendar = isoWeekCalendar
+		comps.timeZone = TimeZone(secondsFromGMT: 0)
+		comps.year = year
+		comps.month = month
+		comps.day = day
+		comps.hour = 12
+		return comps.date
+	}
+	
+	private nonisolated static func accessoryWeekKey(for day: ShopHistoryDay) -> WeekKey {
+		let utcDate = parseDayIDMiddayUTC(day.id) ?? day.date
 		// Accessory Shop resets every Wednesday at 00:00 UTC (01:00 CET / 02:00 CEST).
 		// Shifting back 2 days aligns Wednesday 00:00 UTC with ISO-8601 Monday 00:00 UTC.
 		let shifted = utcDate.addingTimeInterval(-172_800)
@@ -268,9 +281,13 @@ final class ShopHistoryStore: ObservableObject {
 		}
 	}
 	
+	nonisolated static func computeDays(from allDays: [ShopHistoryDay], for accountID: User.ID?) -> [ShopHistoryDay] {
+		guard let accountID else { return allDays }
+		return allDays.filter { $0.accountID == accountID }
+	}
+	
 	func days(for accountID: User.ID?) -> [ShopHistoryDay] {
-		guard let accountID else { return days }
-		return days.filter { $0.accountID == accountID }
+		Self.computeDays(from: days, for: accountID)
 	}
 	
 	func dayCount(for accountID: User.ID?) -> Int {
@@ -524,8 +541,18 @@ final class ShopHistoryStore: ObservableObject {
 		if let cached = skinFrequenciesCache[scopeKey] {
 			return cached
 		}
-		
-		let accountDays = days(for: accountID)
+		let result = Self.computeSkinFrequencies(from: days, accountID: accountID, assets: assets)
+		skinFrequenciesCache[scopeKey] = result
+		return result
+	}
+	
+	nonisolated static func computeSkinFrequencies(
+		from allDays: [ShopHistoryDay],
+		accountID: User.ID?,
+		assets: AssetCollection?
+	) -> [SkinFrequencyStat] {
+		guard let assets else { return [] }
+		let accountDays = computeDays(from: allDays, for: accountID)
 		// accountDays is maintained in descending date order; appending yields dates already descending.
 		var bySkin: [WeaponSkin.ID: (resolved: ResolvedLevel, count: Int, newest: Date, oldest: Date)] = [:]
 		
@@ -545,7 +572,7 @@ final class ShopHistoryStore: ObservableObject {
 			}
 		}
 		
-		let result = bySkin.values.map { item in
+		return bySkin.values.map { item in
 			let avgInterval: Int? = {
 				guard item.count >= 2 else { return nil }
 				let spanDays = item.newest.timeIntervalSince(item.oldest) / Double(86_400)
@@ -564,8 +591,6 @@ final class ShopHistoryStore: ObservableObject {
 			if lhs.count != rhs.count { return lhs.count > rhs.count }
 			return lhs.lastSeenDate > rhs.lastSeenDate
 		}
-		skinFrequenciesCache[scopeKey] = result
-		return result
 	}
 	
 	func accessoryFrequencies(for accountID: User.ID?, assets: AssetCollection?) -> [AccessoryFrequencyStat] {
@@ -574,6 +599,17 @@ final class ShopHistoryStore: ObservableObject {
 		if let cached = accessoryFrequenciesCache[scopeKey] {
 			return cached
 		}
+		let result = Self.computeAccessoryFrequencies(from: days, accountID: accountID, assets: assets)
+		accessoryFrequenciesCache[scopeKey] = result
+		return result
+	}
+	
+	nonisolated static func computeAccessoryFrequencies(
+		from allDays: [ShopHistoryDay],
+		accountID: User.ID?,
+		assets: AssetCollection?
+	) -> [AccessoryFrequencyStat] {
+		guard let assets else { return [] }
 		
 		struct Accumulator {
 			var kind: WishlistItemKind
@@ -588,7 +624,7 @@ final class ShopHistoryStore: ObservableObject {
 			var latestCost: Int?
 		}
 		
-		let accountDays = days(for: accountID)
+		let accountDays = computeDays(from: allDays, for: accountID)
 		var byKey: [AccessoryKey: Accumulator] = [:]
 		
 		for day in accountDays {
@@ -675,7 +711,7 @@ final class ShopHistoryStore: ObservableObject {
 			}
 		}
 		
-		let result = byKey.values.map { item in
+		return byKey.values.map { item in
 			let weekCount = item.seenWeeks.count
 			let avgInterval: Int? = {
 				guard weekCount >= 2 else { return nil }
@@ -699,15 +735,18 @@ final class ShopHistoryStore: ObservableObject {
 			if lhs.count != rhs.count { return lhs.count > rhs.count }
 			return lhs.lastSeenDate > rhs.lastSeenDate
 		}
-		accessoryFrequenciesCache[scopeKey] = result
-		return result
 	}
 	
 	func bundleHistory() -> [BundleHistoryEntry] {
 		if let cached = bundleHistoryCache {
 			return cached
 		}
-		
+		let entries = Self.computeBundleHistory(from: days)
+		bundleHistoryCache = entries
+		return entries
+	}
+	
+	nonisolated static func computeBundleHistory(from allDays: [ShopHistoryDay]) -> [BundleHistoryEntry] {
 		struct Accumulator {
 			var bundle: RecordedBundle
 			var firstSeenDate: Date
@@ -718,7 +757,7 @@ final class ShopHistoryStore: ObservableObject {
 		}
 		
 		var byAssetID: [StoreBundle.Asset.ID: Accumulator] = [:]
-		for day in days {
+		for day in allDays {
 			guard let bundles = day.bundles, !bundles.isEmpty else { continue }
 			let displayDate = day.rotationDisplayDate
 			for bundle in bundles {
@@ -760,7 +799,7 @@ final class ShopHistoryStore: ObservableObject {
 			}
 		}
 		
-		let entries = byAssetID.values.map { acc in
+		return byAssetID.values.map { acc in
 			BundleHistoryEntry(
 				bundle: acc.bundle,
 				firstSeenDate: acc.firstSeenDate,
@@ -778,12 +817,16 @@ final class ShopHistoryStore: ObservableObject {
 			}
 			return lhs.bundle.assetID.description < rhs.bundle.assetID.description
 		}
-		
-		bundleHistoryCache = entries
-		return entries
 	}
 	
 	func nightMarketHistory(for accountID: User.ID?) -> [NightMarketHistoryEntry] {
+		Self.computeNightMarketHistory(from: days, accountID: accountID)
+	}
+	
+	nonisolated static func computeNightMarketHistory(
+		from allDays: [ShopHistoryDay],
+		accountID: User.ID?
+	) -> [NightMarketHistoryEntry] {
 		struct GroupKey: Hashable {
 			var accountID: User.ID?
 			var sortedLevelIDs: [String]
@@ -799,7 +842,7 @@ final class ShopHistoryStore: ObservableObject {
 		}
 		
 		let maxEventGap: TimeInterval = 30 * 24 * 60 * 60
-		let chronological = days(for: accountID)
+		let chronological = computeDays(from: allDays, for: accountID)
 			.filter { !($0.nightMarketLevelIDs ?? []).isEmpty }
 			.sorted { lhs, rhs in
 				if lhs.rotationDisplayDate != rhs.rotationDisplayDate {
@@ -867,19 +910,34 @@ final class ShopHistoryStore: ObservableObject {
 	}
 	
 	func bundles(forDayID dayID: String, preferredAccountID: User.ID?) -> [RecordedBundle] {
+		Self.computeBundles(from: days, forDayID: dayID, preferredAccountID: preferredAccountID)
+	}
+	
+	nonisolated static func computeBundles(
+		from allDays: [ShopHistoryDay],
+		forDayID dayID: String,
+		preferredAccountID: User.ID?
+	) -> [RecordedBundle] {
 		if let preferredAccountID,
-		   let match = days.first(where: { $0.accountID == preferredAccountID && $0.id == dayID && !($0.bundles ?? []).isEmpty }),
+		   let match = allDays.first(where: { $0.accountID == preferredAccountID && $0.id == dayID && !($0.bundles ?? []).isEmpty }),
 		   let bundles = match.bundles {
 			return bundles
 		}
-		return days.first(where: { $0.id == dayID && !($0.bundles ?? []).isEmpty })?.bundles ?? []
+		return allDays.first(where: { $0.id == dayID && !($0.bundles ?? []).isEmpty })?.bundles ?? []
 	}
 	
 	func calendarIndex(for accountID: User.ID?) -> ShopCalendarIndex {
+		Self.computeCalendarIndex(from: days, accountID: accountID)
+	}
+	
+	nonisolated static func computeCalendarIndex(
+		from allDays: [ShopHistoryDay],
+		accountID: User.ID?
+	) -> ShopCalendarIndex {
 		var daysByID: [String: ShopHistoryDay] = [:]
 		var bundlesByDayID: [String: [RecordedBundle]] = [:]
 		
-		for day in days(for: accountID) {
+		for day in computeDays(from: allDays, for: accountID) {
 			if daysByID[day.id] == nil {
 				daysByID[day.id] = day
 			}
@@ -889,7 +947,7 @@ final class ShopHistoryStore: ObservableObject {
 		}
 		
 		// Featured bundles are global across accounts, so fall back to any account's bundles recorded for that UTC rotation day.
-		for day in days {
+		for day in allDays {
 			if let bundles = day.bundles, !bundles.isEmpty, bundlesByDayID[day.id] == nil {
 				bundlesByDayID[day.id] = bundles
 			}

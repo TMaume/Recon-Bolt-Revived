@@ -3,6 +3,7 @@ import AVKit
 
 @MainActor
 private final class AppServices {
+	let store = InAppStore()
 	let bookmarkList = BookmarkList()
 	let loadoutPresetManager = LoadoutPresetManager()
 	let wishlistManager = WishlistManager()
@@ -34,7 +35,6 @@ public struct ReconBoltApp: App {
 	@StateObject var accountManager = AccountManager()
 	@StateObject var assetManager = AssetManager()
 	@StateObject var settings = AppSettings()
-	@StateObject var store = InAppStore()
 	@StateObject var configManager = GameConfigManager()
 	private let notificationManager = StoreNotificationManager.shared
 	private let services = AppServices()
@@ -54,7 +54,7 @@ public struct ReconBoltApp: App {
 						accountManager: accountManager,
 						assetManager: assetManager,
 						settings: settings,
-						store: store
+						store: services.store
 					)
 					.environmentObject(accountManager)
 					.environmentObject(services.bookmarkList)
@@ -71,13 +71,16 @@ public struct ReconBoltApp: App {
 					.environmentObject(services.progressTimelineStore)
 					.environmentObject(services.socialManager)
 					.environmentObject(services.socialManager.onlineCountModel)
+					.environmentObject(services.socialManager.rosterModel)
+					.environmentObject(services.socialManager.chatModel)
+					.environmentObject(services.socialManager.connectionModel)
 					.environmentObject(services.lineupsManager)
 					.environmentObject(notificationManager)
 					.environment(\.configs, configManager.configs())
 					.environment(\.assets, assetManager.assets)
 					.environment(\.assetManager, assetManager)
 					.environment(\.location, accountManager.activeAccount?.location)
-					.environment(\.ownsProVersion, store.ownsProVersion)
+					.environment(\.ownsProVersion, services.store.ownsProVersion)
 					.environment(\.backupStores, BackupStores(
 						accountManager: accountManager,
 						bookmarkList: services.bookmarkList,
@@ -97,6 +100,7 @@ public struct ReconBoltApp: App {
 					.environment(\.shopHistoryStoreRef, services.shopHistoryStore)
 					.environment(\.wishlistManagerRef, services.wishlistManager)
 					.environment(\.socialManagerRef, services.socialManager)
+					.environment(\.accountManagerRef, accountManager)
 					.preferredColorScheme(settings.theme.colorScheme)
 					.tint(settings.effectiveAccentColor)
 					.accentColor(settings.effectiveAccentColor)
@@ -307,6 +311,11 @@ extension EnvironmentValues {
 		set { self[SocialManagerRefKey.self] = newValue }
 	}
 	
+	var accountManagerRef: AccountManager? {
+		get { self[AccountManagerRefKey.self] }
+		set { self[AccountManagerRefKey.self] = newValue }
+	}
+	
 	private enum OwnsProVersionKey: EnvironmentKey {
 		static let defaultValue = true
 	}
@@ -333,5 +342,9 @@ extension EnvironmentValues {
 	
 	private enum SocialManagerRefKey: EnvironmentKey {
 		static let defaultValue: SocialManager? = nil
+	}
+	
+	private enum AccountManagerRefKey: EnvironmentKey {
+		static let defaultValue: AccountManager? = nil
 	}
 }

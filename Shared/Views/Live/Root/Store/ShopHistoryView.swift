@@ -96,51 +96,64 @@ struct ShopHistoryView: View {
 				try? await Task.sleep(nanoseconds: 120_000_000)
 				if Task.isCancelled { return }
 			}
-			recomputeState()
+			await recomputeState()
 		}
 	}
 	
-	private func recomputeState() {
+	private func recomputeState() async {
 		let accountID = accountManager.activeAccount?.id
 		let scopeKey = ScopeKey(
 			revision: shopHistoryStore.revision,
 			accountID: accountID,
 			assetVersion: assets?.version
 		)
+		let assetsSnapshot = assets
 		
 		if cachedScopeKey != scopeKey {
-			cachedScopeKey = scopeKey
-			let history = shopHistoryStore.days(for: accountID)
-			cachedHistory = history
-			cachedAllFrequencies = shopHistoryStore.skinFrequencies(for: accountID, assets: assets)
-			cachedAccessorySeenCount = shopHistoryStore.accessoryFrequencies(for: accountID, assets: assets).count
-			cachedBundles = shopHistoryStore.bundleHistory()
-			cachedNightMarketCount = shopHistoryStore.nightMarketHistory(for: accountID).count
-			
-			let calendarIndex = shopHistoryStore.calendarIndex(for: accountID)
-			cachedDaySummaries = history.map { day in
-				ShopHistoryDaySummary.build(
-					for: day,
-					fallbackBundles: calendarIndex.bundlesByDayID[day.id] ?? [],
-					assets: assets
-				)
-			}
-			
-			if let latest = history.first {
-				cachedLatestTiles = ResolvedShopSkinTile.resolve(
-					levelIDs: latest.offerSkinLevelIDs,
-					prices: latest.offerPrices,
-					assets: assets
-				)
-				if let recorded = latest.bundles, !recorded.isEmpty {
-					cachedLatestBundles = recorded
-				} else {
-					cachedLatestBundles = shopHistoryStore.bundles(forDayID: latest.id, preferredAccountID: accountID)
+			let allDaysSnapshot = shopHistoryStore.days
+			let built = await Task.detached(priority: .userInitiated) {
+				let history = ShopHistoryStore.computeDays(from: allDaysSnapshot, for: accountID)
+				let frequencies = ShopHistoryStore.computeSkinFrequencies(from: allDaysSnapshot, accountID: accountID, assets: assetsSnapshot)
+				let accessoryCount = ShopHistoryStore.computeAccessoryFrequencies(from: allDaysSnapshot, accountID: accountID, assets: assetsSnapshot).count
+				let bundles = ShopHistoryStore.computeBundleHistory(from: allDaysSnapshot)
+				let nightMarketCount = ShopHistoryStore.computeNightMarketHistory(from: allDaysSnapshot, accountID: accountID).count
+				let calendarIndex = ShopHistoryStore.computeCalendarIndex(from: allDaysSnapshot, accountID: accountID)
+				let daySummaries = history.map { day in
+					ShopHistoryDaySummary.build(
+						for: day,
+						fallbackBundles: calendarIndex.bundlesByDayID[day.id] ?? [],
+						assets: assetsSnapshot
+					)
 				}
-			} else {
-				cachedLatestTiles = []
-				cachedLatestBundles = []
-			}
+				let latestTiles: [ResolvedShopSkinTile]
+				let latestBundles: [RecordedBundle]
+				if let latest = history.first {
+					latestTiles = ResolvedShopSkinTile.resolve(
+						levelIDs: latest.offerSkinLevelIDs,
+						prices: latest.offerPrices,
+						assets: assetsSnapshot
+					)
+					if let recorded = latest.bundles, !recorded.isEmpty {
+						latestBundles = recorded
+					} else {
+						latestBundles = ShopHistoryStore.computeBundles(from: allDaysSnapshot, forDayID: latest.id, preferredAccountID: accountID)
+					}
+				} else {
+					latestTiles = []
+					latestBundles = []
+				}
+				return (history, frequencies, accessoryCount, bundles, nightMarketCount, daySummaries, latestTiles, latestBundles)
+			}.value
+			guard !Task.isCancelled else { return }
+			cachedScopeKey = scopeKey
+			cachedHistory = built.0
+			cachedAllFrequencies = built.1
+			cachedAccessorySeenCount = built.2
+			cachedBundles = built.3
+			cachedNightMarketCount = built.4
+			cachedDaySummaries = built.5
+			cachedLatestTiles = built.6
+			cachedLatestBundles = built.7
 		}
 		
 		let needle = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

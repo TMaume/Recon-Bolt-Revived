@@ -9,7 +9,7 @@ struct KillBreakdownView: View {
 	private var isCompact = false
 	@Environment(\.colorScheme) private var colorScheme
 	
-	static func canDisplay(for data: MatchViewData) -> Bool {
+	nonisolated static func canDisplay(for data: MatchViewData) -> Bool {
 		data.details.teams.count == 2
 			&& data.details.roundResults.count > 1
 	}
@@ -17,9 +17,9 @@ struct KillBreakdownView: View {
 	// I tried to do this with alignment guides but this solution ended up being cleaner
 	@State private var topHeight = 0.0
 	@State private var bottomHeight = 0.0
+	@State private var rounds: [Round] = []
 	
 	var body: some View {
-		let rounds = collectRoundData()
 		VStack(spacing: 12) {
 			HStack {
 				Text("Kills by Round", comment: "Match Details: section")
@@ -50,9 +50,17 @@ struct KillBreakdownView: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 		.padding(.horizontal, 16)
+		.task(id: data.details.id) {
+			let matchData = data
+			let built = await Task.detached(priority: .userInitiated) {
+				Self.buildRoundData(for: matchData)
+			}.value
+			guard !Task.isCancelled else { return }
+			rounds = built
+		}
 	}
 	
-	private func collectRoundData() -> [Round] {
+	private nonisolated static func buildRoundData(for data: MatchViewData) -> [Round] {
 		assert(Self.canDisplay(for: data))
 		
 		// order players by number of kills, with self in first place

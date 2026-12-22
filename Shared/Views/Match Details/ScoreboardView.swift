@@ -69,9 +69,30 @@ struct ScoreboardView: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@State private var expandedPlayers: Set<Player.ID> = []
+	@State private var cachedLayoutKey: LayoutKey?
+	@State private var cachedOrderedTeams: [Team] = []
+	@State private var cachedTeamPlayers: [Team.ID: [Player]] = [:]
+	@State private var cachedCombinedPlayers: [Player] = []
+	@State private var cachedHasGroupedTeams = false
+	
+	private struct LayoutKey: Equatable {
+		var matchID: Match.ID
+		var sort: MatchScoreboardSort
+		var groupedByTeam: Bool
+		var focusedTeamID: Team.ID?
+	}
+	
+	private var currentLayoutKey: LayoutKey {
+		LayoutKey(
+			matchID: data.details.id,
+			sort: sort,
+			groupedByTeam: groupedByTeam,
+			focusedTeamID: focusedTeamID
+		)
+	}
 	
 	var body: some View {
-		VStack(alignment: .leading, spacing: 14) {
+		LazyVStack(alignment: .leading, spacing: 14) {
 			if data.isGauntlet, groupedByTeam, let gauntlet = analytics.gauntlet {
 				gauntletTeamSections(gauntlet: gauntlet)
 			} else if data.isMultiTeam {
@@ -82,23 +103,45 @@ struct ScoreboardView: View {
 				combinedSection
 			}
 		}
+		.onAppear {
+			recomputeLayoutIfNeeded()
+		}
+		.onChange(of: currentLayoutKey) { _ in
+			recomputeLayoutIfNeeded()
+		}
 	}
 	
-	@ViewBuilder
-	private var teamSections: some View {
-		let focusTeamID = data.players[focusedPlayerID]?.teamID ?? data.myself?.teamID
-		let orderedTeams = data.details.teams.sorted { lhs, rhs in
+	private func recomputeLayoutIfNeeded() {
+		let key = currentLayoutKey
+		guard cachedLayoutKey != key else { return }
+		cachedLayoutKey = key
+		let focusTeamID = key.focusedTeamID
+		cachedOrderedTeams = data.details.teams.sorted { lhs, rhs in
 			if lhs.id == focusTeamID { return true }
 			if rhs.id == focusTeamID { return false }
 			return lhs.won && !rhs.won
 		}
+		let grouped = Dictionary(grouping: data.details.players, by: \.teamID)
+		cachedHasGroupedTeams = grouped.values.contains { $0.count > 1 }
+		var sortedByTeam: [Team.ID: [Player]] = Dictionary(minimumCapacity: grouped.count)
+		for (teamID, players) in grouped {
+			sortedByTeam[teamID] = sortedPlayers(players)
+		}
+		cachedTeamPlayers = sortedByTeam
+		cachedCombinedPlayers = sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
+	}
+	
+	@ViewBuilder
+	private var teamSections: some View {
+		let focusTeamID = focusedTeamID
+		let orderedTeams = cachedLayoutKey == currentLayoutKey ? cachedOrderedTeams : data.details.teams
 		
 		ForEach(orderedTeams) { team in
-			let teamPlayers = sortedPlayers(data.details.players.filter { $0.teamID == team.id })
+			let teamPlayers = cachedTeamPlayers[team.id] ?? sortedPlayers(data.details.players.filter { $0.teamID == team.id })
 			let isOwnTeam = team.id == focusTeamID
 			let headerTitle = isOwnTeam ? "YOUR TEAM" : "ENEMY TEAM"
 			
-			VStack(alignment: .leading, spacing: 8) {
+			LazyVStack(alignment: .leading, spacing: 8) {
 				HStack {
 					Text(headerTitle)
 						.font(.caption.weight(.semibold))
@@ -132,8 +175,10 @@ struct ScoreboardView: View {
 	
 	@ViewBuilder
 	private var combinedSection: some View {
-		let allSorted = sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
-		VStack(spacing: 8) {
+		let allSorted = cachedLayoutKey == currentLayoutKey
+			? cachedCombinedPlayers
+			: sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
+		LazyVStack(spacing: 8) {
 			ForEach(allSorted) { player in
 				ScoreboardRowView(
 					player: player,
@@ -153,11 +198,14 @@ struct ScoreboardView: View {
 	
 	@ViewBuilder
 	private var multiTeamSections: some View {
-		let playersByTeam = Dictionary(grouping: data.details.players, by: \.teamID)
-		let hasGroupedTeams = playersByTeam.values.contains { $0.count > 1 }
+		let hasGroupedTeams = cachedLayoutKey == currentLayoutKey
+			? cachedHasGroupedTeams
+			: Dictionary(grouping: data.details.players, by: \.teamID).values.contains { $0.count > 1 }
 		
 		if data.isDeathmatch || !hasGroupedTeams || !groupedByTeam {
-			let sorted = sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
+			let sorted = cachedLayoutKey == currentLayoutKey
+				? cachedCombinedPlayers
+				: sortedPlayers(data.details.players.filter { $0.teamID != .neutral })
 			ForEach(sorted) { player in
 				let rank = analytics.deathmatch?.summary(for: player.id)?.placement
 					?? data.placement(of: player.teamID)
@@ -178,12 +226,12 @@ struct ScoreboardView: View {
 			}
 		} else {
 			ForEach(Array(data.rankedTeams.enumerated()), id: \.element.id) { index, team in
-				let teamPlayers = sortedPlayers(playersByTeam[team.id] ?? [])
+				let teamPlayers = cachedTeamPlayers[team.id] ?? sortedPlayers(data.details.players.filter { $0.teamID == team.id })
 				let placementRank = team.placement ?? (index + 1)
 				let placement = PlacementFormatter.ordinal(placementRank)
 				let teamColor = data.relativeColor(of: team.id) ?? .valorantRed
 				
-				VStack(alignment: .leading, spacing: 8) {
+				LazyVStack(alignment: .leading, spacing: 8) {
 					HStack(spacing: 8) {
 						Text(placement.uppercased())
 							.font(.caption.weight(.bold))
@@ -246,9 +294,9 @@ struct ScoreboardView: View {
 	
 	@ViewBuilder
 	private func gauntletTeamSections(gauntlet: GauntletMatchAnalytics) -> some View {
-		let playersByTeam = Dictionary(grouping: data.details.players, by: \.teamID)
 		ForEach(gauntlet.orderedTeamSummaries) { teamSummary in
-			let teamPlayers = sortedPlayers(playersByTeam[teamSummary.teamID] ?? [])
+			let teamPlayers = cachedTeamPlayers[teamSummary.teamID]
+				?? sortedPlayers(data.details.players.filter { $0.teamID == teamSummary.teamID })
 			GauntletTeamCardView(
 				teamSummary: teamSummary,
 				players: teamPlayers,

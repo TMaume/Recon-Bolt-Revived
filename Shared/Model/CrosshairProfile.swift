@@ -796,15 +796,28 @@ final class CrosshairDatabaseStore: ObservableObject {
 		}
 	}
 	
+	private var profileCacheOrder: [Int] = []
+	
+	private func storeProfile(_ profile: CrosshairProfile, for id: Int) {
+		if profileCache[id] == nil {
+			if profileCache.count >= 300 {
+				let dropCount = min(60, profileCacheOrder.count)
+				for evictedID in profileCacheOrder.prefix(dropCount) {
+					profileCache.removeValue(forKey: evictedID)
+				}
+				profileCacheOrder.removeFirst(dropCount)
+			}
+			profileCacheOrder.append(id)
+		}
+		profileCache[id] = profile
+	}
+	
 	func profile(for entry: CrosshairDatabaseEntry) -> CrosshairProfile? {
 		if let cached = profileCache[entry.id] {
 			return cached
 		}
 		guard let parsed = entry.toProfile() else { return nil }
-		if profileCache.count > 300 {
-			profileCache.removeAll(keepingCapacity: true)
-		}
-		profileCache[entry.id] = parsed
+		storeProfile(parsed, for: entry.id)
 		return parsed
 	}
 	
@@ -815,25 +828,39 @@ final class CrosshairDatabaseStore: ObservableObject {
 		limit: Int,
 		offset: Int
 	) async -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
+		let result: (entries: [CrosshairDatabaseEntry], totalCount: Int, parsedProfiles: [(Int, CrosshairProfile)])
 		if let reader = sqliteReader {
-			return await Task.detached(priority: .userInitiated) {
-				reader.queryPage(query: query, filter: filter, traits: traits, limit: limit, offset: offset)
+			result = await Task.detached(priority: .userInitiated) {
+				let page = reader.queryPage(query: query, filter: filter, traits: traits, limit: limit, offset: offset)
+				let parsed = page.entries.compactMap { entry in
+					entry.toProfile().map { (entry.id, $0) }
+				}
+				return (page.entries, page.totalCount, parsed)
+			}.value
+		} else {
+			let source: [CrosshairDatabaseEntry] = switch filter {
+			case .all: fallbackEntries
+			case .team: fallbackTeamEntries
+			case .fun: fallbackFunEntries
+			}
+			let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+			result = await Task.detached(priority: .userInitiated) {
+				let filtered = source.filter { entry in
+					(trimmed.isEmpty || entry.searchableText.contains(trimmed))
+						&& traits.allSatisfy { $0.matches(code: entry.code) }
+				}
+				guard offset < filtered.count else { return ([], filtered.count, []) }
+				let end = min(filtered.count, offset + max(0, limit))
+				let slice = Array(filtered[offset..<end])
+				let parsed = slice.compactMap { entry in
+					entry.toProfile().map { (entry.id, $0) }
+				}
+				return (slice, filtered.count, parsed)
 			}.value
 		}
-		let source: [CrosshairDatabaseEntry] = switch filter {
-		case .all: fallbackEntries
-		case .team: fallbackTeamEntries
-		case .fun: fallbackFunEntries
+		for (id, profile) in result.parsedProfiles {
+			storeProfile(profile, for: id)
 		}
-		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-		return await Task.detached(priority: .userInitiated) {
-			let filtered = source.filter { entry in
-				(trimmed.isEmpty || entry.searchableText.contains(trimmed))
-					&& traits.allSatisfy { $0.matches(code: entry.code) }
-			}
-			guard offset < filtered.count else { return ([], filtered.count) }
-			let end = min(filtered.count, offset + max(0, limit))
-			return (Array(filtered[offset..<end]), filtered.count)
-		}.value
+		return (result.entries, result.totalCount)
 	}
 }

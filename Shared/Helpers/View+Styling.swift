@@ -296,6 +296,10 @@ public extension View {
 				ZStack {
 					shape
 						.fill(baseColor)
+						.shadow(
+							color: colorScheme == .light ? .black.opacity(Double(0.05)) : .clear,
+							radius: 6, x: 0, y: 2
+						)
 					if let accentTint {
 						shape
 							.fill(
@@ -311,10 +315,6 @@ public extension View {
 							.allowsHitTesting(false)
 					}
 				}
-				.shadow(
-					color: colorScheme == .light ? .black.opacity(Double(0.05)) : .clear,
-					radius: 10, x: 0, y: 4
-				)
 			}
 	}
 }

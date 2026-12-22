@@ -3,7 +3,8 @@ import ValorantAPI
 
 struct ChatView: View {
 	let friend: XMPPFriend
-	@EnvironmentObject private var socialManager: SocialManager
+	@EnvironmentObject private var chatModel: SocialChatModel
+	@Environment(\.socialManagerRef) private var socialManager
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	
@@ -12,11 +13,11 @@ struct ChatView: View {
 	@State private var showingNoteEditor = false
 	
 	private var liveFriend: XMPPFriend {
-		socialManager.friendsByJID[friend.jid] ?? friend
+		socialManager?.friendsByJID[friend.jid] ?? friend
 	}
 	
 	private var messages: [XMPPChatMessage] {
-		socialManager.messages(for: friend.jid)
+		chatModel.messages(for: friend.jid)
 	}
 	
 	var body: some View {
@@ -25,7 +26,7 @@ struct ChatView: View {
 			
 			if messages.isEmpty {
 				VStack(spacing: 10) {
-					if socialManager.isLoadingHistory(for: friend.jid) {
+					if chatModel.isLoadingHistory(for: friend.jid) {
 						ProgressView()
 							.padding(.bottom, 4)
 						Text("Loading Messages...")
@@ -97,24 +98,24 @@ struct ChatView: View {
 						Label(hasNote ? "Edit Note" : "Add Note", systemImage: hasNote ? "note.text" : "note.text.badge.plus")
 					}
 					
-					let pinned = socialManager.isPinned(liveFriend)
+					let pinned = socialManager?.isPinned(liveFriend) == true
 					Button {
 						withAnimation {
-							socialManager.togglePinned(jid: liveFriend.jid)
+							socialManager?.togglePinned(jid: liveFriend.jid)
 						}
 					} label: {
 						Label(pinned ? "Unpin Friend" : "Pin Friend", systemImage: pinned ? "pin.slash" : "pin")
 					}
 					
 					Button {
-						Task { await socialManager.loadHistory(for: friend.jid) }
+						Task { await socialManager?.loadHistory(for: friend.jid) }
 					} label: {
 						Label("Refresh Messages", systemImage: "arrow.clockwise")
 					}
 					
 					Button(role: .destructive) {
 						Task {
-							try? await socialManager.removeFriend(liveFriend)
+							try? await socialManager?.removeFriend(liveFriend)
 							dismiss()
 						}
 					} label: {
@@ -166,16 +167,16 @@ struct ChatView: View {
 			FriendNoteEditorSheet(friend: liveFriend)
 		}
 		.onAppear {
-			socialManager.activeChatJID = friend.jid
-			socialManager.markRead(jid: friend.jid)
+			socialManager?.activeChatJID = friend.jid
+			socialManager?.markRead(jid: friend.jid)
 		}
 		.onDisappear {
-			if socialManager.activeChatJID == friend.jid {
-				socialManager.activeChatJID = nil
+			if socialManager?.activeChatJID == friend.jid {
+				socialManager?.activeChatJID = nil
 			}
 		}
 		.task {
-			await socialManager.loadHistory(for: friend.jid)
+			await socialManager?.loadHistory(for: friend.jid)
 		}
 		.alert("Message Error", isPresented: Binding(
 			get: { sendError != nil },
@@ -212,7 +213,7 @@ struct ChatView: View {
 								.foregroundStyle(.secondary)
 								.lineLimit(1)
 						}
-						if socialManager.isPinned(liveFriend) {
+						if socialManager?.isPinned(liveFriend) == true {
 							Image(systemName: "pin.fill")
 								.font(.caption2)
 								.foregroundStyle(Color.valorantGold)
@@ -311,7 +312,7 @@ private struct ChatComposerView: View {
 	let friendJID: String
 	var onSendError: (String) -> Void
 	
-	@EnvironmentObject private var socialManager: SocialManager
+	@Environment(\.socialManagerRef) private var socialManager
 	@State private var draft = ""
 	
 	private var canSend: Bool {
@@ -330,7 +331,7 @@ private struct ChatComposerView: View {
 				draft = ""
 				Task {
 					do {
-						try await socialManager.sendMessage(to: friendJID, body: text)
+						try await socialManager?.sendMessage(to: friendJID, body: text)
 					} catch {
 						draft = text
 						onSendError(error.localizedDescription)

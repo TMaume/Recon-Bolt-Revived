@@ -2,7 +2,9 @@ import SwiftUI
 import ValorantAPI
 
 struct FriendsView: View {
-	@EnvironmentObject private var socialManager: SocialManager
+	@EnvironmentObject private var rosterModel: SocialRosterModel
+	@EnvironmentObject private var connectionModel: SocialConnectionModel
+	@Environment(\.socialManagerRef) private var socialManager
 	@EnvironmentObject private var accountManager: AccountManager
 	@EnvironmentObject private var settings: AppSettings
 	@Environment(\.assets) private var assets
@@ -79,9 +81,9 @@ struct FriendsView: View {
 	
 	private var sectionsKey: SectionsKey {
 		SectionsKey(
-			friendsRevision: socialManager.friendsRevision,
-			pinnedJIDs: socialManager.pinnedFriendJIDs,
-			ownPartyID: socialManager.myPresence?.partyID,
+			friendsRevision: rosterModel.friendsRevision,
+			pinnedJIDs: rosterModel.pinnedFriendJIDs,
+			ownPartyID: rosterModel.myPresence?.partyID,
 			search: debouncedSearch,
 			sortOrder: settings.friendsSortOrder,
 			sortOfflineByLastSeen: settings.sortOfflineByLastSeen
@@ -97,11 +99,11 @@ struct FriendsView: View {
 				
 				connectionBanner
 				
-				if !isSearching && client != nil {
+				if !isSearching && client != nil, let changesFeed = socialManager?.changesFeed {
 					NavigationLink {
 						makeFriendListChangesView()
 					} label: {
-						FriendListChangesEntryCard(feed: socialManager.changesFeed)
+						FriendListChangesEntryCard(feed: changesFeed)
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -131,7 +133,7 @@ struct FriendsView: View {
 					.frame(maxWidth: .infinity)
 					.padding(20)
 					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				} else if socialManager.friends.isEmpty && socialManager.connectionState == .connected {
+				} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connected {
 					Text("No friends returned on your Riot roster yet.")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
@@ -184,16 +186,11 @@ struct FriendsView: View {
 		}
 		.refreshable {
 			if let client {
-				await socialManager.refreshNow(using: client)
-			}
-		}
-		.onAppear {
-			if lastSectionsKey == nil {
-				recomputeSections(for: sectionsKey)
+				await socialManager?.refreshNow(using: client)
 			}
 		}
 		.task(id: accountManager.activeAccount?.id) {
-			await socialManager.connectIfNeeded(using: client)
+			await socialManager?.connectIfNeeded(using: client)
 		}
 		.task(id: search) {
 			if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -205,7 +202,7 @@ struct FriendsView: View {
 			debouncedSearch = search
 		}
 		.task(id: sectionsKey) {
-			recomputeSections(for: sectionsKey)
+			await recomputeSections(for: sectionsKey)
 		}
 		.alert("Add Friend", isPresented: $showingAddFriend) {
 			TextField("Game Name", text: $friendName)
@@ -216,7 +213,7 @@ struct FriendsView: View {
 				guard !name.isEmpty, !tag.isEmpty else { return }
 				Task {
 					do {
-						try await socialManager.addFriend(gameName: name, tagLine: tag)
+						try await socialManager?.addFriend(gameName: name, tagLine: tag)
 					} catch {
 						actionError = error.localizedDescription
 					}
@@ -244,10 +241,11 @@ struct FriendsView: View {
 	
 	private func makeFriendListChangesView() -> FriendListChangesView {
 		let activeClient = client
+		let manager = socialManager
 		return FriendListChangesView(
-			feed: socialManager.changesFeed,
-			onRefresh: activeClient.map { c in { await socialManager.refreshNow(using: c) } },
-			onClear: { socialManager.clearChangeEvents() }
+			feed: manager?.changesFeed ?? FriendChangesFeedModel(),
+			onRefresh: activeClient.map { c in { await manager?.refreshNow(using: c) } },
+			onClear: { manager?.clearChangeEvents() }
 		)
 	}
 	
@@ -264,7 +262,7 @@ struct FriendsView: View {
 				Image(systemName: "person.badge.plus")
 					.foregroundStyle(Color.accentColor)
 			}
-			.disabled(socialManager.connectionState != .connected)
+			.disabled(connectionModel.connectionState != .connected)
 			
 			Menu {
 				Menu {
@@ -301,13 +299,13 @@ struct FriendsView: View {
 				
 				if let client {
 					Button {
-						Task { await socialManager.refreshNow(using: client) }
+						Task { await socialManager?.refreshNow(using: client) }
 					} label: {
 						Label("Refresh Friends", systemImage: "arrow.clockwise")
 					}
 					
 					Button {
-						Task { await socialManager.reconnect(using: client, clearExisting: false) }
+						Task { await socialManager?.reconnect(using: client, clearExisting: false) }
 					} label: {
 						Label("Reconnect Chat", systemImage: "wifi")
 					}
@@ -361,7 +359,7 @@ struct FriendsView: View {
 	
 	@ViewBuilder
 	private var connectionBanner: some View {
-		if case .failed(let message) = socialManager.connectionState {
+		if case .failed(let message) = connectionModel.connectionState {
 			HStack(spacing: 12) {
 				Image(systemName: "exclamationmark.triangle.fill")
 					.foregroundStyle(Color.valorantRed)
@@ -376,7 +374,7 @@ struct FriendsView: View {
 				Spacer()
 				if let client {
 					Button("Retry") {
-						Task { await socialManager.reconnect(using: client, clearExisting: false) }
+						Task { await socialManager?.reconnect(using: client, clearExisting: false) }
 					}
 					.font(.subheadline.weight(.semibold))
 					.foregroundStyle(Color.accentColor)
@@ -391,7 +389,7 @@ struct FriendsView: View {
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.padding(14)
 				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-		} else if socialManager.friends.isEmpty && socialManager.connectionState == .connecting {
+		} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connecting {
 			HStack(spacing: 10) {
 				ProgressView()
 					.controlSize(.small)
@@ -402,7 +400,7 @@ struct FriendsView: View {
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-		} else if socialManager.isRefreshing {
+		} else if connectionModel.isRefreshing {
 			HStack(spacing: 8) {
 				ProgressView()
 					.controlSize(.small)
@@ -518,9 +516,28 @@ struct FriendsView: View {
 	
 	// MARK: - Sections Snapshot
 	
-	private func recomputeSections(for key: SectionsKey) {
+	private func recomputeSections(for key: SectionsKey) async {
 		guard lastSectionsKey != key else { return }
+		let friendsSnapshot = rosterModel.friends
+		let pinnedJIDs = key.pinnedJIDs
+		let snapshot: FriendSectionsSnapshot
+		if friendsSnapshot.count > 40 {
+			snapshot = await Task.detached(priority: .userInitiated) {
+				Self.buildSectionsSnapshot(friends: friendsSnapshot, pinnedJIDs: pinnedJIDs, key: key)
+			}.value
+			guard !Task.isCancelled else { return }
+		} else {
+			snapshot = Self.buildSectionsSnapshot(friends: friendsSnapshot, pinnedJIDs: pinnedJIDs, key: key)
+		}
 		lastSectionsKey = key
+		cachedSections = snapshot
+	}
+	
+	private nonisolated static func buildSectionsSnapshot(
+		friends: [XMPPFriend],
+		pinnedJIDs: Set<String>,
+		key: SectionsKey
+	) -> FriendSectionsSnapshot {
 		let query = key.search.isEmpty ? "" : key.search.trimmingCharacters(in: .whitespacesAndNewlines)
 		let rawOwnPartyID = key.ownPartyID
 		let effectiveOwnPartyID = query.isEmpty ? rawOwnPartyID : nil
@@ -533,7 +550,7 @@ struct FriendsView: View {
 		var otherBuckets: [String: [XMPPFriend]] = [:]
 		var offline: [XMPPFriend] = []
 		
-		for friend in socialManager.friends {
+		for friend in friends {
 			let matches = matchesSearch(friend, query: query)
 			if friend.isIncomingRequest {
 				if matches { incoming.append(friend) }
@@ -551,7 +568,7 @@ struct FriendsView: View {
 			
 			guard matches else { continue }
 			
-			if socialManager.isPinned(friend) {
+			if pinnedJIDs.contains(friend.jid) {
 				if !inEffectiveOwnParty {
 					pinned.append(friend)
 				}
@@ -649,7 +666,7 @@ struct FriendsView: View {
 			compareFriends($0, $1, isOffline: true, sortOrder: key.sortOrder, sortOfflineByLastSeen: key.sortOfflineByLastSeen)
 		}
 		
-		cachedSections = FriendSectionsSnapshot(
+		return FriendSectionsSnapshot(
 			partyFriends: partyFriends,
 			pinned: pinned,
 			valorantPartyGroups: partyGroups,
@@ -665,8 +682,8 @@ struct FriendsView: View {
 	@ViewBuilder
 	private func ownPartySection(userID: User.ID, currentTiers: CompetitiveTier.Collection?) -> some View {
 		let partyFriends = cachedSections.partyFriends
-		let size = socialManager.myPresence?.partySize ?? (1 + partyFriends.count)
-		let maxSize = socialManager.myPresence?.maxPartySize ?? 5
+		let size = rosterModel.myPresence?.partySize ?? (1 + partyFriends.count)
+		let maxSize = rosterModel.myPresence?.maxPartySize ?? 5
 		
 		VStack(alignment: .leading, spacing: 8) {
 			Text("Your Party — \(size)/\(maxSize)")
@@ -675,7 +692,7 @@ struct FriendsView: View {
 				.padding(.horizontal, 4)
 			
 			LazyVStack(spacing: 0) {
-				OwnPartyMemberRow(userID: userID, presence: socialManager.myPresence, assets: assets)
+				OwnPartyMemberRow(userID: userID, presence: rosterModel.myPresence, assets: assets)
 				
 				ForEach(partyFriends) { member in
 					Divider()
@@ -813,7 +830,7 @@ struct FriendsView: View {
 			if isIncoming {
 				AsyncButton {
 					do {
-						try await socialManager.acceptFriend(friend)
+						try await socialManager?.acceptFriend(friend)
 					} catch {
 						actionError = error.localizedDescription
 					}
@@ -827,7 +844,7 @@ struct FriendsView: View {
 				
 				AsyncButton {
 					do {
-						try await socialManager.removeFriend(friend)
+						try await socialManager?.removeFriend(friend)
 					} catch {
 						actionError = error.localizedDescription
 					}
@@ -841,7 +858,7 @@ struct FriendsView: View {
 			} else {
 				AsyncButton {
 					do {
-						try await socialManager.removeFriend(friend)
+						try await socialManager?.removeFriend(friend)
 					} catch {
 						actionError = error.localizedDescription
 					}
@@ -871,7 +888,7 @@ struct FriendsView: View {
 				Button {
 					Task {
 						do {
-							try await socialManager.acceptFriend(friend)
+							try await socialManager?.acceptFriend(friend)
 						} catch {
 							actionError = error.localizedDescription
 						}
@@ -883,7 +900,7 @@ struct FriendsView: View {
 				Button(role: .destructive) {
 					Task {
 						do {
-							try await socialManager.removeFriend(friend)
+							try await socialManager?.removeFriend(friend)
 						} catch {
 							actionError = error.localizedDescription
 						}
@@ -895,7 +912,7 @@ struct FriendsView: View {
 				Button(role: .destructive) {
 					Task {
 						do {
-							try await socialManager.removeFriend(friend)
+							try await socialManager?.removeFriend(friend)
 						} catch {
 							actionError = error.localizedDescription
 						}
@@ -959,7 +976,7 @@ struct FriendsView: View {
 	
 	// MARK: - Sorting
 	
-	private func compareFriends(
+	private nonisolated static func compareFriends(
 		_ lhs: XMPPFriend,
 		_ rhs: XMPPFriend,
 		isOffline: Bool,
@@ -1004,7 +1021,7 @@ struct FriendsView: View {
 		}
 	}
 	
-	private func compareByLastOnlineOrName(_ lhs: XMPPFriend, _ rhs: XMPPFriend) -> Bool {
+	private nonisolated static func compareByLastOnlineOrName(_ lhs: XMPPFriend, _ rhs: XMPPFriend) -> Bool {
 		switch (lhs.lastOnline, rhs.lastOnline) {
 		case let (.some(l), .some(r)) where l != r:
 			return l > r
@@ -1024,8 +1041,8 @@ struct FriendsView: View {
 		isOfflineStyle: Bool = false,
 		currentTiers: CompetitiveTier.Collection?
 	) -> some View {
-		let unreadCount = socialManager.unreadByJID[friend.jid] ?? 0
-		let isPinned = socialManager.isPinned(friend)
+		let unreadCount = rosterModel.unreadByJID[friend.jid] ?? 0
+		let isPinned = rosterModel.isPinned(friend)
 		let openProfileDirectly = settings.openProfileDirectly && unreadCount == 0 && friend.resolvedUserID != nil
 		let matchDetail = matchDetailLine(for: friend)
 		let tierIcon = friend.competitiveTier.flatMap { $0 >= 3 ? currentTiers?.tier($0)?.icon : nil }
@@ -1047,7 +1064,7 @@ struct FriendsView: View {
 			},
 			onTogglePin: {
 				withAnimation {
-					socialManager.togglePinned(jid: friend.jid)
+					socialManager?.togglePinned(jid: friend.jid)
 				}
 			},
 			onOpenChat: {
@@ -1069,7 +1086,7 @@ struct FriendsView: View {
 			onRemove: {
 				Task {
 					do {
-						try await socialManager.removeFriend(friend)
+						try await socialManager?.removeFriend(friend)
 					} catch {
 						actionError = error.localizedDescription
 					}
@@ -1113,7 +1130,7 @@ struct FriendsView: View {
 		debouncedSearch.isEmpty ? "" : debouncedSearch.trimmingCharacters(in: .whitespacesAndNewlines)
 	}
 	
-	private func matchesSearch(_ friend: XMPPFriend, query: String) -> Bool {
+	private nonisolated static func matchesSearch(_ friend: XMPPFriend, query: String) -> Bool {
 		guard !query.isEmpty else { return true }
 		if friend.gameName.localizedCaseInsensitiveContains(query)
 			|| friend.tagLine.localizedCaseInsensitiveContains(query)

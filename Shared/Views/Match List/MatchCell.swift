@@ -95,8 +95,8 @@ struct MatchCell: View {
 						cardShape
 							.fill(Color.secondaryGroupedBackground)
 							.shadow(
-								color: colorScheme == .light ? .black.opacity(0.08) : .clear,
-								radius: 10, x: 0, y: 4
+								color: colorScheme == .light ? .black.opacity(Double(0.06)) : .clear,
+								radius: 6, x: 0, y: 2
 							)
 					}
 				
@@ -484,18 +484,26 @@ private struct MatchCellDerivedMetrics {
 
 @MainActor
 private enum MatchCellMetricsCache {
+	private static let maxEntries = 250
+	private static let evictBatchSize = 50
 	private static var cache: [String: MatchCellDerivedMetrics] = [:]
+	private static var insertionOrder: [String] = []
 	
 	static func metrics(for details: MatchDetails, userID: User.ID) -> MatchCellDerivedMetrics {
 		let key = "\(details.id.rawID)|\(userID.rawID)"
 		if let cached = cache[key] {
 			return cached
 		}
-		if cache.count >= 250 {
-			cache.removeAll(keepingCapacity: true)
+		if cache.count >= maxEntries {
+			let dropCount = min(evictBatchSize, insertionOrder.count)
+			for evictedKey in insertionOrder.prefix(dropCount) {
+				cache.removeValue(forKey: evictedKey)
+			}
+			insertionOrder.removeFirst(dropCount)
 		}
 		let computed = buildMetrics(for: details, userID: userID)
 		cache[key] = computed
+		insertionOrder.append(key)
 		return computed
 	}
 	

@@ -848,15 +848,21 @@ struct ShopHistoryDailyListView: View {
 			assetVersion: assets?.version
 		)) {
 			let accountID = accountManager.activeAccount?.id
-			let accountDays = shopHistoryStore.days(for: accountID)
-			let index = shopHistoryStore.calendarIndex(for: accountID)
-			allSummaries = accountDays.map { day in
-				ShopHistoryDaySummary.build(
-					for: day,
-					fallbackBundles: index.bundlesByDayID[day.id] ?? [],
-					assets: assets
-				)
-			}
+			let allDaysSnapshot = shopHistoryStore.days
+			let assetsSnapshot = assets
+			let built = await Task.detached(priority: .userInitiated) {
+				let accountDays = ShopHistoryStore.computeDays(from: allDaysSnapshot, for: accountID)
+				let index = ShopHistoryStore.computeCalendarIndex(from: allDaysSnapshot, accountID: accountID)
+				return accountDays.map { day in
+					ShopHistoryDaySummary.build(
+						for: day,
+						fallbackBundles: index.bundlesByDayID[day.id] ?? [],
+						assets: assetsSnapshot
+					)
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			allSummaries = built
 			applyFilter()
 		}
 		.task(id: search) {
@@ -956,15 +962,21 @@ struct ShopHistoryBundlesView: View {
 		.navigationTitle("Bundles")
 		.navigationBarTitleDisplayMode(.inline)
 		.task(id: BuildKey(revision: shopHistoryStore.revision, assetVersion: assets?.version)) {
-			let entries = shopHistoryStore.bundleHistory()
-			let cal = Calendar.current
-			allModels = entries.map { entry in
-				BundleRowModel(
-					entry: entry,
-					contextText: dateRangeLabel(for: entry, calendar: cal),
-					searchableText: buildSearchableText(for: entry)
-				)
-			}
+			let allDaysSnapshot = shopHistoryStore.days
+			let assetsSnapshot = assets
+			let built = await Task.detached(priority: .userInitiated) {
+				let entries = ShopHistoryStore.computeBundleHistory(from: allDaysSnapshot)
+				let cal = Calendar.current
+				return entries.map { entry in
+					BundleRowModel(
+						entry: entry,
+						contextText: Self.dateRangeLabel(for: entry, calendar: cal),
+						searchableText: Self.buildSearchableText(for: entry, assets: assetsSnapshot)
+					)
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			allModels = built
 			applyFilter()
 		}
 		.task(id: search) {
@@ -987,7 +999,7 @@ struct ShopHistoryBundlesView: View {
 		}
 	}
 	
-	private func buildSearchableText(for entry: BundleHistoryEntry) -> String {
+	private nonisolated static func buildSearchableText(for entry: BundleHistoryEntry, assets: AssetCollection?) -> String {
 		guard let assets else { return "" }
 		var parts: [String] = []
 		if let info = assets.bundles[entry.bundle.assetID] {
@@ -1017,7 +1029,7 @@ struct ShopHistoryBundlesView: View {
 		return parts.joined(separator: "\n")
 	}
 	
-	private func dateRangeLabel(for entry: BundleHistoryEntry, calendar: Calendar) -> String {
+	private nonisolated static func dateRangeLabel(for entry: BundleHistoryEntry, calendar: Calendar) -> String {
 		if calendar.isDate(entry.firstSeenDate, inSameDayAs: entry.lastSeenDate) {
 			return entry.lastSeenDate.formatted(date: .abbreviated, time: .omitted)
 		}
@@ -1183,21 +1195,29 @@ struct ShopHistorySkinsSeenView: View {
 			assetVersion: assets?.version,
 			wishlistCount: wishlistManager.entries.count
 		)) {
-			let stats = shopHistoryStore.skinFrequencies(
-				for: accountManager.activeAccount?.id,
-				assets: assets
-			)
+			let allDaysSnapshot = shopHistoryStore.days
+			let accountID = accountManager.activeAccount?.id
+			let assetsSnapshot = assets
 			let wishlistedIDs = Set(wishlistManager.entries.compactMap { $0.kind == .skin ? $0.skinID : nil })
-			let now = Date()
-			let cal = Calendar.current
-			allModels = stats.map {
-				SkinSeenRowModel.build(
-					from: $0,
-					isWishlisted: wishlistedIDs.contains($0.skin.id),
-					referenceDate: now,
-					calendar: cal
+			let built = await Task.detached(priority: .userInitiated) {
+				let stats = ShopHistoryStore.computeSkinFrequencies(
+					from: allDaysSnapshot,
+					accountID: accountID,
+					assets: assetsSnapshot
 				)
-			}
+				let now = Date()
+				let cal = Calendar.current
+				return stats.map {
+					SkinSeenRowModel.build(
+						from: $0,
+						isWishlisted: wishlistedIDs.contains($0.skin.id),
+						referenceDate: now,
+						calendar: cal
+					)
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			allModels = built
 			applyFilterAndSort()
 		}
 		.task(id: search) {
@@ -1398,24 +1418,32 @@ struct ShopHistoryAccessoriesSeenView: View {
 			assetVersion: assets?.version,
 			wishlistCount: wishlistManager.entries.count
 		)) {
-			let stats = shopHistoryStore.accessoryFrequencies(
-				for: accountManager.activeAccount?.id,
-				assets: assets
-			)
+			let allDaysSnapshot = shopHistoryStore.days
+			let accountID = accountManager.activeAccount?.id
+			let assetsSnapshot = assets
 			let wishlistedKeys = Set(wishlistManager.entries.compactMap { entry -> String? in
 				guard entry.kind != .skin else { return nil }
 				return "\(entry.kind.rawValue)-\(entry.itemID)"
 			})
-			let now = Date()
-			let cal = Calendar.current
-			allModels = stats.map {
-				AccessorySeenRowModel.build(
-					from: $0,
-					isWishlisted: wishlistedKeys.contains($0.id),
-					referenceDate: now,
-					calendar: cal
+			let built = await Task.detached(priority: .userInitiated) {
+				let stats = ShopHistoryStore.computeAccessoryFrequencies(
+					from: allDaysSnapshot,
+					accountID: accountID,
+					assets: assetsSnapshot
 				)
-			}
+				let now = Date()
+				let cal = Calendar.current
+				return stats.map {
+					AccessorySeenRowModel.build(
+						from: $0,
+						isWishlisted: wishlistedKeys.contains($0.id),
+						referenceDate: now,
+						calendar: cal
+					)
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			allModels = built
 			applyFilterAndSort()
 		}
 		.task(id: search) {

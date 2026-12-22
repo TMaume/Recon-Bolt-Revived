@@ -196,62 +196,110 @@ struct CrosshairCanvasView: View {
 	}
 }
 
-private enum CrosshairBackgroundImageCache {
-	private static var images: [String: UIImage] = [:]
+// Sendable: NSCache is thread-safe and UIImage values are immutable once decoded.
+private final class CrosshairBackgroundImageCache: @unchecked Sendable {
+	static let shared = CrosshairBackgroundImageCache()
 	
-	static func image(named name: String) -> UIImage? {
-		if let cached = images[name] {
+	private let cache = NSCache<NSString, UIImage>()
+	private let lock = NSLock()
+	private var inFlight: [String: Task<UIImage?, Never>] = [:]
+	
+	private init() {
+		cache.countLimit = 16
+	}
+	
+	func cachedImage(named name: String) -> UIImage? {
+		cache.object(forKey: name as NSString)
+	}
+	
+	func loadImage(named name: String) async -> UIImage? {
+		if let cached = cache.object(forKey: name as NSString) {
 			return cached
 		}
-		guard let baseURL = BundledAssetsLocator.baseURL else {
-			return nil
+		let task: Task<UIImage?, Never> = lock.withLock {
+			if let existing = inFlight[name] {
+				return existing
+			}
+			let created = Task.detached(priority: .userInitiated) { [weak self] () -> UIImage? in
+				guard let baseURL = BundledAssetsLocator.baseURL else {
+					return nil
+				}
+				let url = baseURL
+					.appendingPathComponent("crosshair_bgs", isDirectory: true)
+					.appendingPathComponent("\(name).webp", isDirectory: false)
+				guard let data = try? Data(contentsOf: url),
+				      let rawImage = UIImage(data: data) else {
+					return nil
+				}
+				let decoded = rawImage.preparingForDisplay() ?? rawImage
+				self?.cache.setObject(decoded, forKey: name as NSString)
+				return decoded
+			}
+			inFlight[name] = created
+			return created
 		}
-		let url = baseURL
-			.appendingPathComponent("crosshair_bgs", isDirectory: true)
-			.appendingPathComponent("\(name).webp", isDirectory: false)
-		guard let data = try? Data(contentsOf: url),
-			  let image = UIImage(data: data) else {
-			return nil
+		
+		let result = await task.value
+		lock.withLock {
+			_ = inFlight.removeValue(forKey: name)
 		}
-		images[name] = image
-		return image
+		return result
 	}
 }
 
 struct CrosshairStageBackground: View {
 	let style: CrosshairPreviewBackground
+	@State private var loadedImage: UIImage?
 	
 	var body: some View {
-		if let imageName = style.bundledImageName,
-		   let uiImage = CrosshairBackgroundImageCache.image(named: imageName) {
-			Image(uiImage: uiImage)
-				.resizable()
-				.scaledToFit()
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-		} else {
-			switch style {
-			case .light:
-				Color(white: 0.90)
-			case .grid:
-				ZStack {
+		Group {
+			if let imageName = style.bundledImageName {
+				if let uiImage = loadedImage ?? CrosshairBackgroundImageCache.shared.cachedImage(named: imageName) {
+					Image(uiImage: uiImage)
+						.resizable()
+						.scaledToFit()
+						.frame(maxWidth: .infinity, maxHeight: .infinity)
+				} else {
 					Color(white: 0.16)
-					Canvas { context, size in
-						let step: CGFloat = 18
-						var path = Path()
-						for x in stride(from: CGFloat(0), through: size.width, by: step) {
-							path.move(to: CGPoint(x: x, y: 0))
-							path.addLine(to: CGPoint(x: x, y: size.height))
-						}
-						for y in stride(from: CGFloat(0), through: size.height, by: step) {
-							path.move(to: CGPoint(x: 0, y: y))
-							path.addLine(to: CGPoint(x: size.width, y: y))
-						}
-						context.stroke(path, with: .color(Color.white.opacity(Double(0.06))), lineWidth: 1)
-					}
 				}
-			default:
-				Color(white: 0.14)
+			} else {
+				switch style {
+				case .light:
+					Color(white: 0.90)
+				case .grid:
+					ZStack {
+						Color(white: 0.16)
+						Canvas { context, size in
+							let step: CGFloat = 18
+							var path = Path()
+							for x in stride(from: CGFloat(0), through: size.width, by: step) {
+								path.move(to: CGPoint(x: x, y: 0))
+								path.addLine(to: CGPoint(x: x, y: size.height))
+							}
+							for y in stride(from: CGFloat(0), through: size.height, by: step) {
+								path.move(to: CGPoint(x: 0, y: y))
+								path.addLine(to: CGPoint(x: size.width, y: y))
+							}
+							context.stroke(path, with: .color(Color.white.opacity(Double(0.06))), lineWidth: 1)
+						}
+					}
+				default:
+					Color(white: 0.14)
+				}
 			}
+		}
+		.task(id: style.bundledImageName) {
+			guard let imageName = style.bundledImageName else {
+				loadedImage = nil
+				return
+			}
+			if let cached = CrosshairBackgroundImageCache.shared.cachedImage(named: imageName) {
+				loadedImage = cached
+				return
+			}
+			let decoded = await CrosshairBackgroundImageCache.shared.loadImage(named: imageName)
+			guard !Task.isCancelled else { return }
+			loadedImage = decoded
 		}
 	}
 }
