@@ -19,7 +19,7 @@ struct NotificationSettingsView: View {
 				SettingsHeroCard(
 					icon: "bell.badge",
 					title: "Notifications",
-					subtitle: "Alerts for shop resets, wishlist items, bundles, Battle Pass, and Night Market."
+					subtitle: "Notifications for shop resets, wishlist items, bundles, Battle Pass, and Night Market."
 				)
 				
 				permissionStatusBanner

@@ -268,7 +268,7 @@ struct NotificationDiagnosticsView: View {
 								.foregroundStyle(.tint)
 								.frame(width: 24)
 							
-							Text("Post Alert on Match")
+							Text("Post Notification on Match")
 								.font(.body)
 						}
 					}
@@ -321,7 +321,7 @@ struct NotificationDiagnosticsView: View {
 						)
 						diagnosticRow("Night Market", value: report.nightMarketActive ? "Active" : "Inactive")
 						diagnosticRow(
-							"Alerts Posted",
+							"Notifications Posted",
 							value: report.notificationsPosted.isEmpty ? "None" : report.notificationsPosted.joined(separator: ", ")
 						)
 						if !report.errors.isEmpty {

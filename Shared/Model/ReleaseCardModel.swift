@@ -393,7 +393,7 @@ enum AppReleaseCatalog {
 			id: "v2.6.1",
 			versionTag: "v2.6.1",
 			releaseTitle: "Hub Overhaul, Pregame & Stability",
-			tagline: "Pregame enemies, Night Market radar, Hub redesign, OKLCH gradients, skeletons & stability.",
+			tagline: "Pregame enemies, Night Market radar, Hub redesign, sharper agent gradients & smoother loading.",
 			dateLabel: "DEC 2026",
 			accent: .cyan,
 			valorantTags: ["Hub UI", "Live Match", "Store Radar", "Stability"],
@@ -405,9 +405,9 @@ enum AppReleaseCatalog {
 					icon: "sparkles",
 					controlLabel: "Release Overview Stats",
 					kind: .metrics([
-						.init(id: "l10n", value: "512 Keys", label: "FR/EN SYNC", tone: .positive),
+						.init(id: "l10n", value: "FR + EN", label: "FULL PARITY", tone: .positive),
 						.init(id: "hub", value: "Rebuilt", label: "HUB LAYOUT", tone: .warning),
-						.init(id: "perf", value: "Smoother", label: "SKELETON UI", tone: .info),
+						.init(id: "perf", value: "Smoother", label: "LOADING UI", tone: .info),
 					])
 				),
 				ReleaseCardModule(
@@ -427,15 +427,15 @@ enum AppReleaseCatalog {
 							id: "hub-overhaul",
 							badge: .ui,
 							icon: "square.grid.2x2.fill",
-							title: "Hub Redesign & OKLCH Gradients",
-							detail: "Cleaner Hub sections, sharper colors, and smoother perceptual agent gradients"
+							title: "Hub Redesign & Richer Gradients",
+							detail: "Cleaner Hub sections, sharper colors, and smoother agent gradients"
 						),
 						.init(
 							id: "skeletons-perf",
 							badge: .perf,
 							icon: "gauge.with.dots.needle.67percent",
-							title: "Skeletons, Debounce & Speed",
-							detail: "Smooth loading placeholders, faster search filtering & parallel widget fetches"
+							title: "Faster Loading & Search",
+							detail: "Smooth loading placeholders, faster search filtering & quicker widget updates"
 						),
 						.init(
 							id: "radar-fixes",
@@ -459,10 +459,10 @@ enum AppReleaseCatalog {
 					icon: "checkmark.seal.fill",
 					controlLabel: "Extra Improvements",
 					kind: .pills([
-						.init(id: "website", text: "GitHub Pages Site", tone: .accent),
+						.init(id: "website", text: "Official Website", tone: .accent),
 						.init(id: "star-btn", text: "Star & Site Links", tone: .info),
 						.init(id: "kingdom-fix", text: "Store Footer Fix", tone: .positive),
-						.init(id: "tests", text: "Hardening & Tests", tone: .warning),
+						.init(id: "tests", text: "Stability Boost", tone: .warning),
 					])
 				),
 			]
@@ -471,7 +471,7 @@ enum AppReleaseCatalog {
 			id: "v2.6",
 			versionTag: "v2.6",
 			releaseTitle: "Act Wrapped, Heatmaps & Desk Mode",
-			tagline: "9-chapter Act Wrapped, interactive Line-Ups & Heatmaps, Landscape Desk Companion & preloaded Stats.",
+			tagline: "9-chapter Act Wrapped, interactive Line-Ups & Heatmaps, Landscape Desk Mode & instant Stats.",
 			dateLabel: "DEC 2026",
 			accent: .amber,
 			valorantTags: ["Act Wrapped", "Heat Maps", "Line-Ups", "Desk Mode"],
@@ -803,8 +803,8 @@ enum AppReleaseCatalog {
 		AppReleaseCard(
 			id: "v2.4",
 			versionTag: "v2.4",
-			releaseTitle: "Tactical Editorial Overhaul",
-			tagline: "Full Tactical Editorial redesign across 5 tabs, hidden MMR, store notifications & Overhaul icons.",
+			releaseTitle: "UI Overhaul",
+			tagline: "Full UI Overhaul across 5 tabs, hidden MMR, store notifications & new Overhaul icons.",
 			dateLabel: "DEC 2026",
 			accent: .crimson,
 			valorantTags: ["RR & MMR", "Live Lobby", "Daily Store", "Loadout"],
@@ -849,7 +849,7 @@ enum AppReleaseCatalog {
 							badge: .ui,
 							icon: "paintbrush.pointed.fill",
 							title: "UI Overhaul",
-							detail: "Tactical Editorial redesign across Career, Live, Store, Hub & Settings"
+							detail: "Full UI Overhaul across Career, Live, Store, Hub & Settings"
 						),
 						.init(
 							id: "mmr",
@@ -903,18 +903,18 @@ enum AppReleaseCatalog {
 						),
 						.init(
 							id: "json-io",
-							label: "Local JSON Stores",
-							before: "Sync I/O",
-							after: "Async",
-							improvement: "OFF-MAIN",
+							label: "Saved Data Access",
+							before: "Blocking",
+							after: "Background",
+							improvement: "SMOOTHER",
 							progress: Double(0.90),
 							tone: .positive
 						),
 						.init(
 							id: "image-cache",
-							label: "Asset Image Cache",
+							label: "Image Memory Cache",
 							before: "Full Size",
-							after: "Bucketed",
+							after: "Optimized",
 							improvement: "LOW RAM",
 							progress: Double(0.84),
 							tone: .info

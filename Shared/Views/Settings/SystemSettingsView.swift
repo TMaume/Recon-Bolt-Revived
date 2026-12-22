@@ -178,7 +178,7 @@ struct SystemSettingsView: View {
 						.buttonStyle(.tactileRow)
 					}
 					
-					SettingsFooter("Preview store notification banners, trigger timed test notifications, run a live store check, or inspect scheduled iOS alerts.")
+					SettingsFooter("Preview store notification banners, trigger timed test notifications, run a live store check, or inspect scheduled iOS notifications.")
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {

@@ -1128,7 +1128,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		let summaryParts = [
 			"\(accountsSucceeded)/\(targetAccountIDs.count) accounts",
 			dedupedMatches.isEmpty ? "no wishlist hits" : "\(dedupedMatches.count) wishlist match(es)",
-			notificationsPosted.isEmpty ? "0 alerts sent" : "sent: \(notificationsPosted.joined(separator: ", "))",
+			notificationsPosted.isEmpty ? "0 notifications sent" : "sent: \(notificationsPosted.joined(separator: ", "))",
 		]
 		state.lastBackgroundCheckAt = now
 		state.lastBackgroundCheckSource = source.rawValue
