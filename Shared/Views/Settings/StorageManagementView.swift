@@ -290,14 +290,20 @@ extension LabeledSpace where Label == UserLabel {
 @MainActor
 final class StorageManager: ObservableObject {
 	@Published private(set) var totalBytes: Result<Int64, Error>?
+	private var sizingTask: Task<Void, Never>?
 	
 	init() {
-		Task.detached(priority: .userInitiated) {
+		sizingTask = Task.detached(priority: .userInitiated) { [weak self] in
 			let total = tryRecursiveSize(ofDirectory: FolderLocations.localData)
-			await MainActor.run {
-				self.totalBytes = total
+			guard !Task.isCancelled else { return }
+			await MainActor.run { [weak self] in
+				self?.totalBytes = total
 			}
 		}
+	}
+	
+	deinit {
+		sizingTask?.cancel()
 	}
 }
 

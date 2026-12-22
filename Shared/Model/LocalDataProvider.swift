@@ -58,6 +58,24 @@ public final class LocalDataProvider {
 	static var onIdentityAndTierResolved: (@Sendable (Player.Identity, Int?, Date) -> Void)?
 	
 	public var matchListManager = LocalDataManager<MatchList>(ageCausingAutoUpdate: .minutes(5))
+	
+	private let autoFetchLock = NSLock()
+	private var autoFetchTasksByUserID: [User.ID: (token: UUID, task: Task<Void, Never>)] = [:]
+	
+	fileprivate func replaceAutoFetchTask(for userID: User.ID, token: UUID, task: Task<Void, Never>) {
+		autoFetchLock.lock()
+		let previous = autoFetchTasksByUserID.updateValue((token, task), forKey: userID)?.task
+		autoFetchLock.unlock()
+		previous?.cancel()
+	}
+	
+	fileprivate func clearAutoFetchTask(for userID: User.ID, token: UUID) {
+		autoFetchLock.lock()
+		if autoFetchTasksByUserID[userID]?.token == token {
+			autoFetchTasksByUserID.removeValue(forKey: userID)
+		}
+		autoFetchLock.unlock()
+	}
 	public var careerSummaryManager = LocalDataManager<CareerSummary>(ageCausingAutoUpdate: .minutes(5))
 	public var userManager = LocalDataManager<User>(
 		ageCausingAutoUpdate: .hours(1),
@@ -240,7 +258,14 @@ public extension ValorantClient {
 		if let autoDownload = UserDefaults.standard.object(forKey: "MatchList.autoDownload") as? Bool, !autoDownload {
 			return
 		}
-		Task.detached { [self] in
+		let targetUserID = matchList.userID
+		let taskToken = UUID()
+		let task = Task.detached(priority: .utility) { [self] in
+			defer { LocalDataProvider.shared.clearAutoFetchTask(for: targetUserID, token: taskToken) }
+			guard !Task.isCancelled else { return }
+			if let autoDownload = UserDefaults.standard.object(forKey: "MatchList.autoDownload") as? Bool, !autoDownload {
+				return
+			}
 			guard let newestMatch = matchList.matches.first else { return }
 			
 			let manager = LocalDataProvider.shared.matchDetailsManager
@@ -249,13 +274,16 @@ public extension ValorantClient {
 				in: matchList,
 				maxCount: maxAutoFetchedMatches
 			) {
+				guard !Task.isCancelled else { return }
 				// the last loaded match is close enough to catch up with reasonably few requests—let's do it!
 				try? await fetchMatchDetails(for: unloadedMatches)
 			} else {
+				guard !Task.isCancelled else { return }
 				// too many unloaded matches—just fetch the most recent one
 				try? await fetchMatchDetails(for: newestMatch.id)
 			}
 		}
+		LocalDataProvider.shared.replaceAutoFetchTask(for: targetUserID, token: taskToken, task: task)
 	}
 	
 	func updateMatchList(for userID: User.ID, update: @escaping (inout MatchList) async throws -> Void) async throws {

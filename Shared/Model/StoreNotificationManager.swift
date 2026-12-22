@@ -866,7 +866,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				let storefront = try await client.getStorefront()
 				accountsSucceeded += 1
 				
-				shopHistoryStore?.record(storefront: storefront, for: accountID)
+				shopHistoryStore?.record(storefront: storefront, for: accountID, persistImmediately: false)
 				
 				let remainingDaily = storefront.dailySkinStore.remainingDuration
 				if remainingDaily > 0 && remainingDaily <= TimeInterval(172_800) {
@@ -975,6 +975,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		}
 		
 		_ = activeSessionCancellables
+		shopHistoryStore?.flushDeferredPersist()
 		
 		if let latestDailyRefresh {
 			state.lastKnownDailyRefreshDate = latestDailyRefresh

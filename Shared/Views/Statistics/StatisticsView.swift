@@ -328,7 +328,7 @@ struct StatisticsView: View {
 			let updates = matchList.matches
 			let summarySnapshot = summary
 			let seasonsSnapshot = seasons
-			let preview = await Task.detached(priority: .userInitiated) {
+			let previewWorker = Task.detached(priority: .userInitiated) {
 				RankedAnalysis(
 					userID: userID,
 					updates: updates,
@@ -337,7 +337,12 @@ struct StatisticsView: View {
 					seasons: seasonsSnapshot,
 					window: .last5
 				)
-			}.value
+			}
+			let preview = await withTaskCancellationHandler {
+				await previewWorker.value
+			} onCancel: {
+				previewWorker.cancel()
+			}
 			guard !Task.isCancelled else { return }
 			rankedPreview = preview
 			if !isMergedMode && !hasActiveFilters, let statistics {
@@ -363,9 +368,14 @@ struct StatisticsView: View {
 			let updates = matchList.matches
 			let primaryID = user.id
 			let ids = activeUserIDs
-			let stats = await Task.detached(priority: .userInitiated) {
+			let statsWorker = Task.detached(priority: .userInitiated) {
 				Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
-			}.value
+			}
+			let stats = await withTaskCancellationHandler {
+				await statsWorker.value
+			} onCancel: {
+				statsWorker.cancel()
+			}
 			guard !Task.isCancelled else { return }
 			statistics = stats
 			if !isMergedMode && !hasActiveFilters {

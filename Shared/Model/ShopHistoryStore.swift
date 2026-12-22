@@ -297,7 +297,9 @@ final class ShopHistoryStore: ObservableObject {
 		UserDefaults.standard.set(lastDailyCheckAccountCount, forKey: Self.lastCheckCountKey)
 	}
 	
-	func record(storefront: Storefront, for accountID: User.ID) {
+	private var hasPendingDeferredPersist = false
+	
+	func record(storefront: Storefront, for accountID: User.ID, persistImmediately: Bool = true) {
 		let offerLevels = storefront.dailySkinStore.offers.compactMap { $0.rewards.first?.skinLevel }
 		guard !offerLevels.isEmpty else { return }
 		
@@ -404,8 +406,19 @@ final class ShopHistoryStore: ObservableObject {
 			UserDefaults.standard.set(lastDailyCheckAccountCount, forKey: Self.lastCheckCountKey)
 		}
 		if daysModified {
-			persist()
+			if persistImmediately {
+				hasPendingDeferredPersist = false
+				persist()
+			} else {
+				hasPendingDeferredPersist = true
+			}
 		}
+	}
+	
+	func flushDeferredPersist() {
+		guard hasPendingDeferredPersist else { return }
+		hasPendingDeferredPersist = false
+		persist()
 	}
 	
 	func appearanceCount(for skinID: Weapon.Skin.ID, accountID: User.ID?, assets: AssetCollection?) -> Int {

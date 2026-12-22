@@ -551,12 +551,27 @@ public final class SavedCrosshairStore: ObservableObject {
 	private static let filename = SavedCrosshairStore.storageFilename
 	
 	@Published private(set) var savedCrosshairs: [CrosshairProfile] = []
+	private var deletedIDsBeforeLoad: Set<UUID> = []
+	private var loadTask: Task<Void, Never>?
 	
 	init() {
-		savedCrosshairs = LocalJSONStore.load([CrosshairProfile].self, from: Self.filename) ?? []
+		loadTask = Task { @MainActor [weak self] in
+			let loaded = await LocalJSONStore.loadAsync([CrosshairProfile].self, from: Self.filename) ?? []
+			guard let self, !Task.isCancelled else { return }
+			if self.savedCrosshairs.isEmpty && self.deletedIDsBeforeLoad.isEmpty {
+				self.savedCrosshairs = loaded
+			} else {
+				let existingIDs = Set(self.savedCrosshairs.map(\.id))
+				let merged = loaded.filter { !existingIDs.contains($0.id) && !self.deletedIDsBeforeLoad.contains($0.id) }
+				self.savedCrosshairs.append(contentsOf: merged)
+			}
+			self.deletedIDsBeforeLoad.removeAll()
+			self.loadTask = nil
+		}
 	}
 	
 	func save(_ profile: CrosshairProfile) {
+		deletedIDsBeforeLoad.remove(profile.id)
 		if let index = savedCrosshairs.firstIndex(where: { $0.id == profile.id }) {
 			savedCrosshairs[index] = profile
 		} else {
@@ -566,6 +581,9 @@ public final class SavedCrosshairStore: ObservableObject {
 	}
 	
 	func delete(id: UUID) {
+		if loadTask != nil {
+			deletedIDsBeforeLoad.insert(id)
+		}
 		savedCrosshairs.removeAll { $0.id == id }
 		persist()
 	}
@@ -606,9 +624,21 @@ final class CloudCrosshairCacheStore: ObservableObject {
 	
 	private static let filename = "cloud_crosshairs_cache.json"
 	private var cacheByAccount: [String: CachedCloudCrosshairs] = [:]
+	private var loadTask: Task<Void, Never>?
 	
 	init() {
-		cacheByAccount = LocalJSONStore.load([String: CachedCloudCrosshairs].self, from: Self.filename) ?? [:]
+		loadTask = Task { @MainActor [weak self] in
+			let loaded = await LocalJSONStore.loadAsync([String: CachedCloudCrosshairs].self, from: Self.filename) ?? [:]
+			guard let self, !Task.isCancelled else { return }
+			if self.cacheByAccount.isEmpty {
+				self.cacheByAccount = loaded
+			} else {
+				for (key, value) in loaded where self.cacheByAccount[key] == nil {
+					self.cacheByAccount[key] = value
+				}
+			}
+			self.loadTask = nil
+		}
 	}
 	
 	func cachedSettings(for userID: User.ID?) -> PlayerSettings? {

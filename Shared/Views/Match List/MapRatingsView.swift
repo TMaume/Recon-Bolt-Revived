@@ -1344,7 +1344,7 @@ struct MapRatingsView: View {
 		let seasonsSnapshot = seasons
 		let assetsSnapshot = assets
 		
-		let result = await Task.detached(priority: .userInitiated) {
+		let worker = Task.detached(priority: .userInitiated) {
 			MapRatingCalculator.compute(
 				userID: uid,
 				matches: allDetails,
@@ -1353,7 +1353,12 @@ struct MapRatingsView: View {
 				seasons: seasonsSnapshot?.collection,
 				assets: assetsSnapshot
 			)
-		}.value
+		}
+		let result = await withTaskCancellationHandler {
+			await worker.value
+		} onCancel: {
+			worker.cancel()
+		}
 		
 		guard !Task.isCancelled else { return }
 		reports = result

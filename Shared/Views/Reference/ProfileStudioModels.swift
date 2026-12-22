@@ -325,15 +325,35 @@ final class ProfileStudioStore: ObservableObject {
 	
 	@Published var designs: [ProfileStudioDesign] = []
 	private var persistTask: Task<Void, Never>?
+	private var loadTask: Task<Void, Never>?
+	private var deletedIDsBeforeLoad: Set<UUID> = []
 	
 	init() {
-		if let loaded = LocalJSONStore.load([ProfileStudioDesign].self, from: Self.filename) {
-			self.designs = Array(loaded.prefix(Self.maxDesigns))
-		} else if let legacyData = UserDefaults.standard.data(forKey: Self.legacyStorageKey),
-				  let decoded = try? JSONDecoder().decode([ProfileStudioDesign].self, from: legacyData) {
-			self.designs = Array(decoded.prefix(Self.maxDesigns))
-			LocalJSONStore.save(self.designs, to: Self.filename)
-			UserDefaults.standard.removeObject(forKey: Self.legacyStorageKey)
+		loadTask = Task { @MainActor [weak self] in
+			let loaded: [ProfileStudioDesign]?
+			if let fromDisk = await LocalJSONStore.loadAsync([ProfileStudioDesign].self, from: Self.filename) {
+				loaded = Array(fromDisk.prefix(Self.maxDesigns))
+			} else if let legacyData = UserDefaults.standard.data(forKey: Self.legacyStorageKey),
+					  let decoded = try? JSONDecoder().decode([ProfileStudioDesign].self, from: legacyData) {
+				let migrated = Array(decoded.prefix(Self.maxDesigns))
+				LocalJSONStore.save(migrated, to: Self.filename)
+				UserDefaults.standard.removeObject(forKey: Self.legacyStorageKey)
+				loaded = migrated
+			} else {
+				loaded = nil
+			}
+			guard let self, !Task.isCancelled else { return }
+			if let loaded {
+				if self.designs.isEmpty && self.deletedIDsBeforeLoad.isEmpty {
+					self.designs = loaded
+				} else {
+					let existingIDs = Set(self.designs.map(\.id))
+					let merged = loaded.filter { !existingIDs.contains($0.id) && !self.deletedIDsBeforeLoad.contains($0.id) }
+					self.designs = Array((self.designs + merged).prefix(Self.maxDesigns))
+				}
+			}
+			self.deletedIDsBeforeLoad.removeAll()
+			self.loadTask = nil
 		}
 	}
 	
@@ -372,6 +392,9 @@ final class ProfileStudioStore: ObservableObject {
 	}
 	
 	func delete(_ id: UUID) {
+		if loadTask != nil {
+			deletedIDsBeforeLoad.insert(id)
+		}
 		designs.removeAll { $0.id == id }
 		ProfileStudioThumbnailCache.shared.removeThumbnail(for: id)
 		persistNow()
