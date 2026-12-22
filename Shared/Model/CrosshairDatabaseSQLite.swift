@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import Foundation
 import SQLite3
 import SwiftUI

@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 
 extension TextFieldStyle where Self == _PrettyTextFieldStyle {

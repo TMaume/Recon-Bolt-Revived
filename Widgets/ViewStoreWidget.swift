@@ -3,7 +3,7 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct ViewStoreWidget: Widget {
 	var body: some WidgetConfiguration {

@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import Intents
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct ViewTopAgentWidget: Widget {
 	var body: some WidgetConfiguration {

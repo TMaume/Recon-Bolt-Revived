@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import BackgroundTasks
 import Combine
 import Foundation

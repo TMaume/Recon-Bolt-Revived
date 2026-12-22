@@ -28,8 +28,21 @@ let package = Package(
 	],
 	targets: [
 		.target(
+			name: "ReconBoltWidgetCore",
+			dependencies: [
+				.product(name: "ValorantAPI", package: "ValorantAPI-Revived"),
+				.product(name: "CGeometry", package: "CGeometry"),
+				.product(name: "HandyOperators", package: "HandyOperators"),
+				.product(name: "UserDefault", package: "UserDefault"),
+				.product(name: "SwiftUIMissingPieces", package: "SwifUI-Missing-Pieces"),
+				.product(name: "Algorithms", package: "swift-algorithms"),
+			],
+			path: "Shared/WidgetCore"
+		),
+		.target(
 			name: "ReconBoltCore",
 			dependencies: [
+				"ReconBoltWidgetCore",
 				.product(name: "ValorantAPI", package: "ValorantAPI-Revived"),
 				.product(name: "CGeometry", package: "CGeometry"),
 				.product(name: "HandyOperators", package: "HandyOperators"),
@@ -39,6 +52,7 @@ let package = Package(
 			],
 			path: "Shared",
 			exclude: [
+				"WidgetCore",
 				"Assets.xcassets",
 				"BundledAssets",
 				"BundledIcons",
@@ -67,7 +81,7 @@ let package = Package(
 		.target(
 			name: "Recon_Bolt_Widgets",
 			dependencies: [
-				"ReconBoltCore",
+				"ReconBoltWidgetCore",
 				.product(name: "ValorantAPI", package: "ValorantAPI-Revived"),
 				.product(name: "CGeometry", package: "CGeometry"),
 				.product(name: "HandyOperators", package: "HandyOperators"),

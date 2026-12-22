@@ -1,7 +1,7 @@
 import SwiftUI
 import ValorantAPI
 import HandyOperators
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct StoreEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = StorefrontInfo

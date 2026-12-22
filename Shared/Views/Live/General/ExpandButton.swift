@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 
 struct ExpandButton<Label: View>: View {

@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 
 extension View {

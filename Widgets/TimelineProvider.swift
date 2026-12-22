@@ -2,7 +2,7 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 protocol AsyncIntentTimelineProvider: IntentTimelineProvider {
 	func getSnapshot(for configuration: Intent, in context: Context) async -> Entry

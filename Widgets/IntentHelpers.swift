@@ -2,7 +2,7 @@ import Intents
 import ValorantAPI
 import HandyOperators
 import SwiftUI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 protocol FetchingIntent where Self: INIntent {
 	func accountID() throws -> User.ID?

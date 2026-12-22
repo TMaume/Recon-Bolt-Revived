@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import UIKit
 
 // Sendable: mutable identifier is strictly guarded by NSLock.

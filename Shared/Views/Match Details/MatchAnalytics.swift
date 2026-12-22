@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import Foundation
 import ValorantAPI
 
@@ -2257,40 +2258,7 @@ final class MatchAnalytics {
 	}
 	
 	static func parseServerName(from gamePodID: String?) -> String? {
-		guard let gamePodID = gamePodID?.lowercased(), !gamePodID.isEmpty else { return nil }
-		let mapping: [(String, String)] = [
-			("paris", "Paris"),
-			("frankfurt", "Frankfurt"),
-			("london", "London"),
-			("madrid", "Madrid"),
-			("stockholm", "Stockholm"),
-			("warsaw", "Warsaw"),
-			("tokyo", "Tokyo"),
-			("singapore", "Singapore"),
-			("sydney", "Sydney"),
-			("virginia", "N. Virginia"),
-			("oregon", "Oregon"),
-			("texas", "Texas"),
-			("illinois", "Illinois"),
-			("georgia", "Georgia"),
-			("california", "N. California"),
-			("saopaulo", "São Paulo"),
-			("santiago", "Santiago"),
-			("mexico", "Mexico City"),
-			("bogota", "Bogota"),
-			("miami", "Miami"),
-			("seoul", "Seoul"),
-			("hongkong", "Hong Kong"),
-			("mumbai", "Mumbai"),
-			("bahrain", "Bahrain"),
-			("istanbul", "Istanbul"),
-			("dubai", "Dubai"),
-			("capetown", "Cape Town"),
-		]
-		for (token, name) in mapping where gamePodID.contains(token) {
-			return name
-		}
-		return nil
+		AssetCollection.parseServerName(from: gamePodID)
 	}
 }
 

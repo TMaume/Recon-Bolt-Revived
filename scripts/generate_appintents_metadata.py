@@ -835,7 +835,7 @@ def main() -> int:
 		generate_bundle(
 			repo_root=repo_root,
 			config=config,
-			target_names=["ReconBoltCore", "Recon_Bolt_Widgets"],
+			target_names=["ReconBoltWidgetCore", "Recon_Bolt_Widgets"],
 			binary_path=products / "Recon_Bolt_Widgets-Extension",
 			output_dir=repo_root / "Widgets/Metadata.appintents",
 			min_counts=(4, 0, 0, 0),

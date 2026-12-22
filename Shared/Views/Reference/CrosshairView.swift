@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 
 enum CrosshairPreviewBackground: String, CaseIterable, Identifiable {

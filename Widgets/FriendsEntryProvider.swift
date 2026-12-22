@@ -1,6 +1,6 @@
 import SwiftUI
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct FriendsEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = FriendsWidgetInfo

@@ -2,7 +2,7 @@
 import ActivityKit
 import SwiftUI
 import WidgetKit
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 @available(iOS 16.1, *)
 struct LiveMatchLiveActivity: Widget {

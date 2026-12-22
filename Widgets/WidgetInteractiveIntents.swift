@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 import WidgetKit
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 @available(iOS 17.0, *)
 struct StepLastMatchIntent: AppIntent {

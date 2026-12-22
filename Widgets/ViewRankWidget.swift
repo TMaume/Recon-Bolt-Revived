@@ -3,7 +3,7 @@ import WidgetKit
 import Intents
 import ValorantAPI
 import HandyOperators
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct ViewRankWidget: Widget {
 	var body: some WidgetConfiguration {

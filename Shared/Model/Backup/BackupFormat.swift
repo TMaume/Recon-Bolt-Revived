@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import Foundation
 import UniformTypeIdentifiers
 import ValorantAPI

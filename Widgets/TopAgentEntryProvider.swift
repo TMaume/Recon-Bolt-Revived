@@ -1,6 +1,6 @@
 import SwiftUI
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct TopAgentEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = TopAgentWidgetInfo

@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import Foundation
 
 /// Checks GitHub Releases at most once per day (or on demand) to compare the installed app version

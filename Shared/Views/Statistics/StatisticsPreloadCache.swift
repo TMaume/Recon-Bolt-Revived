@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import Foundation
 import UIKit
 import ValorantAPI

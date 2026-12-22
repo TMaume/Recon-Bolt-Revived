@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 import ValorantAPI
 
@@ -84,5 +85,25 @@ extension EnvironmentValues {
 			guard !isInSwiftUIPreview else { return }
 			AppLogger.network.error("no valorant load function provided in environment; ignoring load task")
 		}
+	}
+}
+
+private struct GameConfigUpdater: ViewModifier {
+	@EnvironmentObject private var manager: GameConfigManager
+	@Environment(\.location) private var location
+	
+	func body(content: Content) -> some View {
+		content
+			.font(nil)
+			.valorantLoadTask(id: location) {
+				guard let location else { return }
+				await manager.autoUpdate(for: location, using: $0)
+			}
+	}
+}
+
+extension View {
+	func updatingGameConfig() -> some View {
+		modifier(GameConfigUpdater())
 	}
 }

@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 
 enum DateBinSize: Hashable, Identifiable, CaseIterable {

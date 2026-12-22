@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import Intents
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct ViewSessionRecapWidget: Widget {
 	var body: some WidgetConfiguration {

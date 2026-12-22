@@ -1,6 +1,6 @@
 import SwiftUI
 import WidgetKit
-import ReconBoltCore
+import ReconBoltWidgetCore
 import HandyOperators
 
 enum Managers {

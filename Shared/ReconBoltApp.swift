@@ -1,3 +1,4 @@
+import ReconBoltWidgetCore
 import SwiftUI
 import AVKit
 
@@ -40,7 +41,27 @@ public struct ReconBoltApp: App {
 	private let services = AppServices()
 	@State private var hasLaunched = false
 	
-	public init() {}
+	public init() {
+		LocalDataProvider.onUsersStored = { users, updateTime in
+			Task { @MainActor in
+				UsernameHistoryStore.shared.record(users: users, asOf: updateTime)
+			}
+		}
+		LocalDataProvider.onMatchDetailsFetched = { details in
+			UsernameHistoryStore.record(matchDetails: details)
+			AccoladesCacheStore.recordIfTracked(details)
+			GroupPerformanceCacheStore.recordIfTracked(details)
+		}
+		LocalDataProvider.onPartyFetched = { party in
+			UsernameHistoryStore.registerPartyMembers(party.members.map(\.id))
+		}
+		LocalDataProvider.onOwnCareerSummaryFetched = { summary in
+			await SecretCodeManager.shared.recordPeakRank(from: summary)
+		}
+		AccountManager.onOwnAccountIDsChanged = { ids in
+			UsernameHistoryStore.shared.updateOwnAccountIDs(ids)
+		}
+	}
 	
 	private var isTesting: Bool {
 		ProcessInfo.processInfo.environment["XCInjectBundleInto"] != nil

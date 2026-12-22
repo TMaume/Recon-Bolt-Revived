@@ -1,6 +1,6 @@
 import SwiftUI
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct SessionRecapEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = SessionRecapWidgetInfo

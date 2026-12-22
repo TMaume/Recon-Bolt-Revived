@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import ValorantAPI
 import HandyOperators
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 protocol TimelineEntryView: View {
 	associatedtype Value: FetchedTimelineValue

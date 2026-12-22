@@ -1,6 +1,6 @@
 import Foundation
 import ValorantAPI
-import ReconBoltCore
+import ReconBoltWidgetCore
 
 struct ContractsEntryProvider: FetchingIntentTimelineProvider {
 	typealias Value = ContractDetailsInfo
