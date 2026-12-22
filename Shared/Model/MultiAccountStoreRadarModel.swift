@@ -110,6 +110,7 @@ final class MultiAccountStoreRadarModel: ObservableObject {
 		guard !accountsToFetch.isEmpty else { return }
 		
 		isRefreshingAll = true
+		sessionCancellables.removeAll()
 		defer { isRefreshingAll = false }
 		
 		for start in stride(from: 0, to: accountsToFetch.count, by: 2) {
@@ -225,11 +226,13 @@ final class MultiAccountStoreRadarModel: ObservableObject {
 			if Task.isCancelled || error is CancellationError {
 				return .idle
 			}
-			let msg = error.localizedDescription
-			if msg.lowercased().contains("unauthorized") || msg.lowercased().contains("401") || msg.lowercased().contains("token") {
+			if let apiError = error as? APIError, apiError.recommendsReauthentication {
 				return .failed("Session expired — switch to this account to sign in.")
 			}
-			return .failed(msg)
+			if error is URLError {
+				return .failed("Offline — could not reach Riot servers.")
+			}
+			return .failed(error.localizedDescription)
 		}
 	}
 }

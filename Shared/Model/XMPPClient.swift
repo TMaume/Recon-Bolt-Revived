@@ -374,6 +374,7 @@ actor XMPPClient {
 		do {
 			try await awaitReady(connection: conn, host: resolvedRegion.host)
 			try ensureActiveGeneration(gen)
+			installConnectionMonitors(on: conn, generation: gen)
 			isRunning = true
 			
 			// 1. Open XMPP stream & SASL auth
@@ -459,40 +460,128 @@ actor XMPPClient {
 		preferredAcceptVariantKey = nil
 		lastRosterSubscriptionsByJID.removeAll()
 		lastRosterSubscriptionsByPUUID.removeAll()
+		connection?.stateUpdateHandler = nil
+		connection?.viabilityUpdateHandler = nil
 		connection?.cancel()
 		connection = nil
 		clearBuffer()
 	}
 	
-	func ping(timeout: TimeInterval = 4) async -> Bool {
+	// Sendable: timer work items are strictly guarded by NSLock.
+	private final class MonitorTimerBox: @unchecked Sendable {
+		private let lock = NSLock()
+		private var waitingWorkItem: DispatchWorkItem?
+		private var viabilityWorkItem: DispatchWorkItem?
+		
+		func replaceWaiting(with item: DispatchWorkItem?) {
+			lock.withLock {
+				waitingWorkItem?.cancel()
+				waitingWorkItem = item
+			}
+		}
+		
+		func replaceViability(with item: DispatchWorkItem?) {
+			lock.withLock {
+				viabilityWorkItem?.cancel()
+				viabilityWorkItem = item
+			}
+		}
+		
+		func cancelAll() {
+			lock.withLock {
+				waitingWorkItem?.cancel()
+				waitingWorkItem = nil
+				viabilityWorkItem?.cancel()
+				viabilityWorkItem = nil
+			}
+		}
+	}
+	
+	private func installConnectionMonitors(on conn: NWConnection, generation expectedGeneration: UInt64) {
+		let timers = MonitorTimerBox()
+		
+		conn.stateUpdateHandler = { [weak self, queue, timers] state in
+			switch state {
+			case .ready:
+				timers.replaceWaiting(with: nil)
+			case .failed(let err):
+				timers.cancelAll()
+				Task { [weak self] in
+					await self?.handleConnectionDrop(
+						generation: expectedGeneration,
+						connection: conn,
+						reason: err.localizedDescription
+					)
+				}
+			case .waiting(let err):
+				let item = DispatchWorkItem { [weak self] in
+					Task { [weak self] in
+						await self?.handleConnectionDrop(
+							generation: expectedGeneration,
+							connection: conn,
+							reason: err.localizedDescription
+						)
+					}
+				}
+				timers.replaceWaiting(with: item)
+				queue.asyncAfter(deadline: .now() + Double(4), execute: item)
+			case .cancelled:
+				timers.cancelAll()
+			case .setup, .preparing:
+				break
+			@unknown default:
+				break
+			}
+		}
+		
+		conn.viabilityUpdateHandler = { [weak self, queue, timers] isViable in
+			if isViable {
+				timers.replaceViability(with: nil)
+			} else {
+				let item = DispatchWorkItem { [weak self] in
+					Task { [weak self] in
+						await self?.handleConnectionDrop(
+							generation: expectedGeneration,
+							connection: conn,
+							reason: "network path is no longer viable"
+						)
+					}
+				}
+				timers.replaceViability(with: item)
+				queue.asyncAfter(deadline: .now() + Double(3), execute: item)
+			}
+		}
+	}
+	
+	private func handleConnectionDrop(
+		generation expectedGeneration: UInt64,
+		connection conn: NWConnection,
+		reason: String
+	) {
+		guard isRunning, generation == expectedGeneration, connection === conn else { return }
+		PerfMonitor.log("XMPP", "connection dropped (\(reason)); cancelling stale socket")
+		conn.cancel()
+	}
+	
+	func ping(timeout: TimeInterval = Double(5)) async -> Bool {
 		guard isRunning, let conn = connection, conn.state == .ready else {
 			return false
 		}
-		let box = ContinuationBox<Void>()
-		let timeoutItem = DispatchWorkItem {
-			if box.resolve(with: .failure(XMPPError.timedOut("pinging Riot Chat"))) {
-				conn.cancel()
-			}
-		}
-		defer { timeoutItem.cancel() }
+		let id = "ping_\(UUID().uuidString.prefix(8))"
+		let xml = "<iq id=\"\(id)\" type=\"get\"><ping xmlns=\"urn:xmpp:ping\"/></iq>"
 		do {
-			try await withTaskCancellationHandler {
-				try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-					queue.asyncAfter(deadline: .now() + timeout, execute: timeoutItem)
-					conn.send(content: Data(" ".utf8), completion: .contentProcessed { error in
-						if let error {
-							box.resolve(with: .failure(XMPPError.connectionFailed(error.localizedDescription)))
-						} else {
-							box.resolve(with: .success(()))
-						}
-					})
-					box.setContinuation(continuation)
-				}
-			} onCancel: {
-				_ = box.resolve(with: .failure(CancellationError()))
-			}
+			// Per XEP-0199, receiving either a `result` or `error` IQ with the matching id confirms the stream is alive.
+			_ = try await sendIQAndWait(
+				id: id,
+				xml: xml,
+				timeoutStep: "pinging Riot Chat",
+				timeout: timeout
+			)
 			return true
 		} catch {
+			if isRunning, connection === conn {
+				conn.cancel()
+			}
 			return false
 		}
 	}
@@ -871,13 +960,24 @@ actor XMPPClient {
 		}
 	}
 	
-	private func sendRaw(_ string: String, on targetConnection: NWConnection? = nil) async throws {
+	private func sendRaw(
+		_ string: String,
+		on targetConnection: NWConnection? = nil,
+		timeout: TimeInterval = Double(10)
+	) async throws {
 		guard let conn = targetConnection ?? connection, let data = string.data(using: .utf8) else {
 			throw XMPPError.notConnected
 		}
 		let box = ContinuationBox<Void>()
+		let timeoutItem = DispatchWorkItem {
+			if box.resolve(with: .failure(XMPPError.timedOut("writing to Riot Chat"))) {
+				conn.cancel()
+			}
+		}
+		defer { timeoutItem.cancel() }
 		try await withTaskCancellationHandler {
 			try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+				queue.asyncAfter(deadline: .now() + timeout, execute: timeoutItem)
 				conn.send(content: data, completion: .contentProcessed { error in
 					if let error {
 						box.resolve(with: .failure(XMPPError.connectionFailed(error.localizedDescription)))
@@ -1022,9 +1122,8 @@ actor XMPPClient {
 		while isRunning && generation == expectedGeneration && !Task.isCancelled {
 			try? await Task.sleep(for: .seconds(45))
 			guard isRunning && generation == expectedGeneration && !Task.isCancelled else { break }
-			do {
-				try await sendRaw(" ", on: connection)
-			} catch {
+			let alive = await ping(timeout: Double(6))
+			if !alive {
 				if isRunning && generation == expectedGeneration {
 					connection.cancel()
 				}

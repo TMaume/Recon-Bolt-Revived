@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import UserNotifications
 @preconcurrency import ValorantAPI
 
@@ -327,6 +328,10 @@ final class SocialManager: ObservableObject {
 	private var autoReconnectAttempt = 0
 	private var isInBackground = false
 	private var didBackgroundWhileConnected = false
+	private var pathMonitor: NWPathMonitor?
+	private let pathMonitorQueue = DispatchQueue(label: "com.reconbolt.social.pathmonitor", qos: .utility)
+	private var isNetworkSatisfied = true
+	private var lastPathInterfaceKey: String?
 	private var snapshotSubscriptions: [String: String] = [:]
 	private var locallyRemovedJIDs: Set<String> = []
 	private var resourcesByJID: [String: [String: XMPPPresenceUpdate]] = [:]
@@ -368,6 +373,63 @@ final class SocialManager: ObservableObject {
 			Task { @MainActor [weak self] in
 				self?.cacheIdentity(identity, competitiveTier: tier, asOf: updateTime)
 			}
+		}
+		startNetworkPathMonitorIfNeeded()
+	}
+	
+	deinit {
+		pathMonitor?.cancel()
+	}
+	
+	private func startNetworkPathMonitorIfNeeded() {
+		guard !RuntimeEnvironment.isWidgetExtension, pathMonitor == nil else { return }
+		let monitor = NWPathMonitor()
+		monitor.pathUpdateHandler = { [weak self] path in
+			let satisfied = (path.status == .satisfied)
+			let interfaceKey: String = {
+				if path.usesInterfaceType(.wifi) { return "wifi" }
+				if path.usesInterfaceType(.cellular) { return "cellular" }
+				if path.usesInterfaceType(.wiredEthernet) { return "ethernet" }
+				return "other"
+			}()
+			Task { @MainActor [weak self] in
+				await self?.handleNetworkPathUpdate(isSatisfied: satisfied, interfaceKey: interfaceKey)
+			}
+		}
+		monitor.start(queue: pathMonitorQueue)
+		pathMonitor = monitor
+	}
+	
+	private func handleNetworkPathUpdate(isSatisfied: Bool, interfaceKey: String) async {
+		let wasSatisfied = isNetworkSatisfied
+		let previousInterface = lastPathInterfaceKey
+		isNetworkSatisfied = isSatisfied
+		lastPathInterfaceKey = interfaceKey
+		
+		guard !isInBackground, let apiClient = activeClient else { return }
+		if !isSatisfied {
+			autoReconnectTask?.cancel()
+			autoReconnectTask = nil
+			return
+		}
+		
+		let recoveredFromOffline = !wasSatisfied
+		let interfaceChanged = (previousInterface != nil && previousInterface != interfaceKey)
+		guard recoveredFromOffline || interfaceChanged else { return }
+		
+		autoReconnectAttempt = 0
+		switch connectionState {
+		case .disconnected, .failed:
+			await reconnect(using: apiClient, clearExisting: false, isAutoRetry: true)
+		case .connected:
+			if interfaceChanged {
+				let alive = await client.ping()
+				if !alive {
+					await reconnect(using: apiClient, clearExisting: false, isAutoRetry: true)
+				}
+			}
+		case .connecting:
+			break
 		}
 	}
 	
@@ -491,12 +553,38 @@ final class SocialManager: ObservableObject {
 		saveCacheNow()
 	}
 	
+	private func teardownForAccountSwitchIfNeeded(targetUserID: User.ID) async {
+		let switchingConnected = (connectedUserID != nil && connectedUserID != targetUserID)
+		let switchingCache = (loadedCacheUserID != nil && loadedCacheUserID != targetUserID)
+		guard switchingConnected || switchingCache else { return }
+		
+		connectAttempt += 1
+		connectTask?.cancel()
+		connectTask = nil
+		autoReconnectTask?.cancel()
+		autoReconnectTask = nil
+		autoReconnectAttempt = 0
+		deferredSaveTask?.cancel()
+		deferredSaveTask = nil
+		refreshResetTask?.cancel()
+		refreshResetTask = nil
+		friendsWidgetSaveTask?.cancel()
+		friendsWidgetSaveTask = nil
+		isRefreshing = false
+		unreadByJID = [:]
+		activeChatJID = nil
+		connectedUserID = nil
+		connectionState = .disconnected
+		await client.disconnect()
+	}
+	
 	func connectIfNeeded(using apiClient: ValorantClient?) async {
 		guard let apiClient else {
 			await disconnect()
 			return
 		}
 		
+		await teardownForAccountSwitchIfNeeded(targetUserID: apiClient.userID)
 		activeClient = apiClient
 		await loadCacheIfNeeded(for: apiClient.userID)
 		
@@ -579,7 +667,12 @@ final class SocialManager: ObservableObject {
 					return
 				}
 				
-				if isAutoRetry, !Self.isUnrecoverableAuthError(error), self.autoReconnectAttempt < 3 {
+				if !Self.isUnrecoverableAuthError(error) {
+					if !self.isNetworkSatisfied {
+						// Pause retries while offline; NWPathMonitor will reconnect when `.satisfied` returns.
+						self.connectionState = .failed(error.localizedDescription)
+						return
+					}
 					let delay = Self.retryDelaySeconds(for: error, attemptIndex: self.autoReconnectAttempt)
 					let currentRetry = self.autoReconnectAttempt
 					self.autoReconnectAttempt += 1
@@ -634,9 +727,11 @@ final class SocialManager: ObservableObject {
 			return TimeInterval(max(retryAfter ?? 2, 2))
 		}
 		switch attemptIndex {
-		case 0: return 2
-		case 1: return 5
-		default: return 12
+		case 0: return Double(2)
+		case 1: return Double(5)
+		case 2: return Double(12)
+		case 3: return Double(30)
+		default: return Double(60)
 		}
 	}
 	
@@ -652,7 +747,9 @@ final class SocialManager: ObservableObject {
 	
 	func handleSceneActivation(using apiClient: ValorantClient?) async {
 		isInBackground = false
+		autoReconnectAttempt = 0
 		guard let apiClient else { return }
+		await teardownForAccountSwitchIfNeeded(targetUserID: apiClient.userID)
 		activeClient = apiClient
 		await loadCacheIfNeeded(for: apiClient.userID)
 		
@@ -1648,6 +1745,10 @@ final class SocialManager: ObservableObject {
 	private func loadCacheIfNeeded(for userID: User.ID) async {
 		guard loadedCacheUserID != userID else { return }
 		loadedCacheUserID = userID
+		deferredSaveTask?.cancel()
+		deferredSaveTask = nil
+		refreshResetTask?.cancel()
+		refreshResetTask = nil
 		presenceFlushTask?.cancel()
 		presenceFlushTask = nil
 		pendingPresenceUpdates.removeAll()
@@ -1666,13 +1767,18 @@ final class SocialManager: ObservableObject {
 		resourcesByJID = [:]
 		ownResources = [:]
 		lastRosterRequestAt = nil
+		unreadByJID = [:]
+		activeChatJID = nil
+		isRefreshing = false
+		lastSyncedAt = nil
+		lastPresenceAt = nil
 		
 		let allCaches: [String: CachedSocialAccount]
 		if let cachedAccountsByKey {
 			allCaches = cachedAccountsByKey
 		} else {
 			allCaches = await ensureAllCachesLoaded()
-			guard loadedCacheUserID == userID, lastSyncedAt == nil else { return }
+			guard loadedCacheUserID == userID else { return }
 		}
 		
 		guard let cached = allCaches[cacheKey(for: userID)] else {

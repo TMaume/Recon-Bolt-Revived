@@ -21,6 +21,7 @@ struct AccountOverviewView: View {
 		var battlePassSummaryText: String?
 		var summary: CareerSummary?
 		var loadError: String?
+		var isAuthError = false
 		var isLoading = false
 	}
 	
@@ -175,28 +176,58 @@ struct AccountOverviewView: View {
 			return AccountSnapshot(
 				user: cachedUser,
 				loadError: "Session missing — switch to sign in.",
+				isAuthError: true,
 				isLoading: false
 			)
 		}
 		
-		async let xpTask = try? client.getAccountXP()
-		async let contractsTask = try? client.getContractsProgress()
-		async let summaryTask = try? client.getCareerSummary(userID: accountID)
+		async let xpResult: Result<AccountXP, Error> = {
+			do { return .success(try await client.getAccountXP()) }
+			catch { return .failure(error) }
+		}()
+		async let contractsResult: Result<ContractsProgress, Error> = {
+			do { return .success(try await client.getContractsProgress()) }
+			catch { return .failure(error) }
+		}()
+		async let summaryResult: Result<CareerSummary, Error> = {
+			do { return .success(try await client.getCareerSummary(userID: accountID)) }
+			catch { return .failure(error) }
+		}()
 		async let identityTask: ()? = try? client.fetchIdentity(for: accountID, forceFetch: false)
 		async let userTask: ()? = try? client.fetchUsers(for: [accountID])
 		
-		let (xp, contracts, summary, _, _) = await (
-			xpTask,
-			contractsTask,
-			summaryTask,
+		let (xpRes, contractsRes, summaryRes, _, _) = await (
+			xpResult,
+			contractsResult,
+			summaryResult,
 			identityTask,
 			userTask
 		)
+		let xp = try? xpRes.get()
+		let contracts = try? contractsRes.get()
+		let summary = try? summaryRes.get()
 		let resolvedUser = await LocalDataProvider.shared.userManager.cachedObject(for: accountID) ?? cachedUser
 		
-		let loadError: String? = (xp == nil && contracts == nil && summary == nil)
-			? "Could not refresh — session may have expired."
-			: nil
+		var loadError: String?
+		var isAuthError = false
+		if xp == nil && contracts == nil && summary == nil {
+			var failures: [Error] = []
+			if case .failure(let err) = xpRes { failures.append(err) }
+			if case .failure(let err) = contractsRes { failures.append(err) }
+			if case .failure(let err) = summaryRes { failures.append(err) }
+			let hasAuthFailure = failures.contains { err in
+				(err as? APIError)?.recommendsReauthentication == true
+			}
+			let hasOfflineFailure = failures.contains { $0 is URLError }
+			if hasAuthFailure {
+				isAuthError = true
+				loadError = "Session expired — switch to sign in."
+			} else if hasOfflineFailure {
+				loadError = "Offline — could not refresh."
+			} else {
+				loadError = failures.first?.localizedDescription ?? "Could not refresh account."
+			}
+		}
 		
 		let resolvedContracts = contracts.map {
 			ResolvedContracts(progress: $0, assets: assets, seasons: seasons)
@@ -224,6 +255,7 @@ struct AccountOverviewView: View {
 			battlePassSummaryText: battlePassSummaryText,
 			summary: summary,
 			loadError: loadError,
+			isAuthError: isAuthError,
 			isLoading: false
 		)
 	}
@@ -348,7 +380,8 @@ private struct AcrossAccountsSummaryCard: View {
 		var dailyIncomplete: [User.ID] = []
 		var firstWinAvailable: [User.ID] = []
 		var weeklyIncomplete: [User.ID] = []
-		var needsAttention: [User.ID] = []
+		var needsSignIn: [User.ID] = []
+		var offlineAccounts: [User.ID] = []
 		
 		for id in accountIDs {
 			guard let snap = snapshots[id] else { continue }
@@ -372,7 +405,11 @@ private struct AcrossAccountsSummaryCard: View {
 			}
 			
 			if snap.loadError != nil {
-				needsAttention.append(id)
+				if snap.isAuthError {
+					needsSignIn.append(id)
+				} else {
+					offlineAccounts.append(id)
+				}
 			}
 		}
 		
@@ -404,13 +441,22 @@ private struct AcrossAccountsSummaryCard: View {
 				detail: formattedAccountList(weeklyIncomplete)
 			))
 		}
-		if !needsAttention.isEmpty {
+		if !needsSignIn.isEmpty {
 			result.append(SummaryItem(
 				id: "session",
 				icon: "exclamationmark.triangle",
 				iconColor: .orange,
 				title: "Needs sign-in",
-				detail: formattedAccountList(needsAttention)
+				detail: formattedAccountList(needsSignIn)
+			))
+		}
+		if !offlineAccounts.isEmpty {
+			result.append(SummaryItem(
+				id: "offline",
+				icon: "wifi.slash",
+				iconColor: .secondary,
+				title: "Offline — could not refresh",
+				detail: formattedAccountList(offlineAccounts)
 			))
 		}
 		return result
