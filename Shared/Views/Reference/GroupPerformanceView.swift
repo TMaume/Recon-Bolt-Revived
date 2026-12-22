@@ -339,7 +339,7 @@ struct GroupPerformanceView: View {
 		}
 		.padding(.horizontal, 12)
 		.padding(.vertical, 9)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+		.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme)
 	}
 	
 	private var modePickerBar: some View {
@@ -534,7 +534,7 @@ struct GroupPerformanceView: View {
 			.disabled(isSyncingMatches)
 		}
 		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Players Mode
@@ -559,7 +559,7 @@ struct GroupPerformanceView: View {
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(20)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -660,8 +660,7 @@ struct GroupPerformanceView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func soloVsGroupTile(title: String, stats: GroupCombatStats, accent: Color) -> some View {
@@ -798,8 +797,7 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -867,8 +865,7 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -972,8 +969,7 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -1068,12 +1064,13 @@ struct GroupPerformanceView: View {
 						.frame(maxWidth: .infinity, alignment: .leading)
 					}
 					.padding(10)
-					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					.cardStroke(AppRadius.nested, colorScheme: colorScheme)
 				}
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func stackFilterBar(_ report: GroupPerformanceReport) -> some View {
@@ -1134,7 +1131,7 @@ struct GroupPerformanceView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(24)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private func emptySectionCard(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
@@ -1151,7 +1148,7 @@ struct GroupPerformanceView: View {
 		}
 		.frame(maxWidth: .infinity)
 		.padding(20)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Data & Helpers

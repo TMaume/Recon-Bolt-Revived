@@ -471,15 +471,14 @@ struct ScoreboardRowView: View {
 				.fill(trailColor)
 				.frame(width: 4)
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-				.strokeBorder(
-					isFocused ? Color.valorantSelf.opacity(0.7) : Color.cardBorder(for: colorScheme),
-					lineWidth: isFocused ? 1.5 : 0.5
-				)
-		)
+		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+		.overlay {
+			if isFocused {
+				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
+					.strokeBorder(Color.valorantSelf.opacity(Double(0.7)), lineWidth: 1.5)
+			}
+		}
 		.withLocalData($playerUser, id: player.id)
 		.withLocalData($summary, id: player.id)
 		.task(id: isExpanded) {
@@ -1102,17 +1101,19 @@ struct GauntletTeamCardView: View {
 				}
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-				.strokeBorder(
-					isFocusedTeam
-						? Color.valorantSelf.opacity(Double(0.85))
-						: (isWinner ? teamColor.opacity(Double(0.75)) : Color.cardBorder(for: colorScheme)),
-					lineWidth: (isFocusedTeam || isWinner) ? 1.5 : 0.6
-				)
-		)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+		.overlay {
+			if isFocusedTeam || isWinner {
+				RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+					.strokeBorder(
+						isFocusedTeam
+							? Color.valorantSelf.opacity(Double(0.85))
+							: teamColor.opacity(Double(0.75)),
+						lineWidth: 1.5
+					)
+			}
+		}
 	}
 	
 	private func hpBadge(ending: Int, starting: Int, isWinner: Bool) -> some View {

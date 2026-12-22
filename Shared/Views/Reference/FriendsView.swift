@@ -9,6 +9,7 @@ struct FriendsView: View {
 	@EnvironmentObject private var settings: AppSettings
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
 	
 	private static let collapsedSectionsDefaultsKey = "Social.collapsedFriendSections"
 	
@@ -132,14 +133,14 @@ struct FriendsView: View {
 					}
 					.frame(maxWidth: .infinity)
 					.padding(20)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connected {
 					Text("No friends returned on your Riot roster yet.")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 						.frame(maxWidth: .infinity)
 						.padding(20)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				}
 			}
 			.padding(.horizontal, 16)
@@ -381,14 +382,14 @@ struct FriendsView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		} else if client == nil {
 			Text("Sign in to view friends")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity, alignment: .leading)
 				.padding(14)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connecting {
 			HStack(spacing: 10) {
 				ProgressView()
@@ -399,7 +400,7 @@ struct FriendsView: View {
 			}
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		} else if connectionModel.isRefreshing {
 			HStack(spacing: 8) {
 				ProgressView()
@@ -482,7 +483,7 @@ struct FriendsView: View {
 				LazyVStack(spacing: 0) {
 					content()
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -701,7 +702,7 @@ struct FriendsView: View {
 					friendPartyRow(member, isOfflineStyle: false, currentTiers: currentTiers)
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -760,7 +761,7 @@ struct FriendsView: View {
 						.padding(.vertical, 12)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}

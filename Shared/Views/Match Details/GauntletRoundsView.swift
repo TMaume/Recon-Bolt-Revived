@@ -67,8 +67,7 @@ struct GauntletRoundsView: View {
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(24)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-				.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -318,8 +317,7 @@ struct GauntletRoundsView: View {
 					}
 					.frame(maxWidth: .infinity)
 					.padding(20)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
 			} else {
 				VStack(spacing: 18) {
@@ -770,8 +768,7 @@ struct GauntletRoundsView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
