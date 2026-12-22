@@ -7,21 +7,27 @@ struct AsyncButton<Label: View>: View {
 	
 	@MainActor
 	@State private var isRunning = false
+	@MainActor
+	@State private var runningTask: Task<Void, Never>?
 	
 	var body: some View {
 		Button(role: role) {
-			withAnimation(.easeInOut(duration: 0.15)) {
+			guard runningTask == nil else { return }
+			withAnimation(.easeInOut(duration: Double(0.15))) {
 				isRunning = true
 			}
-			Task {
-				await action()
-				withAnimation(.easeInOut(duration: 0.15)) {
-					isRunning = false
+			runningTask = Task { @MainActor in
+				defer {
+					runningTask = nil
+					withAnimation(.easeInOut(duration: Double(0.15))) {
+						isRunning = false
+					}
 				}
+				await action()
 			}
 		} label: {
 			label()
-				.opacity(isRunning ? 0.25 : 1)
+				.opacity(Double(isRunning ? 0.25 : 1))
 				.overlay {
 					if isRunning {
 						ProgressView()
@@ -29,6 +35,11 @@ struct AsyncButton<Label: View>: View {
 				}
 		}
 		.disabled(isRunning)
+		.onDisappear {
+			runningTask?.cancel()
+			runningTask = nil
+			isRunning = false
+		}
 	}
 }
 

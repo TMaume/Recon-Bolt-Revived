@@ -718,6 +718,7 @@ private extension LiveView {
 			) {
 				WidgetSnapshotStore.saveBattlePass(bpSnap, reloadWidget: true)
 				await StoreNotificationManager.shared.processObservedBattlePass(
+					for: client.userID,
 					name: bpSnap.title,
 					endDate: bpSnap.actEndDate,
 					currentTier: bpSnap.currentLevel,

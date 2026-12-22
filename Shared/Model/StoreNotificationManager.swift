@@ -25,7 +25,39 @@ struct TrackedBundle: Codable, Equatable, Identifiable {
 	var totalVP: Int
 }
 
+struct AccountStoreNotificationState: Codable, Equatable {
+	var lastKnownDailyRefreshDate: Date?
+	var lastDailyRotationSeenOrNotified: String?
+	var lastNightMarketLiveWindowNotified: String?
+	var notifiedLeavingBundleIDs: Set<String> = []
+	var trackedBundles: [TrackedBundle] = []
+	var trackedNightMarketExpiry: Date?
+	var trackedNightMarketWishlistCount: Int = 0
+	var trackedBattlePassName: String?
+	var trackedBattlePassEndDate: Date?
+	var trackedBattlePassTier: Int?
+	var trackedBattlePassTotalTiers: Int?
+	
+	init() {}
+	
+	init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		lastKnownDailyRefreshDate = try container.decodeIfPresent(Date.self, forKey: .lastKnownDailyRefreshDate)
+		lastDailyRotationSeenOrNotified = try container.decodeIfPresent(String.self, forKey: .lastDailyRotationSeenOrNotified)
+		lastNightMarketLiveWindowNotified = try container.decodeIfPresent(String.self, forKey: .lastNightMarketLiveWindowNotified)
+		notifiedLeavingBundleIDs = try container.decodeIfPresent(Set<String>.self, forKey: .notifiedLeavingBundleIDs) ?? []
+		trackedBundles = try container.decodeIfPresent([TrackedBundle].self, forKey: .trackedBundles) ?? []
+		trackedNightMarketExpiry = try container.decodeIfPresent(Date.self, forKey: .trackedNightMarketExpiry)
+		trackedNightMarketWishlistCount = try container.decodeIfPresent(Int.self, forKey: .trackedNightMarketWishlistCount) ?? 0
+		trackedBattlePassName = try container.decodeIfPresent(String.self, forKey: .trackedBattlePassName)
+		trackedBattlePassEndDate = try container.decodeIfPresent(Date.self, forKey: .trackedBattlePassEndDate)
+		trackedBattlePassTier = try container.decodeIfPresent(Int.self, forKey: .trackedBattlePassTier)
+		trackedBattlePassTotalTiers = try container.decodeIfPresent(Int.self, forKey: .trackedBattlePassTotalTiers)
+	}
+}
+
 struct StoreNotificationState: Codable, Equatable {
+	var accountStates: [String: AccountStoreNotificationState] = [:]
 	var lastKnownDailyRefreshDate: Date?
 	var lastDailyRotationSeenOrNotified: String?
 	var lastWishlistNotifiedSignatures: [String: String] = [:]
@@ -49,6 +81,7 @@ struct StoreNotificationState: Codable, Equatable {
 	
 	init(from decoder: Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
+		accountStates = try container.decodeIfPresent([String: AccountStoreNotificationState].self, forKey: .accountStates) ?? [:]
 		lastKnownDailyRefreshDate = try container.decodeIfPresent(Date.self, forKey: .lastKnownDailyRefreshDate)
 		lastDailyRotationSeenOrNotified = try container.decodeIfPresent(String.self, forKey: .lastDailyRotationSeenOrNotified)
 		lastWishlistNotifiedSignatures = try container.decodeIfPresent([String: String].self, forKey: .lastWishlistNotifiedSignatures) ?? [:]
@@ -67,6 +100,16 @@ struct StoreNotificationState: Codable, Equatable {
 		lastBackgroundCheckSource = try container.decodeIfPresent(String.self, forKey: .lastBackgroundCheckSource)
 		lastBackgroundCheckSummary = try container.decodeIfPresent(String.self, forKey: .lastBackgroundCheckSummary)
 		lastBackgroundScheduleError = try container.decodeIfPresent(String.self, forKey: .lastBackgroundScheduleError)
+	}
+	
+	func accountState(for accountID: User.ID) -> AccountStoreNotificationState {
+		accountStates[accountID.description] ?? AccountStoreNotificationState()
+	}
+	
+	mutating func updateAccountState(for accountID: User.ID, _ mutate: (inout AccountStoreNotificationState) -> Void) {
+		var entry = accountStates[accountID.description] ?? AccountStoreNotificationState()
+		mutate(&entry)
+		accountStates[accountID.description] = entry
 	}
 }
 
@@ -450,6 +493,19 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 	private weak var settings: AppSettings?
 	private weak var wishlistManager: WishlistManager?
 	private weak var shopHistoryStore: ShopHistoryStore?
+	private var headlessShopHistoryStore: ShopHistoryStore?
+	
+	private func resolvedShopHistoryStore() -> ShopHistoryStore {
+		if let shopHistoryStore {
+			return shopHistoryStore
+		}
+		if let headlessShopHistoryStore {
+			return headlessShopHistoryStore
+		}
+		let created = ShopHistoryStore()
+		headlessShopHistoryStore = created
+		return created
+	}
 	
 	private nonisolated static let utcDayFormatter: DateFormatter = {
 		let formatter = DateFormatter()
@@ -476,6 +532,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		self.settings = settings
 		self.wishlistManager = wishlistManager
 		self.shopHistoryStore = shopHistoryStore
+		self.headlessShopHistoryStore = nil
 	}
 	
 	func registerBackgroundTasks() {
@@ -568,13 +625,15 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		var nextState = state
 		
 		let remainingDaily = storefront.dailySkinStore.remainingDuration
+		var resolvedRefreshDate: Date?
 		if remainingDaily > 0 && remainingDaily <= TimeInterval(172_800) {
 			let newRefreshDate = Self.quantizedToMinute(fetchDate.addingTimeInterval(remainingDaily))
 			if let existing = nextState.lastKnownDailyRefreshDate,
 			   abs(existing.timeIntervalSince(newRefreshDate)) <= 120 {
-				// Keep existing timestamp to avoid sub-minute jitter across refreshes.
+				resolvedRefreshDate = existing
 			} else {
 				nextState.lastKnownDailyRefreshDate = newRefreshDate
+				resolvedRefreshDate = newRefreshDate
 			}
 		}
 		
@@ -591,31 +650,52 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				totalVP: totalVP
 			)
 		}
-		nextState.trackedBundles = bundles
-		
 		let activeBundleIDs = Set(bundles.map(\.id))
-		nextState.notifiedLeavingBundleIDs = nextState.notifiedLeavingBundleIDs.intersection(activeBundleIDs)
-		
-		if let nm = storefront.nightMarket, nm.remainingDuration > 0 {
-			nextState.trackedNightMarketExpiry = Self.quantizedToMinute(fetchDate.addingTimeInterval(nm.remainingDuration))
-			nextState.trackedNightMarketWishlistCount = Self.matchingNightMarketOffers(
+		let nmExpiry = (storefront.nightMarket?.remainingDuration ?? 0) > 0
+			? storefront.nightMarket.map { Self.quantizedToMinute(fetchDate.addingTimeInterval($0.remainingDuration)) }
+			: nil
+		let nmWishlistCount: Int = {
+			guard let nm = storefront.nightMarket, nm.remainingDuration > 0 else { return 0 }
+			return Self.matchingNightMarketOffers(
 				in: nm,
 				wishlistEntries: wishlistEntries,
 				assets: assets
 			).count
-		} else {
-			nextState.trackedNightMarketExpiry = nil
-			nextState.trackedNightMarketWishlistCount = 0
+		}()
+		
+		nextState.updateAccountState(for: accountID) { acct in
+			if let resolvedRefreshDate {
+				acct.lastKnownDailyRefreshDate = resolvedRefreshDate
+			}
+			acct.trackedBundles = bundles
+			acct.notifiedLeavingBundleIDs = acct.notifiedLeavingBundleIDs.intersection(activeBundleIDs)
+			acct.trackedNightMarketExpiry = nmExpiry
+			acct.trackedNightMarketWishlistCount = nmWishlistCount
+			if !isBackground {
+				acct.lastDailyRotationSeenOrNotified = rotationKey
+				if let nmExpiry {
+					acct.lastNightMarketLiveWindowNotified = Self.nightMarketWindowKey(for: nmExpiry)
+				}
+			}
 		}
+		
+		nextState.trackedBundles = bundles
+		nextState.notifiedLeavingBundleIDs = nextState.notifiedLeavingBundleIDs.intersection(activeBundleIDs)
+		nextState.trackedNightMarketExpiry = nmExpiry
+		nextState.trackedNightMarketWishlistCount = nmWishlistCount
 		
 		if !isBackground {
 			let dailyID = Prefix.dailyShop + rotationKey
-			if nextState.lastDailyRotationSeenOrNotified != rotationKey {
-				center.removePendingNotificationRequests(withIdentifiers: [dailyID])
+			let allKnownAccountsSeen = nextState.accountStates.values.allSatisfy {
+				$0.lastDailyRotationSeenOrNotified == rotationKey
 			}
-			nextState.lastDailyRotationSeenOrNotified = rotationKey
-			if let nm = storefront.nightMarket, nm.remainingDuration > 0 {
-				let nmExpiry = fetchDate.addingTimeInterval(nm.remainingDuration)
+			if allKnownAccountsSeen {
+				if nextState.lastDailyRotationSeenOrNotified != rotationKey {
+					center.removePendingNotificationRequests(withIdentifiers: [dailyID])
+				}
+				nextState.lastDailyRotationSeenOrNotified = rotationKey
+			}
+			if let nmExpiry {
 				nextState.lastNightMarketLiveWindowNotified = Self.nightMarketWindowKey(for: nmExpiry)
 			}
 		}
@@ -631,6 +711,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 	}
 	
 	func processObservedBattlePass(
+		for accountID: User.ID? = nil,
 		name: String,
 		endDate: Date?,
 		currentTier: Int,
@@ -638,8 +719,17 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 	) async {
 		await ensureStateLoaded()
 		var nextState = state
+		let quantizedEnd = endDate.map { Self.quantizedToMinute($0) }
+		if let accountID {
+			nextState.updateAccountState(for: accountID) { acct in
+				acct.trackedBattlePassName = name
+				acct.trackedBattlePassEndDate = quantizedEnd
+				acct.trackedBattlePassTier = currentTier
+				acct.trackedBattlePassTotalTiers = totalTiers
+			}
+		}
 		nextState.trackedBattlePassName = name
-		nextState.trackedBattlePassEndDate = endDate.map { Self.quantizedToMinute($0) }
+		nextState.trackedBattlePassEndDate = quantizedEnd
 		nextState.trackedBattlePassTier = currentTier
 		nextState.trackedBattlePassTotalTiers = totalTiers
 		guard nextState != state else { return }
@@ -862,8 +952,15 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		var updatedWishlistSignatures: [String: String] = [:]
 		var updatedAccessorySignatures: [String: String] = [:]
 		var notificationsPosted: [String] = []
+		var succeededAccountRotations: [(User.ID, String)] = []
+		var wasCancelled = false
+		let historyStore = resolvedShopHistoryStore()
 		
 		for accountID in targetAccountIDs {
+			if Task.isCancelled {
+				wasCancelled = true
+				break
+			}
 			guard let client = makeClientForCheck(
 				accountID: accountID,
 				clientVersion: clientVersion,
@@ -874,10 +971,12 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 			}
 			
 			do {
+				try Task.checkCancellation()
 				let storefront = try await client.getStorefront()
+				try Task.checkCancellation()
 				accountsSucceeded += 1
 				
-				shopHistoryStore?.record(storefront: storefront, for: accountID, persistImmediately: false)
+				historyStore.record(storefront: storefront, for: accountID, persistImmediately: false)
 				
 				let remainingDaily = storefront.dailySkinStore.remainingDuration
 				if remainingDaily > 0 && remainingDaily <= TimeInterval(172_800) {
@@ -889,24 +988,29 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				
 				let rotationKey = ShopHistoryStore.rotationKey(now: now, remainingDuration: remainingDaily)
 				latestRotationKey = rotationKey
+				succeededAccountRotations.append((accountID, rotationKey))
 				
+				let accountBundles: [TrackedBundle] = storefront.featuredBundle.bundles.compactMap { bundle in
+					guard bundle.remainingDuration > 0 else { return nil }
+					let name = assets?.bundles[bundle.assetID]?.displayName ?? "Featured Bundle"
+					let totalVP = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
+					return TrackedBundle(
+						id: bundle.id.description,
+						name: name,
+						expiryDate: now.addingTimeInterval(bundle.remainingDuration),
+						totalVP: totalVP
+					)
+				}
 				if latestBundles.isEmpty {
-					latestBundles = storefront.featuredBundle.bundles.compactMap { bundle in
-						guard bundle.remainingDuration > 0 else { return nil }
-						let name = assets?.bundles[bundle.assetID]?.displayName ?? "Featured Bundle"
-						let totalVP = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
-						return TrackedBundle(
-							id: bundle.id.description,
-							name: name,
-							expiryDate: now.addingTimeInterval(bundle.remainingDuration),
-							totalVP: totalVP
-						)
-					}
+					latestBundles = accountBundles
 				}
 				
+				let accountNMExpiry: Date?
+				let accountNMWishlistCount: Int
 				if let nm = storefront.nightMarket, nm.remainingDuration > 0 {
+					let expiry = now.addingTimeInterval(nm.remainingDuration)
+					accountNMExpiry = expiry
 					if latestNightMarket == nil {
-						let expiry = now.addingTimeInterval(nm.remainingDuration)
 						latestNightMarket = (nm, expiry, Self.nightMarketWindowKey(for: expiry), accountID)
 					}
 					let nmMatches = Self.matchingNightMarketOffers(
@@ -914,6 +1018,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 						wishlistEntries: wishlistEntries,
 						assets: assets
 					)
+					accountNMWishlistCount = nmMatches.count
 					if !nmMatches.isEmpty, nmRouteAccountID == nil {
 						nmRouteAccountID = accountID
 					}
@@ -926,6 +1031,22 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 							nmWishlistMatchesBySkin[match.name] = match
 						}
 					}
+				} else {
+					accountNMExpiry = nil
+					accountNMWishlistCount = 0
+				}
+				
+				state.updateAccountState(for: accountID) { acct in
+					if remainingDaily > 0 && remainingDaily <= TimeInterval(172_800) {
+						acct.lastKnownDailyRefreshDate = now.addingTimeInterval(remainingDaily)
+					}
+					if !accountBundles.isEmpty {
+						acct.trackedBundles = accountBundles
+						let activeIDs = Set(accountBundles.map(\.id))
+						acct.notifiedLeavingBundleIDs = acct.notifiedLeavingBundleIDs.intersection(activeIDs)
+					}
+					acct.trackedNightMarketExpiry = accountNMExpiry
+					acct.trackedNightMarketWishlistCount = accountNMWishlistCount
 				}
 				
 				let accountName = await resolveAccountDisplayName(for: accountID)
@@ -980,13 +1101,40 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 						}
 					}
 				}
+			} catch is CancellationError {
+				wasCancelled = true
+				break
 			} catch {
+				if Task.isCancelled {
+					wasCancelled = true
+					break
+				}
 				errors.append(error.localizedDescription)
 			}
 		}
 		
 		_ = activeSessionCancellables
-		shopHistoryStore?.flushDeferredPersist()
+		historyStore.flushDeferredPersist()
+		
+		if wasCancelled {
+			if accountsSucceeded > 0 {
+				historyStore.recordDailyCheck(accountCount: accountsSucceeded)
+			}
+			persistState()
+			return StoreCheckReport(
+				checkedAt: now,
+				source: source,
+				accountsAttempted: targetAccountIDs.count,
+				accountsSucceeded: accountsSucceeded,
+				rotationKey: latestRotationKey,
+				nextDailyRefresh: latestDailyRefresh,
+				wishlistMatchNames: [],
+				activeBundleNames: latestBundles.map(\.name),
+				nightMarketActive: latestNightMarket != nil,
+				notificationsPosted: [],
+				errors: errors
+			)
+		}
 		
 		if let latestDailyRefresh {
 			state.lastKnownDailyRefreshDate = latestDailyRefresh
@@ -1057,7 +1205,14 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				notificationsPosted.append(preview.title)
 				
 				if !forceNotifyForDiagnostics {
-					state.lastDailyRotationSeenOrNotified = rotationKey
+					for (acctID, acctRotationKey) in succeededAccountRotations {
+						state.updateAccountState(for: acctID) { acct in
+							acct.lastDailyRotationSeenOrNotified = acctRotationKey
+						}
+					}
+					if accountsSucceeded == targetAccountIDs.count {
+						state.lastDailyRotationSeenOrNotified = rotationKey
+					}
 					for (k, v) in updatedWishlistSignatures {
 						state.lastWishlistNotifiedSignatures[k] = v
 					}
@@ -1077,7 +1232,14 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 					immediateRequests.append(UNNotificationRequest(identifier: dailyID, content: content, trigger: immediateTrigger))
 					notificationsPosted.append(preview.title)
 				}
-				state.lastDailyRotationSeenOrNotified = rotationKey
+				for (acctID, acctRotationKey) in succeededAccountRotations {
+					state.updateAccountState(for: acctID) { acct in
+						acct.lastDailyRotationSeenOrNotified = acctRotationKey
+					}
+				}
+				if accountsSucceeded == targetAccountIDs.count {
+					state.lastDailyRotationSeenOrNotified = rotationKey
+				}
 			}
 		}
 		
@@ -1133,8 +1295,8 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		
 		pruneSignatureCaches()
 		
-		if accountsSucceeded > 0, shopHistoryStore != nil {
-			shopHistoryStore?.recordDailyCheck(accountCount: accountsSucceeded)
+		if accountsSucceeded > 0 {
+			historyStore.recordDailyCheck(accountCount: accountsSucceeded)
 		}
 		
 		let summaryParts = [
@@ -1312,6 +1474,8 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 	// MARK: - Background Refresh Task
 	
 	private func handleBackgroundRefreshTask(_ task: BGAppRefreshTask) {
+		// Always allow rescheduling the next background refresh window from this execution.
+		lastSubmittedBGDate = nil
 		var didComplete = false
 		let lock = NSLock()
 		func finish(success: Bool) {
@@ -1328,6 +1492,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				source: .backgroundRefresh,
 				forceNotifyForDiagnostics: false
 			)
+			guard !Task.isCancelled else { return }
 			let succeeded = report.accountsSucceeded > 0 || report.accountsAttempted == 0
 			finish(success: succeeded)
 		}
@@ -1491,16 +1656,32 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		Self.pruneSignatureCaches(in: &state)
 	}
 	
+	private static func rotationSortKey(from compositeKey: String) -> String {
+		if let separatorIndex = compositeKey.firstIndex(of: "|") {
+			return String(compositeKey[compositeKey.index(after: separatorIndex)...])
+		}
+		return compositeKey
+	}
+	
 	private static func pruneSignatureCaches(in state: inout StoreNotificationState) {
-		if state.lastWishlistNotifiedSignatures.count > 14 {
-			let sortedKeys = state.lastWishlistNotifiedSignatures.keys.sorted()
-			for key in sortedKeys.dropLast(14) {
+		let maxEntries = 28
+		if state.lastWishlistNotifiedSignatures.count > maxEntries {
+			let sortedKeys = state.lastWishlistNotifiedSignatures.keys.sorted { lhs, rhs in
+				let lDate = rotationSortKey(from: lhs)
+				let rDate = rotationSortKey(from: rhs)
+				return lDate == rDate ? lhs < rhs : lDate < rDate
+			}
+			for key in sortedKeys.dropLast(maxEntries) {
 				state.lastWishlistNotifiedSignatures.removeValue(forKey: key)
 			}
 		}
-		if state.lastAccessoryNotifiedSignatures.count > 14 {
-			let sortedKeys = state.lastAccessoryNotifiedSignatures.keys.sorted()
-			for key in sortedKeys.dropLast(14) {
+		if state.lastAccessoryNotifiedSignatures.count > maxEntries {
+			let sortedKeys = state.lastAccessoryNotifiedSignatures.keys.sorted { lhs, rhs in
+				let lDate = rotationSortKey(from: lhs)
+				let rDate = rotationSortKey(from: rhs)
+				return lDate == rDate ? lhs < rhs : lDate < rDate
+			}
+			for key in sortedKeys.dropLast(maxEntries) {
 				state.lastAccessoryNotifiedSignatures.removeValue(forKey: key)
 			}
 		}
