@@ -88,7 +88,7 @@ struct UnifiedCareerHeroCard: View {
 		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
-	private func rankPill(label: String, tier: Int) -> some View {
+	private func rankPill(label: LocalizedStringKey, tier: Int) -> some View {
 		VStack(spacing: 3) {
 			CompetitiveTierImage(tier: tier)
 				.frame(width: 30, height: 30)
@@ -101,7 +101,7 @@ struct UnifiedCareerHeroCard: View {
 		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
-	private func heroMetric(_ label: String, _ value: String, tint: Color) -> some View {
+	private func heroMetric(_ label: LocalizedStringKey, _ value: String, tint: Color) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())
@@ -117,7 +117,7 @@ struct UnifiedCareerHeroCard: View {
 		let totalMins = Int((interval / Double(60)).rounded())
 		let hours = totalMins / 60
 		let mins = totalMins % 60
-		return hours > 0 ? "\(hours)h \(mins)m" : "\(mins)m"
+		return hours > 0 ? String(localized: "\(hours)h \(mins)m") : String(localized: "\(mins)m")
 	}
 }
 
@@ -192,7 +192,7 @@ struct UnifiedAgentRowView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		let agentName = assets?.agents[stat.agentID]?.displayName ?? "Agent"
+		let agentName = assets?.agents[stat.agentID]?.displayName ?? String(localized: "Agent")
 		let wrPct = Int((stat.winRate * Double(100)).rounded())
 		
 		HStack(spacing: 10) {
@@ -284,7 +284,7 @@ struct UnifiedMatchRowView: View {
 	
 	var body: some View {
 		let mapID = item.details?.matchInfo.mapID ?? item.update.mapID
-		let mapName = mapID.flatMap { assets?.maps[$0]?.displayName } ?? "Match"
+		let mapName = mapID.flatMap { assets?.maps[$0]?.displayName } ?? String(localized: "Match")
 		let player = item.details?.players.firstElement(withID: item.accountID)
 		let won = item.details?.teams.first(where: \.won)?.id == player?.teamID
 		let hasWinner = item.details?.teams.contains(where: \.won) ?? false
@@ -347,11 +347,11 @@ struct UnifiedMatchRowView: View {
 				
 				if item.update.isRanked {
 					let rr = item.update.ratingEarned
-					Text(rr > 0 ? "+\(rr) RR" : "\(rr) RR")
+					Text(rr > 0 ? String(localized: "+\(rr) RR") : String(localized: "\(rr) RR"))
 						.font(.caption.weight(.bold).monospacedDigit())
 						.foregroundStyle(rr > 0 ? Color.valorantPositive : (rr < 0 ? Color.valorantRed : .secondary))
 				} else if item.details != nil {
-					Text(!hasWinner ? "DRAW" : (won ? "WIN" : "LOSS"))
+					Text(!hasWinner ? LocalizedStringKey("DRAW") : (won ? LocalizedStringKey("WIN") : LocalizedStringKey("LOSS")))
 						.font(.caption2.weight(.heavy))
 						.foregroundStyle(!hasWinner ? .secondary : (won ? Color.valorantPositive : Color.valorantRed))
 				}

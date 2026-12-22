@@ -16,7 +16,7 @@ struct PlayerSynergyRow: View, Equatable {
 			&& (lhs.player.hasResolvedName ? true : lhs.isResolvingNames == rhs.isResolvingNames)
 	}
 	
-	private var roleBadge: (text: String, color: Color) {
+	private var roleBadge: (text: LocalizedStringKey, color: Color) {
 		if player.isRiotFriend {
 			return ("FRIEND", .valorantBlue)
 		} else if player.isPremade {
@@ -31,11 +31,11 @@ struct PlayerSynergyRow: View, Equatable {
 	}
 	
 	private var recordSubtitle: String {
-		let base = "\(player.stats.matches)G · \(player.stats.recordText)"
+		let base = String(localized: "\(player.stats.matches)G · \(player.stats.recordText)")
 		if showEncounterSplit && player.teammateMatches > 0 && player.opponentMatches > 0 {
-			return "\(base) · \(player.teammateMatches)A/\(player.opponentMatches)E"
+			return String(localized: "\(base) · \(player.teammateMatches)A/\(player.opponentMatches)E")
 		} else if !showEncounterSplit && player.opponentMatches > 0 {
-			return "\(base) · \(player.opponentMatches) vs"
+			return String(localized: "\(base) · \(player.opponentMatches) vs")
 		}
 		return base
 	}
@@ -160,7 +160,7 @@ struct PlayerSynergyRow: View, Equatable {
 		}
 	}
 	
-	private func badgePill(_ text: String, color: Color) -> some View {
+	private func badgePill(_ text: LocalizedStringKey, color: Color) -> some View {
 		Text(text)
 			.font(.caption2.weight(.heavy))
 			.foregroundStyle(color)
@@ -187,7 +187,7 @@ struct SquadRow: View, Equatable {
 	
 	private var squadDisplayNames: String {
 		if !hasNamedMember && isResolvingNames {
-			return "Loading teammates…"
+			return String(localized: "Loading teammates…")
 		}
 		return squad.namesSummary
 	}
@@ -324,7 +324,7 @@ struct SharedMatchEntryRow: View {
 					Text("\(entry.userKills)/\(entry.userDeaths)/\(entry.userAssists) · \(entry.userACS) ACS")
 						.monospacedDigit()
 					if let pk = entry.partnerKills, let pd = entry.partnerDeaths, let pa = entry.partnerAssists {
-						Text("· \(entry.wasSameTeam ? "Mate" : "Enemy") \(pk)/\(pd)/\(pa)")
+						(entry.wasSameTeam ? Text("· Mate \(pk)/\(pd)/\(pa)") : Text("· Enemy \(pk)/\(pd)/\(pa)"))
 							.monospacedDigit()
 					}
 				}

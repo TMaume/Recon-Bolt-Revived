@@ -143,22 +143,22 @@ struct CollectionSummaryHeroCard: View {
 	private var headlineTitle: String {
 		switch category {
 		case .skins:
-			return "\(skinCount) Owned Skins"
+			return String(localized: "\(skinCount) Owned Skins")
 		case .buddies:
-			return "\(buddyCount) Owned Gun Buddies"
+			return String(localized: "\(buddyCount) Owned Gun Buddies")
 		case .banners:
-			return "\(bannerCount) Owned Banners"
+			return String(localized: "\(bannerCount) Owned Banners")
 		}
 	}
 	
 	private var subtitleText: String {
 		switch category {
 		case .skins:
-			return "Est. Value ~\(totalEstimatedVP.formatted()) VP"
+			return String(localized: "Est. Value ~\(totalEstimatedVP.formatted()) VP")
 		case .buddies:
-			return "\(buddyInstanceCount) Total Instances"
+			return String(localized: "\(buddyInstanceCount) Total Instances")
 		case .banners:
-			return "Player Cards in your inventory"
+			return String(localized: "Player Cards in your inventory")
 		}
 	}
 }

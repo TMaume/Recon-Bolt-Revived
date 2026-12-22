@@ -96,7 +96,10 @@ struct ChatView: View {
 						showingNoteEditor = true
 					} label: {
 						let hasNote = (liveFriend.note?.isEmpty == false)
-						Label(hasNote ? "Edit Note" : "Add Note", systemImage: hasNote ? "note.text" : "note.text.badge.plus")
+						Label(
+							hasNote ? String(localized: "Edit Note") : String(localized: "Add Note"),
+							systemImage: hasNote ? "note.text" : "note.text.badge.plus"
+						)
 					}
 					
 					let pinned = socialManager?.isPinned(liveFriend) == true
@@ -105,7 +108,10 @@ struct ChatView: View {
 							socialManager?.togglePinned(jid: liveFriend.jid)
 						}
 					} label: {
-						Label(pinned ? "Unpin Friend" : "Pin Friend", systemImage: pinned ? "pin.slash" : "pin")
+						Label(
+							pinned ? String(localized: "Unpin Friend") : String(localized: "Pin Friend"),
+							systemImage: pinned ? "pin.slash" : "pin"
+						)
 					}
 					
 					Button {
@@ -248,7 +254,7 @@ struct ChatView: View {
 		}
 		switch liveFriend.status {
 		case .inGame:
-			var text = "In Game"
+			var text = String(localized: "In Game")
 			if let a = liveFriend.allyScore, let e = liveFriend.enemyScore {
 				text += "  |  \(a) – \(e)"
 			}
@@ -257,20 +263,20 @@ struct ChatView: View {
 			}
 			return text
 		case .pregame:
-			return chatMatchDetail.map { "Agent Select  ·  \($0)" } ?? "Agent Select"
+			return chatMatchDetail.map { String(localized: "Agent Select  ·  \($0)") } ?? String(localized: "Agent Select")
 		case .online:
-			return "Online"
+			return String(localized: "Online")
 		case .away:
-			return "Away"
+			return String(localized: "Away")
 		case .offline:
-			return "Offline"
+			return String(localized: "Offline")
 		}
 	}
 	
 	private var chatMatchDetail: String? {
 		var parts: [String] = []
 		if liveFriend.provisioningFlow == "CustomGame" {
-			parts.append("Custom")
+			parts.append(String(localized: "Custom"))
 		} else if let q = liveFriend.queueID, !q.isEmpty {
 			parts.append(assets?.queues[QueueID(q)]?.name ?? q.replacingOccurrences(of: "_", with: " ").capitalized)
 		}
@@ -590,11 +596,11 @@ struct FriendNotesManagerSheet: View {
 					}
 					
 					if !withNotes.isEmpty {
-						notesSection(title: "With Notes — \(withNotes.count)", friends: withNotes)
+						notesSection(title: String(localized: "With Notes — \(withNotes.count)"), friends: withNotes)
 					}
 					
 					if !withoutNotes.isEmpty {
-						notesSection(title: "Other Friends — \(withoutNotes.count)", friends: withoutNotes)
+						notesSection(title: String(localized: "Other Friends — \(withoutNotes.count)"), friends: withoutNotes)
 					}
 					
 					if withNotes.isEmpty && withoutNotes.isEmpty {

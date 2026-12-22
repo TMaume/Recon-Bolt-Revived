@@ -26,9 +26,9 @@ struct ProgressTimelinesView: View {
 		
 		var displayName: String {
 			switch self {
-			case .vp: return "Valorant Points"
-			case .rp: return "Radianite Points"
-			case .kc: return "Kingdom Credits"
+			case .vp: return String(localized: "Valorant Points")
+			case .rp: return String(localized: "Radianite Points")
+			case .kc: return String(localized: "Kingdom Credits")
 			}
 		}
 		
@@ -114,7 +114,7 @@ struct ProgressTimelinesView: View {
 						range = option
 					}
 				} label: {
-					Text(option.rawValue)
+					Text(option.localizedName)
 						.font(.subheadline.weight(isSelected ? .semibold : .medium))
 						.foregroundStyle(isSelected ? .primary : .secondary)
 						.frame(maxWidth: .infinity)
@@ -199,22 +199,22 @@ struct ProgressTimelinesView: View {
 			guard let first = firstFiltered,
 				  let firstLevel = first.accountLevel,
 				  let lastLevel = lastFiltered?.accountLevel else {
-				return (nil, "Pull to refresh", "to record account level")
+				return (nil, String(localized: "Pull to refresh"), String(localized: "to record account level"))
 			}
 			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
 			if first.id == lastFiltered?.id {
-				return (nil, "Recorded", "on \(dateStr)")
+				return (nil, String(localized: "Recorded"), String(localized: "on \(dateStr)"))
 			}
 			let delta = lastLevel - firstLevel
 			if delta > 0 {
-				let unit = delta == 1 ? "level" : "levels"
-				return ("arrow.up", "\(delta) \(unit)", "since \(dateStr)")
+				let highlight = delta == 1 ? String(localized: "1 level") : String(localized: "\(delta) levels")
+				return ("arrow.up", highlight, String(localized: "since \(dateStr)"))
 			} else if delta == 0 {
-				return (nil, "Same level", "since \(dateStr)")
+				return (nil, String(localized: "Same level"), String(localized: "since \(dateStr)"))
 			} else {
 				let absDelta = abs(delta)
-				let unit = absDelta == 1 ? "level" : "levels"
-				return ("arrow.down", "\(absDelta) \(unit)", "since \(dateStr)")
+				let highlight = absDelta == 1 ? String(localized: "1 level") : String(localized: "\(absDelta) levels")
+				return ("arrow.down", highlight, String(localized: "since \(dateStr)"))
 			}
 		}()
 		
@@ -299,14 +299,14 @@ struct ProgressTimelinesView: View {
 		
 		return VStack(spacing: 0) {
 			CollapsibleTimelineMetricRow(
-				title: "Leaderboard Rank",
+				title: String(localized: "Leaderboard Rank"),
 				deltaArrow: rankData.deltaArrow,
 				deltaText: rankData.deltaText,
 				valueText: rankData.valueText,
 				series: rankData.series,
 				yDomain: rankData.yDomain,
 				color: .valorantBlue,
-				emptyMessage: "No leaderboard rank points recorded in this range.",
+				emptyMessage: String(localized: "No leaderboard rank points recorded in this range."),
 				yLabel: { value in "#\(max(1, Int(abs(value).rounded())))" },
 				icon: {
 					Image(systemName: "trophy")
@@ -326,7 +326,7 @@ struct ProgressTimelinesView: View {
 					series: walletData.series,
 					yDomain: walletData.yDomain,
 					color: currency.accentColor,
-					emptyMessage: "No \(currency.rawValue) snapshots recorded in this range yet.",
+					emptyMessage: String(localized: "No \(currency.rawValue) snapshots recorded in this range yet."),
 					yLabel: { value in Self.compactBalance(Int(value.rounded())) },
 					icon: {
 						CurrencyIconView(currencyID: currency.currencyID)
@@ -354,7 +354,7 @@ struct ProgressTimelinesView: View {
 		}
 		let latestRank = all.last(where: { ($0.leaderboardRank ?? 0) > 0 })?.leaderboardRank
 		let currentRank = rankPoints.last?.rank ?? latestRank
-		let valueText = currentRank.map { "#\($0)" } ?? "Unranked"
+		let valueText = currentRank.map { "#\($0)" } ?? String(localized: "Unranked")
 		
 		let series: [TimelineChartDatum] = rankPoints.map { item in
 			TimelineChartDatum(id: item.point.id, date: item.point.recordedAt, value: Double(-item.rank))
@@ -362,22 +362,26 @@ struct ProgressTimelinesView: View {
 		
 		let delta: (String?, String) = {
 			guard let first = rankPoints.first, let last = rankPoints.last else {
-				return (nil, "Reach Immortal+ leaderboard")
+				return (nil, String(localized: "Reach Immortal+ leaderboard"))
 			}
 			let dateStr = first.point.recordedAt.formatted(.dateTime.day().month(.abbreviated))
 			if first.point.id == last.point.id {
-				return (nil, "Recorded on \(dateStr)")
+				return (nil, String(localized: "Recorded on \(dateStr)"))
 			}
 			let climbed = first.rank - last.rank
 			if climbed > 0 {
-				let unit = climbed == 1 ? "place" : "places"
-				return ("arrow.up", "\(climbed) \(unit) since \(dateStr)")
+				let msg = climbed == 1
+					? String(localized: "1 place since \(dateStr)")
+					: String(localized: "\(climbed) places since \(dateStr)")
+				return ("arrow.up", msg)
 			} else if climbed < 0 {
 				let lost = abs(climbed)
-				let unit = lost == 1 ? "place" : "places"
-				return ("arrow.down", "\(lost) \(unit) since \(dateStr)")
+				let msg = lost == 1
+					? String(localized: "1 place since \(dateStr)")
+					: String(localized: "\(lost) places since \(dateStr)")
+				return ("arrow.down", msg)
 			} else {
-				return (nil, "Unchanged since \(dateStr)")
+				return (nil, String(localized: "Unchanged since \(dateStr)"))
 			}
 		}()
 		
@@ -417,19 +421,19 @@ struct ProgressTimelinesView: View {
 			guard let first = firstFiltered,
 				  let firstVal = currency.value(in: first),
 				  let lastVal = lastFiltered.flatMap({ currency.value(in: $0) }) else {
-				return (nil, "Open Live Store or refresh")
+				return (nil, String(localized: "Open Live Store or refresh"))
 			}
 			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
 			if first.id == lastFiltered?.id {
-				return (nil, "Recorded on \(dateStr)")
+				return (nil, String(localized: "Recorded on \(dateStr)"))
 			}
 			let diff = lastVal - firstVal
 			if diff > 0 {
-				return ("arrow.up", "\(diff.formatted()) since \(dateStr)")
+				return ("arrow.up", String(localized: "\(diff.formatted()) since \(dateStr)"))
 			} else if diff < 0 {
-				return ("arrow.down", "\(abs(diff).formatted()) since \(dateStr)")
+				return ("arrow.down", String(localized: "\(abs(diff).formatted()) since \(dateStr)"))
 			} else {
-				return (nil, "No change since \(dateStr)")
+				return (nil, String(localized: "No change since \(dateStr)"))
 			}
 		}()
 		

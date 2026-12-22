@@ -58,16 +58,19 @@ struct FriendListChangesEntryCard: View {
 	private var subtitleText: String {
 		if feed.total30d > 0 {
 			var parts: [String] = []
-			if feed.left30d > 0 { parts.append("\(feed.left30d) left") }
-			if feed.accepted30d > 0 { parts.append("\(feed.accepted30d) accepted") }
-			if feed.noLongerPending30d > 0 { parts.append("\(feed.noLongerPending30d) no longer pending") }
-			return parts.joined(separator: " · ") + " (30d)"
+			if feed.left30d > 0 { parts.append(String(localized: "\(feed.left30d) left")) }
+			if feed.accepted30d > 0 { parts.append(String(localized: "\(feed.accepted30d) accepted")) }
+			if feed.noLongerPending30d > 0 { parts.append(String(localized: "\(feed.noLongerPending30d) no longer pending")) }
+			return String(localized: "\(parts.joined(separator: " · ")) (30d)")
 		}
-		let friendWord = feed.confirmedFriendCount == 1 ? "friend" : "friends"
 		if feed.outgoingRequestCount > 0 {
-			return "Watching \(feed.confirmedFriendCount) \(friendWord) · \(feed.outgoingRequestCount) sent"
+			return feed.confirmedFriendCount == 1
+				? String(localized: "Watching 1 friend · \(feed.outgoingRequestCount) sent")
+				: String(localized: "Watching \(feed.confirmedFriendCount) friends · \(feed.outgoingRequestCount) sent")
 		}
-		return "Watching \(feed.confirmedFriendCount) \(friendWord)"
+		return feed.confirmedFriendCount == 1
+			? String(localized: "Watching 1 friend")
+			: String(localized: "Watching \(feed.confirmedFriendCount) friends")
 	}
 }
 
@@ -89,11 +92,11 @@ struct FriendListChangesView: View {
 		
 		var title: String {
 			switch self {
-			case .all: return "All Changes"
-			case .removedFriend: return "Left"
-			case .acceptedRequest: return "Accepted"
-			case .requestNoLongerPending: return "No Longer Pending"
-			case .addedFriend: return "Added"
+			case .all: return String(localized: "All Changes")
+			case .removedFriend: return String(localized: "Left")
+			case .acceptedRequest: return String(localized: "Accepted")
+			case .requestNoLongerPending: return String(localized: "No Longer Pending")
+			case .addedFriend: return String(localized: "Added")
 			}
 		}
 		
@@ -234,10 +237,11 @@ struct FriendListChangesView: View {
 	}
 	
 	private var summaryCard: some View {
-		let friendWord = feed.confirmedFriendCount == 1 ? "friend" : "friends"
 		return VStack(alignment: .leading, spacing: 14) {
 			VStack(alignment: .leading, spacing: 6) {
-				Text("Watching \(feed.confirmedFriendCount) \(friendWord)")
+				(feed.confirmedFriendCount == 1
+					? Text("Watching 1 friend")
+					: Text("Watching \(feed.confirmedFriendCount) friends"))
 					.font(.title2.weight(.bold).monospacedDigit())
 				
 				RelativeCheckedSubtitle(
@@ -280,7 +284,7 @@ struct FriendListChangesView: View {
 		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func summaryStatButton(value: Int, label: String, filter: EventFilter) -> some View {
+	private func summaryStatButton(value: Int, label: LocalizedStringKey, filter: EventFilter) -> some View {
 		let isSelected = (selectedFilter == filter)
 		return Button {
 			withAnimation(.easeInOut(duration: Double(0.18))) {
@@ -314,7 +318,7 @@ struct FriendListChangesView: View {
 		.buttonStyle(.plain)
 	}
 	
-	private func emptyStateCard(title: String, message: String, showResetFilter: Bool) -> some View {
+	private func emptyStateCard(title: LocalizedStringKey, message: LocalizedStringKey, showResetFilter: Bool) -> some View {
 		VStack(spacing: 10) {
 			Image(systemName: "person.badge.clock")
 				.font(.system(size: 34, weight: .light))
@@ -363,9 +367,9 @@ struct FriendListChangesView: View {
 		}
 		
 		var sections: [EventSection] = []
-		if !thisWeek.isEmpty { sections.append(EventSection(title: "This Week", events: thisWeek)) }
-		if !thisMonth.isEmpty { sections.append(EventSection(title: "This Month", events: thisMonth)) }
-		if !earlier.isEmpty { sections.append(EventSection(title: "Earlier", events: earlier)) }
+		if !thisWeek.isEmpty { sections.append(EventSection(title: String(localized: "This Week"), events: thisWeek)) }
+		if !thisMonth.isEmpty { sections.append(EventSection(title: String(localized: "This Month"), events: thisMonth)) }
+		if !earlier.isEmpty { sections.append(EventSection(title: String(localized: "Earlier"), events: earlier)) }
 		cachedSections = sections
 	}
 }
@@ -383,12 +387,13 @@ private struct RelativeCheckedSubtitle: View {
 	
 	var body: some View {
 		TimelineView(.periodic(from: .now, by: Double(60))) { context in
-			let reqLabel = outgoingRequestCount == 1 ? "1 friend request" : "\(outgoingRequestCount) friend requests"
 			let checkedText: String = {
-				guard let lastSyncedAt else { return "just now" }
+				guard let lastSyncedAt else { return String(localized: "just now") }
 				return Self.relativeFormatter.localizedString(for: lastSyncedAt, relativeTo: context.date)
 			}()
-			Text("and \(reqLabel) you sent · Checked \(checkedText)")
+			(outgoingRequestCount == 1
+				? Text("and 1 friend request you sent · Checked \(checkedText)")
+				: Text("and \(outgoingRequestCount) friend requests you sent · Checked \(checkedText)"))
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 		}
@@ -502,10 +507,10 @@ private struct FriendChangeEventRow: View {
 	
 	private var subtitleText: String {
 		switch event.kind {
-		case .acceptedRequest: return "Accepted your friend request"
-		case .removedFriend: return "No longer on your friend list"
-		case .requestNoLongerPending: return "Friend request no longer pending"
-		case .addedFriend: return "Added to your friend list"
+		case .acceptedRequest: return String(localized: "Accepted your friend request")
+		case .removedFriend: return String(localized: "No longer on your friend list")
+		case .requestNoLongerPending: return String(localized: "Friend request no longer pending")
+		case .addedFriend: return String(localized: "Added to your friend list")
 		}
 	}
 }

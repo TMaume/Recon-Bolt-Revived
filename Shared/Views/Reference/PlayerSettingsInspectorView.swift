@@ -25,7 +25,7 @@ struct PlayerSettingsInspectorView: View {
 	
 	private var selectedProfile: CrosshairProfile {
 		guard parsed.crosshairProfiles.indices.contains(selectedProfileIndex) else {
-			return parsed.crosshairProfiles.first ?? CrosshairProfile(name: "Default")
+			return parsed.crosshairProfiles.first ?? CrosshairProfile(name: String(localized: "Default"))
 		}
 		return parsed.crosshairProfiles[selectedProfileIndex]
 	}
@@ -67,7 +67,7 @@ struct PlayerSettingsInspectorView: View {
 				.foregroundStyle(.secondary)
 			
 			HStack(spacing: 6) {
-				Text(subtitleNote ?? "PC Settings")
+				Text(subtitleNote ?? String(localized: "PC Settings"))
 				if let accountLabel, !accountLabel.isEmpty {
 					Text("•")
 					Text(accountLabel)
@@ -185,7 +185,7 @@ struct PlayerSettingsInspectorView: View {
 					} label: {
 						HStack(spacing: 6) {
 							Image(systemName: copiedCode ? "checkmark" : "doc.on.doc")
-							Text(copiedCode ? "Copied" : "Copy Code")
+							Text(copiedCode ? LocalizedStringKey("Copied") : LocalizedStringKey("Copy Code"))
 						}
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(copiedCode ? Color.valorantPositive : Color.valorantRed)
@@ -240,7 +240,7 @@ struct PlayerSettingsInspectorView: View {
 				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				
 				VStack(alignment: .leading, spacing: 4) {
-					Text(parsed.scopedSensitivityMultiplier.map(formatSensitivity) ?? "Game default")
+					Text(parsed.scopedSensitivityMultiplier.map(formatSensitivity) ?? String(localized: "Game default"))
 						.font(.title3.weight(.bold))
 						.minimumScaleFactor(0.75)
 						.lineLimit(1)
@@ -372,14 +372,14 @@ struct PlayerSettingsInspectorView: View {
 			// General Crosshair Card
 			detailGroupCard(title: "Crosshair") {
 				detailRow("Color", value: layer.resolvedColorName)
-				detailRow("Fade Crosshair with Firing Error", value: layer.fadeWithFiringError ? "On" : "Off")
-				detailRow("Show Spectated Player's Crosshair", value: layer.showSpectatedCrosshair ? "On" : "Off")
-				detailRow("Outlines", value: layer.outlinesEnabled ? "On" : "Off")
+				detailRow("Fade Crosshair with Firing Error", value: layer.fadeWithFiringError ? String(localized: "On") : String(localized: "Off"))
+				detailRow("Show Spectated Player's Crosshair", value: layer.showSpectatedCrosshair ? String(localized: "On") : String(localized: "Off"))
+				detailRow("Outlines", value: layer.outlinesEnabled ? String(localized: "On") : String(localized: "Off"))
 				if layer.outlinesEnabled {
 					detailRow("Outline Opacity", value: CrosshairCodeCodec.formatNumber(layer.outlineOpacity))
 					detailRow("Outline Thickness", value: CrosshairCodeCodec.formatNumber(layer.outlineThickness))
 				}
-				detailRow("Center Dot", value: layer.centerDotEnabled ? "On" : "Off")
+				detailRow("Center Dot", value: layer.centerDotEnabled ? String(localized: "On") : String(localized: "Off"))
 				if layer.centerDotEnabled {
 					detailRow("Center Dot Opacity", value: CrosshairCodeCodec.formatNumber(layer.centerDotOpacity))
 					detailRow("Center Dot Thickness", value: CrosshairCodeCodec.formatNumber(layer.centerDotThickness))
@@ -394,9 +394,9 @@ struct PlayerSettingsInspectorView: View {
 		}
 	}
 	
-	private func linesDetailCard(title: String, lines: CrosshairLineSettings) -> some View {
+	private func linesDetailCard(title: LocalizedStringKey, lines: CrosshairLineSettings) -> some View {
 		detailGroupCard(title: title) {
-			detailRow("Shown", value: lines.isShown ? "On" : "Off")
+			detailRow("Shown", value: lines.isShown ? String(localized: "On") : String(localized: "Off"))
 			if lines.isShown {
 				detailRow("Thickness", value: CrosshairCodeCodec.formatNumber(lines.thickness))
 				detailRow("Length", value: CrosshairCodeCodec.formatNumber(lines.length))
@@ -405,13 +405,13 @@ struct PlayerSettingsInspectorView: View {
 				}
 				detailRow("Offset", value: CrosshairCodeCodec.formatNumber(lines.offset))
 				detailRow("Opacity", value: CrosshairCodeCodec.formatNumber(lines.opacity))
-				detailRow("Movement Error", value: lines.movementError ? "On" : "Off")
-				detailRow("Firing Error", value: lines.firingError ? "On" : "Off")
+				detailRow("Movement Error", value: lines.movementError ? String(localized: "On") : String(localized: "Off"))
+				detailRow("Firing Error", value: lines.firingError ? String(localized: "On") : String(localized: "Off"))
 			}
 		}
 	}
 	
-	private func detailGroupCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+	private func detailGroupCard<Content: View>(title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
 		VStack(alignment: .leading, spacing: 10) {
 			Text(title)
 				.font(.headline.weight(.bold))
@@ -422,7 +422,7 @@ struct PlayerSettingsInspectorView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func detailRow(_ label: String, value: String) -> some View {
+	private func detailRow(_ label: LocalizedStringKey, value: String) -> some View {
 		HStack {
 			Text(label)
 				.font(.subheadline)

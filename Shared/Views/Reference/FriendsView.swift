@@ -291,7 +291,7 @@ struct FriendsView: View {
 						toggleAllCollapsibleSections()
 					} label: {
 						Label(
-							expandAll ? "Expand All Sections" : "Collapse All Sections",
+							expandAll ? String(localized: "Expand All Sections") : String(localized: "Collapse All Sections"),
 							systemImage: expandAll ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
 						)
 					}
@@ -586,7 +586,7 @@ struct FriendsView: View {
 				let bucketKey = friend.partyID ?? "solo:\(friend.jid)"
 				valorantBuckets[bucketKey, default: []].append(friend)
 			} else {
-				otherBuckets[friend.gameTitle ?? "Online", default: []].append(friend)
+				otherBuckets[friend.gameTitle ?? String(localized: "Online"), default: []].append(friend)
 			}
 		}
 		
@@ -611,13 +611,13 @@ struct FriendsView: View {
 			let maxSize = max(totalSize, sample.maxPartySize ?? 5)
 			let title: String
 			if sample.partyID != nil || totalSize > 1 || (sample.maxPartySize ?? 0) > 1 {
-				title = "Party — \(totalSize)/\(maxSize)"
+				title = String(localized: "Party — \(totalSize)/\(maxSize)")
 			} else if sample.status == .inGame {
-				title = "In Game"
+				title = String(localized: "In Game")
 			} else if sample.status == .pregame {
-				title = "Agent Select"
+				title = String(localized: "Agent Select")
 			} else {
-				title = "Party — \(totalSize)/\(maxSize)"
+				title = String(localized: "Party — \(totalSize)/\(maxSize)")
 			}
 			return PartyGroup(
 				id: bucketKey,
@@ -715,7 +715,7 @@ struct FriendsView: View {
 		if !pinned.isEmpty {
 			collapsibleFriendSection(
 				key: SectionKey.pinned,
-				title: "Pinned — \(pinned.count)",
+				title: String(localized: "Pinned — \(pinned.count)"),
 				isSearching: isSearching
 			) {
 				friendCardRows(pinned, currentTiers: currentTiers)
@@ -777,7 +777,7 @@ struct FriendsView: View {
 		if !incoming.isEmpty {
 			collapsibleFriendSection(
 				key: SectionKey.incomingRequests,
-				title: "Incoming Requests — \(incoming.count)",
+				title: String(localized: "Incoming Requests — \(incoming.count)"),
 				isSearching: isSearching
 			) {
 				friendRequestRows(incoming, isIncoming: true)
@@ -787,7 +787,7 @@ struct FriendsView: View {
 		if !outgoing.isEmpty {
 			collapsibleFriendSection(
 				key: SectionKey.outgoingRequests,
-				title: "Outgoing Requests — \(outgoing.count)",
+				title: String(localized: "Outgoing Requests — \(outgoing.count)"),
 				isSearching: isSearching
 			) {
 				friendRequestRows(outgoing, isIncoming: false)
@@ -816,7 +816,7 @@ struct FriendsView: View {
 									.foregroundStyle(.tertiary)
 							}
 						}
-						Text(isIncoming ? "Incoming Friend Request" : "Outgoing Request · Pending")
+						Text(isIncoming ? LocalizedStringKey("Incoming Friend Request") : LocalizedStringKey("Outgoing Request · Pending"))
 							.font(.caption)
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
@@ -952,7 +952,7 @@ struct FriendsView: View {
 		ForEach(cachedSections.otherGameGroups) { group in
 			collapsibleFriendSection(
 				key: SectionKey.otherGame(group.game),
-				title: "\(group.game) — \(group.members.count)",
+				title: String(localized: "\(group.game) — \(group.members.count)"),
 				isSearching: isSearching
 			) {
 				friendCardRows(group.members, currentTiers: currentTiers)
@@ -968,7 +968,7 @@ struct FriendsView: View {
 		if !offline.isEmpty {
 			collapsibleFriendSection(
 				key: SectionKey.offline,
-				title: "Offline — \(offline.count)",
+				title: String(localized: "Offline — \(offline.count)"),
 				isSearching: isSearching
 			) {
 				friendCardRows(offline, currentTiers: currentTiers)
@@ -1104,7 +1104,7 @@ struct FriendsView: View {
 		}
 		var parts: [String] = []
 		if friend.provisioningFlow == "CustomGame" {
-			parts.append("Custom")
+			parts.append(String(localized: "Custom"))
 		} else if let q = friend.queueID, !q.isEmpty {
 			let qName = assets?.queues[QueueID(q)]?.name ?? formattedQueueName(q)
 			parts.append(qName)
@@ -1326,7 +1326,10 @@ private struct FriendCardRowView: View, Equatable {
 		.buttonStyle(.tactileRow)
 		.contextMenu {
 			Button(action: onTogglePin) {
-				Label(isPinned ? "Unpin Friend" : "Pin Friend", systemImage: isPinned ? "pin.slash" : "pin")
+				Label(
+					isPinned ? String(localized: "Unpin Friend") : String(localized: "Pin Friend"),
+					systemImage: isPinned ? "pin.slash" : "pin"
+				)
 			}
 			
 			if openProfileDirectly {
@@ -1348,7 +1351,10 @@ private struct FriendCardRowView: View, Equatable {
 			if !friend.isIncomingRequest && !friend.isOutgoingRequest {
 				Button(action: onEditNote) {
 					let hasNote = (friend.note?.isEmpty == false)
-					Label(hasNote ? "Edit Note" : "Add Note", systemImage: hasNote ? "note.text" : "note.text.badge.plus")
+					Label(
+						hasNote ? String(localized: "Edit Note") : String(localized: "Add Note"),
+						systemImage: hasNote ? "note.text" : "note.text.badge.plus"
+					)
 				}
 			}
 			
@@ -1361,7 +1367,7 @@ private struct FriendCardRowView: View, Equatable {
 	private static func formatLastOnline(_ date: Date, now: Date = .now) -> String {
 		let totalSeconds = Int(max(0, now.timeIntervalSince(date)))
 		if totalSeconds < 60 {
-			return "Last online just now"
+			return String(localized: "Last online just now")
 		}
 		let days = totalSeconds / 86_400
 		let hours = (totalSeconds % 86_400) / 3_600
@@ -1369,40 +1375,40 @@ private struct FriendCardRowView: View, Equatable {
 		
 		var parts: [String] = []
 		parts.reserveCapacity(3)
-		if days > 0 { parts.append(days == 1 ? "1 day" : "\(days) days") }
-		if hours > 0 { parts.append(hours == 1 ? "1 hour" : "\(hours) hours") }
-		if minutes > 0 { parts.append(minutes == 1 ? "1 minute" : "\(minutes) minutes") }
+		if days > 0 { parts.append(days == 1 ? String(localized: "1 day") : String(localized: "\(days) days")) }
+		if hours > 0 { parts.append(hours == 1 ? String(localized: "1 hour") : String(localized: "\(hours) hours")) }
+		if minutes > 0 { parts.append(minutes == 1 ? String(localized: "1 minute") : String(localized: "\(minutes) minutes")) }
 		
 		guard !parts.isEmpty else {
-			return "Last online just now"
+			return String(localized: "Last online just now")
 		}
-		return "Last online \(parts.joined(separator: ", ")) ago"
+		return String(localized: "Last online \(parts.joined(separator: ", ")) ago")
 	}
 	
 	private static func statusHeadline(for friend: XMPPFriend) -> String {
 		if let game = friend.gameTitle, game != "VALORANT" {
 			if game == "Riot Client" {
-				return friend.statusText ?? (friend.status == .away ? "Away" : "Online")
+				return friend.statusText ?? (friend.status == .away ? String(localized: "Away") : String(localized: "Online"))
 			}
-			return friend.statusText ?? (friend.status == .away ? "Away" : "In Game")
+			return friend.statusText ?? (friend.status == .away ? String(localized: "Away") : String(localized: "In Game"))
 		}
 		switch friend.status {
 		case .inGame:
 			if let ally = friend.allyScore, let enemy = friend.enemyScore {
-				return "In Game  |  \(ally) – \(enemy)"
+				return String(localized: "In Game  |  \(ally) – \(enemy)")
 			}
-			return "In Game"
+			return String(localized: "In Game")
 		case .pregame:
-			return "Agent Select"
+			return String(localized: "Agent Select")
 		case .online:
-			return friend.statusText ?? "Online"
+			return friend.statusText ?? String(localized: "Online")
 		case .away:
-			return friend.statusText ?? "Away"
+			return friend.statusText ?? String(localized: "Away")
 		case .offline:
 			if let lastOnline = friend.lastOnline {
 				return formatLastOnline(lastOnline)
 			}
-			return "Offline"
+			return String(localized: "Offline")
 		}
 	}
 }
@@ -1442,7 +1448,7 @@ private struct OwnPartyMemberRow: View {
 			
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 0) {
-					Text(user?.gameName ?? "You")
+					Text(user?.gameName ?? String(localized: "You"))
 						.font(.headline.weight(.semibold))
 						.lineLimit(1)
 					if let tag = user?.tagLine, !tag.isEmpty {
@@ -1471,15 +1477,15 @@ private struct OwnPartyMemberRow: View {
 		switch status {
 		case .inGame:
 			if let ally = presence?.allyScore, let enemy = presence?.enemyScore {
-				return "In Game  |  \(ally) – \(enemy)"
+				return String(localized: "In Game  |  \(ally) – \(enemy)")
 			}
-			return "In Game"
+			return String(localized: "In Game")
 		case .pregame:
-			return "Agent Select"
+			return String(localized: "Agent Select")
 		case .away:
-			return "Away"
+			return String(localized: "Away")
 		case .online, .offline:
-			return "Online"
+			return String(localized: "Online")
 		}
 	}
 }

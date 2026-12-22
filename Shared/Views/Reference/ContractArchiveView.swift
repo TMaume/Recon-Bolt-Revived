@@ -10,6 +10,15 @@ struct ContractArchiveView: View {
 		case all = "All"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .battlePasses: return String(localized: "Battle Passes")
+			case .agents: return String(localized: "Agents")
+			case .events: return String(localized: "Events")
+			case .all: return String(localized: "All")
+			}
+		}
 	}
 	
 	@EnvironmentObject private var accountManager: AccountManager
@@ -55,7 +64,7 @@ struct ContractArchiveView: View {
 				options: Category.allCases,
 				selection: $category,
 				isScrollable: true,
-				label: \.rawValue
+				label: \.localizedTitle
 			)
 			.padding(.horizontal, 16)
 			.padding(.top, 8)

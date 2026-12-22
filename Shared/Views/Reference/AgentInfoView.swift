@@ -285,7 +285,7 @@ struct AgentInfoView: View {
 		if let icon = ability.displayIcon {
 			icon.view(renderingMode: .template)
 		} else {
-			Text(ability.slot.rawValue)
+			Text(slotDisplayName(ability.slot))
 				.font(.caption)
 				.fontWeight(.semibold)
 				.padding(.horizontal, 4)

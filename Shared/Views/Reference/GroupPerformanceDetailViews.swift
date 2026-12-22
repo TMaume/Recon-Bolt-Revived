@@ -21,8 +21,8 @@ struct PlayerSynergyDetailView: View {
 				
 				statsGridCard(
 					title: isOwnAccount
-						? (player.teammateMatches > 0 ? "YOUR PERFORMANCE TOGETHER" : "YOUR PERFORMANCE IN ENCOUNTERS")
-						: (player.teammateMatches > 0 ? "PERFORMANCE TOGETHER" : "ENCOUNTER PERFORMANCE"),
+						? (player.teammateMatches > 0 ? LocalizedStringKey("YOUR PERFORMANCE TOGETHER") : LocalizedStringKey("YOUR PERFORMANCE IN ENCOUNTERS"))
+						: (player.teammateMatches > 0 ? LocalizedStringKey("PERFORMANCE TOGETHER") : LocalizedStringKey("ENCOUNTER PERFORMANCE")),
 					stats: player.stats
 				)
 				
@@ -44,7 +44,7 @@ struct PlayerSynergyDetailView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle(player.hasResolvedName ? player.gameName : "Player Stats")
+		.navigationTitle(player.hasResolvedName ? player.gameName : String(localized: "Player Stats"))
 		.navigationBarTitleDisplayMode(.inline)
 	}
 	
@@ -150,7 +150,7 @@ struct PlayerSynergyDetailView: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
-	private func tagChip(_ title: String, color: Color) -> some View {
+	private func tagChip(_ title: LocalizedStringKey, color: Color) -> some View {
 		Text(title)
 			.font(.caption2.weight(.semibold))
 			.foregroundStyle(color)
@@ -159,7 +159,7 @@ struct PlayerSynergyDetailView: View {
 			.background(color.opacity(Double(0.14)), in: Capsule())
 	}
 	
-	private func statsGridCard(title: String, stats: GroupCombatStats) -> some View {
+	private func statsGridCard(title: LocalizedStringKey, stats: GroupCombatStats) -> some View {
 		VStack(alignment: .leading, spacing: 12) {
 			Text(title)
 				.font(.caption.weight(.bold))
@@ -184,7 +184,7 @@ struct PlayerSynergyDetailView: View {
 		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func kpiTile(_ label: String, value: String, color: Color = .primary) -> some View {
+	private func kpiTile(_ label: LocalizedStringKey, value: String, color: Color = .primary) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(label)
 				.font(.caption2.weight(.bold))
@@ -203,7 +203,7 @@ struct PlayerSynergyDetailView: View {
 	private var partnerPerformanceCard: some View {
 		let pStats = player.partnerStats
 		return VStack(alignment: .leading, spacing: 12) {
-			Text(isOwnAccount ? "THEIR PERFORMANCE WITH YOU" : "TEAMMATE PERFORMANCE")
+			Text(isOwnAccount ? LocalizedStringKey("THEIR PERFORMANCE WITH YOU") : LocalizedStringKey("TEAMMATE PERFORMANCE"))
 				.font(.caption.weight(.bold))
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
@@ -252,7 +252,7 @@ struct PlayerSynergyDetailView: View {
 			
 			HStack {
 				VStack(alignment: .leading, spacing: 2) {
-					Text("\(opp.matches) \(opp.matches == 1 ? "Match" : "Matches") Against")
+					(opp.matches == 1 ? Text("1 Match Against") : Text("\(opp.matches) Matches Against"))
 						.font(.subheadline.weight(.bold))
 					Text("\(opp.recordText) · K/D \(GroupFormatters.kdText(opp.kd)) · ACS \(Int(opp.avgACS.rounded()))")
 						.font(.caption.monospacedDigit())
@@ -454,7 +454,7 @@ struct SquadDetailView: View {
 	private var kpisCard: some View {
 		let stats = squad.stats
 		return VStack(alignment: .leading, spacing: 12) {
-			Text(isOwnAccount ? "YOUR STATS IN THIS GROUP" : "PLAYER STATS IN THIS GROUP")
+			Text(isOwnAccount ? LocalizedStringKey("YOUR STATS IN THIS GROUP") : LocalizedStringKey("PLAYER STATS IN THIS GROUP"))
 				.font(.caption.weight(.bold))
 				.tracking(0.8)
 				.foregroundStyle(.secondary)
@@ -477,7 +477,7 @@ struct SquadDetailView: View {
 		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func metricBox(_ label: String, value: String, color: Color = .primary) -> some View {
+	private func metricBox(_ label: LocalizedStringKey, value: String, color: Color = .primary) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(label)
 				.font(.caption2.weight(.bold))
@@ -683,7 +683,7 @@ struct CustomGroupBuilderSheet: View {
 	private var stackHeadline: String {
 		let totalSize = selectedIDs.count + 1
 		if selectedIDs.isEmpty {
-			return "Select 1–4 teammates"
+			return String(localized: "Select 1–4 teammates")
 		}
 		return GroupPerformanceCalculator.stackLabel(for: totalSize)
 	}
@@ -702,11 +702,11 @@ struct CustomGroupBuilderSheet: View {
 							
 							Text(exactPartyOnly
 								 ? (isOwnAccount
-									? "Matches where your party consisted of ONLY you and the selected players."
-									: "Matches where their party consisted of ONLY them and the selected players.")
+									? LocalizedStringKey("Matches where your party consisted of ONLY you and the selected players.")
+									: LocalizedStringKey("Matches where their party consisted of ONLY them and the selected players."))
 								 : (isOwnAccount
-									? "Matches where all selected players were in your party (including larger stacks)."
-									: "Matches where all selected players were in their party (including larger stacks)."))
+									? LocalizedStringKey("Matches where all selected players were in your party (including larger stacks).")
+									: LocalizedStringKey("Matches where all selected players were in their party (including larger stacks).")))
 								.font(.caption)
 								.foregroundStyle(.secondary)
 						}
@@ -782,7 +782,7 @@ struct CustomGroupBuilderSheet: View {
 														.foregroundStyle(.secondary)
 														.lineLimit(1)
 												}
-												Text("\(mate.matches) party \(mate.matches == 1 ? "match" : "matches")")
+												(mate.matches == 1 ? Text("1 party match") : Text("\(mate.matches) party matches"))
 													.font(.caption)
 													.foregroundStyle(.secondary)
 											}
@@ -859,7 +859,9 @@ struct CustomGroupBuilderSheet: View {
 							.font(.caption)
 							.foregroundStyle(.secondary)
 					} else {
-						Text(isOwnAccount ? "Choose friends to inspect your combined stats" : "Choose teammates to inspect combined stats")
+						Text(isOwnAccount
+							? LocalizedStringKey("Choose friends to inspect your combined stats")
+							: LocalizedStringKey("Choose teammates to inspect combined stats"))
 							.font(.caption)
 							.foregroundStyle(.secondary)
 					}

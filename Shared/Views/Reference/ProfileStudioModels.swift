@@ -55,13 +55,13 @@ struct ProfileStudioBadge: Identifiable, Codable, Equatable, Hashable {
 	]
 	
 	static let presetColors: [(name: String, hex: String)] = [
-		("Crimson", "F0054FFF"),
-		("Blue", "3898FFFF"),
-		("Emerald", "29D68FFF"),
-		("Gold", "F2C247FF"),
-		("Purple", "C78AF5FF"),
-		("Cyan", "47C2D6FF"),
-		("White", "FFFFFFFF")
+		(String(localized: "Crimson"), "F0054FFF"),
+		(String(localized: "Blue"), "3898FFFF"),
+		(String(localized: "Emerald"), "29D68FFF"),
+		(String(localized: "Gold"), "F2C247FF"),
+		(String(localized: "Purple"), "C78AF5FF"),
+		(String(localized: "Cyan"), "47C2D6FF"),
+		(String(localized: "White"), "FFFFFFFF")
 	]
 }
 
@@ -302,8 +302,8 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 				borderStyle: .doubleTactical,
 				typography: .editorial,
 				badges: [
-					ProfileStudioBadge(text: "Main", icon: "star.fill", hexColor: "C78AF5FF"),
-					ProfileStudioBadge(text: "Vibes", icon: "sparkles", hexColor: "3898FFFF")
+					ProfileStudioBadge(text: String(localized: "Main"), icon: "star.fill", hexColor: "C78AF5FF"),
+					ProfileStudioBadge(text: String(localized: "Vibes"), icon: "sparkles", hexColor: "3898FFFF")
 				],
 				showFavoriteAgent: true,
 				agentStyle: .encyclopedia,
@@ -323,7 +323,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 				borderStyle: .neonGlow,
 				typography: .mono,
 				badges: [
-					ProfileStudioBadge(text: "Grinding", icon: "flame.fill", hexColor: "F0054FFF")
+					ProfileStudioBadge(text: String(localized: "Grinding"), icon: "flame.fill", hexColor: "F0054FFF")
 				],
 				showFavoriteAgent: false,
 				skinMode: .none,
@@ -418,7 +418,7 @@ final class ProfileStudioStore: ObservableObject {
 		guard canAddMore else { return }
 		var copy = design
 		copy.id = UUID()
-		copy.name = "\(copy.name) Copy"
+		copy.name = String(localized: "\(copy.name) Copy")
 		designs.insert(copy, at: 0)
 		ProfileStudioThumbnailCache.shared.copyThumbnail(from: design.id, to: copy.id)
 		persistNow()

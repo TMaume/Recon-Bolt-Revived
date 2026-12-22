@@ -10,12 +10,12 @@ struct LeaderboardView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	private let regions: [(id: String, name: String)] = [
-		("eu", "Europe"),
-		("na", "North America"),
-		("ap", "Asia Pacific"),
-		("kr", "Korea"),
-		("br", "Brazil"),
-		("latam", "Latin America"),
+		("eu", String(localized: "Europe")),
+		("na", String(localized: "North America")),
+		("ap", String(localized: "Asia Pacific")),
+		("kr", String(localized: "Korea")),
+		("br", String(localized: "Brazil")),
+		("latam", String(localized: "Latin America")),
 	]
 	
 	@State private var selectedRegion = "eu"
@@ -325,7 +325,7 @@ struct LeaderboardView: View {
 	
 	private func fetch(startIndex: Int, append: Bool) async {
 		guard let client = accountManager.activeAccount?.client else {
-			errorMessage = "Sign in to view competitive leaderboards."
+			errorMessage = String(localized: "Sign in to view competitive leaderboards.")
 			return
 		}
 		guard let seasonID = selectedSeasonID ?? seasons?.currentAct()?.id ?? assets?.seasons.actsInOrder.last?.id else {

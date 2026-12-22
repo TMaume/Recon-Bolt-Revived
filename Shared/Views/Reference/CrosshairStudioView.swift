@@ -147,7 +147,7 @@ struct CrosshairStudioView: View {
 					initialProfile: profile,
 					onSavedLocally: { saved in
 						selectedCrosshair = saved
-						statusBanner = "Saved \"\(saved.name)\" to your Crosshair Library."
+						statusBanner = String(localized: "Saved \"\(saved.name)\" to your Crosshair Library.")
 					},
 					onAddedToGame: { updatedSettings, message in
 						cloudSettings = updatedSettings
@@ -202,13 +202,13 @@ struct CrosshairStudioView: View {
 			TextField("0;P;c;5;...", text: $importCodeText)
 			Button("Import") {
 				if var parsed = CrosshairCodeCodec.parse(importCodeText) {
-					parsed.name = "Imported"
+					parsed.name = String(localized: "Imported")
 					savedStore.save(parsed)
 					selectedCrosshair = parsed
 					copiedCode = false
-					statusBanner = "Imported crosshair code."
+					statusBanner = String(localized: "Imported crosshair code.")
 				} else {
-					errorBanner = "Invalid crosshair code format."
+					errorBanner = String(localized: "Invalid crosshair code format.")
 				}
 				importCodeText = ""
 			}
@@ -301,7 +301,10 @@ struct CrosshairStudioView: View {
 				Button {
 					copyCode(code, tileID: nil)
 				} label: {
-					Label(copiedCode ? "Copied" : "Copy", systemImage: copiedCode ? "checkmark" : "doc.on.doc")
+					Label(
+						copiedCode ? String(localized: "Copied") : String(localized: "Copy"),
+						systemImage: copiedCode ? "checkmark" : "doc.on.doc"
+					)
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 						.minimumScaleFactor(0.9)
@@ -457,9 +460,11 @@ struct CrosshairStudioView: View {
 				} else if let parsedCloud {
 					LazyVGrid(columns: gridColumns, spacing: 8) {
 						ForEach(Array(parsedCloud.crosshairProfiles.enumerated()), id: \.offset) { index, profile in
+							let isActive = index == parsedCloud.activeCrosshairIndex
 							crosshairTile(
 								profile: profile,
-								badge: index == parsedCloud.activeCrosshairIndex ? "Active" : "Slot \(index + 1)",
+								badge: isActive ? String(localized: "Active") : String(localized: "Slot \(index + 1)"),
+								isActive: isActive,
 								tileID: "cloud-\(index)",
 								isSelected: selectedCrosshair.shareCode == profile.shareCode
 							)
@@ -520,7 +525,7 @@ struct CrosshairStudioView: View {
 					ForEach(savedStore.savedCrosshairs) { profile in
 						crosshairTile(
 							profile: profile,
-							badge: "Saved",
+							badge: String(localized: "Saved"),
 							tileID: "saved-\(profile.id)",
 							isSelected: selectedCrosshair.id == profile.id
 						)
@@ -671,7 +676,7 @@ struct CrosshairStudioView: View {
 						if let profile = databaseStore.profile(for: entry) {
 							crosshairTile(
 								profile: profile,
-								badge: "\(entry.formattedCopies) copies",
+								badge: String(localized: "\(entry.formattedCopies) copies"),
 								tileID: "vcrdb-\(entry.id)",
 								isSelected: selectedCode == entry.code
 							)
@@ -745,6 +750,7 @@ struct CrosshairStudioView: View {
 	private func crosshairTile(
 		profile: CrosshairProfile,
 		badge: String,
+		isActive: Bool = false,
 		tileID: String,
 		isSelected: Bool
 	) -> some View {
@@ -770,8 +776,8 @@ struct CrosshairStudioView: View {
 						.foregroundStyle(.primary)
 						.lineLimit(1)
 					Text(badge)
-						.font(.caption2.weight(badge == "Active" ? .semibold : .regular))
-						.foregroundStyle(badge == "Active" ? Color.accentColor : .secondary)
+						.font(.caption2.weight(isActive ? .semibold : .regular))
+						.foregroundStyle(isActive ? Color.accentColor : .secondary)
 						.lineLimit(1)
 				}
 			}
@@ -831,7 +837,7 @@ struct CrosshairStudioView: View {
 	
 	private func copyCode(_ code: String, tileID: String?) {
 		UIPasteboard.general.string = code
-		UIImpactFeedbackGenerator(style: .light).impactOccurred()
+		AppHaptics.impact(.light)
 		if let tileID {
 			copiedTileID = tileID
 		} else {
@@ -842,15 +848,15 @@ struct CrosshairStudioView: View {
 	private func pasteFromClipboard() {
 		guard let raw = UIPasteboard.general.string,
 			  var parsed = CrosshairCodeCodec.parse(raw) else {
-			errorBanner = "Clipboard does not contain a valid crosshair code."
+			errorBanner = String(localized: "Clipboard does not contain a valid crosshair code.")
 			return
 		}
-		parsed.name = "Clipboard Import"
+		parsed.name = String(localized: "Clipboard Import")
 		savedStore.save(parsed)
 		selectedCrosshair = parsed
 		copiedCode = false
 		errorBanner = nil
-		statusBanner = "Imported crosshair from clipboard."
+		statusBanner = String(localized: "Imported crosshair from clipboard.")
 	}
 	
 	private func loadNextDatabasePage() async {
@@ -902,7 +908,7 @@ struct CrosshairStudioView: View {
 	
 	private func fetchCloudCrosshairs(force: Bool) async {
 		guard let account = accountManager.activeAccount else {
-			cloudError = "Sign in to load your in-game crosshair slots."
+			cloudError = String(localized: "Sign in to load your in-game crosshair slots.")
 			return
 		}
 		if !force, let cached = cloudCache.cachedSettings(for: account.id) {
@@ -929,7 +935,7 @@ struct CrosshairStudioView: View {
 	private func deleteCloudCrosshair(at slotIndex: Int, name: String) async {
 		guard let account = accountManager.activeAccount,
 			  let rawData = cloudSettings?.data else {
-			errorBanner = "Cloud settings not loaded."
+			errorBanner = String(localized: "Cloud settings not loaded.")
 			return
 		}
 		isUploadingToCloud = true
@@ -943,7 +949,7 @@ struct CrosshairStudioView: View {
 			cloudSettings = updatedSettings
 			parsedCloud = try PlayerSettingsPayloadCodec.parse(updatedData)
 			cloudCache.save(updatedSettings, for: account.id)
-			statusBanner = "Deleted \"\(name)\" (Slot \(slotIndex + 1)) from Riot Cloud."
+			statusBanner = String(localized: "Deleted \"\(name)\" (Slot \(slotIndex + 1)) from Riot Cloud.")
 		} catch {
 			errorBanner = error.localizedDescription
 		}
@@ -1016,7 +1022,10 @@ struct CrosshairCreatorView: View {
 							UIPasteboard.general.string = profile.shareCode
 							copiedCode = true
 						} label: {
-							Label(copiedCode ? "Copied" : "Copy Code", systemImage: copiedCode ? "checkmark" : "doc.on.doc")
+							Label(
+								copiedCode ? String(localized: "Copied") : String(localized: "Copy Code"),
+								systemImage: copiedCode ? "checkmark" : "doc.on.doc"
+							)
 						}
 						
 						Spacer()
@@ -1063,14 +1072,24 @@ struct CrosshairCreatorView: View {
 					Toggle("Show Spectated Player's Crosshair", isOn: $profile.primary.showSpectatedCrosshair)
 				}
 				
-				lineSection(title: "Inner Lines", lines: $profile.primary.innerLines, maxOffset: Double(20))
-				lineSection(title: "Outer Lines", lines: $profile.primary.outerLines, maxOffset: Double(40))
+				lineSection(
+					title: "Inner Lines",
+					toggleTitle: "Show Inner Lines",
+					lines: $profile.primary.innerLines,
+					maxOffset: Double(20)
+				)
+				lineSection(
+					title: "Outer Lines",
+					toggleTitle: "Show Outer Lines",
+					lines: $profile.primary.outerLines,
+					maxOffset: Double(40)
+				)
 				
 				Section {
 					Button {
 						savedStore.save(profile)
 						onSavedLocally?(profile)
-						statusMessage = "Saved \"\(profile.name)\" locally."
+						statusMessage = String(localized: "Saved \"\(profile.name)\" locally.")
 					} label: {
 						Label("Save to Crosshair Library", systemImage: "bookmark.fill")
 							.font(.subheadline.weight(.semibold))
@@ -1226,12 +1245,13 @@ struct CrosshairCreatorView: View {
 	}
 	
 	private func lineSection(
-		title: String,
+		title: LocalizedStringKey,
+		toggleTitle: LocalizedStringKey,
 		lines: Binding<CrosshairLineSettings>,
 		maxOffset: Double
 	) -> some View {
 		Section(title) {
-			Toggle("Show \(title)", isOn: lines.isShown)
+			Toggle(toggleTitle, isOn: lines.isShown)
 			if lines.wrappedValue.isShown {
 				sliderRow("Opacity", value: lines.opacity, range: Double(0)...Double(1), step: Double(0.05))
 				sliderRow("Length", value: lines.length, range: Double(0)...Double(20), step: Double(1))
@@ -1248,7 +1268,7 @@ struct CrosshairCreatorView: View {
 	}
 	
 	private func sliderRow(
-		_ label: String,
+		_ label: LocalizedStringKey,
 		value: Binding<Double>,
 		range: ClosedRange<Double>,
 		step: Double
@@ -1397,7 +1417,7 @@ struct AddCrosshairToGameSheet: View {
 	
 	private func loadCloud() async {
 		guard let client = accountManager.activeAccount?.client else {
-			errorText = "Sign in to access your Riot cloud settings."
+			errorText = String(localized: "Sign in to access your Riot cloud settings.")
 			return
 		}
 		isLoading = true
@@ -1416,7 +1436,7 @@ struct AddCrosshairToGameSheet: View {
 	private func pushCrosshair(replacingSlot slotIndex: Int?) async {
 		guard let client = accountManager.activeAccount?.client,
 			  let rawData = cloudSettings?.data else {
-			errorText = "Cloud settings not loaded."
+			errorText = String(localized: "Cloud settings not loaded.")
 			return
 		}
 		isSaving = true
@@ -1434,7 +1454,7 @@ struct AddCrosshairToGameSheet: View {
 			try await client.savePlayerSettings(result.encodedData)
 			
 			var finalSettings = PlayerSettings(data: result.encodedData)
-			var verifiedNote = ""
+			var isVerified = false
 			if let readBack = try? await client.getPlayerSettings(),
 			   let parsedBack = try? PlayerSettingsPayloadCodec.parse(readBack.data) {
 				let matchesSlot = parsedBack.crosshairProfiles.indices.contains(result.targetIndex)
@@ -1442,19 +1462,25 @@ struct AddCrosshairToGameSheet: View {
 				AppLogger.crosshair.debug("[CrosshairPush] readBack bytes=\(readBack.data.utf8.count) slotCount=\(parsedBack.crosshairProfiles.count) active=\(parsedBack.activeCrosshairIndex) verified=\(matchesSlot)")
 				if matchesSlot {
 					finalSettings = readBack
-					verifiedNote = " (Verified in Riot Cloud)"
+					isVerified = true
 				} else {
-					errorText = "Upload succeeded, but Riot Cloud still shows \"\(parsedBack.crosshairProfiles.elementIfValid(at: result.targetIndex)?.name ?? "previous settings")\". Close VALORANT on PC and try again."
+					let fallbackName = parsedBack.crosshairProfiles.elementIfValid(at: result.targetIndex)?.name ?? String(localized: "previous settings")
+					errorText = String(localized: "Upload succeeded, but Riot Cloud still shows \"\(fallbackName)\". Close VALORANT on PC and try again.")
 					return
 				}
 			} else {
 				AppLogger.crosshair.notice("[CrosshairPush] readBack skipped or failed; trusting HTTP 2xx")
 			}
 			
-			let msg = if let slotIndex {
-				"Replaced Slot \(slotIndex + 1) with \"\(profile.name)\"\(verifiedNote)."
+			let msg: String
+			if let slotIndex {
+				msg = isVerified
+					? String(localized: "Replaced Slot \(slotIndex + 1) with \"\(profile.name)\" (Verified in Riot Cloud).")
+					: String(localized: "Replaced Slot \(slotIndex + 1) with \"\(profile.name)\".")
 			} else {
-				"Added \"\(profile.name)\" to Slot \(result.targetIndex + 1)\(verifiedNote)."
+				msg = isVerified
+					? String(localized: "Added \"\(profile.name)\" to Slot \(result.targetIndex + 1) (Verified in Riot Cloud).")
+					: String(localized: "Added \"\(profile.name)\" to Slot \(result.targetIndex + 1).")
 			}
 			onCompleted(finalSettings, msg)
 			dismiss()

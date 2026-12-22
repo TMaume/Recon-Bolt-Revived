@@ -715,8 +715,8 @@ struct ProfileStudioCanvas: View {
 	
 	@ViewBuilder
 	private func ranksSection(stackVertically: Bool) -> some View {
-		let tiles: [(String, String, Color, UIImage?, String, Int?)] = {
-			var list: [(String, String, Color, UIImage?, String, Int?)] = []
+		let tiles: [(LocalizedStringKey, String, Color, UIImage?, String, Int?)] = {
+			var list: [(LocalizedStringKey, String, Color, UIImage?, String, Int?)] = []
 			if design.showCurrentRank {
 				list.append(("CURRENT", data.currentRankName, data.currentRankColor, currentRankImage, "chart.xyaxis.line", data.currentRR))
 			}
@@ -755,7 +755,7 @@ struct ProfileStudioCanvas: View {
 		}
 	}
 	
-	private func rankMiniTile(_ info: (label: String, name: String, color: Color, image: UIImage?, fallback: String, rr: Int?)) -> some View {
+	private func rankMiniTile(_ info: (label: LocalizedStringKey, name: String, color: Color, image: UIImage?, fallback: String, rr: Int?)) -> some View {
 		HStack(spacing: 8) {
 			Group {
 				if let img = info.image {
@@ -962,7 +962,7 @@ struct ProfileStudioCanvas: View {
 		.modifier(StudioTileChrome(style: design.tileStyle, radius: tileCornerRadius))
 	}
 	
-	private func skinBlock(label: String, name: String, image: UIImage?, height: CGFloat, showBuddy: Bool) -> some View {
+	private func skinBlock(label: LocalizedStringKey, name: String, image: UIImage?, height: CGFloat, showBuddy: Bool) -> some View {
 		VStack(alignment: .leading, spacing: 5) {
 			HStack {
 				Text(label)
@@ -1089,7 +1089,7 @@ struct ProfileStudioCanvas: View {
 						.foregroundStyle(.white.opacity(Double(0.45)))
 					HStack(spacing: 4) {
 						ForEach(Array(wins.suffix(5).enumerated()), id: \.offset) { _, won in
-							Text(won ? "W" : "L")
+							Text(won ? LocalizedStringKey("W") : LocalizedStringKey("L"))
 								.font(.system(size: 9.5, weight: .heavy, design: fontDesign))
 								.foregroundStyle(.white)
 								.frame(width: 20, height: 20)
@@ -1255,7 +1255,7 @@ struct ProfileStudioCanvas: View {
 		}
 	}
 	
-	private func statCol(_ value: String, _ label: String) -> some View {
+	private func statCol(_ value: String, _ label: LocalizedStringKey) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.system(size: 15, weight: .bold, design: fontDesign))

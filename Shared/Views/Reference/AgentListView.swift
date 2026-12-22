@@ -37,7 +37,7 @@ struct AgentListView: View {
 				VStack(alignment: .leading, spacing: 16) {
 					ScrollView(.horizontal, showsIndicators: false) {
 						HStack(spacing: 8) {
-							roleChip(title: "All", icon: nil, isSelected: selectedRole == nil) {
+							roleChip(title: String(localized: "All"), icon: nil, isSelected: selectedRole == nil) {
 								withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
 									selectedRole = nil
 								}

@@ -84,7 +84,7 @@ struct PlayerSettingsSnapshotsView: View {
 												accountID: accountID,
 												onRestored: { title in
 													currentSettings = PlayerSettings(data: snapshot.rawData)
-													statusBanner = "Restored \"\(title)\" to Riot Cloud."
+													statusBanner = String(localized: "Restored \"\(title)\" to Riot Cloud.")
 												}
 											)
 										} label: {
@@ -119,7 +119,7 @@ struct PlayerSettingsSnapshotsView: View {
 											if let parsed = try? PlayerSettingsPayloadCodec.parse(snapshot.rawData) {
 												PlayerSettingsInspectorView(
 													parsed: parsed,
-													subtitleNote: "Snapshot • \(snapshot.title)"
+													subtitleNote: String(localized: "Snapshot • \(snapshot.title)")
 												)
 											} else {
 												Text("Could not parse snapshot payload.")
@@ -164,7 +164,7 @@ struct PlayerSettingsSnapshotsView: View {
 		.toolbar {
 			if !snapshots.isEmpty {
 				ToolbarItem(placement: .navigationBarTrailing) {
-					Button(isEditing ? "Done" : "Edit") {
+					Button(isEditing ? String(localized: "Done") : String(localized: "Edit")) {
 						withAnimation(.easeInOut(duration: Double(0.2))) {
 							isEditing.toggle()
 						}
@@ -266,7 +266,7 @@ struct PlayerSettingsSnapshotsView: View {
 			if let parsed = try? PlayerSettingsPayloadCodec.parse(settings.data) {
 				PlayerSettingsInspectorView(
 					parsed: parsed,
-					subtitleNote: "PC Settings"
+					subtitleNote: String(localized: "PC Settings")
 				)
 			} else {
 				Text("Could not parse cloud settings payload.")
@@ -287,7 +287,7 @@ struct PlayerSettingsSnapshotsView: View {
 		.buttonStyle(.reconCardPress)
 		
 		Button {
-			newSnapshotTitle = "Backup \(Date().formatted(date: .abbreviated, time: .shortened))"
+			newSnapshotTitle = String(localized: "Backup \(Date().formatted(date: .abbreviated, time: .shortened))")
 			showingSavePrompt = true
 		} label: {
 			HStack(spacing: 8) {
@@ -305,7 +305,7 @@ struct PlayerSettingsSnapshotsView: View {
 	
 	private func fetchCloudSettings() async {
 		guard let client = accountManager.activeAccount?.client else {
-			cloudError = "Sign in to access Riot cloud settings."
+			cloudError = String(localized: "Sign in to access Riot cloud settings.")
 			return
 		}
 		isLoadingCloud = true
@@ -430,7 +430,7 @@ private struct PlayerSettingsSnapshotDetailView: View {
 						} label: {
 							HStack(spacing: 6) {
 								Image(systemName: copiedRawData ? "checkmark" : "doc.on.doc")
-								Text(copiedRawData ? "Copied Raw Data" : "Copy Raw Data")
+								Text(copiedRawData ? LocalizedStringKey("Copied Raw Data") : LocalizedStringKey("Copy Raw Data"))
 							}
 							.font(.subheadline.weight(.semibold))
 							.foregroundStyle(copiedRawData ? Color.valorantPositive : Color.accentColor)
@@ -465,7 +465,7 @@ private struct PlayerSettingsSnapshotDetailView: View {
 				Task {
 					await load { client in
 						try await client.savePlayerSettings(current.rawData)
-						restoredBanner = "Restored \"\(current.title)\" to Riot Cloud."
+						restoredBanner = String(localized: "Restored \"\(current.title)\" to Riot Cloud.")
 						onRestored(current.title)
 					}
 				}

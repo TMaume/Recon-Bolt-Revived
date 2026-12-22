@@ -203,7 +203,7 @@ struct SeasonGoalsView: View {
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Goal From Previous Act")
 					.font(.subheadline.weight(.semibold))
-				Text("Update your goal for \(currentAct?.shortDisplayLabel ?? "the current act").")
+				Text("Update your goal for \(currentAct?.shortDisplayLabel ?? String(localized: "the current act")).")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 			}
@@ -223,7 +223,9 @@ struct SeasonGoalsView: View {
 		HStack(spacing: 10) {
 			Image(systemName: "info.circle.fill")
 				.foregroundStyle(Color.accentColor)
-			Text("Complete \(gamesNeeded) more placement \(gamesNeeded == 1 ? "match" : "matches") to lock your starting rank for this act.")
+			(gamesNeeded == 1
+				? Text("Complete 1 more placement match to lock your starting rank for this act.")
+				: Text("Complete \(gamesNeeded) more placement matches to lock your starting rank for this act."))
 				.font(.caption)
 				.foregroundStyle(.secondary)
 			Spacer()
@@ -235,7 +237,7 @@ struct SeasonGoalsView: View {
 	
 	private func heroCard(goal: SeasonGoal, trajectory: SeasonGoalTrajectory, currentAct: Act?) -> some View {
 		let rankColor = tierColor(for: goal.targetTier)
-		let actTitle = currentAct?.shortDisplayLabel ?? "CURRENT ACT"
+		let actTitle = currentAct?.shortDisplayLabel ?? String(localized: "CURRENT ACT")
 		let endText = currentAct?.timeSpan.end.formatted(.dateTime.day().month(.abbreviated)) ?? "—"
 		let setText = goal.createdAt.formatted(.dateTime.day().month(.abbreviated))
 		
@@ -255,7 +257,7 @@ struct SeasonGoalsView: View {
 					HStack(spacing: 6) {
 						Image(systemName: "hourglass")
 							.font(.subheadline.weight(.semibold))
-						Text("\(trajectory.daysLeft) \(trajectory.daysLeft == 1 ? "day" : "days") left")
+						(trajectory.daysLeft == 1 ? Text("1 day left") : Text("\(trajectory.daysLeft) days left"))
 							.font(.headline.weight(.bold).monospacedDigit())
 					}
 					.foregroundStyle(.white)
@@ -305,38 +307,42 @@ struct SeasonGoalsView: View {
 				return (
 					"checkmark.seal.fill",
 					.valorantPositive,
-					"Goal Reached",
-					"You hit \(trajectory.targetTierName)!"
+					String(localized: "Goal Reached"),
+					String(localized: "You hit \(trajectory.targetTierName)!")
 				)
 			case .onTrack(let date):
 				let d = date.formatted(.dateTime.day().month(.abbreviated))
 				return (
 					"calendar.badge.checkmark",
 					.valorantPositive,
-					"On Track",
-					"At this pace you'd reach it around \(d)."
+					String(localized: "On Track"),
+					String(localized: "At this pace you'd reach it around \(d).")
 				)
 			case .behindPace(let date):
 				let sub: String = {
 					if let date {
-						return "At this pace you'd reach it around \(date.formatted(.dateTime.day().month(.abbreviated)))."
+						return String(localized: "At this pace you'd reach it around \(date.formatted(.dateTime.day().month(.abbreviated))).")
 					}
-					return "Pick up your pace slightly to hit the goal before the act ends."
+					return String(localized: "Pick up your pace slightly to hit the goal before the act ends.")
 				}()
-				return ("exclamationmark.triangle.fill", .orange, "Behind Pace", sub)
+				return ("exclamationmark.triangle.fill", .orange, String(localized: "Behind Pace"), sub)
 			case .negativePace:
 				return (
 					"exclamationmark.triangle.fill",
 					.orange,
-					"Behind Pace",
-					"You're not gaining RR on average right now. Turn the trend around and the projection will update."
+					String(localized: "Behind Pace"),
+					String(localized: "You're not gaining RR on average right now. Turn the trend around and the projection will update.")
 				)
 			case .needsMoreData(let played, let needed):
+				let rem = max(1, needed - played)
+				let msg = rem == 1
+					? String(localized: "Play 1 more ranked match this act to project a finish date.")
+					: String(localized: "Play \(rem) more ranked matches this act to project a finish date.")
 				return (
 					"chart.line.uptrend.xyaxis",
 					.white.opacity(Double(0.75)),
-					"Needs More Matches",
-					"Play \(max(1, needed - played)) more ranked \(needed - played == 1 ? "match" : "matches") this act to project a finish date."
+					String(localized: "Needs More Matches"),
+					msg
 				)
 			}
 		}()
@@ -370,7 +376,7 @@ struct SeasonGoalsView: View {
 		return HStack(spacing: 0) {
 			statColumn(title: "To Go", value: "\(trajectory.rrToGo)", subtitle: "RR", valueColor: .primary)
 			Divider().frame(height: 46).opacity(Double(0.35))
-			statColumn(title: "Progress", value: "\(pct)%", subtitle: "since \(setShort)", valueColor: .primary)
+			statColumn(title: "Progress", value: "\(pct)%", subtitle: String(localized: "since \(setShort)"), valueColor: .primary)
 			Divider().frame(height: 46).opacity(Double(0.35))
 			statColumn(
 				title: "Since Set",
@@ -384,7 +390,7 @@ struct SeasonGoalsView: View {
 		.cardStroke(AppRadius.card, colorScheme: colorScheme)
 	}
 	
-	private func statColumn(title: String, value: String, subtitle: String, valueColor: Color) -> some View {
+	private func statColumn(title: LocalizedStringKey, value: String, subtitle: String, valueColor: Color) -> some View {
 		VStack(spacing: 4) {
 			Text(title)
 				.font(.caption)
@@ -403,11 +409,17 @@ struct SeasonGoalsView: View {
 		let matchesPerDayActual = trajectory.matchesPlayed > 0
 			? String(format: "%.1f", trajectory.matchesPerDay)
 			: "—"
-		let matchesPerDayNeeded = trajectory.requiredMatchesPerDay.map { String(format: "needed %.1f", $0) }
+		let matchesPerDayNeeded = trajectory.requiredMatchesPerDay.map {
+			String(localized: "needed \(String(format: "%.1f", $0))")
+		}
 		let matchesPerDaySub: String = {
-			let daysText = "\(trajectory.daysLeft) \(trajectory.daysLeft == 1 ? "day" : "days") left"
+			let daysText = trajectory.daysLeft == 1
+				? String(localized: "1 day left")
+				: String(localized: "\(trajectory.daysLeft) days left")
 			if let left = trajectory.matchesLeft {
-				return "≈ \(left) \(left == 1 ? "match" : "matches") to go · \(daysText)"
+				return left == 1
+					? String(localized: "≈ 1 match to go · \(daysText)")
+					: String(localized: "≈ \(left) matches to go · \(daysText)")
 			}
 			return daysText
 		}()
@@ -416,19 +428,25 @@ struct SeasonGoalsView: View {
 		let winRateActual = hasDecided
 			? String(format: "%.0f%%", trajectory.winRate * Double(100))
 			: "—"
-		let winRateNeeded = trajectory.requiredWinRate.map { String(format: "needed %.0f%%", $0 * Double(100)) }
+		let winRateNeeded = trajectory.requiredWinRate.map {
+			String(localized: "needed \(String(format: "%.0f%%", $0 * Double(100)))")
+		}
 		
 		let avgRRFormatted = trajectory.avgRRPerMatch >= Double(0)
 			? String(format: "+%.1f", trajectory.avgRRPerMatch)
 			: String(format: "%.1f", trajectory.avgRRPerMatch)
 		let avgRRActual = trajectory.matchesPlayed > 0 ? avgRRFormatted : "—"
-		let avgRRNeeded = trajectory.requiredAvgRRPerMatch.map { String(format: "needed +%.1f", $0) }
+		let avgRRNeeded = trajectory.requiredAvgRRPerMatch.map {
+			String(localized: "needed +\(String(format: "%.1f", $0))")
+		}
 		let netText = trajectory.netRRThisAct >= 0 ? "+\(trajectory.netRRThisAct)" : "\(trajectory.netRRThisAct)"
 		let avgRRSub: String = {
 			if let left = trajectory.matchesLeft {
-				return "Net \(netText) RR this act · ≈ \(left) \(left == 1 ? "match" : "matches") at this average"
+				return left == 1
+					? String(localized: "Net \(netText) RR this act · ≈ 1 match at this average")
+					: String(localized: "Net \(netText) RR this act · ≈ \(left) matches at this average")
 			}
-			return "Net \(netText) RR this act"
+			return String(localized: "Net \(netText) RR this act")
 		}()
 		
 		let mpdScale = max(Double(1), max(trajectory.matchesPerDay, trajectory.requiredMatchesPerDay ?? Double(0)) * Double(1.25))
@@ -455,7 +473,7 @@ struct SeasonGoalsView: View {
 				actualFraction: hasDecided ? trajectory.winRate : Double(0),
 				neededFraction: trajectory.requiredWinRate,
 				isMeetingTarget: trajectory.requiredWinRate.map { trajectory.winRate >= $0 } ?? (trajectory.winRate >= Double(0.5)),
-				subtitle: "Needed to arrive in time at your current play rate and your average gain and loss."
+				subtitle: String(localized: "Needed to arrive in time at your current play rate and your average gain and loss.")
 			)
 			
 			paceComparisonRow(
@@ -468,7 +486,9 @@ struct SeasonGoalsView: View {
 				subtitle: avgRRSub
 			)
 			
-			Text("Based on \(trajectory.matchesPlayed) ranked \(trajectory.matchesPlayed == 1 ? "match" : "matches") this act.")
+			(trajectory.matchesPlayed == 1
+				? Text("Based on 1 ranked match this act.")
+				: Text("Based on \(trajectory.matchesPlayed) ranked matches this act."))
 				.font(.caption)
 				.foregroundStyle(.secondary)
 		}
@@ -478,7 +498,7 @@ struct SeasonGoalsView: View {
 	}
 	
 	private func paceComparisonRow(
-		title: String,
+		title: LocalizedStringKey,
 		actualText: String,
 		neededText: String?,
 		actualFraction: Double,
@@ -556,7 +576,7 @@ struct SeasonGoalsView: View {
 				if trajectory.currentStreak != 0 {
 					let isWin = trajectory.currentStreak > 0
 					let count = abs(trajectory.currentStreak)
-					let label = "\(count)-\(isWin ? "win" : "loss") streak"
+					let label = isWin ? String(localized: "\(count)-win streak") : String(localized: "\(count)-loss streak")
 					HStack(spacing: 4) {
 						Image(systemName: isWin ? "flame.fill" : "arrow.down.right")
 						Text(label)
@@ -569,16 +589,23 @@ struct SeasonGoalsView: View {
 			recentFormDivergingBars(changes: chronological)
 			
 			HStack(spacing: 0) {
-				statColumn(title: "Avg RR Gain", value: gainText, subtitle: "Per won match", valueColor: .primary)
+				statColumn(title: "Avg RR Gain", value: gainText, subtitle: String(localized: "Per won match"), valueColor: .primary)
 				Divider().frame(height: 44).opacity(Double(0.35))
-				statColumn(title: "Avg RR Loss", value: lossText, subtitle: "Per lost match", valueColor: .primary)
+				statColumn(title: "Avg RR Loss", value: lossText, subtitle: String(localized: "Per lost match"), valueColor: .primary)
 				Divider().frame(height: 44).opacity(Double(0.35))
-				statColumn(title: "Momentum", value: momentumText, subtitle: "last \(windowCount) \(windowCount == 1 ? "match" : "matches")", valueColor: .primary)
+				statColumn(
+					title: "Momentum",
+					value: momentumText,
+					subtitle: windowCount == 1 ? String(localized: "last 1 match") : String(localized: "last \(windowCount) matches"),
+					valueColor: .primary
+				)
 			}
 			.padding(.top, 2)
 			
 			VStack(alignment: .leading, spacing: 4) {
-				Text("Momentum: Avg RR over the last \(windowCount) \(windowCount == 1 ? "match" : "matches"), vs \(actAvgText) act-wide")
+				(windowCount == 1
+					? Text("Momentum: Avg RR over the last 1 match, vs \(actAvgText) act-wide")
+					: Text("Momentum: Avg RR over the last \(windowCount) matches, vs \(actAvgText) act-wide"))
 					.font(.caption)
 					.foregroundStyle(.secondary)
 				Text("\(trajectory.wins)W – \(trajectory.losses)L · Best run: \(trajectory.bestWinStreak)")
@@ -861,13 +888,13 @@ struct SeasonGoalProgressModule: View {
 		let pct = Int(round(trajectory.progress * Double(100)))
 		switch trajectory.status {
 		case .reached:
-			return "Goal reached! (\(pct)%)"
+			return String(localized: "Goal reached! (\(pct)%)")
 		case .onTrack:
-			return "\(trajectory.rrToGo) RR to go · \(pct)% · On Track"
+			return String(localized: "\(trajectory.rrToGo) RR to go · \(pct)% · On Track")
 		case .behindPace, .negativePace:
-			return "\(trajectory.rrToGo) RR to go · \(pct)% · Behind Pace"
+			return String(localized: "\(trajectory.rrToGo) RR to go · \(pct)% · Behind Pace")
 		case .needsMoreData:
-			return "\(trajectory.rrToGo) RR to go · \(pct)%"
+			return String(localized: "\(trajectory.rrToGo) RR to go · \(pct)%")
 		}
 	}
 }
@@ -924,8 +951,9 @@ private struct SeasonGoalPickerContent: View {
 						Text("CURRENT RANK")
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.secondary)
-						let rankName = tiersCollection?.tier(currentTier)?.name ?? (currentTier == 0 ? "Unranked" : "Tier \(currentTier)")
-						Text(currentTier >= 3 ? "\(rankName) · \(currentRR) RR" : rankName)
+						let rankName = tiersCollection?.tier(currentTier)?.name
+							?? (currentTier == 0 ? String(localized: "Unranked") : String(localized: "Tier \(currentTier)"))
+						Text(currentTier >= 3 ? String(localized: "\(rankName) · \(currentRR) RR") : rankName)
 							.font(.subheadline.weight(.bold).monospacedDigit())
 					}
 					Spacer()

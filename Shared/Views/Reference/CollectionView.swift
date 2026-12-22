@@ -254,7 +254,7 @@ struct CollectionView: View {
 	private var filterControls: some View {
 		ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: 8) {
-				weaponFilterPill(title: "All Weapons", weaponID: nil)
+				weaponFilterPill(title: String(localized: "All Weapons"), weaponID: nil)
 				ForEach(availableWeapons) { weapon in
 					weaponFilterPill(title: weapon.displayName, weaponID: weapon.id)
 				}

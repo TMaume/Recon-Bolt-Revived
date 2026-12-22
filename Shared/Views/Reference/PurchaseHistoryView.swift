@@ -106,7 +106,7 @@ final class RiotSupportPurchaseLoader: NSObject, ObservableObject, WKNavigationD
 				let body = json["body"] as? String
 			else { throw URLError(.cannotParseResponse) }
 			guard (200..<300).contains(status) else {
-				state = .failed("Riot Support returned HTTP \(status).\n\(body.prefix(200))")
+				state = .failed(String(localized: "Riot Support returned HTTP \(status).\n\(String(body.prefix(200)))"))
 				return
 			}
 			history = try PurchaseHistory.decode(from: Data(body.utf8))
@@ -216,6 +216,13 @@ struct PurchaseHistoryView: View {
 		case transactions = "Wallet Deltas"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .payments: return String(localized: "Payments")
+			case .transactions: return String(localized: "Wallet Deltas")
+			}
+		}
 	}
 	
 	@EnvironmentObject private var accountManager: AccountManager
@@ -243,7 +250,11 @@ struct PurchaseHistoryView: View {
 	private var isShowingSignIn: Binding<Bool> {
 		Binding(
 			get: { loader.state == .needsSignIn },
-			set: { if !$0 && loader.state == .needsSignIn { loader.state = .failed("Sign in to Riot Support to view your purchase history.") } }
+			set: {
+				if !$0 && loader.state == .needsSignIn {
+					loader.state = .failed(String(localized: "Sign in to Riot Support to view your purchase history."))
+				}
+			}
 		)
 	}
 	
@@ -253,7 +264,7 @@ struct PurchaseHistoryView: View {
 				ReconSegmentedBar(
 					options: Tab.allCases,
 					selection: $tab,
-					label: \.rawValue
+					label: \.localizedTitle
 				)
 				.padding(.bottom, 18)
 				
@@ -500,7 +511,7 @@ struct PurchaseHistoryView: View {
 		.padding(.bottom, 8)
 		
 		if filteredPayments.isEmpty {
-			Text(debouncedSearch.isEmpty ? "No recorded real-money payments." : "No matching payments found.")
+			Text(debouncedSearch.isEmpty ? LocalizedStringKey("No recorded real-money payments.") : LocalizedStringKey("No matching payments found."))
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity, alignment: .leading)
@@ -528,7 +539,7 @@ struct PurchaseHistoryView: View {
 		.padding(.bottom, 8)
 		
 		if filteredWalletTransactions.isEmpty {
-			Text(debouncedSearch.isEmpty ? "No wallet delta entries recorded." : "No matching wallet transactions found.")
+			Text(debouncedSearch.isEmpty ? LocalizedStringKey("No wallet delta entries recorded.") : LocalizedStringKey("No matching wallet transactions found."))
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity, alignment: .leading)
@@ -548,7 +559,7 @@ struct PurchaseHistoryView: View {
 	
 	private func loadHistory() async {
 		guard let client = accountManager.activeAccount?.client else {
-			loader.state = .failed("Sign in to load purchase history.")
+			loader.state = .failed(String(localized: "Sign in to load purchase history."))
 			return
 		}
 		await loader.start(cookies: await client.getSessionCookies())

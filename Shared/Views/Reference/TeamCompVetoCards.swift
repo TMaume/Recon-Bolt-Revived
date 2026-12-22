@@ -360,7 +360,7 @@ struct MapCompDetailCard: View {
 					
 					Spacer()
 					
-					Text(recommendation.vetoTier.rawValue)
+					Text(recommendation.vetoTier.localizedTitle)
 						.font(.caption2.weight(.bold))
 						.foregroundStyle(.white)
 						.padding(.horizontal, 8)
@@ -402,7 +402,7 @@ struct MapCompDetailCard: View {
 		slot: CompSlotAssignment,
 		playableAgents: [AgentInfo]
 	) -> some View {
-		let agentName = assets?.agents[slot.agentID]?.displayName ?? "Agent"
+		let agentName = assets?.agents[slot.agentID]?.displayName ?? String(localized: "Agent")
 		
 		return HStack(spacing: 10) {
 			AgentImage.icon(slot.agentID, outlineRadius: 1.5)
@@ -471,7 +471,7 @@ struct MapCompDetailCard: View {
 				}
 			} label: {
 				HStack(spacing: 3) {
-					Text(slot.isManualOverride ? "Custom" : "Swap")
+					Text(slot.isManualOverride ? LocalizedStringKey("Custom") : LocalizedStringKey("Swap"))
 						.font(.caption2.weight(.bold))
 					Image(systemName: "chevron.up.chevron.down")
 						.font(.system(size: 9, weight: .bold))

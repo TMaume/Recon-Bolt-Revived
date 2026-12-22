@@ -301,8 +301,8 @@ struct CrosshairCompareView: View {
 				exportedImage = image
 				if let image {
 					UIPasteboard.general.image = image
-					UIImpactFeedbackGenerator(style: .light).impactOccurred()
-					statusBanner = "Comparison image copied to clipboard."
+					AppHaptics.impact(.light)
+					statusBanner = String(localized: "Comparison image copied to clipboard.")
 				}
 			} label: {
 				Label("Copy Comparison Image", systemImage: "photo.on.rectangle")
@@ -318,7 +318,7 @@ struct CrosshairCompareView: View {
 				ShareLink(
 					item: Image(uiImage: image),
 					preview: SharePreview(
-						"\(leftProfile.name) vs \(rightProfile.name)",
+						String(localized: "\(leftProfile.name) vs \(rightProfile.name)"),
 						image: Image(uiImage: image)
 					)
 				) {
@@ -350,11 +350,14 @@ struct CrosshairCompareView: View {
 		let isCopied = copiedSide == side
 		return Button {
 			UIPasteboard.general.string = profile.shareCode
-			UIImpactFeedbackGenerator(style: .light).impactOccurred()
+			AppHaptics.impact(.light)
 			copiedSide = side
-			statusBanner = "Copied \(side) (\(profile.name)) code."
+			statusBanner = String(localized: "Copied \(side) (\(profile.name)) code.")
 		} label: {
-			Label(isCopied ? "Copied \(side)" : "Copy \(side)", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+			Label(
+				isCopied ? String(localized: "Copied \(side)") : String(localized: "Copy \(side)"),
+				systemImage: isCopied ? "checkmark" : "doc.on.doc"
+			)
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(isCopied ? Color.valorantPositive : Color.accentColor)
 				.frame(maxWidth: .infinity)
@@ -518,10 +521,10 @@ private struct CrosshairComparePickerSheet: View {
 						.autocorrectionDisabled()
 					Button("Apply") {
 						if var parsed = CrosshairCodeCodec.parse(pasteCode) {
-							parsed.name = "Pasted"
+							parsed.name = String(localized: "Pasted")
 							onPick(parsed)
 						} else {
-							pasteError = "Invalid crosshair code."
+							pasteError = String(localized: "Invalid crosshair code.")
 						}
 					}
 					.disabled(pasteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

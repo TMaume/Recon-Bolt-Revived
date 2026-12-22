@@ -67,8 +67,8 @@ struct LineupsView: View {
 							ReconSegmentedBar(
 								options: LineupsDisplayMode.allCases,
 								selection: $displayMode,
-								label: { $0.rawValue },
-								icon: { $0.icon }
+								label: \.localizedTitle,
+								icon: \.icon
 							)
 
 							LineupFilterBar(
@@ -180,8 +180,8 @@ struct LineupsView: View {
 			ReconSegmentedBar(
 				options: LineupsDisplayMode.allCases,
 				selection: $displayMode,
-				label: { $0.rawValue },
-				icon: { $0.icon }
+				label: \.localizedTitle,
+				icon: \.icon
 			)
 
 			LineupFilterBar(
@@ -435,7 +435,7 @@ struct LineupPlayerView: View {
 					if let agent = guide.agent { badge(agent.capitalized) }
 					if let side = guide.side {
 						let isAtk = side.localizedCaseInsensitiveContains("attack")
-						badge(side.capitalized, tint: isAtk ? .valorantRed : .valorantPositive)
+						badge(LineupGuideRowCard.localizedSideName(side), tint: isAtk ? .valorantRed : .valorantPositive)
 					}
 					if let ability = guide.ability { badge(ability.capitalized) }
 					if let difficulty = guide.difficulty { badge(difficulty.capitalized) }

@@ -44,9 +44,9 @@ enum GroupFormatters {
 		let hours = totalMinutes / 60
 		let minutes = totalMinutes % 60
 		if hours > 0 {
-			return "\(hours)h \(minutes)m"
+			return String(localized: "\(hours)h \(minutes)m")
 		}
-		return "\(minutes)m"
+		return String(localized: "\(minutes)m")
 	}
 }
 
@@ -330,7 +330,7 @@ struct GroupPerformanceView: View {
 				.font(.subheadline)
 				.foregroundStyle(Color.accentColor)
 			
-			let label = (subjectDisplayName?.isEmpty == false) ? subjectDisplayName! : "Inspected Player"
+			let label = (subjectDisplayName?.isEmpty == false) ? subjectDisplayName! : String(localized: "Inspected Player")
 			Text("Viewing group stats for \(label)")
 				.font(.caption.weight(.semibold))
 				.foregroundStyle(.primary)
@@ -491,7 +491,7 @@ struct GroupPerformanceView: View {
 		if let selectedActID, let act = seasons?.act(selectedActID) {
 			return act.nameWithEpisode
 		}
-		return "All Acts"
+		return String(localized: "All Acts")
 	}
 	
 	private var syncMissingMatchesBanner: some View {
@@ -506,7 +506,7 @@ struct GroupPerformanceView: View {
 						.font(.caption.weight(.semibold))
 				} else {
 					let count = uncachedMatchIDs.count
-					Text("Sync \(count) uncached match\(count == 1 ? "" : "es")")
+					(count == 1 ? Text("Sync 1 uncached match") : Text("Sync \(count) uncached matches"))
 						.font(.caption.weight(.semibold))
 					Text("Download match details to discover more repeated players and stacks.")
 						.font(.caption2)
@@ -574,7 +574,7 @@ struct GroupPerformanceView: View {
 				
 				Spacer()
 				
-				Text("\(report.analyzedMatches) \(report.analyzedMatches == 1 ? "match" : "matches")")
+				(report.analyzedMatches == 1 ? Text("1 match") : Text("\(report.analyzedMatches) matches"))
 					.font(.caption.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
 					.padding(.horizontal, 9)
@@ -664,7 +664,7 @@ struct GroupPerformanceView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func soloVsGroupTile(title: String, stats: GroupCombatStats, accent: Color) -> some View {
+	private func soloVsGroupTile(title: LocalizedStringKey, stats: GroupCombatStats, accent: Color) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
 			HStack {
 				Text(title)
@@ -692,7 +692,7 @@ struct GroupPerformanceView: View {
 			.frame(height: 4)
 			
 			HStack(spacing: 6) {
-				Text(stats.matches > 0 ? stats.recordText : "No matches")
+				Text(stats.matches > 0 ? stats.recordText : String(localized: "No matches"))
 					.lineLimit(1)
 				Spacer()
 				if stats.matches > 0 {
@@ -738,10 +738,12 @@ struct GroupPerformanceView: View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack {
 				VStack(alignment: .leading, spacing: 2) {
-					Text(isOwnAccount ? "Friends — \(friends.count)" : "Frequent Party — \(friends.count)")
+					Text(isOwnAccount ? LocalizedStringKey("Friends — \(friends.count)") : LocalizedStringKey("Frequent Party — \(friends.count)"))
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.primary)
-					Text(isOwnAccount ? "Riot friends & premade teammates played with 2+ times" : "Premade teammates played with 2+ times")
+					Text(isOwnAccount
+						? LocalizedStringKey("Riot friends & premade teammates played with 2+ times")
+						: LocalizedStringKey("Premade teammates played with 2+ times"))
 						.font(.caption2)
 						.foregroundStyle(.secondary)
 				}
@@ -753,10 +755,10 @@ struct GroupPerformanceView: View {
 				if !isSearching {
 					emptySectionCard(
 						icon: "person.2",
-						title: isOwnAccount ? "No Repeated Friends Yet" : "No Repeated Party Mates Yet",
+						title: isOwnAccount ? LocalizedStringKey("No Repeated Friends Yet") : LocalizedStringKey("No Repeated Party Mates Yet"),
 						subtitle: isOwnAccount
-							? "Play 2 or more matches with a friend or premade teammate in this filter to see synergy stats."
-							: "No premade teammates with 2 or more matches appear in this filter."
+							? LocalizedStringKey("Play 2 or more matches with a friend or premade teammate in this filter to see synergy stats.")
+							: LocalizedStringKey("No premade teammates with 2 or more matches appear in this filter.")
 					)
 				}
 			} else {
@@ -784,7 +786,9 @@ struct GroupPerformanceView: View {
 							}
 						} label: {
 							HStack {
-								Text(isOwnAccount ? "Show All \(friends.count) Friends" : "Show All \(friends.count) Party Mates")
+								Text(isOwnAccount
+									? LocalizedStringKey("Show All \(friends.count) Friends")
+									: LocalizedStringKey("Show All \(friends.count) Party Mates"))
 									.font(.subheadline.weight(.semibold))
 									.foregroundStyle(Color.accentColor)
 								Spacer()
@@ -912,7 +916,7 @@ struct GroupPerformanceView: View {
 							onlyMultiMatchSquads.toggle()
 						}
 					} label: {
-						Text(onlyMultiMatchSquads ? "2+ Games" : "All Stacks")
+						Text(onlyMultiMatchSquads ? LocalizedStringKey("2+ Games") : LocalizedStringKey("All Stacks"))
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 10)
@@ -928,8 +932,8 @@ struct GroupPerformanceView: View {
 					icon: "person.3",
 					title: "No Matching Groups",
 					subtitle: report.squads.isEmpty
-						? "Queue in a duo, trio, or full stack to track combined squad performance."
-						: "No squads match your current stack filter."
+						? LocalizedStringKey("Queue in a duo, trio, or full stack to track combined squad performance.")
+						: LocalizedStringKey("No squads match your current stack filter.")
 				)
 			} else {
 				let limit = (showAllSquads || !query.isEmpty) ? filteredSquads.count : 20
@@ -1114,8 +1118,8 @@ struct GroupPerformanceView: View {
 			Text("No Analyzed Matches Yet")
 				.font(.headline.weight(.bold))
 			Text(uncachedMatchIDs.isEmpty
-				 ? "No matches match your current Act and mode filters."
-				 : "Tap Load above to download match details and analyze repeated teammates.")
+				 ? LocalizedStringKey("No matches match your current Act and mode filters.")
+				 : LocalizedStringKey("Tap Load above to download match details and analyze repeated teammates."))
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.multilineTextAlignment(.center)

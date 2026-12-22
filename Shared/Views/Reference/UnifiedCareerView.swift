@@ -9,6 +9,15 @@ struct UnifiedCareerView: View {
 		case maps = "Maps"
 		case accounts = "Accounts"
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .matches: return String(localized: "Matches")
+			case .agents: return String(localized: "Agents")
+			case .maps: return String(localized: "Maps")
+			case .accounts: return String(localized: "Accounts")
+			}
+		}
 	}
 	
 	private struct FilterComputeKey: Equatable {
@@ -63,7 +72,7 @@ struct UnifiedCareerView: View {
 						options: UnifiedQueueFilter.allCases,
 						selection: $queueFilter,
 						isScrollable: true,
-						label: { $0.title }
+						label: \.title
 					)
 					
 					if let report {
@@ -308,7 +317,9 @@ private struct UnifiedMergedStatsTile: View {
 		} label: {
 			UnifiedToolTile(
 				title: "Merged Stats",
-				subtitle: "\(context.mergedDetails.count) detailed games",
+				subtitle: context.mergedDetails.count == 1
+					? String(localized: "1 detailed game")
+					: String(localized: "\(context.mergedDetails.count) detailed games"),
 				icon: "chart.bar.xaxis",
 				tint: .valorantBlue
 			)
@@ -331,7 +342,7 @@ private struct UnifiedMergedAccoladesTile: View {
 		} label: {
 			UnifiedToolTile(
 				title: "Accolades",
-				subtitle: "\(context.accoladesReport.totalEarned) earned · \(context.accoladesReport.earnedTypesCount) types",
+				subtitle: String(localized: "\(context.accoladesReport.totalEarned) earned · \(context.accoladesReport.earnedTypesCount) types"),
 				icon: "trophy.fill",
 				tint: .valorantGold
 			)
@@ -355,7 +366,7 @@ private struct UnifiedMergedRecapsTile: View {
 		} label: {
 			UnifiedToolTile(
 				title: "Session Recaps",
-				subtitle: "Coach & fatigue check",
+				subtitle: String(localized: "Coach & fatigue check"),
 				icon: "bolt.heart.fill",
 				tint: .valorantPositive
 			)
@@ -373,7 +384,9 @@ private struct UnifiedMergedStoreTile: View {
 		} label: {
 			UnifiedToolTile(
 				title: "Store Radar",
-				subtitle: "\(accountCount) daily shops",
+				subtitle: accountCount == 1
+					? String(localized: "1 daily shop")
+					: String(localized: "\(accountCount) daily shops"),
 				icon: "square.stack.3d.up.fill",
 				tint: .accentColor
 			)
@@ -383,7 +396,7 @@ private struct UnifiedMergedStoreTile: View {
 }
 
 private struct UnifiedToolTile: View {
-	let title: String
+	let title: LocalizedStringKey
 	let subtitle: String
 	let icon: String
 	let tint: Color
@@ -423,7 +436,7 @@ extension UnifiedCareerView {
 				options: BreakdownTab.allCases,
 				selection: $breakdownTab,
 				isScrollable: false,
-				label: { $0.rawValue }
+				label: \.localizedTitle
 			)
 			
 			switch breakdownTab {
@@ -535,7 +548,7 @@ extension UnifiedCareerView {
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
 	
-	private func emptySectionMessage(_ message: String) -> some View {
+	private func emptySectionMessage(_ message: LocalizedStringKey) -> some View {
 		Text(message)
 			.font(.caption)
 			.foregroundStyle(.secondary)

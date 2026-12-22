@@ -756,7 +756,9 @@ struct ProfileStudioEditorView: View {
 								HStack {
 									if editingBadgeID == nil { Spacer() }
 									Label(
-										editingBadgeID != nil ? "Update Badge" : "Add Badge (\(design.badges.count)/4)",
+										editingBadgeID != nil
+											? String(localized: "Update Badge")
+											: String(localized: "Add Badge (\(design.badges.count)/4)"),
 										systemImage: editingBadgeID != nil ? "checkmark.circle.fill" : "plus.circle.fill"
 									)
 									.font(.subheadline.weight(.bold))

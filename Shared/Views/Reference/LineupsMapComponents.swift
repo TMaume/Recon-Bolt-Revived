@@ -7,6 +7,13 @@ enum LineupsDisplayMode: String, CaseIterable, Identifiable {
 
 	var id: String { rawValue }
 
+	var localizedTitle: String {
+		switch self {
+		case .list: return String(localized: "List")
+		case .map: return String(localized: "Map")
+		}
+	}
+
 	var icon: String {
 		switch self {
 		case .list: return "list.bullet"
@@ -126,8 +133,8 @@ struct LineupsMapHUD: View {
 								.frame(width: 9, height: 9)
 							Text(
 								activeCluster.count == 1
-									? (activeCluster.lineups.first?.title ?? "Open Line-Up")
-									: "Open \(activeCluster.count) Line-Ups"
+									? (activeCluster.lineups.first?.title ?? String(localized: "Open Line-Up"))
+									: String(localized: "Open \(activeCluster.count) Line-Ups")
 							)
 							.font(.caption.weight(.bold))
 							.foregroundStyle(.white)
@@ -241,6 +248,16 @@ struct LineupsClusterSheet: View {
 		.padding(12)
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 	}
+
+	static func localizedSideName(_ rawSide: String) -> String {
+		if rawSide.localizedCaseInsensitiveCompare("attack") == .orderedSame {
+			return String(localized: "Attack")
+		}
+		if rawSide.localizedCaseInsensitiveCompare("defense") == .orderedSame {
+			return String(localized: "Defense")
+		}
+		return rawSide.capitalized
+	}
 }
 
 struct LineupGuideRowCard: View {
@@ -287,7 +304,7 @@ struct LineupGuideRowCard: View {
 					}
 					if let side = guide.side {
 						let isAtk = side.localizedCaseInsensitiveContains("attack")
-						Text(side.capitalized)
+						Text(Self.localizedSideName(side))
 							.font(.caption2.weight(.bold))
 							.foregroundStyle(isAtk ? Color.valorantRed : Color.valorantPositive)
 							.padding(.horizontal, 6)
@@ -329,6 +346,16 @@ struct LineupGuideRowCard: View {
 		}
 		.padding(12)
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+
+	static func localizedSideName(_ rawSide: String) -> String {
+		if rawSide.localizedCaseInsensitiveCompare("attack") == .orderedSame {
+			return String(localized: "Attack")
+		}
+		if rawSide.localizedCaseInsensitiveCompare("defense") == .orderedSame {
+			return String(localized: "Defense")
+		}
+		return rawSide.capitalized
 	}
 }
 

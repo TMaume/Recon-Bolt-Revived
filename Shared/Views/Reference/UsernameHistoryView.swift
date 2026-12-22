@@ -7,6 +7,13 @@ struct UsernameHistoryView: View {
 		case all = "All Players"
 		case renamed = "Renamed Only"
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .all: return String(localized: "All Players")
+			case .renamed: return String(localized: "Renamed Only")
+			}
+		}
 	}
 	
 	@EnvironmentObject private var historyStore: UsernameHistoryStore
@@ -51,7 +58,7 @@ struct UsernameHistoryView: View {
 				ReconSegmentedBar(
 					options: FilterMode.allCases,
 					selection: $filterMode,
-					label: \.rawValue
+					label: \.localizedTitle
 				)
 				
 				if timelines.isEmpty {
@@ -60,8 +67,8 @@ struct UsernameHistoryView: View {
 							.font(.system(size: 32, weight: .light))
 							.foregroundStyle(.secondary)
 						Text(filterMode == .renamed
-							? "No tracked Riot ID renames observed yet. Open player profiles and matches to record name changes over time."
-							: "No tracked players recorded yet.")
+							? LocalizedStringKey("No tracked Riot ID renames observed yet. Open player profiles and matches to record name changes over time.")
+							: LocalizedStringKey("No tracked players recorded yet."))
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 							.multilineTextAlignment(.center)
@@ -212,7 +219,7 @@ struct UsernameHistoryView: View {
 				.disabled(isRefreshing)
 				
 				if !allTimelines.isEmpty {
-					Button(isEditing ? "Done" : "Edit") {
+					Button(isEditing ? String(localized: "Done") : String(localized: "Edit")) {
 						withAnimation(.easeInOut(duration: Double(0.2))) {
 							isEditing.toggle()
 						}
@@ -267,7 +274,7 @@ struct UsernameHistoryView: View {
 		.buttonStyle(.plain)
 	}
 	
-	private func scopePill(_ label: String, tint: Color) -> some View {
+	private func scopePill(_ label: LocalizedStringKey, tint: Color) -> some View {
 		Text(label)
 			.font(.system(size: 10, weight: .bold))
 			.foregroundStyle(tint)
@@ -309,9 +316,13 @@ struct UsernameHistoryView: View {
 				Section {
 					Button(role: .destructive) {
 						let removed = historyStore.pruneOutsideCurrentScope()
-						prunedFeedback = removed == 0
-							? String(localized: "No out-of-scope entries found.")
-							: String(localized: "Removed \(removed) out-of-scope player(s).")
+						if removed == 0 {
+							prunedFeedback = String(localized: "No out-of-scope entries found.")
+						} else if removed == 1 {
+							prunedFeedback = String(localized: "Removed 1 out-of-scope player.")
+						} else {
+							prunedFeedback = String(localized: "Removed \(removed) out-of-scope players.")
+						}
 					} label: {
 						Label("Remove Out-of-Scope Players", systemImage: "trash")
 					}
