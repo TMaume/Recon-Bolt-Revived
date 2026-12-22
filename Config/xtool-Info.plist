@@ -87,15 +87,6 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrimsonStats</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconCrimsonStats60x60</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
 			<key>AppIconBlueprintDark</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -132,15 +123,6 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconRadarEmerald</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconRadarEmerald60x60</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
 			<key>AppIconFrance</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -173,15 +155,6 @@
 				<key>CFBundleIconFiles</key>
 				<array>
 					<string>AppIconSunset60x60</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconReveal</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconReveal60x60</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -352,16 +325,6 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconCrimsonStats</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconCrimsonStats60x60</string>
-					<string>AppIconCrimsonStats76x76</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
 			<key>AppIconBlueprintDark</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -402,16 +365,6 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIconRadarEmerald</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconRadarEmerald60x60</string>
-					<string>AppIconRadarEmerald76x76</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
 			<key>AppIconFrance</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -448,16 +401,6 @@
 				<array>
 					<string>AppIconSunset60x60</string>
 					<string>AppIconSunset76x76</string>
-				</array>
-				<key>UIPrerenderedIcon</key>
-				<false/>
-			</dict>
-			<key>AppIconReveal</key>
-			<dict>
-				<key>CFBundleIconFiles</key>
-				<array>
-					<string>AppIconReveal60x60</string>
-					<string>AppIconReveal76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
