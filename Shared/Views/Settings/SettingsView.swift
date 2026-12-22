@@ -18,7 +18,13 @@ struct SettingsView: View {
 	@State private var isShowingReleaseShareCard = false
 	@State private var secretCodeInput = ""
 	@State private var secretCodeFeedback: SecretCodeFeedback?
-	@State private var unlockedPopupIcon: AppIcon?
+	private struct UnlockPopup: Equatable {
+		let icon: AppIcon
+		let title: Text
+		let subtitle: Text
+		let detail: Text
+	}
+	@State private var unlockPopup: UnlockPopup?
 	@FocusState private var isSecretCodeFieldFocused: Bool
 	@StateObject private var updateChecker = GitHubUpdateChecker()
 	@Environment(\.colorScheme) private var colorScheme
@@ -91,14 +97,15 @@ struct SettingsView: View {
 		}
 		.navigationTitle("Settings")
 		.overlay {
-			if let icon = unlockedPopupIcon {
-				secretCodeUnlockPopup(for: icon)
+			if let popup = unlockPopup {
+				secretCodeUnlockPopup(for: popup)
 					.transition(.opacity.combined(with: .scale(scale: Double(0.92))))
 					.zIndex(Double(50))
 			}
 		}
-		.animation(.spring(response: Double(0.32), dampingFraction: Double(0.82)), value: unlockedPopupIcon)
+		.animation(.spring(response: Double(0.32), dampingFraction: Double(0.82)), value: unlockPopup)
 		.task {
+			await secretCodeManager.syncPeakRanks(from: accountManager)
 			await updateChecker.checkIfNeeded()
 		}
 	}
@@ -211,7 +218,7 @@ struct SettingsView: View {
 				SettingsRowDivider(leadingInset: 14)
 				
 				NavigationLink {
-					AppIconPicker(manager: iconManager)
+					AppIconPicker(manager: iconManager, accountManager: accountManager)
 				} label: {
 					HStack(spacing: 12) {
 						AppIcon.Thumbnail(icon: iconManager.currentIcon, size: 34)
@@ -599,20 +606,29 @@ struct SettingsView: View {
 							.font(.body)
 						
 						Button(action: redeemSecretCode) {
-							Text("Unlock")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.white)
-								.padding(.horizontal, 12)
-								.padding(.vertical, 6)
-								.background(
-									secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-										? Color.secondary.opacity(Double(0.35))
-										: Color.accentColor,
-									in: Capsule()
-								)
+							Group {
+								if secretCodeManager.isRedeeming {
+									ProgressView()
+										.controlSize(.mini)
+										.tint(.white)
+								} else {
+									Text("Unlock")
+										.font(.caption.weight(.semibold))
+										.foregroundStyle(.white)
+								}
+							}
+							.frame(minWidth: 50)
+							.padding(.horizontal, 12)
+							.padding(.vertical, 6)
+							.background(
+								secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || secretCodeManager.isRedeeming
+									? Color.secondary.opacity(Double(0.35))
+									: Color.accentColor,
+								in: Capsule()
+							)
 						}
 						.buttonStyle(.plain)
-						.disabled(secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+						.disabled(secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || secretCodeManager.isRedeeming)
 					}
 					
 					if let feedback = secretCodeFeedback {
@@ -640,67 +656,108 @@ struct SettingsView: View {
 	}
 	
 	private func redeemSecretCode() {
+		let code = secretCodeInput
+		guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !secretCodeManager.isRedeeming else { return }
 		isSecretCodeFieldFocused = false
-		let result = secretCodeManager.redeem(secretCodeInput)
-		withAnimation(.easeInOut(duration: Double(0.2))) {
-			switch result {
-			case .unlocked(let icon):
-				secretCodeFeedback = SecretCodeFeedback(
-					message: Text("Unlocked \(icon.name) icon! Check Appearance → App Icon."),
-					icon: "checkmark.circle.fill",
-					color: .green
-				)
-				secretCodeInput = ""
-				unlockedPopupIcon = icon
-			case .alreadyUnlocked(let icon):
-				secretCodeFeedback = SecretCodeFeedback(
-					message: Text("\(icon.name) icon is already unlocked."),
-					icon: "info.circle.fill",
-					color: .secondary
-				)
-				secretCodeInput = ""
-			case .invalid:
-				secretCodeFeedback = SecretCodeFeedback(
-					message: Text("Invalid code. Check the Discord for active codes."),
-					icon: "xmark.circle.fill",
-					color: .red
-				)
+		Task {
+			let result = await secretCodeManager.redeem(code)
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				switch result {
+				case .unlocked(let icon):
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("Unlocked \(icon.name) icon! Check Appearance → App Icon."),
+						icon: "checkmark.circle.fill",
+						color: .green
+					)
+					secretCodeInput = ""
+					unlockPopup = UnlockPopup(
+						icon: icon,
+						title: Text("Icon Unlocked!"),
+						subtitle: icon.name,
+						detail: icon.description
+					)
+				case .alreadyUnlocked(let icon):
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("\(icon.name) icon is already unlocked."),
+						icon: "info.circle.fill",
+						color: .secondary
+					)
+					secretCodeInput = ""
+				case .unlockedAllRanks:
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("Unlocked all rank icons! Check Appearance → App Icon."),
+						icon: "checkmark.circle.fill",
+						color: .green
+					)
+					secretCodeInput = ""
+					unlockPopup = UnlockPopup(
+						icon: .rankRadiant,
+						title: Text("All Ranks Unlocked!"),
+						subtitle: Text("Iron → Radiant"),
+						detail: Text("Every rank app icon is now available in Appearance → App Icon.")
+					)
+				case .alreadyUnlockedAllRanks:
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("All rank icons are already unlocked."),
+						icon: "info.circle.fill",
+						color: .secondary
+					)
+					secretCodeInput = ""
+				case .expired:
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("This code has expired."),
+						icon: "clock.badge.xmark",
+						color: .orange
+					)
+				case .networkUnavailable:
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("Could not reach GitHub to verify this code. Please try again later."),
+						icon: "wifi.exclamationmark",
+						color: .orange
+					)
+				case .invalid:
+					secretCodeFeedback = SecretCodeFeedback(
+						message: Text("Invalid code. Check the Discord for active codes."),
+						icon: "xmark.circle.fill",
+						color: .red
+					)
+				}
 			}
 		}
 	}
 	
-	private func secretCodeUnlockPopup(for icon: AppIcon) -> some View {
+	private func secretCodeUnlockPopup(for popup: UnlockPopup) -> some View {
 		ZStack {
 			Color.black.opacity(Double(0.45))
 				.ignoresSafeArea()
 				.onTapGesture {
-					unlockedPopupIcon = nil
+					unlockPopup = nil
 				}
 			
 			VStack(spacing: 16) {
-				AppIcon.Thumbnail(icon: icon, size: 96)
+				AppIcon.Thumbnail(icon: popup.icon, size: 96)
 					.shadow(color: .black.opacity(Double(0.25)), radius: 12, x: 0, y: 6)
 				
 				VStack(spacing: 6) {
 					HStack(spacing: 6) {
 						Image(systemName: "sparkles")
 							.foregroundStyle(Color.accentColor)
-						Text("Icon Unlocked!")
+						popup.title
 							.font(.title3.weight(.bold))
 					}
 					
-					icon.name
+					popup.subtitle
 						.font(.headline)
 						.foregroundStyle(.primary)
 					
-					icon.description
+					popup.detail
 						.font(.footnote)
 						.foregroundStyle(.secondary)
 						.multilineTextAlignment(.center)
 				}
 				
 				Button {
-					unlockedPopupIcon = nil
+					unlockPopup = nil
 				} label: {
 					Text("Awesome")
 						.font(.subheadline.weight(.semibold))

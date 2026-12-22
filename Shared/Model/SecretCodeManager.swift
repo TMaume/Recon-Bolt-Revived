@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import ValorantAPI
 
 @MainActor
 final class SecretCodeManager: ObservableObject {
@@ -8,27 +9,58 @@ final class SecretCodeManager: ObservableObject {
 	enum RedeemResult: Equatable {
 		case unlocked(AppIcon)
 		case alreadyUnlocked(AppIcon)
+		case unlockedAllRanks
+		case alreadyUnlockedAllRanks
+		case expired
+		case networkUnavailable
 		case invalid
 	}
 
-	private static let storageKey = "unlockedSecretIconKeys"
-	private static let salt = "recon-bolt-revived.secret-icons.v1:"
+	private struct RemoteManifest: Codable {
+		let version: Int
+		let salt: String
+		let codes: [RemoteCodeEntry]
+	}
 
-	/// Salted SHA-256 hashes mapped to secret icon keys (never store plaintext codes here).
-	private static let codeHashes: [String: String] = [
-		"44dafb578abcf4b0f842d29fa5e6d584a045c592831f76ebd5eac3d90e54bd20": "AppIconFrance",
-		"fbd1ea0f1eeb7247f7fbde045b0c30de2fd4535b8083f0c5860691a45708f91b": "AppIconChrome",
-		"fc20e54b134aef9f1ebc7df2d7e9a09a2d3ae1684a594807b34ff686077f40b0": "AppIconTemplate",
-	]
+	private struct RemoteCodeEntry: Codable {
+		let hash: String
+		let target: String
+		let enabled: Bool?
+		let expiresAt: String?
+	}
+
+	private static let remoteURL = URL(
+		string: "https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/.github/data/codes.json"
+	)!
+	private static let storageKey = "unlockedSecretIconKeys"
+	private static let allRanksStorageKey = "allRanksUnlockedByCode"
+	private static let highestRankTierStorageKey = "highestUnlockedRankTier"
+	private static let cachedManifestKey = "cachedSecretCodeManifest"
+	private static let allRanksSentinel = "__all_ranks__"
 
 	private let defaults: UserDefaults
+	private let session: URLSession
 
 	@Published private(set) var unlockedKeys: Set<String>
+	@Published private(set) var allRanksUnlockedByCode: Bool
+	@Published private(set) var highestUnlockedRankTier: Int
+	@Published private(set) var isRedeeming = false
 
-	init(defaults: UserDefaults = .standard) {
+	init(defaults: UserDefaults = .standard, session: URLSession = .shared) {
 		self.defaults = defaults
+		self.session = session
 		let saved = defaults.stringArray(forKey: Self.storageKey) ?? []
 		self.unlockedKeys = Set(saved)
+		self.allRanksUnlockedByCode = defaults.bool(forKey: Self.allRanksStorageKey)
+		self.highestUnlockedRankTier = defaults.integer(forKey: Self.highestRankTierStorageKey)
+	}
+
+	var hasAnyCodeUnlock: Bool {
+		!unlockedKeys.isEmpty || allRanksUnlockedByCode
+	}
+
+	var unlockedCodeCount: Int {
+		unlockedKeys.count + (allRanksUnlockedByCode ? 1 : 0)
 	}
 
 	var unlockedSecretIcons: [AppIcon] {
@@ -39,33 +71,135 @@ final class SecretCodeManager: ObservableObject {
 	}
 
 	func isUnlocked(_ icon: AppIcon) -> Bool {
+		if icon.requiredRankTier != nil {
+			return isRankIconUnlocked(icon)
+		}
 		guard let key = icon.key else { return false }
 		return unlockedKeys.contains(key)
 	}
 
+	func isRankIconUnlocked(_ icon: AppIcon) -> Bool {
+		guard let requiredTier = icon.requiredRankTier else { return true }
+		return allRanksUnlockedByCode || highestUnlockedRankTier >= requiredTier
+	}
+
+	func recordPeakRankTier(_ tier: Int) {
+		guard tier >= 3, tier > highestUnlockedRankTier else { return }
+		highestUnlockedRankTier = tier
+		defaults.set(tier, forKey: Self.highestRankTierStorageKey)
+	}
+
+	func recordPeakRank(from summary: CareerSummary) {
+		guard let bySeason = summary.competitiveInfo?.bySeason else { return }
+		let maxTier = bySeason.values.compactMap { $0.peakRank()?.rank }.max() ?? 0
+		recordPeakRankTier(maxTier)
+	}
+
+	func syncPeakRanks(from accountManager: AccountManager) async {
+		let accountIDs = accountManager.storedAccounts
+		let manager = LocalDataProvider.shared.careerSummaryManager
+		for id in accountIDs {
+			if let summary = await manager.cachedObject(for: id) {
+				recordPeakRank(from: summary)
+			}
+		}
+	}
+
 	@discardableResult
-	func redeem(_ rawCode: String) -> RedeemResult {
+	func redeem(_ rawCode: String) async -> RedeemResult {
 		let normalized = rawCode.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 		guard !normalized.isEmpty else { return .invalid }
 
-		let hash = Self.sha256Hex(Self.salt + normalized)
-		guard let iconKey = Self.codeHashes[hash],
-		      let icon = AppIcon.secretIcons.first(where: { $0.key == iconKey }) else {
+		isRedeeming = true
+		defer { isRedeeming = false }
+
+		guard let manifest = await loadManifest() else {
+			return .networkUnavailable
+		}
+
+		let hash = Self.sha256Hex(manifest.salt + normalized)
+		guard let entry = manifest.codes.first(where: { $0.hash.lowercased() == hash }) else {
 			return .invalid
 		}
 
-		if unlockedKeys.contains(iconKey) {
+		if entry.enabled == false {
+			return .invalid
+		}
+
+		if let expiresAt = entry.expiresAt, let expirationDate = Self.parseISO8601(expiresAt), expirationDate < Date() {
+			return .expired
+		}
+
+		let target = entry.target
+		if target == Self.allRanksSentinel {
+			if allRanksUnlockedByCode {
+				return .alreadyUnlockedAllRanks
+			}
+			allRanksUnlockedByCode = true
+			defaults.set(true, forKey: Self.allRanksStorageKey)
+			return .unlockedAllRanks
+		}
+
+		guard let icon = AppIcon.secretIcons.first(where: { $0.key == target }) else {
+			return .invalid
+		}
+
+		if unlockedKeys.contains(target) {
 			return .alreadyUnlocked(icon)
 		}
 
-		unlockedKeys.insert(iconKey)
+		unlockedKeys.insert(target)
 		defaults.set(Array(unlockedKeys).sorted(), forKey: Self.storageKey)
 		return .unlocked(icon)
 	}
 
 	func resetAll() {
 		unlockedKeys.removeAll()
+		allRanksUnlockedByCode = false
 		defaults.removeObject(forKey: Self.storageKey)
+		defaults.removeObject(forKey: Self.allRanksStorageKey)
+	}
+
+	private func loadManifest() async -> RemoteManifest? {
+		if let remote = await fetchRemoteManifest() {
+			return remote
+		}
+		return loadCachedManifest()
+	}
+
+	private func fetchRemoteManifest() async -> RemoteManifest? {
+		var request = URLRequest(url: Self.remoteURL)
+		request.cachePolicy = .reloadIgnoringLocalCacheData
+		request.timeoutInterval = 8
+
+		do {
+			let (data, response) = try await session.data(for: request)
+			guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+				return nil
+			}
+			let manifest = try JSONDecoder().decode(RemoteManifest.self, from: data)
+			defaults.set(data, forKey: Self.cachedManifestKey)
+			return manifest
+		} catch {
+			return nil
+		}
+	}
+
+	private func loadCachedManifest() -> RemoteManifest? {
+		guard let data = defaults.data(forKey: Self.cachedManifestKey) else {
+			return nil
+		}
+		return try? JSONDecoder().decode(RemoteManifest.self, from: data)
+	}
+
+	private static func parseISO8601(_ value: String) -> Date? {
+		let formatter = ISO8601DateFormatter()
+		formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+		if let date = formatter.date(from: value) {
+			return date
+		}
+		formatter.formatOptions = [.withInternetDateTime]
+		return formatter.date(from: value)
 	}
 
 	private static func sha256Hex(_ input: String) -> String {

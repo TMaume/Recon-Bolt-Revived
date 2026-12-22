@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "salt": "recon-bolt-revived.secret-icons.v1:",
+  "codes": [
+    {
+      "hash": "44dafb578abcf4b0f842d29fa5e6d584a045c592831f76ebd5eac3d90e54bd20",
+      "target": "AppIconFrance"
+    },
+    {
+      "hash": "fbd1ea0f1eeb7247f7fbde045b0c30de2fd4535b8083f0c5860691a45708f91b",
+      "target": "AppIconChrome"
+    },
+    {
+      "hash": "fc20e54b134aef9f1ebc7df2d7e9a09a2d3ae1684a594807b34ff686077f40b0",
+      "target": "AppIconTemplate"
+    },
+    {
+      "hash": "c2dd4bfb09e5e9ab336b26e0fdc79a46b10877f4b238f0041e90d0c123582567",
+      "target": "__all_ranks__"
+    }
+  ]
+}
