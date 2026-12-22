@@ -59,7 +59,7 @@ public struct PeakRankIcon: View {
 		ZStack {
 			// this border helps add some padding to the rank triangle to justify showing it at a smaller size, hiding the low resolution
 			assets?.seasons.acts[peakRank.season]?
-				.borders.last?.fullImage.view()
+				.borders.last?.fullImage.view(bucket: size <= 64 ? .icon : .widgetCard)
 				.opacity(borderOpacity)
 				.blendMode(borderBlendMode)
 			

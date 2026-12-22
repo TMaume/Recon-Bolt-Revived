@@ -258,6 +258,28 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		return result
 	}
 	
+	/// Streams objects from disk (or memory cache without touching LRU) one by one inside an `autoreleasepool`,
+	/// so widget extensions can aggregate stats without retaining dozens of full models in memory.
+	/// Return `false` from `body` to stop streaming early.
+	func streamFromDiskOnly(
+		for ids: some Sequence<Object.ID>,
+		body: (Object) -> Bool
+	) async {
+		var seen: Set<Object.ID> = []
+		for id in ids {
+			guard seen.insert(id).inserted else { continue }
+			if let cached = cache[id] ?? nil {
+				if !body(cached.object) { return }
+				continue
+			}
+			let loaded = await storage.loadEntryFromDiskStreaming(with: id)
+			if let object = loaded?.object {
+				let shouldContinue = autoreleasepool { body(object) }
+				if !shouldContinue { return }
+			}
+		}
+	}
+	
 	/// Concurrently pre-warms the in-memory LRU cache for a batch of IDs (e.g., visible viewport items),
 	/// notifying any subscribed Combine subjects and emitting at most one `changePublisher` event.
 	@discardableResult
@@ -478,7 +500,9 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			return try await load()
 		} catch let error as URLError {
 			// error loading data: assume offline
-			dump(error)
+			#if DEBUG
+			AppLogger.storage.debug("tryLoad offline URLError: \(String(describing: error), privacy: .private)")
+			#endif
 			return nil
 		}
 	}
@@ -600,6 +624,24 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 			} catch {
 				AppLogger.storage.error("error loading entry with id \(String(describing: id), privacy: .private) from disk: \(String(describing: error), privacy: .private)")
 				return nil
+			}
+		}
+		
+		/// Loads a single entry from disk inside an `autoreleasepool` without retaining a batch array.
+		nonisolated func loadEntryFromDiskStreaming(with id: Object.ID) async -> Entry? {
+			let url = fileURL(for: id)
+			return await withCheckedContinuation { continuation in
+				DispatchQueue.global(qos: .utility).async {
+					let entry: Entry? = autoreleasepool {
+						guard FileManager.default.fileExists(atPath: url.path),
+						      let data = try? Data(contentsOf: url) else {
+							return nil
+						}
+						let localDecoder = JSONDecoder()
+						return try? localDecoder.decode(Entry.self, from: data)
+					}
+					continuation.resume(returning: entry)
+				}
 			}
 		}
 		

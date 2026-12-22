@@ -21,7 +21,7 @@ enum Managers {
 final class AutoReloadedManager<Value> {
 	private let makeValue: () -> Value
 	private var cache: (Value, Date)?
-	private let reloadDelay: TimeInterval = 30
+	private let reloadDelay: TimeInterval = Double(300)
 	
 	var wrappedValue: Value {
 		if let (value, date) = cache, -date.timeIntervalSinceNow < reloadDelay {
@@ -40,6 +40,7 @@ final class AutoReloadedManager<Value> {
 
 enum WidgetImagePreloader {
 	private static let maxCachedPreloads = 24
+	@MainActor private static var preloadOrder: [AssetImage] = []
 	
 	static func preload(_ requests: [(AssetImage?, ImageBucket)]) async {
 		var seen: Set<AssetImage> = []
@@ -59,11 +60,18 @@ enum WidgetImagePreloader {
 		}
 		
 		await MainActor.run {
-			if AssetImage.preloaded.count + loaded.count > maxCachedPreloads {
-				AssetImage.preloaded.removeAll(keepingCapacity: true)
-			}
 			for (asset, image) in loaded {
+				if AssetImage.preloaded[asset] == nil {
+					preloadOrder.append(asset)
+				} else if let idx = preloadOrder.firstIndex(of: asset) {
+					preloadOrder.remove(at: idx)
+					preloadOrder.append(asset)
+				}
 				AssetImage.preloaded[asset] = image
+			}
+			while AssetImage.preloaded.count > maxCachedPreloads, !preloadOrder.isEmpty {
+				let oldest = preloadOrder.removeFirst()
+				AssetImage.preloaded.removeValue(forKey: oldest)
 			}
 		}
 	}

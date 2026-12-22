@@ -125,16 +125,18 @@ public enum WidgetInteractiveState {
 public enum WidgetInteractiveActions {
 	@discardableResult
 	public static func toggleStoreSkinWishlist(skinID: WeaponSkin.ID, accountID: User.ID?) async -> Bool {
-		var entries = await LocalJSONStore.loadAsync([WishlistEntry].self, from: WishlistManager.storageFilename) ?? []
-		let isNowWishlisted: Bool
-		if entries.contains(where: { $0.kind == .skin && $0.skinID == skinID }) {
-			entries.removeAll { $0.kind == .skin && $0.skinID == skinID }
-			isNowWishlisted = false
-		} else {
-			entries.insert(WishlistEntry(skinID: skinID), at: 0)
-			isNowWishlisted = true
+		let updatedEntries = await LocalJSONStore.mutateAsync(
+			[WishlistEntry].self,
+			in: WishlistManager.storageFilename,
+			defaultValue: []
+		) { entries in
+			if entries.contains(where: { $0.kind == .skin && $0.skinID == skinID }) {
+				entries.removeAll { $0.kind == .skin && $0.skinID == skinID }
+			} else {
+				entries.insert(WishlistEntry(skinID: skinID), at: 0)
+			}
 		}
-		await LocalJSONStore.saveAndWait(entries, to: WishlistManager.storageFilename)
+		let isNowWishlisted = updatedEntries.contains(where: { $0.kind == .skin && $0.skinID == skinID })
 		
 		let resolvedAccountID: User.ID? = await {
 			if let accountID { return accountID }

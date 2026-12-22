@@ -164,23 +164,126 @@ enum AgentMasteryCalculator {
 		return (level, max(0, mp - currentFloor), max(1, nextFloor - currentFloor))
 	}
 	
+	struct StreamingAccumulator {
+		let userID: User.ID
+		let fallbackAct: Act?
+		let prevAct: Act?
+		
+		private(set) var ingestedMatchCount = 0
+		private var currentActMP: [Agent.ID: Int] = [:]
+		private var lastActMP: [Agent.ID: Int] = [:]
+		private var historicalActsMP: [Season.ID: [Agent.ID: Int]] = [:]
+		private var totalMatches: [Agent.ID: Int] = [:]
+		private var totalWins: [Agent.ID: Int] = [:]
+		private var totalKills: [Agent.ID: Int] = [:]
+		private var totalDeaths: [Agent.ID: Int] = [:]
+		private var totalScore: [Agent.ID: Int] = [:]
+		private var totalRounds: [Agent.ID: Int] = [:]
+		
+		init(
+			userID: User.ID,
+			assets: AssetCollection?,
+			currentAct: Act?,
+			previousAct: Act?
+		) {
+			self.userID = userID
+			self.fallbackAct = currentAct ?? assets?.seasons.actsInOrder.last
+			self.prevAct = previousAct ?? assets?.seasons.actBefore(self.fallbackAct)
+		}
+		
+		mutating func ingest(_ match: MatchDetails) {
+			ingestedMatchCount += 1
+			guard
+				let player = match.players.firstElement(withID: userID),
+				let agentID = player.agentID,
+				agentID != .abilityDraftAgent
+			else { return }
+			
+			let won = match.teams.first(where: { $0.id == player.teamID })?.won == true
+			let mp = AgentMasteryCalculator.masteryPoints(for: player, in: match, won: won)
+			let start = match.matchInfo.gameStart
+			
+			totalMatches[agentID, default: 0] += 1
+			if won { totalWins[agentID, default: 0] += 1 }
+			if let stats = player.stats {
+				totalKills[agentID, default: 0] += stats.kills
+				totalDeaths[agentID, default: 0] += stats.deaths
+				totalScore[agentID, default: 0] += stats.score
+				totalRounds[agentID, default: 0] += stats.roundsPlayed
+			}
+			
+			if let fallbackAct, fallbackAct.timeSpan.contains(start) {
+				currentActMP[agentID, default: 0] += mp
+			} else if let prevAct, prevAct.timeSpan.contains(start) {
+				lastActMP[agentID, default: 0] += mp
+			} else {
+				let seasonID = match.matchInfo.seasonID
+				historicalActsMP[seasonID, default: [:]][agentID, default: 0] += mp
+			}
+		}
+		
+		func finalize(
+			assets: AssetCollection?,
+			contractsDetails: ContractDetails?
+		) -> [AgentMasterySummary] {
+			var contractLaurelBaseline: [Agent.ID: Int] = [:]
+			if let contractsDetails, let assets {
+				for contract in contractsDetails.contracts {
+					guard let info = assets.contracts[contract.id], let agentID = info.content.agentID else { continue }
+					let levels = max(0, contract.levelReached)
+					if levels > 0 {
+						contractLaurelBaseline[agentID] = min(3, max(1, levels / 4))
+					}
+				}
+			}
+			
+			let allAgentIDs: Set<Agent.ID> = {
+				let playable = assets?.agents.values.filter { $0.isPlayableCharacter && $0.id != .abilityDraftAgent }.map(\.id) ?? []
+				return Set(playable).union(totalMatches.keys).union(contractLaurelBaseline.keys)
+			}()
+			
+			let summaries: [AgentMasterySummary] = allAgentIDs.compactMap { agentID in
+				guard let agentInfo = assets?.agents[agentID] else { return nil }
+				let curMP = currentActMP[agentID, default: 0]
+				let cur = AgentMasteryCalculator.actLevelAndProgress(for: curMP)
+				let prev = AgentMasteryCalculator.actLevelAndProgress(for: lastActMP[agentID, default: 0]).level
+				
+				var otherActsSum = 0
+				for (_, map) in historicalActsMP {
+					otherActsSum += AgentMasteryCalculator.actLevelAndProgress(for: map[agentID, default: 0]).level
+				}
+				let actLevelsSum = cur.level + prev + otherActsSum
+				let lifetime = max(actLevelsSum, contractLaurelBaseline[agentID, default: 0])
+				
+				return AgentMasterySummary(
+					agentID: agentID,
+					displayName: agentInfo.displayName,
+					roleName: agentInfo.role?.displayName,
+					currentActLevel: cur.level,
+					currentActMP: curMP,
+					xpInCurrentLevel: cur.inLevel,
+					nextLevelMPNeeded: cur.toNext,
+					lastActLevel: prev,
+					lifetimeLevel: lifetime,
+					matchesPlayed: totalMatches[agentID, default: 0],
+					wins: totalWins[agentID, default: 0],
+					kills: totalKills[agentID, default: 0],
+					deaths: totalDeaths[agentID, default: 0],
+					totalScore: totalScore[agentID, default: 0],
+					totalRounds: totalRounds[agentID, default: 0],
+					isLiveRiotData: false
+				)
+			}
+			
+			return summaries.sorted(by: AgentMasteryCalculator.sortComparator)
+		}
+	}
+	
 	static func buildFromRiot(
 		_ mastery: AgentMastery?,
-		userID: User.ID?,
-		matches: [MatchDetails],
-		assets: AssetCollection?,
-		contractsDetails: ContractDetails?,
-		currentAct: Act?,
-		previousAct: Act?
+		fallbackSummaries fallback: [AgentMasterySummary],
+		assets: AssetCollection?
 	) -> [AgentMasterySummary] {
-		let fallback = compute(
-			userID: userID ?? User.ID(),
-			matches: userID == nil ? [] : matches,
-			assets: assets,
-			contractsDetails: contractsDetails,
-			currentAct: currentAct,
-			previousAct: previousAct
-		)
 		guard let mastery, !mastery.bonsais.isEmpty else {
 			return fallback
 		}
@@ -252,6 +355,26 @@ enum AgentMasteryCalculator {
 			)
 		}
 		.sorted(by: sortComparator)
+	}
+	
+	static func buildFromRiot(
+		_ mastery: AgentMastery?,
+		userID: User.ID?,
+		matches: [MatchDetails],
+		assets: AssetCollection?,
+		contractsDetails: ContractDetails?,
+		currentAct: Act?,
+		previousAct: Act?
+	) -> [AgentMasterySummary] {
+		let fallback = compute(
+			userID: userID ?? User.ID(),
+			matches: userID == nil ? [] : matches,
+			assets: assets,
+			contractsDetails: contractsDetails,
+			currentAct: currentAct,
+			previousAct: previousAct
+		)
+		return buildFromRiot(mastery, fallbackSummaries: fallback, assets: assets)
 	}
 	
 	static func masteryPoints(for player: Player, in match: MatchDetails, won: Bool) -> Int {

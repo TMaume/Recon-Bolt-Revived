@@ -325,8 +325,24 @@ extension WidgetSnapshotStore {
 		guard !updates.isEmpty else { return nil }
 		
 		let detailsManager = LocalDataProvider.shared.matchDetailsManager
-		var loadedDetails = await detailsManager.loadFromDiskOnly(for: updates.map(\.id))
-		var detailsByID = Dictionary(loadedDetails.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+		let maxSessionGap: TimeInterval = Double(3 * 3600)
+		let maxMatchesToRetain = RuntimeEnvironment.isWidgetExtension ? 8 : 15
+		var detailsByID: [Match.ID: MatchDetails] = [:]
+		var lastIncludedStart: Date?
+		
+		// Stream newest matches first inside autoreleasepool and stop once we pass the 3-hour session boundary
+		// so widget extensions never load 15 full MatchDetails blobs into memory simultaneously.
+		await detailsManager.streamFromDiskOnly(for: updates.map(\.id)) { detail in
+			guard SessionRecapBuilder.isStandardBombMatch(detail) else { return true }
+			let start = detail.matchInfo.gameStart
+			if let previousStart = lastIncludedStart,
+			   previousStart.timeIntervalSince(start) > maxSessionGap {
+				return false
+			}
+			detailsByID[detail.id] = detail
+			lastIncludedStart = start
+			return detailsByID.count < maxMatchesToRetain
+		}
 		
 		let missingMatchIDs = updates.prefix(3).map(\.id).filter { detailsByID[$0] == nil }.prefix(2)
 		if !missingMatchIDs.isEmpty {
@@ -347,7 +363,6 @@ extension WidgetSnapshotStore {
 			}
 			for d in fetchedDetails {
 				detailsByID[d.id] = d
-				loadedDetails.append(d)
 			}
 		}
 		
@@ -477,25 +492,34 @@ extension WidgetSnapshotStore {
 			?? MatchList(userID: userID, matches: [])
 		let matchIDs = Array(list.matches.lazy.filter { !$0.isDodge }.prefix(40).map(\.id))
 		let detailsManager = LocalDataProvider.shared.matchDetailsManager
-		var details = await detailsManager.loadFromDiskOnly(for: matchIDs)
-		if details.isEmpty, let firstID = matchIDs.first {
+		
+		let currentAct = seasons.currentAct()
+		let prevAct = assets.seasons.actBefore(currentAct)
+		var accumulator = AgentMasteryCalculator.StreamingAccumulator(
+			userID: userID,
+			assets: assets,
+			currentAct: currentAct,
+			previousAct: prevAct
+		)
+		
+		// Stream MatchDetails one by one inside autoreleasepool instead of retaining 40 full objects in memory.
+		await detailsManager.streamFromDiskOnly(for: matchIDs) { detail in
+			accumulator.ingest(detail)
+			return true
+		}
+		if accumulator.ingestedMatchCount == 0, let firstID = matchIDs.first {
 			try? await client.fetchMatchDetails(for: firstID)
 			if let fetched = await detailsManager.cachedObject(for: firstID) {
-				details = [fetched]
+				accumulator.ingest(fetched)
 			}
 		}
 		
 		let mastery = await masteryTask
-		let currentAct = seasons.currentAct()
-		let prevAct = assets.seasons.actBefore(currentAct)
+		let fallbackSummaries = accumulator.finalize(assets: assets, contractsDetails: nil)
 		let summaries = AgentMasteryCalculator.buildFromRiot(
 			mastery,
-			userID: userID,
-			matches: details,
-			assets: assets,
-			contractsDetails: nil,
-			currentAct: currentAct,
-			previousAct: prevAct
+			fallbackSummaries: fallbackSummaries,
+			assets: assets
 		)
 		
 		let items: [TopAgentSnapshot.AgentItem] = summaries
@@ -660,8 +684,13 @@ extension WidgetSnapshotStore {
 		
 		if entries.isEmpty, let matchList {
 			let ids = Array(matchList.matches.lazy.filter { !$0.isDodge }.prefix(30).map(\.id))
-			let details = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: ids)
-			entries = details.compactMap { GroupMatchSummaryExtractor.extract(userID: userID, match: $0) }
+			entries.reserveCapacity(ids.count)
+			await LocalDataProvider.shared.matchDetailsManager.streamFromDiskOnly(for: ids) { detail in
+				if let entry = GroupMatchSummaryExtractor.extract(userID: userID, match: detail) {
+					entries.append(entry)
+				}
+				return true
+			}
 		}
 		guard !entries.isEmpty else { return nil }
 		

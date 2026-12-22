@@ -227,17 +227,15 @@ private final class ImageMemoryCache: @unchecked Sendable {
 	private var memoryWarningObserver: NSObjectProtocol?
 	
 	init() {
-		if !RuntimeEnvironment.isWidgetExtension {
-			let observer = NotificationCenter.default.addObserver(
-				forName: UIApplication.didReceiveMemoryWarningNotification,
-				object: nil,
-				queue: nil
-			) { [weak self] _ in
-				self?.handleMemoryWarning()
-			}
-			observerLock.withLock {
-				memoryWarningObserver = observer
-			}
+		let observer = NotificationCenter.default.addObserver(
+			forName: UIApplication.didReceiveMemoryWarningNotification,
+			object: nil,
+			queue: nil
+		) { [weak self] _ in
+			self?.handleMemoryWarning()
+		}
+		observerLock.withLock {
+			memoryWarningObserver = observer
 		}
 	}
 	
@@ -249,6 +247,9 @@ private final class ImageMemoryCache: @unchecked Sendable {
 	}
 	
 	private func handleMemoryWarning() {
+		if RuntimeEnvironment.isWidgetExtension {
+			hotCache.removeAllObjects()
+		}
 		largeCache.removeAllObjects()
 		outlinedCache.removeAllObjects()
 	}

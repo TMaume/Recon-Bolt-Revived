@@ -70,12 +70,17 @@ public final class AssetManager: ObservableObject {
 		}
 		self.storage = storage
 		
-		if RuntimeEnvironment.isWidgetExtension || isInSwiftUIPreview {
+		if RuntimeEnvironment.isWidgetExtension {
+			// Widgets must stay strictly read-only on disk to avoid hitting the ~30 MB Jetsam OOM ceiling.
+			let loaded = Self.cachedWidgetAssets ?? Self.loadStoredAssetsFromDiskOrMigrate()
+			self.assets = loaded
+			Self.cachedWidgetAssets = loaded
+			if loaded != nil, storage.installedAt == nil {
+				self.storage.installedAt = Date()
+			}
+		} else if isInSwiftUIPreview {
 			let loaded = Self.loadStoredAssetsFromDiskOrMigrate()
 			self.assets = loaded
-			if RuntimeEnvironment.isWidgetExtension {
-				Self.cachedWidgetAssets = loaded
-			}
 			if loaded != nil, storage.installedAt == nil {
 				self.storage.installedAt = Date()
 			}
@@ -115,6 +120,7 @@ public final class AssetManager: ObservableObject {
 	}
 	
 	public func tryLoadAssets() async {
+		guard !RuntimeEnvironment.isWidgetExtension else { return }
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return }
 		isDownloading = true
@@ -143,6 +149,7 @@ public final class AssetManager: ObservableObject {
 	/// - returns: `true` if new assets were downloaded, `false` if already up to date.
 	@discardableResult
 	func checkForUpdates(force: Bool = false) async throws -> Bool {
+		guard !RuntimeEnvironment.isWidgetExtension else { return false }
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return false }
 		isDownloading = true
@@ -165,6 +172,7 @@ public final class AssetManager: ObservableObject {
 	/// Fetches a single missing bundle from Valorant-API on demand, coalescing concurrent requests and throttling retries.
 	@discardableResult
 	func fetchMissingBundleIfNeeded(id: StoreBundle.Asset.ID, force: Bool = false) async -> Bool {
+		guard !RuntimeEnvironment.isWidgetExtension else { return assets?.bundles[id] != nil }
 		await initialDiskLoadTask?.value
 		if assets?.bundles[id] != nil {
 			return true
@@ -343,6 +351,12 @@ public final class AssetManager: ObservableObject {
 		version: AssetVersion,
 		existingAssets: AssetCollection?
 	) async throws -> AssetCollection {
+		guard !RuntimeEnvironment.isWidgetExtension else {
+			if let existingAssets {
+				return existingAssets
+			}
+			throw CancellationError()
+		}
 		var downloaded = try await client.collectAssets(for: version)
 		if let existing = existingAssets, existing.language == downloaded.language {
 			if (downloaded.flex.isEmpty && !existing.flex.isEmpty)

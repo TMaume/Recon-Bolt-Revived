@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import SwiftUIMissingPieces
 
@@ -117,12 +118,34 @@ private final class BundledAssetCache: @unchecked Sendable {
 	
 	private let images: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
-		cache.countLimit = 128
-		cache.totalCostLimit = 16 * 1024 * 1024
+		if RuntimeEnvironment.isWidgetExtension {
+			cache.countLimit = 24
+			cache.totalCostLimit = 2 * 1024 * 1024
+		} else {
+			cache.countLimit = 128
+			cache.totalCostLimit = 16 * 1024 * 1024
+		}
 		return cache
 	}()
 	private let lock = NSLock()
 	private var missingNames: Set<String> = []
+	private var memoryWarningObserver: NSObjectProtocol?
+	
+	private init() {
+		memoryWarningObserver = NotificationCenter.default.addObserver(
+			forName: UIApplication.didReceiveMemoryWarningNotification,
+			object: nil,
+			queue: nil
+		) { [weak self] _ in
+			self?.images.removeAllObjects()
+		}
+	}
+	
+	deinit {
+		if let memoryWarningObserver {
+			NotificationCenter.default.removeObserver(memoryWarningObserver)
+		}
+	}
 	
 	func lookup(_ name: String) -> (hit: Bool, image: UIImage?) {
 		if let cached = images.object(forKey: name as NSString) {
@@ -170,15 +193,21 @@ extension UIImage {
 			resolved = assetImage
 		} else if let baseURL = BundledAssetsLocator.baseURL {
 			let fileURL = baseURL.appendingPathComponent("\(name).png")
-			if let image = UIImage(contentsOfFile: fileURL.path) {
-				resolved = image
-			} else {
-				let scaledURL = baseURL.appendingPathComponent("\(name)@3x.png")
-				if let data = try? Data(contentsOf: scaledURL) {
-					resolved = UIImage(data: data, scale: 3)
+			let scaledURL = baseURL.appendingPathComponent("\(name)@3x.png")
+			if RuntimeEnvironment.isWidgetExtension {
+				if FileManager.default.fileExists(atPath: fileURL.path) {
+					resolved = Self.downsampledBundledImage(at: fileURL, maxPixelSize: 360, scale: 2)
+				} else if FileManager.default.fileExists(atPath: scaledURL.path) {
+					resolved = Self.downsampledBundledImage(at: scaledURL, maxPixelSize: 360, scale: 3)
 				} else {
 					resolved = nil
 				}
+			} else if let image = UIImage(contentsOfFile: fileURL.path) {
+				resolved = image
+			} else if let data = try? Data(contentsOf: scaledURL) {
+				resolved = UIImage(data: data, scale: 3)
+			} else {
+				resolved = nil
 			}
 		} else {
 			resolved = nil
@@ -186,6 +215,23 @@ extension UIImage {
 		
 		BundledAssetCache.shared.store(resolved, for: name)
 		return resolved
+	}
+	
+	private static func downsampledBundledImage(at url: URL, maxPixelSize: Int, scale: CGFloat) -> UIImage? {
+		let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+		guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+			return UIImage(contentsOfFile: url.path)
+		}
+		let thumbnailOptions: [CFString: Any] = [
+			kCGImageSourceCreateThumbnailFromImageAlways: true,
+			kCGImageSourceShouldCacheImmediately: true,
+			kCGImageSourceCreateThumbnailWithTransform: true,
+			kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+		]
+		guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
+			return UIImage(contentsOfFile: url.path)
+		}
+		return UIImage(cgImage: cgImage, scale: scale, orientation: .up)
 	}
 }
 

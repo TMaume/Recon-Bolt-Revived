@@ -70,8 +70,6 @@ extension FetchingIntentTimelineProvider {
 				throw WidgetError.needProVersion
 			}
 			
-			await Managers.assets.tryLoadAssets()
-			
 			let accountID = try configuration.accountID()
 			link.account = accountID
 			let account = try await Managers.accounts.getAccount(for: accountID)
