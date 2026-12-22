@@ -19,6 +19,14 @@
       "target": "AppIconSunset"
     },
     {
+      "hash": "6e6f1875865a285fb8386b17dff794c3fd64cd55bc310fd6eacd34661921690a",
+      "target": "AppIconMarbleBlackGold"
+    },
+    {
+      "hash": "6e6f1875865a285fb8386b17dff794c3fd64cd55bc310fd6eacd34661921690a",
+      "target": "AppIconMarbleWhiteGold"
+    },
+    {
       "hash": "c2dd4bfb09e5e9ab336b26e0fdc79a46b10877f4b238f0041e90d0c123582567",
       "target": "__all_ranks__"
     }

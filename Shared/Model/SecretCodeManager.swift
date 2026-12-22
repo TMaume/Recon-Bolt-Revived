@@ -119,39 +119,69 @@ final class SecretCodeManager: ObservableObject {
 		}
 
 		let hash = Self.sha256Hex(manifest.salt + normalized)
-		guard let entry = manifest.codes.first(where: { $0.hash.lowercased() == hash }) else {
+		let matchingEntries = manifest.codes.filter { $0.hash.lowercased() == hash }
+		guard !matchingEntries.isEmpty else {
 			return .invalid
 		}
 
-		if entry.enabled == false {
-			return .invalid
-		}
+		let now = Date()
+		var sawExpired = false
+		var unlockedAnyIcon: AppIcon?
+		var alreadyUnlockedIcon: AppIcon?
+		var unlockedAllRanksNow = false
+		var alreadyUnlockedAllRanksNow = false
 
-		if let expiresAt = entry.expiresAt, let expirationDate = Self.parseISO8601(expiresAt), expirationDate < Date() {
-			return .expired
-		}
-
-		let target = entry.target
-		if target == Self.allRanksSentinel {
-			if allRanksUnlockedByCode {
-				return .alreadyUnlockedAllRanks
+		for entry in matchingEntries {
+			if entry.enabled == false {
+				continue
 			}
-			allRanksUnlockedByCode = true
-			defaults.set(true, forKey: Self.allRanksStorageKey)
+
+			if let expiresAt = entry.expiresAt, let expirationDate = Self.parseISO8601(expiresAt), expirationDate < now {
+				sawExpired = true
+				continue
+			}
+
+			let target = entry.target
+			if target == Self.allRanksSentinel {
+				if allRanksUnlockedByCode {
+					alreadyUnlockedAllRanksNow = true
+				} else {
+					allRanksUnlockedByCode = true
+					defaults.set(true, forKey: Self.allRanksStorageKey)
+					unlockedAllRanksNow = true
+				}
+				continue
+			}
+
+			guard let icon = AppIcon.secretIcons.first(where: { $0.key == target }) else {
+				continue
+			}
+
+			if unlockedKeys.contains(target) {
+				if alreadyUnlockedIcon == nil { alreadyUnlockedIcon = icon }
+			} else {
+				unlockedKeys.insert(target)
+				if unlockedAnyIcon == nil { unlockedAnyIcon = icon }
+			}
+		}
+
+		if unlockedAnyIcon != nil {
+			defaults.set(Array(unlockedKeys).sorted(), forKey: Self.storageKey)
+		}
+
+		if let icon = unlockedAnyIcon {
+			return .unlocked(icon)
+		}
+		if unlockedAllRanksNow {
 			return .unlockedAllRanks
 		}
-
-		guard let icon = AppIcon.secretIcons.first(where: { $0.key == target }) else {
-			return .invalid
-		}
-
-		if unlockedKeys.contains(target) {
+		if let icon = alreadyUnlockedIcon {
 			return .alreadyUnlocked(icon)
 		}
-
-		unlockedKeys.insert(target)
-		defaults.set(Array(unlockedKeys).sorted(), forKey: Self.storageKey)
-		return .unlocked(icon)
+		if alreadyUnlockedAllRanksNow {
+			return .alreadyUnlockedAllRanks
+		}
+		return sawExpired ? .expired : .invalid
 	}
 
 	func resetAll() {

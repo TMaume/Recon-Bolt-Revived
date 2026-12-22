@@ -9,11 +9,11 @@ struct AppIconPicker: View {
 	@Environment(\.colorScheme) private var colorScheme
 	@State var selectionError: Error?
 	@State private var expandedSections: Set<SectionID> = [
-		.defaults, .tactical, .blueprint, .overhaul, .secret, .pro, .special,
+		.defaults, .v27, .tactical, .blueprint, .overhaul, .secret, .pro, .special,
 	]
 	
 	private enum SectionID: Hashable {
-		case defaults, tactical, blueprint, overhaul, ranks, secret, pro, special
+		case defaults, v27, tactical, blueprint, overhaul, ranks, secret, pro, special
 	}
 	
 	var body: some View {
@@ -31,6 +31,17 @@ struct AppIconPicker: View {
 					cell(for: .revived)
 					SettingsRowDivider(leadingInset: 94)
 					cell(for: .og)
+				}
+				
+				collapsibleSection(
+					id: .v27,
+					title: "v2.7",
+					badge: "2",
+					footer: "v2.7 Reveal & Damascus editions built on the Recon Bolt silhouette."
+				) {
+					cell(for: .default)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .damascus)
 				}
 				
 				collapsibleSection(
@@ -310,23 +321,28 @@ struct AppIcon: Identifiable, Equatable {
 		rankAscendant, rankImmortal, rankRadiant,
 	]
 	static let secretIcons = [
-		france, chrome, template, sunset,
+		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
 	]
 	static let all = [
-		`default`, tacticalHeatmap, wrappedGold,
+		`default`, damascus, tacticalHeatmap, wrappedGold,
 		revived, og,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson,
 		rankIron, rankBronze, rankSilver,
 		rankGold, rankPlatinum, rankDiamond,
 		rankAscendant, rankImmortal, rankRadiant,
-		france, chrome, template, sunset,
+		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
 		pride, proBlue, prideDark,
 	]
 	static let `default` = Self(
 		key: nil, isFree: true,
 		name: Text("Reveal", comment: "App Icon Name"),
 		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal")
+	)
+	static let damascus = Self(
+		key: "AppIconDamascus", isFree: true,
+		name: Text("Damascus", comment: "App Icon Name"),
+		description: Text("Forged dark Damascus steel with a satin platinum Recon Bolt inlay.", comment: "App Icon Description: damascus")
 	)
 	static let tacticalHeatmap = Self(
 		key: "AppIconTacticalHeatmap", isFree: true,
@@ -412,6 +428,16 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconSunset", isFree: true,
 		name: Text("Sunset", comment: "App Icon Name"),
 		description: Text("Sunset palm gradient with a glowing white Recon Bolt emblem.", comment: "App Icon Description: sunset")
+	)
+	static let marbleBlackGold = Self(
+		key: "AppIconMarbleBlackGold", isFree: true,
+		name: Text("Black Gold Marble", comment: "App Icon Name"),
+		description: Text("Obsidian Calacatta marble with gold veins and a brushed gold emblem.", comment: "App Icon Description: black gold marble")
+	)
+	static let marbleWhiteGold = Self(
+		key: "AppIconMarbleWhiteGold", isFree: true,
+		name: Text("White Gold Marble", comment: "App Icon Name"),
+		description: Text("White Calacatta marble with gold veins and an antique gold emblem.", comment: "App Icon Description: white gold marble")
 	)
 	static let rankIron = Self(
 		key: "AppIconRankIron", isFree: true,

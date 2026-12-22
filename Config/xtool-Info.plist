@@ -195,6 +195,33 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
+			<key>AppIconDamascus</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconDamascus60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconMarbleBlackGold</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconMarbleBlackGold60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconMarbleWhiteGold</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconMarbleWhiteGold60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
 			<key>AppIconRankIron</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -438,6 +465,36 @@
 				<array>
 					<string>AppIconTacticalHeatmap60x60</string>
 					<string>AppIconTacticalHeatmap76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconDamascus</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconDamascus60x60</string>
+					<string>AppIconDamascus76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconMarbleBlackGold</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconMarbleBlackGold60x60</string>
+					<string>AppIconMarbleBlackGold76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconMarbleWhiteGold</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconMarbleWhiteGold60x60</string>
+					<string>AppIconMarbleWhiteGold76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
