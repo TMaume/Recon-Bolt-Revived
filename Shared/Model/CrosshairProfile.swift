@@ -717,7 +717,7 @@ final class CrosshairDatabaseStore: ObservableObject {
 				case empty
 			}
 			let outcome: LoadOutcome = await Task.detached(priority: .userInitiated) {
-				guard let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) else {
+				guard let baseURL = BundledAssetsLocator.baseURL else {
 					return .empty
 				}
 				let sqliteURL = baseURL.appendingPathComponent("vcrdb_crosshairs.sqlite")

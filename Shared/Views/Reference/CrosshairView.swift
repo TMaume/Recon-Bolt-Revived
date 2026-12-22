@@ -202,7 +202,7 @@ private enum CrosshairBackgroundImageCache {
 		if let cached = images[name] {
 			return cached
 		}
-		guard let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) else {
+		guard let baseURL = BundledAssetsLocator.baseURL else {
 			return nil
 		}
 		let url = baseURL

@@ -25,9 +25,6 @@ resources:
   - Shared/BundledIcons/AppIconObsidianCrimson60x60@2x.png
   - Shared/BundledIcons/AppIconObsidianCrimson60x60@3x.png
   - Shared/BundledIcons/AppIconObsidianCrimson76x76@2x~ipad.png
-  - Shared/BundledIcons/AppIconCrimsonStats60x60@2x.png
-  - Shared/BundledIcons/AppIconCrimsonStats60x60@3x.png
-  - Shared/BundledIcons/AppIconCrimsonStats76x76@2x~ipad.png
   - Shared/BundledIcons/AppIconBlueprintDark60x60@2x.png
   - Shared/BundledIcons/AppIconBlueprintDark60x60@3x.png
   - Shared/BundledIcons/AppIconBlueprintDark76x76@2x~ipad.png
@@ -40,9 +37,6 @@ resources:
   - Shared/BundledIcons/AppIconWrappedGold60x60@2x.png
   - Shared/BundledIcons/AppIconWrappedGold60x60@3x.png
   - Shared/BundledIcons/AppIconWrappedGold76x76@2x~ipad.png
-  - Shared/BundledIcons/AppIconRadarEmerald60x60@2x.png
-  - Shared/BundledIcons/AppIconRadarEmerald60x60@3x.png
-  - Shared/BundledIcons/AppIconRadarEmerald76x76@2x~ipad.png
   - Shared/BundledIcons/AppIconFrance60x60@2x.png
   - Shared/BundledIcons/AppIconFrance60x60@3x.png
   - Shared/BundledIcons/AppIconFrance76x76@2x~ipad.png
@@ -55,9 +49,6 @@ resources:
   - Shared/BundledIcons/AppIconSunset60x60@2x.png
   - Shared/BundledIcons/AppIconSunset60x60@3x.png
   - Shared/BundledIcons/AppIconSunset76x76@2x~ipad.png
-  - Shared/BundledIcons/AppIconReveal60x60@2x.png
-  - Shared/BundledIcons/AppIconReveal60x60@3x.png
-  - Shared/BundledIcons/AppIconReveal76x76@2x~ipad.png
   - Shared/BundledIcons/AppIconTacticalHeatmap60x60@2x.png
   - Shared/BundledIcons/AppIconTacticalHeatmap60x60@3x.png
   - Shared/BundledIcons/AppIconTacticalHeatmap76x76@2x~ipad.png
@@ -88,7 +79,7 @@ resources:
   - Shared/BundledIcons/AppIconRankRadiant60x60@2x.png
   - Shared/BundledIcons/AppIconRankRadiant60x60@3x.png
   - Shared/BundledIcons/AppIconRankRadiant76x76@2x~ipad.png
-  - Widgets/Base.lproj
+  - Shared/BundledAssets
 extensions:
   - product: Recon_Bolt_Widgets
     bundleID: com.dtl21.Recon-Bolt.Widgets

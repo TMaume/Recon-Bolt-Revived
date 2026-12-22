@@ -40,6 +40,7 @@ let package = Package(
 			path: "Shared",
 			exclude: [
 				"Assets.xcassets",
+				"BundledAssets",
 				"BundledIcons",
 				"Preview Content/Preview Assets.xcassets",
 				"Preview Content/Data",
@@ -47,7 +48,6 @@ let package = Package(
 			],
 			resources: [
 				.process("Strings"),
-				.copy("BundledAssets"),
 			],
 			linkerSettings: [
 				.linkedLibrary("sqlite3"),
@@ -60,7 +60,10 @@ let package = Package(
 			],
 			path: "AppEntry",
 			linkerSettings: [
-				.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "16.0", "-Xlinker", "26.0"]),
+				.unsafeFlags([
+					"-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "16.0", "-Xlinker", "26.0",
+					"-Xlinker", "-dead_strip",
+				]),
 			]
 		),
 		.target(
@@ -88,6 +91,7 @@ let package = Package(
 				.unsafeFlags([
 					"-Xlinker", "-platform_version", "-Xlinker", "ios", "-Xlinker", "16.0", "-Xlinker", "26.0",
 					"-Xlinker", "-u", "-Xlinker", "_main",
+					"-Xlinker", "-dead_strip",
 				]),
 			]
 		),

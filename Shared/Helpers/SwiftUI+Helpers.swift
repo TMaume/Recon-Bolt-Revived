@@ -151,8 +151,15 @@ private final class BundledAssetCache: @unchecked Sendable {
 	}
 }
 
+enum BundledAssetsLocator {
+	static let baseURL: URL? = {
+		Bundle.main.url(forResource: "BundledAssets", withExtension: nil)
+			?? Bundle.module.url(forResource: "BundledAssets", withExtension: nil)
+	}()
+}
+
 extension UIImage {
-	/// Loads an asset image from either the compiled asset catalog or `Bundle.module/BundledAssets`.
+	/// Loads an asset image from either the compiled asset catalog or `BundledAssets`.
 	static func bundledAsset(named name: String) -> UIImage? {
 		let cached = BundledAssetCache.shared.lookup(name)
 		if cached.hit {
@@ -162,7 +169,7 @@ extension UIImage {
 		let resolved: UIImage?
 		if let assetImage = UIImage(named: name) {
 			resolved = assetImage
-		} else if let baseURL = Bundle.module.url(forResource: "BundledAssets", withExtension: nil) {
+		} else if let baseURL = BundledAssetsLocator.baseURL {
 			let fileURL = baseURL.appendingPathComponent("\(name).png")
 			if let image = UIImage(contentsOfFile: fileURL.path) {
 				resolved = image
