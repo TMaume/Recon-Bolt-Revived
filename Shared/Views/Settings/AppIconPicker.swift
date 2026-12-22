@@ -25,7 +25,7 @@ struct AppIconPicker: View {
 				)
 				
 				collapsibleSection(id: .defaults, title: "Default Icons", badge: "3") {
-					cell(for: .reveal)
+					cell(for: .default)
 					SettingsRowDivider(leadingInset: 94)
 					cell(for: .revived)
 					SettingsRowDivider(leadingInset: 94)
@@ -38,7 +38,7 @@ struct AppIconPicker: View {
 					badge: "2",
 					footer: "v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette."
 				) {
-					cell(for: .default)
+					cell(for: .tacticalHeatmap)
 					SettingsRowDivider(leadingInset: 94)
 					cell(for: .wrappedGold)
 				}
@@ -268,7 +268,7 @@ extension AppIcon {
 		
 		var body: some View {
 			let squircle = RoundedRectangle(cornerRadius: 0.2 * size, style: .continuous)
-			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconTacticalHeatmap")")
+			return Image.bundledAsset("app icons/\(icon.key ?? "AppIconReveal")")
 				.resizable()
 				.aspectRatio(contentMode: .fit)
 				.mask { squircle }
@@ -312,7 +312,7 @@ struct AppIcon: Identifiable, Equatable {
 		france, chrome, template, sunset,
 	]
 	static let all = [
-		`default`, wrappedGold, reveal,
+		`default`, tacticalHeatmap, wrappedGold,
 		revived, og,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson,
@@ -324,6 +324,11 @@ struct AppIcon: Identifiable, Equatable {
 	]
 	static let `default` = Self(
 		key: nil, isFree: true,
+		name: Text("Reveal", comment: "App Icon Name"),
+		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal")
+	)
+	static let tacticalHeatmap = Self(
+		key: "AppIconTacticalHeatmap", isFree: true,
 		name: Text("Tactical Heatmap", comment: "App Icon Name"),
 		description: Text("Thermal emerald-to-crimson gradient over a tactical minimap grid.", comment: "App Icon Description: tactical heatmap")
 	)
@@ -336,11 +341,6 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconRadarEmerald", isFree: true,
 		name: Text("Radar Emerald", comment: "App Icon Name"),
 		description: Text("Night-ops dark teal with tactical range rings and emerald glow.", comment: "App Icon Description: radar emerald")
-	)
-	static let reveal = Self(
-		key: "AppIconReveal", isFree: true,
-		name: Text("Reveal", comment: "App Icon Name"),
-		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal")
 	)
 	static let blueprintBlue = Self(
 		key: "AppIconBlueprintBlue", isFree: true,

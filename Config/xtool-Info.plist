@@ -186,6 +186,15 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
+			<key>AppIconTacticalHeatmap</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconTacticalHeatmap60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
 			<key>AppIconRankIron</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -449,6 +458,16 @@
 				<array>
 					<string>AppIconReveal60x60</string>
 					<string>AppIconReveal76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconTacticalHeatmap</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconTacticalHeatmap60x60</string>
+					<string>AppIconTacticalHeatmap76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
