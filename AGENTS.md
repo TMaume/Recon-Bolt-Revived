@@ -28,7 +28,7 @@ Files: `Shared/Model/ReleaseCardModel.swift` and `Shared/Views/Settings/ReleaseS
    - Keep `.minimumScaleFactor(0.65)` on `metricCell` values so multi-word metric values (such as `Store + NM`) fit without truncation.
 
 ## Build & SwiftUI Conventions
-- **Global `typealias FloatLiteralType = CGFloat`** in `Shared/ReconBoltApp.swift`: Always wrap float literals passed to `Double` parameters or stored in `Double` properties with `Double(...)` (such as `.opacity(Double(...))`, `.lineSpacing(Double(...))`, `.degrees(Double(...))`, `HorizontalFillCapsuleShape(fraction:)`).
+- **Global `typealias FloatLiteralType = CGFloat`** in `Shared/Helpers/SwiftUI+Helpers.swift`: Always wrap float literals passed to `Double` parameters or stored in `Double` properties with `Double(...)` (such as `.opacity(Double(...))`, `.lineSpacing(Double(...))`, `.degrees(Double(...))`, `HorizontalFillCapsuleShape(fraction:)`).
 - **Minimum deployment target is iOS 16.0** (`Package.swift`): Use single-parameter `.onChange(of:) { newValue in }` and avoid iOS 17+ APIs.
 - **Synchronous `ImageRenderer` snapshots**: `ReleaseShareCardCanvas` must render synchronously using preloaded `UIImage` values only (never async image views) so live previews and `@3x` exports match.
 - **Verification**: Run `xtool dev build` after changes and verify zero errors and zero new warnings in modified files.
