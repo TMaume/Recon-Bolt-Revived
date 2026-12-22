@@ -637,7 +637,7 @@ struct ScoreboardRowView: View {
 						.lineLimit(1)
 						.minimumScaleFactor(0.8)
 					Text("K/D/A")
-						.font(.system(size: 9, weight: .semibold))
+						.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 						.foregroundStyle(.secondary)
 				}
 				.frame(minWidth: 50)
@@ -649,7 +649,7 @@ struct ScoreboardRowView: View {
 							.lineLimit(1)
 							.minimumScaleFactor(0.8)
 						Text("K/D")
-							.font(.system(size: 9, weight: .semibold))
+							.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 							.foregroundStyle(.secondary)
 					}
 					.frame(minWidth: 36)
@@ -660,7 +660,7 @@ struct ScoreboardRowView: View {
 							.lineLimit(1)
 							.minimumScaleFactor(0.8)
 						Text("PTS")
-							.font(.system(size: 9, weight: .semibold))
+							.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 							.foregroundStyle(.secondary)
 					}
 					.frame(minWidth: 38)
@@ -671,7 +671,7 @@ struct ScoreboardRowView: View {
 							.lineLimit(1)
 							.minimumScaleFactor(0.8)
 						Text("SCORE")
-							.font(.system(size: 9, weight: .semibold))
+							.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 							.foregroundStyle(.secondary)
 					}
 					.frame(minWidth: 36)
@@ -682,7 +682,7 @@ struct ScoreboardRowView: View {
 							.lineLimit(1)
 							.minimumScaleFactor(0.8)
 						Text("ACS")
-							.font(.system(size: 9, weight: .semibold))
+							.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 							.foregroundStyle(.secondary)
 					}
 					.frame(minWidth: 30)
@@ -709,7 +709,7 @@ struct ScoreboardRowView: View {
 						.frame(width: 11, height: 11)
 				}
 				Image(systemName: "arrow.right")
-					.font(.system(size: 8, weight: .bold))
+					.scaledFont(size: 8, weight: .bold, relativeTo: .caption2, maxSize: 11.5)
 					.foregroundStyle(.secondary)
 			}
 			
@@ -717,7 +717,7 @@ struct ScoreboardRowView: View {
 				.frame(width: 14, height: 14)
 			
 			Text(curName.uppercased())
-				.font(.system(size: 10, weight: .semibold))
+				.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14)
 				.foregroundStyle(.secondary)
 				.lineLimit(1)
 		}
@@ -751,7 +751,7 @@ struct ScoreboardRowView: View {
 					.fill(Color.accentColor)
 					.frame(width: 24, height: 24)
 				Image(systemName: "person.fill")
-					.font(.system(size: 12, weight: .bold))
+					.scaledFont(size: 12, weight: .bold, relativeTo: .caption2, maxSize: 16)
 					.foregroundStyle(.white)
 			}
 		}
@@ -819,7 +819,7 @@ struct ScoreboardRowView: View {
 				.lineLimit(1)
 				.minimumScaleFactor(0.8)
 			Text(label)
-				.font(.system(size: 10, weight: .semibold))
+				.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14)
 				.foregroundStyle(.secondary)
 		}
 		.frame(maxWidth: .infinity)
@@ -1047,7 +1047,7 @@ struct GauntletTeamCardView: View {
 					
 					if isFocusedTeam {
 						Image(systemName: "person.fill")
-							.font(.system(size: 10, weight: .bold))
+							.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14)
 							.foregroundStyle(Color.valorantSelf)
 							.padding(4)
 							.background(Color.valorantSelf.opacity(Double(0.18)), in: Circle())
@@ -1055,7 +1055,7 @@ struct GauntletTeamCardView: View {
 					
 					if endingHP == 0, let lastRound = teamSummary.lastActiveRoundNumber {
 						Text("R\(lastRound + 1)")
-							.font(.system(size: 10, weight: .semibold).monospacedDigit())
+							.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 							.foregroundStyle(.secondary)
 							.padding(.horizontal, 5)
 							.padding(.vertical, 2)
@@ -1071,7 +1071,7 @@ struct GauntletTeamCardView: View {
 						Text("ACS").frame(width: 32, alignment: .trailing)
 						Color.clear.frame(width: 12)
 					}
-					.font(.system(size: 10, weight: .semibold))
+					.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14)
 					.foregroundStyle(.secondary)
 				}
 				.padding(.horizontal, 10)
@@ -1125,12 +1125,12 @@ struct GauntletTeamCardView: View {
 		
 		return HStack(spacing: 3) {
 			Image(systemName: ending > 0 ? "heart.fill" : "heart")
-				.font(.system(size: 10, weight: .bold))
+				.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14)
 			Text("\(ending)")
 				.font(.caption.weight(.bold).monospacedDigit())
 			if ending > 0 {
 				Text("/\(starting)")
-					.font(.system(size: 9, weight: .medium).monospacedDigit())
+					.scaledFont(size: 9, weight: .medium, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 					.opacity(Double(0.7))
 			}
 		}
@@ -1221,7 +1221,7 @@ struct GauntletPlayerRowView: View {
 					HStack(spacing: 4) {
 						if isTeamMVP {
 							Image(systemName: "crown.fill")
-								.font(.system(size: 10))
+								.scaledFont(size: 10, relativeTo: .caption2, maxSize: 14)
 								.foregroundStyle(.yellow)
 						}
 						
@@ -1254,7 +1254,7 @@ struct GauntletPlayerRowView: View {
 					Text("\(acs)")
 						.frame(width: 32, alignment: .trailing)
 					Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-						.font(.system(size: 10, weight: .semibold))
+						.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14)
 						.foregroundStyle(.secondary)
 						.frame(width: 12)
 				}
@@ -1340,7 +1340,7 @@ struct GauntletPlayerRowView: View {
 			Text(value)
 				.font(.caption.weight(.bold).monospacedDigit())
 			Text(label)
-				.font(.system(size: 9, weight: .semibold))
+				.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 				.foregroundStyle(.secondary)
 		}
 	}
@@ -1385,7 +1385,7 @@ struct GauntletPowerUpTilesRow: View {
 						Group {
 							if isEmpty {
 								Text(slot.slot.keyLabel)
-									.font(.system(size: 9, weight: .bold))
+									.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.tertiary)
 							} else if let catalog = slot.catalogEntry?.catalogAbility {
 								AgentImage.ability(catalog.agentID, slot: catalog.agentSlot)
@@ -1393,7 +1393,7 @@ struct GauntletPowerUpTilesRow: View {
 									.foregroundStyle(variant != .base ? variant.tintColor : .primary)
 							} else {
 								Image(systemName: slot.catalogEntry?.symbolName ?? slot.slot.defaultSymbol)
-									.font(.system(size: 11, weight: .semibold))
+									.scaledFont(size: 11, weight: .semibold, relativeTo: .caption2, maxSize: 16)
 									.foregroundStyle(variant != .base ? variant.tintColor : .primary)
 							}
 						}
@@ -1401,7 +1401,7 @@ struct GauntletPowerUpTilesRow: View {
 				
 				if let badge = variant.shortBadge, !isEmpty {
 					Text(badge)
-						.font(.system(size: 6.5, weight: .black))
+						.scaledFont(size: 6.5, weight: .black, relativeTo: .caption2, maxSize: 9.5)
 						.foregroundStyle(.white)
 						.padding(.horizontal, 2.5)
 						.padding(.vertical, 0.5)
@@ -1431,7 +1431,7 @@ struct GauntletDraftedBuildDetailsView: View {
 			ForEach(Array(build.slots.enumerated()), id: \.element.id) { index, slot in
 				HStack(spacing: 8) {
 					Text(slot.slot.keyLabel)
-						.font(.system(size: 10, weight: .black).monospaced())
+						.scaledFont(size: 10, weight: .black, relativeTo: .caption2, maxSize: 14, monospaced: true)
 						.foregroundStyle(.white)
 						.frame(width: 18, height: 18)
 						.background(slot.isEmpty ? Color.secondary.opacity(Double(0.4)) : slot.slot.accentColor, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -1474,7 +1474,7 @@ struct GauntletDraftedBuildDetailsView: View {
 										return "Lv.\(step.level) ×\(step.casts)"
 									}()
 									Text(stepText)
-										.font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+										.scaledFont(size: 9.5, weight: .semibold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 										.foregroundStyle(step.variant == .base ? .secondary : step.variant.tintColor)
 										.lineLimit(1)
 										.fixedSize(horizontal: true, vertical: false)
@@ -1499,7 +1499,7 @@ struct GauntletDraftedBuildDetailsView: View {
 									.font(.caption2.weight(.bold).monospacedDigit())
 							}
 							Text("×\(slot.totalCasts)")
-								.font(.system(size: 10).monospacedDigit())
+								.scaledFont(size: 10, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 								.foregroundStyle(.secondary)
 						}
 						.fixedSize(horizontal: true, vertical: false)
@@ -1527,7 +1527,7 @@ struct GauntletDraftedBuildDetailsView: View {
 	
 	private func variantPill(for slot: GauntletDraftedSlot) -> some View {
 		Text(slot.variantDisplayName(for: slot.primaryVariant))
-			.font(.system(size: 9.5, weight: .bold))
+			.scaledFont(size: 9.5, weight: .bold, relativeTo: .caption2, maxSize: 13)
 			.foregroundStyle(slot.primaryVariant.tintColor)
 			.lineLimit(1)
 			.fixedSize(horizontal: true, vertical: false)

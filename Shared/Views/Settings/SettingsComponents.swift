@@ -50,7 +50,7 @@ struct SettingsSectionHeader: View {
 	
 	var body: some View {
 		Text(title)
-			.font(.system(size: 11.5, weight: .bold))
+			.scaledFont(size: 11.5, weight: .bold, relativeTo: .caption2)
 			.tracking(1.1)
 			.textCase(.uppercase)
 			.foregroundStyle(.secondary)

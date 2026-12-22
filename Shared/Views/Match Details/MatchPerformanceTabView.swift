@@ -65,7 +65,7 @@ struct MatchPerformanceTabView: View {
 	private func roundDetailMetric(_ title: String, _ value: String) -> some View {
 		VStack(alignment: .leading, spacing: 1) {
 			Text(title)
-				.font(.system(size: 10, weight: .medium))
+				.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14)
 				.foregroundStyle(.secondary)
 			Text(value)
 				.font(.caption.weight(.bold).monospacedDigit())
@@ -226,7 +226,7 @@ struct MatchPerformanceTabView: View {
 											.font(.subheadline.weight(.bold).monospacedDigit())
 											.foregroundStyle(.primary)
 										Text("Conversion")
-											.font(.system(size: 10, weight: .medium))
+											.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14)
 											.foregroundStyle(.secondary)
 									}
 									
@@ -295,7 +295,7 @@ struct MatchPerformanceTabView: View {
 								Text("\(weapon.kills)")
 									.font(.subheadline.weight(.bold).monospacedDigit())
 								Text("KILLS")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.secondary)
 							}
 							.frame(minWidth: 42)
@@ -304,7 +304,7 @@ struct MatchPerformanceTabView: View {
 								Text("\(weapon.damage)")
 									.font(.subheadline.weight(.bold).monospacedDigit())
 								Text("DMG")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.secondary)
 							}
 							.frame(minWidth: 50)
@@ -347,7 +347,7 @@ struct MatchPerformanceTabView: View {
 				ForEach(build.slots) { slot in
 					HStack(spacing: 10) {
 						Text(slot.slot.keyLabel)
-							.font(.system(size: 10, weight: .black).monospaced())
+							.scaledFont(size: 10, weight: .black, relativeTo: .caption2, maxSize: 14, monospaced: true)
 							.foregroundStyle(.white)
 							.frame(width: 20, height: 20)
 							.background(slot.isEmpty ? Color.secondary.opacity(Double(0.4)) : slot.slot.accentColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
@@ -360,7 +360,7 @@ struct MatchPerformanceTabView: View {
 								
 								if slot.primaryVariant != .base, !slot.isEmpty {
 									Text(slot.primaryVariant.displayName)
-										.font(.system(size: 9, weight: .bold))
+										.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 										.foregroundStyle(slot.primaryVariant.tintColor)
 										.padding(.horizontal, 5)
 										.padding(.vertical, 1)
@@ -369,7 +369,7 @@ struct MatchPerformanceTabView: View {
 								
 								if slot.currentLevel > 0 {
 									Text("Lv.\(slot.currentLevel)")
-										.font(.system(size: 9, weight: .bold).monospacedDigit())
+										.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 										.foregroundStyle(.secondary)
 								}
 							}
@@ -424,7 +424,7 @@ struct MatchPerformanceTabView: View {
 					ForEach(buckets) { bucket in
 						VStack(spacing: 4) {
 							Text("\(bucket.kills)")
-								.font(.system(size: 10, weight: .bold).monospacedDigit())
+								.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 								.foregroundStyle(Color.valorantBlue)
 							
 							GeometryReader { geo in
@@ -442,7 +442,7 @@ struct MatchPerformanceTabView: View {
 							.frame(height: 92)
 							
 							Text(bucket.label)
-								.font(.system(size: 10, weight: .medium).monospacedDigit())
+								.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 								.foregroundStyle(.secondary)
 						}
 						.frame(maxWidth: .infinity)
@@ -593,7 +593,7 @@ struct MatchPerformanceTabView: View {
 								Text("\(weapon.kills)")
 									.font(.subheadline.weight(.bold).monospacedDigit())
 								Text("KILLS")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.secondary)
 							}
 							.frame(minWidth: 38)
@@ -602,7 +602,7 @@ struct MatchPerformanceTabView: View {
 								Text("\(Int(weapon.killSharePercent.rounded()))%")
 									.font(.subheadline.weight(.bold).monospacedDigit())
 								Text("SHARE")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.secondary)
 							}
 							.frame(minWidth: 42)
@@ -611,7 +611,7 @@ struct MatchPerformanceTabView: View {
 								Text(weapon.avgRangeMeters.map { String(format: "%.0fm", $0) } ?? "—")
 									.font(.subheadline.weight(.bold).monospacedDigit())
 								Text("AVG RNG")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.secondary)
 							}
 							.frame(minWidth: 48)
@@ -637,7 +637,7 @@ struct MatchPerformanceTabView: View {
 			Text(value)
 				.font(.subheadline.weight(.bold).monospacedDigit())
 			Text(title)
-				.font(.system(size: 9, weight: .semibold))
+				.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 				.foregroundStyle(.secondary)
 		}
 		.frame(maxWidth: .infinity)
@@ -676,7 +676,7 @@ struct MatchPerformanceTabView: View {
 					ForEach(buckets) { bucket in
 						VStack(spacing: 4) {
 							Text("\(bucket.kills)")
-								.font(.system(size: 10, weight: .bold).monospacedDigit())
+								.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 								.foregroundStyle(Color.valorantBlue)
 							
 							GeometryReader { geo in
@@ -694,7 +694,7 @@ struct MatchPerformanceTabView: View {
 							.frame(height: 92)
 							
 							Text(bucket.label)
-								.font(.system(size: 10, weight: .medium).monospacedDigit())
+								.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 								.foregroundStyle(.secondary)
 						}
 						.frame(maxWidth: .infinity)
@@ -1078,7 +1078,7 @@ private struct RoundByRoundSection: View {
 								VStack(spacing: 3) {
 									// Top highlight marker (3K+ round)
 									Image(systemName: "star.fill")
-										.font(.system(size: 7, weight: .bold))
+										.scaledFont(size: 7, weight: .bold, relativeTo: .caption2, maxSize: 9.5)
 										.foregroundStyle(Color.valorantGold)
 										.opacity(Double(entry.kills >= 3 ? 1 : 0))
 										.frame(height: 8)
@@ -1108,13 +1108,13 @@ private struct RoundByRoundSection: View {
 									// Round number label (first, half-switch, selected, last)
 									if isSelected || idx == 0 || idx == list.count - 1 || isHalfSwitch {
 										Text("\(entry.roundNumber + 1)")
-											.font(.system(size: 9, weight: isSelected ? .bold : .medium).monospacedDigit())
+											.scaledFont(size: 9, weight: isSelected ? .bold : .medium, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 											.foregroundStyle(isSelected ? .primary : .secondary)
 											.lineLimit(1)
 											.fixedSize()
 									} else {
 										Text(" ")
-											.font(.system(size: 9))
+											.scaledFont(size: 9, relativeTo: .caption2, maxSize: 13)
 									}
 								}
 							}
@@ -1142,11 +1142,11 @@ private struct RoundByRoundSection: View {
 		switch outcome {
 		case "Bomb defused":
 			Image(systemName: "scissors")
-				.font(.system(size: 7, weight: .bold))
+				.scaledFont(size: 7, weight: .bold, relativeTo: .caption2, maxSize: 9.5)
 				.foregroundStyle(.secondary)
 		case "Bomb detonated":
 			Image(systemName: "flame.fill")
-				.font(.system(size: 7, weight: .bold))
+				.scaledFont(size: 7, weight: .bold, relativeTo: .caption2, maxSize: 9.5)
 				.foregroundStyle(.secondary)
 		default:
 			Color.clear
@@ -1443,7 +1443,7 @@ private struct SelectedRoundDetailCard: View {
 					: Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
 				HStack(spacing: 3) {
 					Image(systemName: hpState.after == 0 ? "heart.slash.fill" : "heart.fill")
-						.font(.system(size: 9, weight: .bold))
+						.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 					Text("\(hpState.formattedTransition) HP")
 						.font(.caption2.weight(.bold).monospacedDigit())
 				}
@@ -1476,7 +1476,7 @@ private struct SelectedRoundDetailCard: View {
 				.font(.title3.weight(.bold).monospacedDigit())
 				.foregroundStyle(.primary)
 			Text(label)
-				.font(.system(size: 10, weight: .semibold))
+				.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14)
 				.tracking(0.6)
 				.foregroundStyle(.secondary)
 		}

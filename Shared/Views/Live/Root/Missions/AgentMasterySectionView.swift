@@ -232,12 +232,12 @@ struct AgentMasteryHeroCard: View {
 							LaurelBadge(level: summary.lifetimeLevel, tint: .white.opacity(Double(0.92)), fontSize: 13)
 						}
 						Text(summary.displayName.uppercased())
-							.font(.system(size: 28, weight: .black))
+							.scaledFont(size: 28, weight: .black, relativeTo: .title, maxSize: 34)
 							.foregroundStyle(.white)
 							.lineLimit(1)
 							.minimumScaleFactor(0.7)
 						Text("ACT LEVEL \(summary.currentActLevel)")
-							.font(.system(size: 13, weight: .bold))
+							.scaledFont(size: 13, weight: .bold, relativeTo: .footnote, maxSize: 17)
 							.tracking(0.3)
 							.foregroundStyle(.white.opacity(Double(0.92)))
 						if !showProgressBar, let role = summary.roleName, !role.isEmpty {
@@ -252,7 +252,7 @@ struct AgentMasteryHeroCard: View {
 				.overlay(alignment: .bottomTrailing) {
 					if badgeLevel > 0 {
 						Text(String(format: "%02d", badgeLevel))
-							.font(.system(size: 14, weight: .bold).monospacedDigit())
+							.scaledFont(size: 14, weight: .bold, relativeTo: .subheadline, maxSize: 18, monospacedDigit: true)
 							.foregroundStyle(.white)
 							.padding(.leading, 8)
 							.frame(width: 44, height: 24)
@@ -378,7 +378,7 @@ struct AgentMasteryDetailView: View {
 								}
 								.overlay(alignment: .bottomTrailing) {
 									Text(String(format: "%02d", milestone.level))
-										.font(.system(size: 10, weight: .bold).monospacedDigit())
+										.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 										.foregroundStyle(.white)
 										.padding(.horizontal, 5)
 										.padding(.vertical, 2)
@@ -393,7 +393,7 @@ struct AgentMasteryDetailView: View {
 										.font(.system(size: 18))
 								} else {
 									Image(systemName: "lock.fill")
-										.font(.system(size: 10, weight: .bold))
+										.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 13)
 										.foregroundStyle(.white)
 										.frame(width: 20, height: 20)
 										.background(Color.black.opacity(Double(0.72)), in: Circle())
@@ -406,7 +406,7 @@ struct AgentMasteryDetailView: View {
 							Text("Act Level \(milestone.level)")
 								.font(.caption2.weight(.semibold))
 							Text("\(milestone.cumulativeMP.formatted()) MP")
-								.font(.system(size: 10).monospacedDigit())
+								.scaledFont(size: 10, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 								.foregroundStyle(.secondary)
 						}
 					}
@@ -576,7 +576,7 @@ struct MasterySegmentedBar: View {
 						if let milestone = Self.milestoneByColumn[column] {
 							let reached = actLevel >= milestone
 							Image(systemName: reached ? "diamond.fill" : "diamond")
-								.font(.system(size: 8, weight: .semibold))
+								.scaledFont(size: 8, weight: .semibold, relativeTo: .caption2, maxSize: 11)
 								.foregroundStyle(reached ? fillColor : .secondary)
 								.frame(maxWidth: .infinity)
 						} else {

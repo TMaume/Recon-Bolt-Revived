@@ -94,11 +94,11 @@ struct ReconSectionHeader<Trailing: View>: View {
 		HStack(spacing: 6) {
 			if let systemImage {
 				Image(systemName: systemImage)
-					.font(.system(size: 11, weight: .bold))
+					.scaledFont(size: 11, weight: .bold, relativeTo: .caption2)
 					.foregroundStyle(tint)
 			}
 			Text(title)
-				.font(.system(size: 11, weight: .bold))
+				.scaledFont(size: 11, weight: .bold, relativeTo: .caption2)
 				.tracking(1.3)
 				.textCase(.uppercase)
 				.foregroundStyle(.secondary)
@@ -234,13 +234,13 @@ struct ReconMetricTile: View {
 		VStack(alignment: .leading, spacing: 8) {
 			HStack(spacing: 6) {
 				Image(systemName: icon)
-					.font(.system(size: 11, weight: .bold))
+					.scaledFont(size: 11, weight: .bold, relativeTo: .caption2, maxSize: 15)
 					.foregroundStyle(iconColor)
 					.frame(width: 22, height: 22)
 					.background(iconColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 				
 				Text(title)
-					.font(.system(size: 10.5, weight: .bold))
+					.scaledFont(size: 10.5, weight: .bold, relativeTo: .caption2, maxSize: 14)
 					.tracking(0.8)
 					.textCase(.uppercase)
 					.foregroundStyle(.secondary)
@@ -316,5 +316,65 @@ public extension View {
 					}
 				}
 			}
+	}
+	
+	func scaledFont(
+		size: CGFloat,
+		weight: Font.Weight = .regular,
+		design: Font.Design = .default,
+		relativeTo textStyle: Font.TextStyle = .caption2,
+		maxSize: CGFloat? = nil,
+		monospacedDigit: Bool = false,
+		monospaced: Bool = false
+	) -> some View {
+		modifier(
+			ScaledFontModifier(
+				size: size,
+				weight: weight,
+				design: design,
+				relativeTo: textStyle,
+				maxSize: maxSize,
+				monospacedDigit: monospacedDigit,
+				monospaced: monospaced
+			)
+		)
+	}
+}
+
+private struct ScaledFontModifier: ViewModifier {
+	@ScaledMetric private var size: CGFloat
+	private let maxSize: CGFloat?
+	private let weight: Font.Weight
+	private let design: Font.Design
+	private let monospacedDigit: Bool
+	private let monospaced: Bool
+	
+	init(
+		size: CGFloat,
+		weight: Font.Weight = .regular,
+		design: Font.Design = .default,
+		relativeTo textStyle: Font.TextStyle = .caption2,
+		maxSize: CGFloat? = nil,
+		monospacedDigit: Bool = false,
+		monospaced: Bool = false
+	) {
+		self._size = ScaledMetric(wrappedValue: size, relativeTo: textStyle)
+		self.maxSize = maxSize
+		self.weight = weight
+		self.design = design
+		self.monospacedDigit = monospacedDigit
+		self.monospaced = monospaced
+	}
+	
+	func body(content: Content) -> some View {
+		let resolvedSize = maxSize.map { min(size, $0) } ?? size
+		var font = Font.system(size: resolvedSize, weight: weight, design: design)
+		if monospacedDigit {
+			font = font.monospacedDigit()
+		}
+		if monospaced {
+			font = font.monospaced()
+		}
+		return content.font(font)
 	}
 }

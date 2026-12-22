@@ -119,7 +119,7 @@ struct GauntletRoundsView: View {
 									
 									HStack(spacing: 3) {
 										Image(systemName: endingHP > 0 ? "heart.fill" : "heart.slash")
-											.font(.system(size: 9, weight: .bold))
+											.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 										Text("\(endingHP)")
 											.font(.caption2.weight(.bold).monospacedDigit())
 											.lineLimit(1)
@@ -136,15 +136,15 @@ struct GauntletRoundsView: View {
 								
 								HStack(spacing: 4) {
 									Text("\(team.roundsWon)W")
-										.font(.system(size: 10, weight: .semibold).monospacedDigit())
+										.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 										.foregroundStyle(.secondary)
 									if endingHP == 0, let last = team.lastActiveRoundNumber {
 										Text("• Elim R\(last + 1)")
-											.font(.system(size: 10, weight: .medium).monospacedDigit())
+											.scaledFont(size: 10, weight: .medium, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 											.foregroundStyle(Color.valorantRed)
 									} else if team.placement == 1 {
 										Text("• Winner")
-											.font(.system(size: 10, weight: .bold))
+											.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14)
 											.foregroundStyle(teamColor)
 									}
 								}
@@ -200,14 +200,14 @@ struct GauntletRoundsView: View {
 									.font(.caption.weight(.bold).monospacedDigit())
 								if scopeMode == .allArenas {
 									Text("\(round.arenas.count)A")
-										.font(.system(size: 9, weight: .semibold).monospacedDigit())
+										.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 										.opacity(Double(0.75))
 								} else if let arena {
 									Text(arena.winningTeamID == focusedPlayer.teamID ? "WIN" : "LOSS")
-										.font(.system(size: 8.5, weight: .bold))
+										.scaledFont(size: 8.5, weight: .bold, relativeTo: .caption2, maxSize: 11.5)
 								} else {
 									Text("—")
-										.font(.system(size: 9, weight: .medium))
+										.scaledFont(size: 9, weight: .medium, relativeTo: .caption2, maxSize: 13)
 								}
 							}
 							.foregroundStyle(isSelected ? .white : (didPlay ? .primary : .secondary))
@@ -267,7 +267,7 @@ struct GauntletRoundsView: View {
 				if let fbID = round.firstBloodPlayer, let fbPlayer = playersByID[fbID] {
 					HStack(spacing: 3) {
 						Image(systemName: "bolt.fill")
-							.font(.system(size: 9))
+							.scaledFont(size: 9, relativeTo: .caption2, maxSize: 13)
 						Text("FB: \(playerDisplayName(fbPlayer))")
 							.lineLimit(1)
 					}
@@ -283,7 +283,7 @@ struct GauntletRoundsView: View {
 				if round.abilityKillCount > 0 {
 					HStack(spacing: 3) {
 						Image(systemName: "sparkles")
-							.font(.system(size: 9))
+							.scaledFont(size: 9, relativeTo: .caption2, maxSize: 13)
 						Text("\(round.abilityKillCount) Ability Kills")
 					}
 					.font(.caption2.weight(.semibold))
@@ -356,13 +356,13 @@ struct GauntletRoundsView: View {
 			if let arenaIndex {
 				HStack(spacing: 8) {
 					Text("ARENA \(arenaIndex)")
-						.font(.system(size: 10.5, weight: .black))
+						.scaledFont(size: 10.5, weight: .black, relativeTo: .caption2, maxSize: 14)
 						.tracking(0.8)
 						.foregroundStyle(.secondary)
 					
 					if isFocusedHighlight {
 						Text("YOUR TEAM")
-							.font(.system(size: 9, weight: .black))
+							.scaledFont(size: 9, weight: .black, relativeTo: .caption2, maxSize: 13)
 							.foregroundStyle(Color.valorantSelf)
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
@@ -377,7 +377,7 @@ struct GauntletRoundsView: View {
 								.fill(winnerColor ?? .green)
 								.frame(width: 6, height: 6)
 							Text(winID.gauntletDisplayName ?? winID.rawID)
-								.font(.system(size: 10.5, weight: .bold))
+								.scaledFont(size: 10.5, weight: .bold, relativeTo: .caption2, maxSize: 14)
 								.foregroundStyle(winnerColor ?? .primary)
 								.fixedSize(horizontal: true, vertical: false)
 						}
@@ -402,7 +402,7 @@ struct GauntletRoundsView: View {
 								.fill(Color.primary.opacity(Double(0.08)))
 								.frame(height: 1)
 							Text("VS")
-								.font(.system(size: 9, weight: .black))
+								.scaledFont(size: 9, weight: .black, relativeTo: .caption2, maxSize: 13)
 								.foregroundStyle(.tertiary)
 							Rectangle()
 								.fill(Color.primary.opacity(Double(0.08)))
@@ -433,14 +433,14 @@ struct GauntletRoundsView: View {
 							.fixedSize(horizontal: true, vertical: false)
 						if arena.winningTeamID == teamID {
 							Text("WON")
-								.font(.system(size: 9, weight: .black))
+								.scaledFont(size: 9, weight: .black, relativeTo: .caption2, maxSize: 13)
 								.foregroundStyle(.green)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 1.5)
 								.background(Color.green.opacity(Double(0.16)), in: Capsule())
 						} else if arena.eliminatedTeams.contains(teamID) {
 							Text("ELIM")
-								.font(.system(size: 9, weight: .bold))
+								.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 								.foregroundStyle(Color.valorantRed)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 1.5)
@@ -468,7 +468,7 @@ struct GauntletRoundsView: View {
 				
 				VStack(alignment: .leading, spacing: 6) {
 					Text("ARENA KILLFEED")
-						.font(.system(size: 10, weight: .bold))
+						.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14)
 						.foregroundStyle(.secondary)
 					
 					ForEach(arena.killEvents) { event in
@@ -511,7 +511,7 @@ struct GauntletRoundsView: View {
 					.lineLimit(1)
 					.fixedSize(horizontal: true, vertical: false)
 				Text("\(arena.damageByTeam[teamID] ?? 0) dmg • \(arena.deathsByTeam[teamID] ?? 0) deaths")
-					.font(.system(size: 10).monospacedDigit())
+					.scaledFont(size: 10, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
 					.fixedSize(horizontal: true, vertical: false)
@@ -535,7 +535,7 @@ struct GauntletRoundsView: View {
 		let tint: Color = lost ? Color.valorantRed : Color(red: Double(0.22), green: Double(0.84), blue: Double(0.56))
 		return HStack(spacing: 3) {
 			Image(systemName: hp.after == 0 ? "heart.slash.fill" : "heart.fill")
-				.font(.system(size: 9, weight: .bold))
+				.scaledFont(size: 9, weight: .bold, relativeTo: .caption2, maxSize: 13)
 			Text(hp.formattedTransition)
 				.font(.caption2.weight(.bold).monospacedDigit())
 				.lineLimit(1)
@@ -569,7 +569,7 @@ struct GauntletRoundsView: View {
 					
 					if snapshot.isFirstBlood {
 						Text("FB")
-							.font(.system(size: 8.5, weight: .black))
+							.scaledFont(size: 8.5, weight: .black, relativeTo: .caption2, maxSize: 11.5)
 							.foregroundStyle(.white)
 							.padding(.horizontal, 4)
 							.padding(.vertical, 1)
@@ -581,7 +581,7 @@ struct GauntletRoundsView: View {
 							Image(systemName: "sparkles")
 							Text("\(snapshot.abilityKills)")
 						}
-						.font(.system(size: 8.5, weight: .bold))
+						.scaledFont(size: 8.5, weight: .bold, relativeTo: .caption2, maxSize: 11.5)
 						.foregroundStyle(Color.valorantBlue)
 						.padding(.horizontal, 4)
 						.padding(.vertical, 1)
@@ -598,7 +598,7 @@ struct GauntletRoundsView: View {
 					}
 					if snapshot.loadoutValue > 0 {
 						Text("\(snapshot.loadoutValue)")
-							.font(.system(size: 9.5).monospacedDigit())
+							.scaledFont(size: 9.5, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 							.foregroundStyle(.secondary)
 					}
 				}
@@ -615,7 +615,7 @@ struct GauntletRoundsView: View {
 						Text("• \(hs)% HS")
 					}
 				}
-				.font(.system(size: 9.5).monospacedDigit())
+				.scaledFont(size: 9.5, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
 				.foregroundStyle(.secondary)
 			}
 		}
@@ -637,7 +637,7 @@ struct GauntletRoundsView: View {
 		
 		return HStack(spacing: 6) {
 			Text(timeText)
-				.font(.system(size: 10, weight: .semibold).monospacedDigit())
+				.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 14, monospacedDigit: true)
 				.foregroundStyle(.secondary)
 				.frame(width: 30, alignment: .leading)
 			
@@ -662,11 +662,11 @@ struct GauntletRoundsView: View {
 						.frame(maxWidth: 42)
 				} else if event.isAbilityKill {
 					Image(systemName: "sparkles")
-						.font(.system(size: 10, weight: .bold))
+						.scaledFont(size: 10, weight: .bold, relativeTo: .caption2, maxSize: 14)
 						.foregroundStyle(Color.valorantBlue)
 				} else {
 					Image(systemName: "arrow.right")
-						.font(.system(size: 9))
+						.scaledFont(size: 9, relativeTo: .caption2, maxSize: 13)
 						.foregroundStyle(.secondary)
 				}
 			}
@@ -743,7 +743,7 @@ struct GauntletRoundsView: View {
 								}
 								
 								Text(arena.winningTeamID == focusedPlayer.teamID ? "WIN" : "LOSS")
-									.font(.system(size: 9.5, weight: .bold))
+									.scaledFont(size: 9.5, weight: .bold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(arena.winningTeamID == focusedPlayer.teamID ? .green : Color.valorantRed)
 									.frame(width: 32, alignment: .trailing)
 							} else {
@@ -752,7 +752,7 @@ struct GauntletRoundsView: View {
 									.foregroundStyle(.secondary)
 								Spacer()
 								Text("BYE / OUT")
-									.font(.system(size: 9, weight: .semibold))
+									.scaledFont(size: 9, weight: .semibold, relativeTo: .caption2, maxSize: 13)
 									.foregroundStyle(.tertiary)
 							}
 						}
