@@ -58,9 +58,15 @@ struct PassPlannerCard: View {
 					verdictCard(projection)
 					
 					if projection.sampleCount > 0 {
-						Text("Based on your last \(projection.sampleCount) \(projection.sampleCount == 1 ? "match" : "matches"). The projection uses your raw match XP — dailies, first wins, and weeklies (as they unlock) are estimated on top.")
-							.font(.caption2)
-							.foregroundStyle(.secondary)
+						Group {
+							if projection.sampleCount == 1 {
+								Text("Based on your last 1 match. The projection uses your raw match XP — dailies, first wins, and weeklies (as they unlock) are estimated on top.")
+							} else {
+								Text("Based on your last \(projection.sampleCount) matches. The projection uses your raw match XP — dailies, first wins, and weeklies (as they unlock) are estimated on top.")
+							}
+						}
+						.font(.caption2)
+						.foregroundStyle(.secondary)
 					}
 					
 					Divider()
@@ -74,7 +80,7 @@ struct PassPlannerCard: View {
 							Text(mode.name)
 								.font(.caption)
 							Spacer()
-							Text(String(format: "%d total • %.1f/day", mode.totalGamesNeeded, mode.gamesPerDay))
+							Text("\(mode.totalGamesNeeded) total • \(String(format: "%.1f", mode.gamesPerDay))/day")
 								.font(.caption.monospacedDigit())
 								.foregroundStyle(.secondary)
 						}
@@ -127,13 +133,13 @@ struct PassPlannerCard: View {
 			missionRow(
 				icon: "sunrise",
 				title: "Future daily checkpoints",
-				value: "up to \(missions.futureDailyCheckpointsXP.formatted()) XP",
+				value: String(localized: "up to \(missions.futureDailyCheckpointsXP.formatted()) XP"),
 				isSecondaryValue: true
 			)
 		}
 	}
 	
-	private func missionRow(icon: String, title: String, value: String, isSecondaryValue: Bool = false) -> some View {
+	private func missionRow(icon: String, title: LocalizedStringKey, value: String, isSecondaryValue: Bool = false) -> some View {
 		HStack(spacing: 8) {
 			Image(systemName: icon)
 				.font(.caption2)
@@ -151,9 +157,9 @@ struct PassPlannerCard: View {
 	
 	private func paceGrid(_ projection: PassPlanner.PaceProjection) -> some View {
 		let avgXPText = projection.avgXPPerMatch.map { $0.formatted() } ?? "—"
-		let paceText = projection.matchesPerDay.map { String(format: "%.1f / day", $0) } ?? "—"
+		let paceText = projection.matchesPerDay.map { String(localized: "\(String(format: "%.1f", $0)) / day") } ?? "—"
 		let leftText = projection.matchesLeft.map { "≈ \($0)" } ?? "—"
-		let reqText = projection.requiredPacePerDay.map { String(format: "%.1f / day", $0) } ?? "—"
+		let reqText = projection.requiredPacePerDay.map { String(localized: "\(String(format: "%.1f", $0)) / day") } ?? "—"
 		let isOnPace: Bool = {
 			guard let pace = projection.matchesPerDay, let req = projection.requiredPacePerDay else { return false }
 			return pace >= req
@@ -167,7 +173,7 @@ struct PassPlannerCard: View {
 		}
 	}
 	
-	private func metricTile(icon: String, title: String, value: String, trailingCheckmark: Bool = false) -> some View {
+	private func metricTile(icon: String, title: LocalizedStringKey, value: String, trailingCheckmark: Bool = false) -> some View {
 		VStack(alignment: .leading, spacing: 4) {
 			HStack(spacing: 4) {
 				Image(systemName: icon)
@@ -200,18 +206,39 @@ struct PassPlannerCard: View {
 		let info: (icon: String, color: Color, title: String, subtitle: String) = {
 			switch projection.verdict {
 			case .completed:
-				return ("checkmark.seal.fill", .valorantPositive, "Completed", "You've already finished this pass!")
+				return (
+					"checkmark.seal.fill",
+					.valorantPositive,
+					String(localized: "Completed"),
+					String(localized: "You've already finished this pass!")
+				)
 			case .coveredByMissions:
-				return ("checkmark.seal.fill", .valorantPositive, "Covered by Missions", "Your banked mission XP is enough to finish the pass.")
+				return (
+					"checkmark.seal.fill",
+					.valorantPositive,
+					String(localized: "Covered by Missions"),
+					String(localized: "Your banked mission XP is enough to finish the pass.")
+				)
 			case .onTrack(let date):
 				let d = date.formatted(.dateTime.day().month(.abbreviated))
-				return ("calendar.badge.checkmark", .accentColor, "On Track", "At this pace you'd finish around \(d) — before the pass ends.")
+				return (
+					"calendar.badge.checkmark",
+					.accentColor,
+					String(localized: "On Track"),
+					String(localized: "At this pace you'd finish around \(d) — before the pass ends.")
+				)
 			case .behindPace(let date):
-				let sub = date.map { "At this pace you'd finish around \($0.formatted(.dateTime.day().month(.abbreviated))) — after the pass ends." }
-					?? "Pick up your pace slightly to finish before the pass ends."
-				return ("exclamationmark.triangle.fill", .orange, "Behind Pace", sub)
+				let sub = date.map {
+					String(localized: "At this pace you'd finish around \($0.formatted(.dateTime.day().month(.abbreviated))) — after the pass ends.")
+				} ?? String(localized: "Pick up your pace slightly to finish before the pass ends.")
+				return ("exclamationmark.triangle.fill", .orange, String(localized: "Behind Pace"), sub)
 			case .needsMoreData:
-				return ("chart.line.uptrend.xyaxis", .secondary, "Needs More Matches", "Play a couple more matches to project your finish date.")
+				return (
+					"chart.line.uptrend.xyaxis",
+					.secondary,
+					String(localized: "Needs More Matches"),
+					String(localized: "Play a couple more matches to project your finish date.")
+				)
 			}
 		}()
 		

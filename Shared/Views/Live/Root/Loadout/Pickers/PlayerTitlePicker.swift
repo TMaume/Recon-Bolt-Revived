@@ -81,7 +81,7 @@ struct PlayerTitlePicker: View {
 									} label: {
 										HStack(spacing: 12) {
 											VStack(alignment: .leading, spacing: 3) {
-												Text(title.titleText ?? title.displayName ?? "Title")
+												Text(title.titleText ?? title.displayName ?? String(localized: "Title"))
 													.font(.body.weight(.medium))
 													.foregroundStyle(.primary)
 												if let name = title.displayName,

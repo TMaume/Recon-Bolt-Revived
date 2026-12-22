@@ -66,7 +66,7 @@ struct SkinPicker: View {
 				
 				if filter != .favoritesAndOwned {
 					HStack(spacing: 8) {
-						Label(filter.rawValue, systemImage: "line.3.horizontal.decrease")
+						Label(filter.localizedTitle, systemImage: "line.3.horizontal.decrease")
 							.font(.caption.weight(.medium))
 							.foregroundStyle(.secondary)
 						Spacer()
@@ -282,7 +282,7 @@ struct SkinPicker: View {
 					}
 				} label: {
 					Label(
-						favorited ? "Remove Favorite" : "Favorite",
+						favorited ? String(localized: "Remove Favorite") : String(localized: "Favorite"),
 						systemImage: favorited ? "star.slash" : "star"
 					)
 				}
@@ -293,7 +293,7 @@ struct SkinPicker: View {
 					wishlistManager.toggle(item.skin.id)
 				} label: {
 					Label(
-						wishlisted ? "Remove from Wishlist" : "Add to Wishlist",
+						wishlisted ? String(localized: "Remove from Wishlist") : String(localized: "Add to Wishlist"),
 						systemImage: wishlisted ? "heart.slash" : "heart"
 					)
 				}

@@ -100,9 +100,15 @@ struct AccountXPView: View {
 					Text("Recent XP")
 						.font(.headline)
 					Spacer()
-					Text(showAllHistory ? "All \(sorted.count) matches" : "Last \(min(3, sorted.count)) matches")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+					if showAllHistory {
+						Text("All \(sorted.count) matches")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					} else {
+						Text("Last \(min(3, sorted.count)) matches")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
 				}
 				
 				ForEach(visible) { entry in
@@ -146,7 +152,7 @@ struct AccountXPView: View {
 					} label: {
 						HStack {
 							Spacer()
-							Text(showAllHistory ? "Show Less" : "Show More")
+							Text(showAllHistory ? LocalizedStringKey("Show Less") : LocalizedStringKey("Show More"))
 							Image(systemName: showAllHistory ? "chevron.up" : "chevron.down")
 								.font(.caption)
 							Spacer()
@@ -174,9 +180,9 @@ struct AccountXPView: View {
 	
 	private func labelForSource(_ id: String) -> String {
 		switch id {
-		case "time-played": return "Time Played"
-		case "match-win": return "Match Win"
-		case "first-win-of-the-day": return "First Win"
+		case "time-played": return String(localized: "Time Played")
+		case "match-win": return String(localized: "Match Win")
+		case "first-win-of-the-day": return String(localized: "First Win")
 		default:
 			return id
 				.replacingOccurrences(of: "-", with: " ")

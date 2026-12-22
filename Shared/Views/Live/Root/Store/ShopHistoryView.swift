@@ -208,13 +208,13 @@ struct ShopHistoryView: View {
 		let firstDate = cachedHistory.last?.rotationDisplayDate ?? cachedBundles.last?.firstSeenDate
 		var parts: [String] = []
 		if !cachedHistory.isEmpty {
-			parts.append("\(cachedHistory.count) daily")
+			parts.append(String(localized: "\(cachedHistory.count) daily"))
 		}
 		if !cachedBundles.isEmpty {
-			parts.append("\(cachedBundles.count) bundle\(cachedBundles.count == 1 ? "" : "s")")
+			parts.append(cachedBundles.count == 1 ? String(localized: "1 bundle") : String(localized: "\(cachedBundles.count) bundles"))
 		}
 		if cachedNightMarketCount > 0 {
-			parts.append("\(cachedNightMarketCount) night market\(cachedNightMarketCount == 1 ? "" : "s")")
+			parts.append(cachedNightMarketCount == 1 ? String(localized: "1 night market") : String(localized: "\(cachedNightMarketCount) night markets"))
 		}
 		
 		let wishlistSeenCount = cachedAllFrequencies.count(where: { wishlistManager.contains($0.skin.id) })
@@ -229,9 +229,15 @@ struct ShopHistoryView: View {
 					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				
 				VStack(alignment: .leading, spacing: 3) {
-					Text("\(cachedHistory.count) shop\(cachedHistory.count == 1 ? "" : "s") recorded")
-						.font(.title3.weight(.bold).monospacedDigit())
-						.foregroundStyle(.primary)
+					Group {
+						if cachedHistory.count == 1 {
+							Text("1 shop recorded")
+						} else {
+							Text("\(cachedHistory.count) shops recorded")
+						}
+					}
+					.font(.title3.weight(.bold).monospacedDigit())
+					.foregroundStyle(.primary)
 					
 					if let firstDate, !parts.isEmpty {
 						Text("Since \(firstDate.formatted(.dateTime.day().month(.wide))) · \(parts.joined(separator: " · "))")
@@ -292,7 +298,7 @@ struct ShopHistoryView: View {
 	private func latestShopSection(day: ShopHistoryDay) -> some View {
 		VStack(alignment: .leading, spacing: 14) {
 			VStack(alignment: .leading, spacing: 10) {
-				ReconSectionHeader(day.isCurrentlyActive ? "Today" : "Latest Shop", systemImage: "sparkles") {
+				ReconSectionHeader(day.isCurrentlyActive ? LocalizedStringKey("Today") : LocalizedStringKey("Latest Shop"), systemImage: "sparkles") {
 					if day.isCurrentlyActive, let expiry = day.expiryDate {
 						HStack(spacing: 4) {
 							Image(systemName: "clock")
@@ -815,10 +821,7 @@ private struct FromYourWishlistSection: View {
 		image: AssetImage?,
 		fallbackSystemIcon: String?
 	) -> some View {
-		let statusPrefix = day.isCurrentlyActive ? "In your shop now" : "In last recorded shop"
-		let timesLabel = count == 1 ? "once" : "\(count) times"
-		
-		return HStack(spacing: 12) {
+		HStack(spacing: 12) {
 			if let image {
 				image.view(bucket: .icon)
 					.frame(width: 54, height: 28)
@@ -835,9 +838,23 @@ private struct FromYourWishlistSection: View {
 					.foregroundStyle(.primary)
 					.lineLimit(1)
 				
-				Text("\(statusPrefix) · \(timesLabel)")
-					.font(.caption)
-					.foregroundStyle(.secondary)
+				Group {
+					if day.isCurrentlyActive {
+						if count == 1 {
+							Text("In your shop now · once")
+						} else {
+							Text("In your shop now · \(count) times")
+						}
+					} else {
+						if count == 1 {
+							Text("In last recorded shop · once")
+						} else {
+							Text("In last recorded shop · \(count) times")
+						}
+					}
+				}
+				.font(.caption)
+				.foregroundStyle(.secondary)
 			}
 			
 			Spacer(minLength: 8)

@@ -12,6 +12,17 @@ struct BuddyPicker: View {
 		case unowned = "Not Owned"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .all: return String(localized: "All Buddies")
+			case .owned: return String(localized: "Owned")
+			case .available: return String(localized: "Available (Free)")
+			case .equipped: return String(localized: "Equipped")
+			case .favorites: return String(localized: "Favorites")
+			case .unowned: return String(localized: "Not Owned")
+			}
+		}
 	}
 	
 	enum BuddySort: String, CaseIterable, Identifiable {
@@ -22,6 +33,16 @@ struct BuddyPicker: View {
 		case nameDescending = "Name (Z–A)"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .ownedFirst: return String(localized: "Owned First")
+			case .availableFirst: return String(localized: "Available First")
+			case .equippedFirst: return String(localized: "Equipped First")
+			case .nameAscending: return String(localized: "Name (A–Z)")
+			case .nameDescending: return String(localized: "Name (Z–A)")
+			}
+		}
 	}
 	
 	var weapon: Weapon.ID
@@ -128,7 +149,7 @@ struct BuddyPicker: View {
 					
 					if !isDefaultFilterAndSort {
 						HStack(spacing: 8) {
-							Label("\(filter.rawValue) · \(sort.rawValue)", systemImage: "arrow.up.arrow.down")
+							Label("\(filter.localizedTitle) · \(sort.localizedTitle)", systemImage: "arrow.up.arrow.down")
 								.font(.caption.weight(.medium))
 								.foregroundStyle(.secondary)
 								.lineLimit(1)
@@ -258,7 +279,7 @@ struct BuddyPicker: View {
 						filter = option
 					} label: {
 						HStack {
-							Text(option.rawValue)
+							Text(option.localizedTitle)
 							if filter == option {
 								Image(systemName: "checkmark")
 							}
@@ -273,7 +294,7 @@ struct BuddyPicker: View {
 						sort = option
 					} label: {
 						HStack {
-							Text(option.rawValue)
+							Text(option.localizedTitle)
 							if sort == option {
 								Image(systemName: "checkmark")
 							}
@@ -403,7 +424,7 @@ struct BuddyPicker: View {
 					}
 				} label: {
 					Label(
-						isFavorited ? "Remove Favorite" : "Favorite",
+						isFavorited ? String(localized: "Remove Favorite") : String(localized: "Favorite"),
 						systemImage: isFavorited ? "star.slash" : "star"
 					)
 				}
@@ -515,20 +536,20 @@ struct BuddyPicker: View {
 		assets: AssetCollection
 	) -> (label: String, color: Color) {
 		guard !instances.isEmpty else {
-			return ("Not Owned", .secondary)
+			return (String(localized: "Not Owned"), .secondary)
 		}
 		let freeCount = instances.count { loadout.currentWeapon(for: $0) == nil }
 		if freeCount > 0 {
-			return ("\(freeCount) free", .valorantPositive)
+			return (String(localized: "\(freeCount) free"), .valorantPositive)
 		}
 		if equippedHere {
-			return ("Equipped", .accentColor)
+			return (String(localized: "Equipped"), .accentColor)
 		}
 		let owners = instances.compactMap { loadout.currentWeapon(for: $0) }
 		if let firstOwner = owners.first, let name = assets.weapons[firstOwner]?.displayName {
-			return (owners.count == 1 ? "Equipped: \(name)" : "In use", .orange)
+			return (owners.count == 1 ? String(localized: "Equipped: \(name)") : String(localized: "In use"), .orange)
 		}
-		return ("In use", .orange)
+		return (String(localized: "In use"), .orange)
 	}
 	
 	func assign(_ level: BuddyLevel) {
@@ -598,7 +619,7 @@ struct BuddyInspectorSheet: View {
 		let equippedWeapons: [(weaponID: Weapon.ID, name: String)] = loadout.map { current in
 			instances.compactMap { instance in
 				guard let wID = current.currentWeapon(for: instance) else { return nil }
-				let wName = assets?.weapons[wID]?.displayName ?? "Weapon"
+				let wName = assets?.weapons[wID]?.displayName ?? String(localized: "Weapon")
 				return (wID, wName)
 			}
 		} ?? []
@@ -624,7 +645,7 @@ struct BuddyInspectorSheet: View {
 						HStack(spacing: 10) {
 							let statusColor: Color = isOwned ? .valorantPositive : .secondary
 							Label(
-								isOwned ? "Owned" : "Not Owned",
+								isOwned ? String(localized: "Owned") : String(localized: "Not Owned"),
 								systemImage: isOwned ? "checkmark.circle.fill" : "lock.fill"
 							)
 							.font(.caption.weight(.bold))
@@ -645,7 +666,7 @@ struct BuddyInspectorSheet: View {
 									}
 								} label: {
 									Label(
-										isFavorited ? "Favorited" : "Favorite",
+										isFavorited ? String(localized: "Favorited") : String(localized: "Favorite"),
 										systemImage: isFavorited ? "star.fill" : "star"
 									)
 									.font(.caption.weight(.bold))
@@ -734,8 +755,14 @@ struct BuddyInspectorSheet: View {
 							dismiss()
 							onEquip()
 						} label: {
-							Text(targetWeaponName.map { "Equip on \($0)" } ?? "Equip Buddy")
-								.font(.headline)
+							Group {
+								if let targetWeaponName {
+									Text("Equip on \(targetWeaponName)")
+								} else {
+									Text("Equip Buddy")
+								}
+							}
+							.font(.headline)
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
@@ -785,7 +812,7 @@ struct BuddyInspectorSheet: View {
 		}
 	}
 	
-	private func instanceStatColumn(value: String, label: String, color: Color) -> some View {
+	private func instanceStatColumn(value: String, label: LocalizedStringKey, color: Color) -> some View {
 		VStack(spacing: 3) {
 			Text(value)
 				.font(.title3.weight(.bold).monospacedDigit())

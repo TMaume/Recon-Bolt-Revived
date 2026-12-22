@@ -275,7 +275,7 @@ struct LoadoutDetailsView: View {
 				loadoutBentoTile(
 					icon: "dice.fill",
 					tint: .valorantBlue,
-					title: isRandomizing ? "Randomizing..." : "Randomize",
+					title: isRandomizing ? LocalizedStringKey("Randomizing...") : LocalizedStringKey("Randomize"),
 					subtitle: "Shuffle skin pool",
 					isLoading: isRandomizing
 				)
@@ -397,9 +397,6 @@ struct LoadoutDetailsView: View {
 	
 	private func levelBorderRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
 		let borderID = loadout.identity.levelBorder
-		let label: String = borderID.isPseudoNull
-			? "Automatic"
-			: (assets?.levelBorders[borderID]?.displayName ?? "Custom")
 		
 		return NavigationLink {
 			LevelBorderPicker(
@@ -412,9 +409,17 @@ struct LoadoutDetailsView: View {
 				icon: "seal.fill",
 				title: "Level Border",
 				trailing: {
-					Text(label)
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
+					Group {
+						if borderID.isPseudoNull {
+							Text("Automatic")
+						} else if let name = assets?.levelBorders[borderID]?.displayName {
+							Text(name)
+						} else {
+							Text("Custom")
+						}
+					}
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
 				}
 			)
 		}
@@ -503,7 +508,7 @@ struct LoadoutDetailsView: View {
 		}
 	}
 	
-	private func privacyToggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+	private func privacyToggleRow(title: LocalizedStringKey, subtitle: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
 		Toggle(isOn: isOn) {
 			VStack(alignment: .leading, spacing: 2) {
 				Text(title)

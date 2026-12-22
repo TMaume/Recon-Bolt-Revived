@@ -225,7 +225,7 @@ struct LiveLoadoutInspectorSheet: View {
 							)
 							.scaleEffect(isSelected ? 1.06 : 1.0)
 							
-							Text(player.agentID.flatMap { assets?.agents[$0]?.displayName } ?? "Picking")
+							Text(player.agentID.flatMap { assets?.agents[$0]?.displayName } ?? String(localized: "Picking"))
 								.font(.caption2.weight(isSelected ? .bold : .medium))
 								.foregroundStyle(isSelected ? .primary : .secondary)
 								.lineLimit(1)
@@ -343,8 +343,8 @@ struct LiveLoadoutInspectorSheet: View {
 					Text("No Loadout Found")
 						.font(.headline)
 					Text(inPregame
-						? "Loadouts appear once players lock in or load into agent select."
-						: "This player's loadout was not returned by the match server.")
+						? LocalizedStringKey("Loadouts appear once players lock in or load into agent select.")
+						: LocalizedStringKey("This player's loadout was not returned by the match server."))
 						.font(.caption)
 						.foregroundStyle(.secondary)
 						.multilineTextAlignment(.center)
@@ -531,7 +531,7 @@ struct LiveLoadoutInspectorSheet: View {
 				cardDestination(weapon: weapon, skin: resolvedSkin?.skin) {
 					VStack(alignment: .leading, spacing: 8) {
 						HStack(spacing: 6) {
-							Text(weapon?.displayName ?? "Weapon")
+							Text(weapon?.displayName ?? String(localized: "Weapon"))
 								.font(.caption.weight(.semibold))
 								.foregroundStyle(.secondary)
 								.lineLimit(1)
@@ -554,7 +554,7 @@ struct LiveLoadoutInspectorSheet: View {
 						.frame(height: 60)
 						.frame(maxWidth: .infinity)
 						
-						Text(resolvedSkin?.skin.displayName ?? weapon?.displayName ?? "Standard")
+						Text(resolvedSkin?.skin.displayName ?? weapon?.displayName ?? String(localized: "Standard"))
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(.primary)
 							.lineLimit(1)
@@ -654,7 +654,7 @@ struct LiveLoadoutInspectorSheet: View {
 								}
 								.frame(height: 52)
 								
-								Text(spray?.displayName ?? "Spray")
+								Text(spray?.displayName ?? String(localized: "Spray"))
 									.font(.caption2)
 									.foregroundStyle(.secondary)
 									.lineLimit(1)
@@ -693,9 +693,15 @@ struct LiveLoadoutInspectorSheet: View {
 							.multilineTextAlignment(.center)
 						
 						if let category = spray.category {
-							Text(category.rawValue)
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
+							Group {
+								if category == .contextual {
+									Text("Contextual")
+								} else {
+									Text(LocalizedStringKey(category.rawValue))
+								}
+							}
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
 						}
 					}
 					

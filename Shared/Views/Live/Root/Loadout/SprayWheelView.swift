@@ -15,14 +15,14 @@ struct SprayWheelView: View {
 	@State private var activeSlotIndex: Int?
 	
 	private static let slotLabels = [
-		0: "Bottom Expression Slot",
-		1: "Left Expression Slot",
-		2: "Top Expression Slot",
-		3: "Right Expression Slot",
+		0: String(localized: "Bottom Expression Slot"),
+		1: String(localized: "Left Expression Slot"),
+		2: String(localized: "Top Expression Slot"),
+		3: String(localized: "Right Expression Slot"),
 	]
 	
 	private func accessibilityDescription(for dataIndex: Int, expression: Loadout.Expression) -> String {
-		let slotLabel = Self.slotLabels[dataIndex] ?? "Expression Slot"
+		let slotLabel = Self.slotLabels[dataIndex] ?? String(localized: "Expression Slot")
 		let itemName: String?
 		if let sprayID = expression.spray {
 			itemName = assets?.sprays[sprayID]?.displayName
@@ -31,7 +31,8 @@ struct SprayWheelView: View {
 		} else {
 			itemName = nil
 		}
-		return "\(slotLabel): \(itemName ?? "Empty")"
+		let emptyLabel = String(localized: "Empty")
+		return "\(slotLabel): \(itemName ?? emptyLabel)"
 	}
 	
 	var body: some View {

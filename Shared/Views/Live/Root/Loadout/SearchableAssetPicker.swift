@@ -34,7 +34,7 @@ struct SearchableAssetPicker<Item: SearchableAsset, RowContent: View, Deselector
 		
 		ScrollView {
 			VStack(alignment: .leading, spacing: 14) {
-				LoadoutPickerSearchField(prompt: String(localized: "Search", comment: "Search placeholder"), text: $search)
+				LoadoutPickerSearchField(prompt: "Search", text: $search)
 				
 				if query.isEmpty, Deselector.self != EmptyView.self {
 					deselector()

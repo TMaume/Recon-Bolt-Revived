@@ -314,7 +314,7 @@ struct LiveMatchView: View {
 							playerIdentityLabel
 							if let agentID = player.agentID {
 								let agentName = assets?.agents[agentID]?.displayName
-								Text(agentName ?? "Unknown Agent!")
+								Text(agentName ?? String(localized: "Unknown Agent!"))
 									.font(.caption.weight(.semibold))
 									.lineLimit(1)
 							}
@@ -398,7 +398,7 @@ struct LiveMatchView: View {
 							}
 						}
 						if partyGroup == nil && (tags.isEmpty || isExpanded) {
-							Text(isExpanded ? "Hide stats" : "Tap for stats")
+							Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
 								.font(.caption2)
 								.foregroundStyle(.tertiary)
 								.contentShape(Rectangle())

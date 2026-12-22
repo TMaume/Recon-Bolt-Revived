@@ -75,7 +75,7 @@ struct LiveLobbyPlayerMenuButton: View {
 				onLoadOverview(hasLoaded)
 			} label: {
 				Label(
-					hasLoaded ? "Refresh Stats Overview" : "Load Stats Overview",
+					hasLoaded ? String(localized: "Refresh Stats Overview") : String(localized: "Load Stats Overview"),
 					systemImage: hasLoaded ? "arrow.clockwise" : "chart.bar.xaxis"
 				)
 			}
@@ -85,7 +85,7 @@ struct LiveLobbyPlayerMenuButton: View {
 				onToggleDrawer()
 			} label: {
 				Label(
-					isDrawerExpanded ? "Hide Quick Drawer" : "Show Quick Drawer",
+					isDrawerExpanded ? String(localized: "Hide Quick Drawer") : String(localized: "Show Quick Drawer"),
 					systemImage: isDrawerExpanded ? "chevron.up" : "chevron.down"
 				)
 			}
@@ -377,7 +377,7 @@ struct LiveLobbyPlayerDrawer: View {
 		}
 	}
 	
-	private func statTile(_ title: String, _ value: String) -> some View {
+	private func statTile(_ title: LocalizedStringKey, _ value: String) -> some View {
 		VStack(spacing: 1) {
 			Text(value)
 				.font(.caption.weight(.bold).monospacedDigit())
@@ -412,7 +412,7 @@ private struct LiveLobbyTeammateChip: View {
 	}
 	
 	private var displayText: String {
-		if anonymized { return "Player" }
+		if anonymized { return String(localized: "Player") }
 		if let user, !user.gameName.isEmpty {
 			return user.tagLine.isEmpty ? user.gameName : "\(user.gameName)#\(user.tagLine)"
 		}

@@ -759,9 +759,15 @@ struct AgentMasteryListView: View {
 					Text(item.displayName)
 						.font(.headline)
 						.foregroundStyle(.primary)
-					Text(hasCurrentActProgress ? "Act Level \(item.currentActLevel)" : "Not played this Act")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
+					if hasCurrentActProgress {
+						Text("Act Level \(item.currentActLevel)")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					} else {
+						Text("Not played this Act")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
 				}
 				
 				Spacer(minLength: 8)

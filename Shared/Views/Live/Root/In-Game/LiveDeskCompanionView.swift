@@ -242,7 +242,7 @@ struct LiveDeskCompanionView: View {
 
 	private var quickActionsCard: some View {
 		DeskQuickActionsBar(
-			mapLabel: resolvedLineupsMapName ?? "Maps",
+			mapLabel: resolvedLineupsMapName ?? String(localized: "Maps"),
 			agentLabel: resolvedOwnAgentName,
 			onOpenLineups: { isShowingLineups = true },
 			onOpenLoadouts: { inspectedPlayer = InspectedPlayerSelection(id: userID) }
@@ -297,9 +297,9 @@ struct LiveDeskCompanionView: View {
 						selection: $rosterFilter,
 						label: { filter in
 							switch filter {
-							case .enemies: return "Enemies (\(enemies.count))"
-							case .allies: return "Allies (\(allies.count))"
-							case .all: return "All (\(allies.count + enemies.count))"
+							case .enemies: return String(localized: "Enemies (\(enemies.count))")
+							case .allies: return String(localized: "Allies (\(allies.count))")
+							case .all: return String(localized: "All (\(allies.count + enemies.count))")
 							}
 						},
 						badgeDotColor: { filter in

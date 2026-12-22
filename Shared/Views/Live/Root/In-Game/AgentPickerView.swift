@@ -44,10 +44,17 @@ struct AgentPickerView: View {
 						.flatMap { assets?.agents[$0] }?
 						.displayName
 					
-					Text(agentName.map { "Lock In \($0)" } ?? "Lock In")
-						.bold()
-						.lineLimit(1)
-						.frame(maxWidth: .infinity)
+					if let agentName {
+						Text("Lock In \(agentName)")
+							.bold()
+							.lineLimit(1)
+							.frame(maxWidth: .infinity)
+					} else {
+						Text("Lock In")
+							.bold()
+							.lineLimit(1)
+							.frame(maxWidth: .infinity)
+					}
 				}
 				.buttonStyle(.borderedProminent)
 				.disabled(selectedAgentID == nil || takenAgents.contains(selectedAgentID!))

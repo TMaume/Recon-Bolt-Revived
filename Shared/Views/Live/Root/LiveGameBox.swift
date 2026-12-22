@@ -174,9 +174,9 @@ struct LiveGameBox: View {
 			if shouldAutoShow, activeMatch?.id != newMatch?.id {
 				shownMatch = newMatch
 			}
-			if vibrateOnMatchFound, activeMatch == nil, newMatch != nil {
+			if vibrateOnMatchFound, AppSettings.isHapticsEnabled, activeMatch == nil, newMatch != nil {
 				AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-				UINotificationFeedbackGenerator().notificationOccurred(.success)
+				AppHaptics.notification(.success)
 			}
 		}
 	}

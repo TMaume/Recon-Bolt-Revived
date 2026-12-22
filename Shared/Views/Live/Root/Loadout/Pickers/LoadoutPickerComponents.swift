@@ -10,6 +10,16 @@ enum LoadoutItemFilter: String, CaseIterable, Identifiable {
 	
 	var id: String { rawValue }
 	
+	var localizedTitle: String {
+		switch self {
+		case .all: return String(localized: "All")
+		case .favoritesAndOwned: return String(localized: "Favorites + Owned")
+		case .onlyFavorites: return String(localized: "Only Favorites")
+		case .onlyOwned: return String(localized: "Only Owned")
+		case .onlyUnowned: return String(localized: "Only Unowned")
+		}
+	}
+	
 	func matches(isOwned: Bool, isFavorited: Bool, isAlwaysShownFree: Bool = false) -> Bool {
 		switch self {
 		case .all:
@@ -52,7 +62,7 @@ struct LoadoutPickerFilterMenu: View {
 					filter = option
 				} label: {
 					HStack {
-						Text(option.rawValue)
+						Text(option.localizedTitle)
 						if filter == option {
 							Image(systemName: "checkmark")
 						}
@@ -89,7 +99,7 @@ struct LoadoutPickerFilterMenu: View {
 }
 
 struct LoadoutPickerSearchField: View {
-	let prompt: String
+	let prompt: LocalizedStringKey
 	@Binding var text: String
 	
 	@Environment(\.colorScheme) private var colorScheme
@@ -154,7 +164,7 @@ struct LoadoutPickerStatsPill: View {
 			.frame(width: 1, height: 22)
 	}
 	
-	private func statColumn(value: Int, label: String, color: Color) -> some View {
+	private func statColumn(value: Int, label: LocalizedStringKey, color: Color) -> some View {
 		VStack(spacing: 2) {
 			Text("\(value)")
 				.font(.system(.subheadline, design: .rounded).weight(.bold))

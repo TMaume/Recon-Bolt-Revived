@@ -129,7 +129,7 @@ extension LiveLobbyIntelligence {
 				  seenParties.insert(group.id).inserted else {
 				continue
 			}
-			stackLabels.append("P\(group.id) \(group.sizeLabel)")
+			stackLabels.append(String(localized: "P\(group.id) \(group.sizeLabel)"))
 		}
 		
 		return LobbyScoutSummary(

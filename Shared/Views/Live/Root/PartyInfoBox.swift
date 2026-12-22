@@ -207,7 +207,7 @@ struct PartyInfoBox: View {
 		let mapPath = settings.map.isEmpty ? MapID.ascent.rawValue : settings.map
 		let resolvedMap = assets?.mapInfo(for: mapPath)
 		let mapID = resolvedMap?.id ?? MapID(mapPath)
-		let mapName = resolvedMap?.displayName ?? mapPath.split(separator: "/").last.map(String.init) ?? "Custom Map"
+		let mapName = resolvedMap?.displayName ?? mapPath.split(separator: "/").last.map(String.init) ?? String(localized: "Custom Map")
 		let modeName = assets?.customModeDisplayName(for: settings.mode)
 			?? AssetCollection.fallbackCustomModeDisplayName(for: settings.mode)
 		let serverName: String = {
@@ -218,11 +218,11 @@ struct PartyInfoBox: View {
 		}()
 		let rules = settings.gameRules
 		let activeFlags: [String] = [
-			rules?.allowCheats == true ? "Cheats" : nil,
-			rules?.tournamentModeEnabled == true ? "Tournament" : nil,
-			rules?.overtimeWinByTwo == true ? "OT Win by 2" : nil,
-			rules?.playOutAllRoundsEnabled == true ? "Play All" : nil,
-			rules?.hideMatchHistory == true ? "Skip History" : nil,
+			rules?.allowCheats == true ? String(localized: "Cheats") : nil,
+			rules?.tournamentModeEnabled == true ? String(localized: "Tournament") : nil,
+			rules?.overtimeWinByTwo == true ? String(localized: "OT Win by 2") : nil,
+			rules?.playOutAllRoundsEnabled == true ? String(localized: "Play All") : nil,
+			rules?.hideMatchHistory == true ? String(localized: "Skip History") : nil,
 		].compactMap { $0 }
 		
 		return ZStack(alignment: .bottomLeading) {
@@ -462,7 +462,7 @@ struct PartyInfoBox: View {
 		}
 		.buttonStyle(.plain)
 		.disabled(!canToggle)
-		.accessibilityLabel(target == .open ? "Open Party" : "Closed Party")
+		.accessibilityLabel(target == .open ? LocalizedStringKey("Open Party") : LocalizedStringKey("Closed Party"))
 		.animation(.spring(response: Double(0.28), dampingFraction: Double(0.78)), value: displayedAccessibility)
 	}
 	
@@ -1021,7 +1021,7 @@ struct PartyInfoBox: View {
 					.foregroundStyle(Color.accentColor)
 				
 				VStack(alignment: .leading, spacing: 1) {
-					Text(requesterUser?.name ?? "Player")
+					Text(requesterUser?.name ?? String(localized: "Player"))
 						.font(.subheadline.weight(.medium))
 						.lineLimit(1)
 					Text("Wants to join")
@@ -1080,7 +1080,7 @@ struct PartyInfoBox: View {
 					.foregroundStyle(Color.accentColor)
 				
 				VStack(alignment: .leading, spacing: 1) {
-					Text(inviterUser?.name ?? "Party Invite")
+					Text(inviterUser?.name ?? String(localized: "Party Invite"))
 						.font(.subheadline.weight(.medium))
 						.lineLimit(1)
 					Text("Invited you to join their party")

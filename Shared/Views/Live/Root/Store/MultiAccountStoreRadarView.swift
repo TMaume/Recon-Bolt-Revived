@@ -7,6 +7,13 @@ struct MultiAccountStoreRadarView: View {
 		case byAccount = "By Account"
 		case allOffers = "All Offers"
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .byAccount: return String(localized: "By Account")
+			case .allOffers: return String(localized: "All Offers")
+			}
+		}
 	}
 	
 	private struct FlattenedOffer: Identifiable {
@@ -54,7 +61,7 @@ struct MultiAccountStoreRadarView: View {
 					options: RadarLayoutMode.allCases,
 					selection: $layoutMode,
 					isScrollable: false,
-					label: { $0.rawValue }
+					label: \.localizedTitle
 				)
 				
 				if model.entries.isEmpty {
@@ -529,9 +536,15 @@ private struct RadarWishlistBannerView: View {
 			HStack(spacing: 8) {
 				Image(systemName: "checkmark.circle.fill")
 					.foregroundStyle(Color.valorantPositive)
-				Text("Scanned \(loadedCount) \(loadedCount == 1 ? "account" : "accounts") · No wishlist matches today")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
+				Group {
+					if loadedCount == 1 {
+						Text("Scanned 1 account · No wishlist matches today")
+					} else {
+						Text("Scanned \(loadedCount) accounts · No wishlist matches today")
+					}
+				}
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.secondary)
 				Spacer()
 			}
 			.padding(12)

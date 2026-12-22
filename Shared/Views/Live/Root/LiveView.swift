@@ -75,6 +75,14 @@ struct LiveView: View {
 		
 		var id: String { rawValue }
 		
+		var localizedTitle: String {
+			switch self {
+			case .contracts: return String(localized: "Contracts")
+			case .party: return String(localized: "Party")
+			case .loadout: return String(localized: "Loadout")
+			}
+		}
+		
 		var symbol: String {
 			switch self {
 			case .contracts: return "checklist"
@@ -112,7 +120,7 @@ struct LiveView: View {
 				ReconSegmentedBar(
 					options: MissionControlSegment.allCases,
 					selection: $selectedSegment,
-					label: \.rawValue,
+					label: \.localizedTitle,
 					icon: \.symbol,
 					badgeDotColor: { segment in
 						guard segment == .party else { return nil }
@@ -184,9 +192,9 @@ struct LiveView: View {
 				isAutoShowingMatch = false
 				activityManager.endAllActivities()
 			}
-			if vibrateOnMatchFound, previousMatch == nil, newMatch != nil {
+			if vibrateOnMatchFound, AppSettings.isHapticsEnabled, previousMatch == nil, newMatch != nil {
 				AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-				UINotificationFeedbackGenerator().notificationOccurred(.success)
+				AppHaptics.notification(.success)
 			}
 		}
 		.onReceive(socialManager?.$myPresence.eraseToAnyPublisher() ?? Empty(completeImmediately: false).eraseToAnyPublisher()) { presence in
@@ -262,11 +270,11 @@ struct LiveView: View {
 						.frame(width: 9, height: 9)
 					
 					VStack(alignment: .leading, spacing: 2) {
-						Text(activeMatch.inPregame ? "AGENT SELECT ACTIVE" : "LIVE MATCH ACTIVE")
+						Text(activeMatch.inPregame ? LocalizedStringKey("AGENT SELECT ACTIVE") : LocalizedStringKey("LIVE MATCH ACTIVE"))
 							.font(.system(size: 11, weight: .bold))
 							.tracking(1.1)
 							.foregroundStyle(tint)
-						Text(activeMatch.inPregame ? "Lock in your agent or inspect teammates." : "View live lobby ranks, skins, and status.")
+						Text(activeMatch.inPregame ? LocalizedStringKey("Lock in your agent or inspect teammates.") : LocalizedStringKey("View live lobby ranks, skins, and status."))
 							.font(.caption)
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
@@ -284,7 +292,7 @@ struct LiveView: View {
 						} label: {
 							HStack(spacing: 4) {
 								Image(systemName: "platter.filled.top.iphone")
-								Text(activityManager.isActivityActive ? "Island On" : "Pin Island")
+								Text(activityManager.isActivityActive ? LocalizedStringKey("Island On") : LocalizedStringKey("Pin Island"))
 									.lineLimit(1)
 							}
 							.font(.caption2.weight(.semibold))
@@ -313,7 +321,7 @@ struct LiveView: View {
 				} label: {
 					HStack(spacing: 8) {
 						Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
-						Text(activeMatch.inPregame ? "Open Agent Select" : "Open Live Match")
+						Text(activeMatch.inPregame ? LocalizedStringKey("Open Agent Select") : LocalizedStringKey("Open Live Match"))
 					}
 					.font(.headline)
 					.foregroundStyle(.white)
@@ -397,14 +405,14 @@ struct LiveView: View {
 		}
 	}
 	
-	private func partyStatusSubtitle(for party: Party) -> String {
+	private func partyStatusSubtitle(for party: Party) -> LocalizedStringKey {
 		switch party.state {
 		case .inMatchmaking, .startingMatchmaking:
 			return "In Queue"
 		case .customGameStarting:
 			return "Starting Custom Game"
 		default:
-			return party.accessibility == .open ? "Open Party" : "Closed Party"
+			return party.accessibility == .open ? LocalizedStringKey("Open Party") : LocalizedStringKey("Closed Party")
 		}
 	}
 	
@@ -459,7 +467,7 @@ struct LiveView: View {
 				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 			} else if let activeMatch = liveSession.activeMatch {
 				VStack(spacing: 12) {
-					Text(activeMatch.inPregame ? "Currently in Agent Select" : "Currently In-Game")
+					Text(activeMatch.inPregame ? LocalizedStringKey("Currently in Agent Select") : LocalizedStringKey("Currently In-Game"))
 						.font(.headline)
 					Text("Open the live screen to view players, loadouts, and match details.")
 						.font(.subheadline)
@@ -470,7 +478,7 @@ struct LiveView: View {
 					} label: {
 						HStack(spacing: 8) {
 							Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
-							Text(activeMatch.inPregame ? "Open Agent Select" : "Open Live Match")
+							Text(activeMatch.inPregame ? LocalizedStringKey("Open Agent Select") : LocalizedStringKey("Open Live Match"))
 						}
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.white)

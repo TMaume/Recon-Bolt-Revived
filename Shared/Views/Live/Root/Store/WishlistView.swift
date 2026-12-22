@@ -27,6 +27,14 @@ struct WishlistView: View {
 		case longestAbsent = "Longest Absent"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .addedOrder: return String(localized: "Default Order")
+			case .rarity: return String(localized: "Rarity")
+			case .longestAbsent: return String(localized: "Longest Absent")
+			}
+		}
 	}
 	
 	private struct InShopNowItem: Identifiable {
@@ -190,9 +198,9 @@ struct WishlistView: View {
 							sortOption = option
 						} label: {
 							if sortOption == option {
-								Label(option.rawValue, systemImage: "checkmark")
+								Label(option.localizedTitle, systemImage: "checkmark")
 							} else {
-								Text(option.rawValue)
+								Text(option.localizedTitle)
 							}
 						}
 					}
@@ -253,14 +261,27 @@ struct WishlistView: View {
 					.font(.headline)
 				
 				if let lastCheck {
-					let dayLabel = Calendar.current.isDateInToday(lastCheck)
-						? "today at \(lastCheck.formatted(date: .omitted, time: .shortened))"
-						: lastCheck.formatted(date: .abbreviated, time: .shortened)
-					Text("Checked \(dayLabel) · \(checkAccounts) account\(checkAccounts == 1 ? "" : "s")")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+					Group {
+						if Calendar.current.isDateInToday(lastCheck) {
+							let timeLabel = lastCheck.formatted(date: .omitted, time: .shortened)
+							if checkAccounts == 1 {
+								Text("Checked today at \(timeLabel) · 1 account")
+							} else {
+								Text("Checked today at \(timeLabel) · \(checkAccounts) accounts")
+							}
+						} else {
+							let dateLabel = lastCheck.formatted(date: .abbreviated, time: .shortened)
+							if checkAccounts == 1 {
+								Text("Checked \(dateLabel) · 1 account")
+							} else {
+								Text("Checked \(dateLabel) · \(checkAccounts) accounts")
+							}
+						}
+					}
+					.font(.caption)
+					.foregroundStyle(.secondary)
 				} else {
-					Text(storedCount > 0 ? "Tap Check Now to scan your shop" : "Sign in to check your daily shop")
+					Text(storedCount > 0 ? LocalizedStringKey("Tap Check Now to scan your shop") : LocalizedStringKey("Sign in to check your daily shop"))
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				}
@@ -471,7 +492,7 @@ struct WishlistView: View {
 	
 	@ViewBuilder
 	private func wishlistCard(for item: ResolvedWishlistItem) -> some View {
-		let statsText = cachedAppearanceTextByID[item.id] ?? "Never in your shop"
+		let statsText = cachedAppearanceTextByID[item.id] ?? String(localized: "Never in your shop")
 		
 		switch item {
 		case .skin(let entry, let skin, let weapon):
@@ -576,7 +597,7 @@ struct WishlistView: View {
 			
 		case .title(let entry, let title):
 			accessoryCardBody(
-				title: title.titleText ?? title.displayName ?? "Title",
+				title: title.titleText ?? title.displayName ?? String(localized: "Title"),
 				subtitle: "Player Title",
 				statsText: statsText,
 				image: nil
@@ -623,7 +644,7 @@ struct WishlistView: View {
 	private func accessoryLinkCard<Destination: View>(
 		entry: WishlistEntry,
 		title: String,
-		subtitle: String,
+		subtitle: LocalizedStringKey,
 		statsText: String,
 		image: AssetImage?,
 		@ViewBuilder destination: () -> Destination
@@ -650,7 +671,7 @@ struct WishlistView: View {
 	private func accessoryActionCard(
 		entry: WishlistEntry,
 		title: String,
-		subtitle: String,
+		subtitle: LocalizedStringKey,
 		statsText: String,
 		image: AssetImage?,
 		onTap: @escaping () -> Void
@@ -676,7 +697,7 @@ struct WishlistView: View {
 	
 	private func accessoryCardBody(
 		title: String,
-		subtitle: String,
+		subtitle: LocalizedStringKey,
 		statsText: String,
 		image: AssetImage?
 	) -> some View {
@@ -812,19 +833,22 @@ struct WishlistView: View {
 	
 	private func formattedAppearanceText(_ stats: WishlistAppearanceStats) -> String {
 		guard stats.count > 0, let lastSeen = stats.lastSeenDate else {
-			return "Never in your shop"
+			return String(localized: "Never in your shop")
 		}
 		let daysAgo = max(0, Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: lastSeen), to: Calendar.current.startOfDay(for: Date())).day ?? 0)
-		let agoString: String
 		if daysAgo == 0 {
-			agoString = "Today"
+			return stats.count == 1
+				? String(localized: "Today · once")
+				: String(localized: "Today · \(stats.count) times")
 		} else if daysAgo == 1 {
-			agoString = "Yesterday"
+			return stats.count == 1
+				? String(localized: "Yesterday · once")
+				: String(localized: "Yesterday · \(stats.count) times")
 		} else {
-			agoString = "\(daysAgo) days ago"
+			return stats.count == 1
+				? String(localized: "\(daysAgo) days ago · once")
+				: String(localized: "\(daysAgo) days ago · \(stats.count) times")
 		}
-		let timesText = stats.count == 1 ? "once" : "\(stats.count) times"
-		return "\(agoString) · \(timesText)"
 	}
 	
 	@MainActor
@@ -876,12 +900,14 @@ struct WishlistView: View {
 		if checkedCount > 0 {
 			shopHistoryStore.recordDailyCheck(accountCount: checkedCount)
 			if matchedNames.isEmpty {
-				checkFeedback = "Checked \(checkedCount) account\(checkedCount == 1 ? "" : "s") — no wishlist matches in today's shop."
+				checkFeedback = checkedCount == 1
+					? String(localized: "Checked 1 account — no wishlist matches in today's shop.")
+					: String(localized: "Checked \(checkedCount) accounts — no wishlist matches in today's shop.")
 			} else {
-				checkFeedback = "Found in today's shop: \(matchedNames.joined(separator: ", "))"
+				checkFeedback = String(localized: "Found in today's shop: \(matchedNames.joined(separator: ", "))")
 			}
 		} else {
-			checkFeedback = "Could not connect to Riot Store. Try refreshing your session in Settings."
+			checkFeedback = String(localized: "Could not connect to Riot Store. Try refreshing your session in Settings.")
 		}
 	}
 	
@@ -938,7 +964,7 @@ struct WishlistItemPicker: View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 14) {
 				LoadoutPickerSearchField(
-					prompt: String(localized: "Search \(selectedCategory.displayName.lowercased())"),
+					prompt: Self.searchPrompt(for: selectedCategory),
 					text: $search
 				)
 				
@@ -954,7 +980,7 @@ struct WishlistItemPicker: View {
 						skinFilterSection(assets: assets)
 					}
 					
-					ReconSectionHeader(LocalizedStringKey(selectedCategory.displayName), systemImage: "heart.fill") {
+					ReconSectionHeader(Self.sectionTitle(for: selectedCategory), systemImage: "heart.fill") {
 						Text("\(cachedVisibleItems.count)")
 							.font(.caption.weight(.bold).monospacedDigit())
 							.foregroundStyle(.secondary)
@@ -1082,7 +1108,7 @@ struct WishlistItemPicker: View {
 					id: buddy.id.rawID.description,
 					target: .other(kind: .buddy, itemID: buddy.id.rawID),
 					title: buddy.displayName,
-					subtitle: "Gun Buddy",
+					subtitle: String(localized: "Gun Buddy"),
 					extraSearchText: nil,
 					image: buddy.displayIcon
 				)
@@ -1094,7 +1120,7 @@ struct WishlistItemPicker: View {
 					id: spray.id.rawID.description,
 					target: .other(kind: .spray, itemID: spray.id.rawID),
 					title: spray.displayName,
-					subtitle: "Spray",
+					subtitle: String(localized: "Spray"),
 					extraSearchText: nil,
 					image: spray.bestIcon
 				)
@@ -1106,7 +1132,7 @@ struct WishlistItemPicker: View {
 					id: card.id.rawID.description,
 					target: .other(kind: .card, itemID: card.id.rawID),
 					title: card.displayName,
-					subtitle: "Player Card",
+					subtitle: String(localized: "Player Card"),
 					extraSearchText: nil,
 					image: card.smallArt
 				)
@@ -1119,8 +1145,8 @@ struct WishlistItemPicker: View {
 					PickerRowItem(
 						id: title.id.rawID.description,
 						target: .other(kind: .title, itemID: title.id.rawID),
-						title: title.titleText ?? title.displayName ?? "Title",
-						subtitle: title.displayName ?? "Player Title",
+						title: title.titleText ?? title.displayName ?? String(localized: "Title"),
+						subtitle: title.displayName ?? String(localized: "Player Title"),
 						extraSearchText: title.displayName,
 						image: nil
 					)
@@ -1134,7 +1160,7 @@ struct WishlistItemPicker: View {
 						id: flex.id.rawID.description,
 						target: .other(kind: .flex, itemID: flex.id.rawID),
 						title: flex.displayName,
-						subtitle: "Flex",
+						subtitle: String(localized: "Flex"),
 						extraSearchText: nil,
 						image: flex.displayIcon
 					)
@@ -1147,7 +1173,7 @@ struct WishlistItemPicker: View {
 		let weapons = Weapon.ID.orderInCollection.compactMap { assets.weapons[$0] }
 		return ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: 8) {
-				filterChip(title: "All", isSelected: selectedWeaponID == nil) {
+				filterChip(title: String(localized: "All"), isSelected: selectedWeaponID == nil) {
 					selectedWeaponID = nil
 				}
 				ForEach(weapons) { weapon in
@@ -1206,6 +1232,28 @@ struct WishlistItemPicker: View {
 			.contentShape(Rectangle())
 		}
 		.buttonStyle(.reconCardPress)
+	}
+	
+	private static func searchPrompt(for category: WishlistItemKind) -> LocalizedStringKey {
+		switch category {
+		case .skin: return "Search skins"
+		case .buddy: return "Search buddies"
+		case .spray: return "Search sprays"
+		case .card: return "Search player cards"
+		case .title: return "Search titles"
+		case .flex: return "Search flex"
+		}
+	}
+	
+	private static func sectionTitle(for category: WishlistItemKind) -> LocalizedStringKey {
+		switch category {
+		case .skin: return "Skins"
+		case .buddy: return "Buddies"
+		case .spray: return "Sprays"
+		case .card: return "Cards"
+		case .title: return "Titles"
+		case .flex: return "Flex"
+		}
 	}
 	
 	private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {

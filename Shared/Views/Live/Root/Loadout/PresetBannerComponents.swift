@@ -99,6 +99,14 @@ struct PresetBannerPickerSheet: View {
 		case nameDesc = "Name (Z–A)"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .ownedFirst: return String(localized: "Owned First")
+			case .nameAsc: return String(localized: "Name (A–Z)")
+			case .nameDesc: return String(localized: "Name (Z–A)")
+			}
+		}
 	}
 	
 	let currentSelection: PresetBannerChoice
@@ -181,7 +189,7 @@ struct PresetBannerPickerSheet: View {
 					
 					if hasCustomControlsActive {
 						HStack(spacing: 8) {
-							Label("\(filter.rawValue) · \(sort.rawValue)", systemImage: "line.3.horizontal.decrease")
+							Label("\(filter.localizedTitle) · \(sort.localizedTitle)", systemImage: "line.3.horizontal.decrease")
 								.font(.caption.weight(.medium))
 								.foregroundStyle(.secondary)
 								.lineLimit(1)
@@ -330,7 +338,7 @@ struct PresetBannerPickerSheet: View {
 							filter = option
 						} label: {
 							HStack {
-								Text(option.rawValue)
+								Text(option.localizedTitle)
 								if filter == option {
 									Image(systemName: "checkmark")
 								}
@@ -345,7 +353,7 @@ struct PresetBannerPickerSheet: View {
 							sort = option
 						} label: {
 							HStack {
-								Text(option.rawValue)
+								Text(option.localizedTitle)
 								if sort == option {
 									Image(systemName: "checkmark")
 								}
@@ -485,14 +493,14 @@ struct PresetBannerPickerSheet: View {
 		}
 		do {
 			guard let rawData = try await item.loadTransferable(type: Data.self) else {
-				photoError = "Unsupported image format."
+				photoError = String(localized: "Unsupported image format.")
 				return
 			}
 			let compressed = await Task.detached(priority: .userInitiated) {
 				Self.downscaledJPEGData(from: rawData)
 			}.value
 			guard let compressed else {
-				photoError = "Unsupported image format."
+				photoError = String(localized: "Unsupported image format.")
 				return
 			}
 			onSelect(.image(compressed))

@@ -51,7 +51,7 @@ struct SkinWishlistHeartButton: View {
 				.contentShape(Circle())
 		}
 		.buttonStyle(.reconCardPress)
-		.accessibilityLabel(isWishlisted ? "Remove from Wishlist" : "Add to Wishlist")
+		.accessibilityLabel(isWishlisted ? LocalizedStringKey("Remove from Wishlist") : LocalizedStringKey("Add to Wishlist"))
 	}
 }
 
@@ -171,7 +171,11 @@ struct ShopHistoryBundleCard: View {
 						if isActiveBadge || contextText != nil {
 							HStack(spacing: 5) {
 								Image(systemName: isActiveBadge ? "sparkles" : "clock")
-								Text(isActiveBadge ? "Active Bundle" : (contextText ?? ""))
+								if isActiveBadge {
+									Text("Active Bundle")
+								} else if let contextText {
+									Text(contextText)
+								}
 							}
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(.white)
@@ -425,7 +429,7 @@ struct ShopHistoryAccessoryStrip: View {
 				previewingTitle = title
 			} label: {
 				chipBody(
-					title: title.titleText ?? title.displayName ?? "Title",
+					title: title.titleText ?? title.displayName ?? String(localized: "Title"),
 					subtitle: "Player Title",
 					cost: cost,
 					icon: {
@@ -443,7 +447,7 @@ struct ShopHistoryAccessoryStrip: View {
 	
 	private func chipBody<IconView: View>(
 		title: String,
-		subtitle: String,
+		subtitle: LocalizedStringKey,
 		cost: Int?,
 		@ViewBuilder icon: () -> IconView
 	) -> some View {
@@ -805,7 +809,7 @@ struct ShopHistoryDailyListView: View {
 						Image(systemName: "magnifyingglass")
 							.font(.title2)
 							.foregroundStyle(.secondary)
-						Text(search.isEmpty ? "No Daily Shops Recorded" : "No Matching Rotations")
+						Text(search.isEmpty ? LocalizedStringKey("No Daily Shops Recorded") : LocalizedStringKey("No Matching Rotations"))
 							.font(.headline)
 					}
 					.frame(maxWidth: .infinity)
@@ -917,11 +921,11 @@ struct ShopHistoryBundlesView: View {
 						Image(systemName: "bag")
 							.font(.system(size: 34, weight: .light))
 							.foregroundStyle(Color.accentColor)
-						Text(allModels.isEmpty ? "No Bundle History Yet" : "No Matching Bundles")
+						Text(allModels.isEmpty ? LocalizedStringKey("No Bundle History Yet") : LocalizedStringKey("No Matching Bundles"))
 							.font(.headline)
 						Text(allModels.isEmpty
-							? "Featured bundles are archived automatically whenever you check your Store in Recon Bolt."
-							: "Try searching for another bundle or skin name.")
+							? LocalizedStringKey("Featured bundles are archived automatically whenever you check your Store in Recon Bolt.")
+							: LocalizedStringKey("Try searching for another bundle or skin name."))
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 							.multilineTextAlignment(.center)
@@ -1057,7 +1061,9 @@ struct SkinSeenRowModel: Identifiable {
 	) -> SkinSeenRowModel {
 		let subtitle: String
 		if let avgDays = stat.averageIntervalDays {
-			subtitle = "Usually every \(avgDays) day\(avgDays == 1 ? "" : "s")"
+			subtitle = avgDays == 1
+				? String(localized: "Usually every 1 day")
+				: String(localized: "Usually every \(avgDays) days")
 		} else {
 			subtitle = stat.weapon.displayName
 		}
@@ -1088,7 +1094,7 @@ struct AccessorySeenRowModel: Identifiable {
 	) -> AccessorySeenRowModel {
 		let subtitle: String
 		if let avgDays = stat.averageIntervalDays {
-			subtitle = "\(stat.categoryLabel) · every \(avgDays)d"
+			subtitle = String(localized: "\(stat.categoryLabel) · every \(avgDays)d")
 		} else {
 			subtitle = stat.categoryLabel
 		}
@@ -1104,10 +1110,10 @@ struct AccessorySeenRowModel: Identifiable {
 
 private enum ShopHistoryRelativeDateFormatter {
 	static func label(for date: Date, referenceDate: Date = Date(), calendar: Calendar = .current) -> String {
-		if calendar.isDateInToday(date) { return "Today" }
-		if calendar.isDateInYesterday(date) { return "Yesterday" }
+		if calendar.isDateInToday(date) { return String(localized: "Today") }
+		if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
 		let days = max(2, calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: referenceDate)).day ?? 2)
-		return "\(days) days ago"
+		return String(localized: "\(days) days ago")
 	}
 }
 
@@ -1118,6 +1124,14 @@ struct ShopHistorySkinsSeenView: View {
 		case alphabetical = "A–Z"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .mostSeen: return String(localized: "Most Seen")
+			case .recent: return String(localized: "Recent")
+			case .alphabetical: return String(localized: "A–Z")
+			}
+		}
 	}
 	
 	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
@@ -1144,7 +1158,7 @@ struct ShopHistorySkinsSeenView: View {
 			VStack(spacing: 12) {
 				Picker("Sort", selection: $sortMode) {
 					ForEach(SortMode.allCases) { mode in
-						Text(mode.rawValue).tag(mode)
+						Text(mode.localizedTitle).tag(mode)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -1322,6 +1336,14 @@ struct ShopHistoryAccessoriesSeenView: View {
 		case alphabetical = "A–Z"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .mostSeen: return String(localized: "Most Seen")
+			case .recent: return String(localized: "Recent")
+			case .alphabetical: return String(localized: "A–Z")
+			}
+		}
 	}
 	
 	@EnvironmentObject private var shopHistoryStore: ShopHistoryStore
@@ -1352,7 +1374,7 @@ struct ShopHistoryAccessoriesSeenView: View {
 			VStack(spacing: 12) {
 				Picker("Sort", selection: $sortMode) {
 					ForEach(SortMode.allCases) { mode in
-						Text(mode.rawValue).tag(mode)
+						Text(mode.localizedTitle).tag(mode)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -1363,7 +1385,7 @@ struct ShopHistoryAccessoriesSeenView: View {
 						Image(systemName: allModels.isEmpty ? "tag" : "magnifyingglass")
 							.font(.title2)
 							.foregroundStyle(.secondary)
-						Text(allModels.isEmpty ? "No Accessories Seen Yet" : "No Accessories Found")
+						Text(allModels.isEmpty ? LocalizedStringKey("No Accessories Seen Yet") : LocalizedStringKey("No Accessories Found"))
 							.font(.headline)
 						if allModels.isEmpty {
 							Text("Accessory shop offers are archived automatically whenever you check your Store.")

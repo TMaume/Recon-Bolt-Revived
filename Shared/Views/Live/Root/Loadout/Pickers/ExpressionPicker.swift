@@ -8,6 +8,13 @@ struct ExpressionPicker: View {
 		case totems = "Flex"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .sprays: return String(localized: "Sprays")
+			case .totems: return String(localized: "Flex")
+			}
+		}
 	}
 	
 	private enum DetailTarget: Identifiable, Hashable {
@@ -85,13 +92,13 @@ struct ExpressionPicker: View {
 		ScrollView {
 			VStack(spacing: 14) {
 				LoadoutPickerSearchField(
-					prompt: tab == .sprays ? "Search sprays" : "Search flex",
+					prompt: tab == .sprays ? LocalizedStringKey("Search sprays") : LocalizedStringKey("Search flex"),
 					text: $search
 				)
 				
 				Picker("Type", selection: $tab) {
 					ForEach(Tab.allCases) { item in
-						Text(item.rawValue).tag(item)
+						Text(item.localizedTitle).tag(item)
 					}
 				}
 				.pickerStyle(.segmented)
@@ -129,7 +136,7 @@ struct ExpressionPicker: View {
 								.foregroundStyle(Color.primary)
 						}
 					}
-					.accessibilityLabel(spraysAsGrid ? "Switch to List View" : "Switch to Grid View")
+					.accessibilityLabel(spraysAsGrid ? LocalizedStringKey("Switch to List View") : LocalizedStringKey("Switch to Grid View"))
 				}
 				
 				LoadoutPickerFilterMenu(filter: $filter, includeFavorites: tab == .sprays)
@@ -426,7 +433,7 @@ struct ExpressionPicker: View {
 				}
 			} label: {
 				Label(
-					isFavorited ? "Remove Favorite" : "Favorite",
+					isFavorited ? String(localized: "Remove Favorite") : String(localized: "Favorite"),
 					systemImage: isFavorited ? "star.slash" : "star"
 				)
 			}
@@ -436,7 +443,7 @@ struct ExpressionPicker: View {
 			wishlistManager.toggle(kind: .spray, itemID: spray.id.rawID)
 		} label: {
 			Label(
-				isWishlisted ? "Remove from Wishlist" : "Add to Wishlist",
+				isWishlisted ? String(localized: "Remove from Wishlist") : String(localized: "Add to Wishlist"),
 				systemImage: isWishlisted ? "heart.slash" : "heart"
 			)
 		}
@@ -546,7 +553,7 @@ struct ExpressionPicker: View {
 				wishlistManager.toggle(kind: .flex, itemID: flex.id.rawID)
 			} label: {
 				Label(
-					isWishlisted ? "Remove from Wishlist" : "Add to Wishlist",
+					isWishlisted ? String(localized: "Remove from Wishlist") : String(localized: "Add to Wishlist"),
 					systemImage: isWishlisted ? "heart.slash" : "heart"
 				)
 			}
@@ -585,7 +592,7 @@ struct ExpressionPicker: View {
 		.buttonStyle(.tactileRow)
 	}
 	
-	private func emptyFilterRow(label: String) -> some View {
+	private func emptyFilterRow(label: LocalizedStringKey) -> some View {
 		Text(label)
 			.font(.subheadline)
 			.foregroundStyle(.secondary)

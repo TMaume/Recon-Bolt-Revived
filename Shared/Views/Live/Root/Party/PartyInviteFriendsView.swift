@@ -171,7 +171,7 @@ struct PartyInviteFriendsView: View {
 				}
 				.lineLimit(1)
 				
-				Text(friend.statusText ?? (friend.status == .away ? "Away" : "Online"))
+				Text(friend.statusText ?? (friend.status == .away ? String(localized: "Away") : String(localized: "Online")))
 					.font(.caption)
 					.foregroundStyle(.secondary)
 					.lineLimit(1)

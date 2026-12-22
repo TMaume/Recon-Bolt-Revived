@@ -242,7 +242,7 @@ struct PlayerCardPicker: View {
 					}
 				} label: {
 					Label(
-						isFavorited ? "Remove Favorite" : "Favorite",
+						isFavorited ? String(localized: "Remove Favorite") : String(localized: "Favorite"),
 						systemImage: isFavorited ? "star.slash" : "star"
 					)
 				}
@@ -403,7 +403,9 @@ struct PlayerCardFormatsPreviewSheet: View {
 	
 	private var statusPill: some View {
 		let owned = effectiveIsOwned
-		let label: String = isSelected ? "Equipped" : (owned ? "Owned" : "Not Owned")
+		let label: LocalizedStringKey = isSelected
+			? LocalizedStringKey("Equipped")
+			: (owned ? LocalizedStringKey("Owned") : LocalizedStringKey("Not Owned"))
 		let color: Color = isSelected ? .accentColor : (owned ? .valorantPositive : .secondary)
 		return Label(label, systemImage: isSelected ? "checkmark.circle.fill" : (owned ? "checkmark" : "lock.fill"))
 			.font(.caption.weight(.bold))
@@ -414,8 +416,8 @@ struct PlayerCardFormatsPreviewSheet: View {
 	}
 	
 	private func formatSection<Content: View>(
-		title: String,
-		subtitle: String,
+		title: LocalizedStringKey,
+		subtitle: LocalizedStringKey,
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		VStack(alignment: .leading, spacing: 8) {

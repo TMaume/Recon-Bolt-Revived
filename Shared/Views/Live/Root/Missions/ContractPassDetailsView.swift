@@ -44,7 +44,7 @@ struct ContractPassDetailsView: View {
 					
 					VStack(alignment: .leading, spacing: 8) {
 						ReconSectionHeader(
-							LocalizedStringKey(chapter.isEpilogue ? "Epilogue" : "Chapter \(chapterIndex + 1)"),
+							chapter.isEpilogue ? LocalizedStringKey("Epilogue") : LocalizedStringKey("Chapter \(chapterIndex + 1)"),
 							systemImage: chapter.isEpilogue ? "sparkles" : "flag.fill"
 						)
 						
@@ -104,7 +104,7 @@ private struct ContractPassRewardRow: View {
 	let vpCost: Int?
 	let doughCost: Int?
 	let isUnlocked: Bool
-	var badgeText: String? = nil
+	var badgeText: LocalizedStringKey? = nil
 	
 	@Environment(\.assets) private var assets
 	
@@ -232,40 +232,40 @@ private struct ContractPassRewardRow: View {
 			if let id = Weapon.Skin.Level.ID(reward.id), let resolved = assets?.resolveSkin(id) {
 				return resolved.skin.displayName
 			}
-			return "Weapon Skin"
+			return String(localized: "Weapon Skin")
 		case .spray:
 			if let id = Spray.ID(reward.id), let spray = assets?.sprays[id] {
 				return spray.displayName
 			}
-			return "Spray"
+			return String(localized: "Spray")
 		case .flex:
 			if let id = Totem.ID(reward.id), let flex = assets?.flex[id] {
 				return flex.displayName
 			}
-			return "Flex"
+			return String(localized: "Flex")
 		case .playerCard:
 			if let id = PlayerCard.ID(reward.id), let card = assets?.playerCards[id] {
 				return card.displayName
 			}
-			return "Player Card"
+			return String(localized: "Player Card")
 		case .gunBuddy:
 			if let id = Weapon.Buddy.Level.ID(reward.id), let buddy = assets?.resolveBuddy(id) {
 				return buddy.displayName
 			}
-			return "Gun Buddy"
+			return String(localized: "Gun Buddy")
 		case .currency:
-			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? "Currency"
-			return reward.amount > 1 ? "\(reward.amount) \(name)" : name
+			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? String(localized: "Currency")
+			return reward.amount > 1 ? String(localized: "\(reward.amount) \(name)") : name
 		case .agent:
 			if let id = Agent.ID(reward.id), let agent = assets?.agents[id] {
 				return agent.displayName
 			}
-			return "Agent"
+			return String(localized: "Agent")
 		case .title:
 			if let id = PlayerTitle.ID(reward.id), let title = assets?.playerTitles[id] {
-				return title.titleText ?? title.displayName ?? "Player Title"
+				return title.titleText ?? title.displayName ?? String(localized: "Player Title")
 			}
-			return "Player Title"
+			return String(localized: "Player Title")
 		default:
 			return reward.type.rawValue
 		}

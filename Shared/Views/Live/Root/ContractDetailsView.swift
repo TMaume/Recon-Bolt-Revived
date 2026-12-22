@@ -11,6 +11,16 @@ struct ContractDetailsView: View {
 		case newAgent = "New Agent"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .missions: return String(localized: "Missions")
+			case .battlePass: return String(localized: "Battle Pass")
+			case .agents: return String(localized: "Agents")
+			case .account: return String(localized: "Account")
+			case .newAgent: return String(localized: "New Agent")
+			}
+		}
 	}
 	
 	var contracts: ResolvedContracts
@@ -110,7 +120,7 @@ struct ContractDetailsView: View {
 							selectedTab = tab
 						}
 					} label: {
-						Text(tab.rawValue)
+						Text(tab.localizedTitle)
 							.font(.subheadline.weight(isSelected ? .semibold : .medium))
 							.padding(.horizontal, 14)
 							.padding(.vertical, 7)

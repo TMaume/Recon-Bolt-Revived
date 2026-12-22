@@ -747,12 +747,12 @@ struct StoreDetailsView: View {
 				let skinID = resolved.skin.id
 				let stats = shopHistoryStore.appearanceStats(for: WishlistEntry(skinID: skinID), accountID: userID, assets: assets)
 				if stats.count <= 1, stats.lastSeenDate == nil {
-					labels[skinID] = "First time"
+					labels[skinID] = String(localized: "First time")
 				} else if let lastSeen = stats.lastSeenDate {
 					let days = max(0, calendar.dateComponents([.day], from: lastSeen, to: now).day ?? 0)
-					labels[skinID] = days == 0 ? "Seen \(stats.count)×" : "Seen \(stats.count)× · \(days)d ago"
+					labels[skinID] = days == 0 ? String(localized: "Seen \(stats.count)×") : String(localized: "Seen \(stats.count)× · \(days)d ago")
 				} else {
-					labels[skinID] = "Seen \(stats.count)×"
+					labels[skinID] = String(localized: "Seen \(stats.count)×")
 				}
 			}
 		}

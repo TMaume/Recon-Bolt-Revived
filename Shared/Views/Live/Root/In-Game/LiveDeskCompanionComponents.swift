@@ -16,7 +16,7 @@ struct DeskStatusBar: View {
 				Circle()
 					.fill(isPregame ? Color.valorantGold : Color.valorantPositive)
 					.frame(width: 7, height: 7)
-				Text(isPregame ? "PICKING" : "LIVE")
+				Text(isPregame ? LocalizedStringKey("PICKING") : LocalizedStringKey("LIVE"))
 					.font(.system(size: 10.5, weight: .black))
 					.tracking(0.8)
 					.foregroundStyle(.white)
@@ -35,7 +35,7 @@ struct DeskStatusBar: View {
 				HStack(spacing: 4) {
 					Image(systemName: keepScreenAwake ? "sun.max.fill" : "moon.zzz.fill")
 						.font(.system(size: 11, weight: .bold))
-					Text(keepScreenAwake ? "Awake" : "Auto-Lock")
+					Text(keepScreenAwake ? LocalizedStringKey("Awake") : LocalizedStringKey("Auto-Lock"))
 						.font(.system(size: 11, weight: .semibold))
 						.lineLimit(1)
 				}
@@ -117,7 +117,7 @@ struct DeskMatchScoreHero: View {
 
 			VStack(spacing: isCompactHeight ? 6 : 10) {
 				HStack(spacing: 8) {
-					Text(assets?.maps[gameInfo.mapID]?.displayName ?? "Map")
+					Text(assets?.maps[gameInfo.mapID]?.displayName ?? String(localized: "Map"))
 						.font(.subheadline.weight(.heavy))
 						.foregroundStyle(.white)
 					Text("·")
@@ -349,9 +349,17 @@ struct DeskAgentPickerBar: View {
 				HStack(spacing: 6) {
 					Image(systemName: isLocked ? "lock.fill" : "checkmark.shield.fill")
 						.font(.caption.weight(.bold))
-					Text(isLocked ? "Locked: \(selectedName ?? "Agent")" : (selectedName.map { "Lock In \($0)" } ?? "Select an Agent"))
-						.font(.caption.weight(.heavy))
-						.lineLimit(1)
+					Group {
+						if isLocked {
+							Text("Locked: \(selectedName ?? String(localized: "Agent"))")
+						} else if let selectedName {
+							Text("Lock In \(selectedName)")
+						} else {
+							Text("Select an Agent")
+						}
+					}
+					.font(.caption.weight(.heavy))
+					.lineLimit(1)
 				}
 				.foregroundStyle(.white)
 				.frame(maxWidth: .infinity)
@@ -592,15 +600,15 @@ struct DeskCompactPlayerRow: View {
 	}
 
 	private var playerName: String {
-		guard let playerUser else { return "Player" }
-		return playerUser.gameName.isEmpty ? "Hidden Player" : playerUser.gameName
+		guard let playerUser else { return String(localized: "Player") }
+		return playerUser.gameName.isEmpty ? String(localized: "Hidden Player") : playerUser.gameName
 	}
 
 	private var agentLabel: String {
 		guard let agentID, let name = assets?.agents[agentID]?.displayName else {
-			return isLockedIn ? "Unknown" : "Picking…"
+			return isLockedIn ? String(localized: "Unknown") : String(localized: "Picking…")
 		}
-		return isLockedIn ? name : "\(name) (Hover)"
+		return isLockedIn ? name : String(localized: "\(name) (Hover)")
 	}
 
 	@ViewBuilder

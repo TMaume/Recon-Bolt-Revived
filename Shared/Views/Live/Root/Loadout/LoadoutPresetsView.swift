@@ -92,7 +92,7 @@ struct LoadoutPresetsView: View {
 										}
 									} label: {
 										Label(
-											preset.isPinned ? "Unpin" : "Pin to Top",
+											preset.isPinned ? String(localized: "Unpin") : String(localized: "Pin to Top"),
 											systemImage: preset.isPinned ? "pin.slash" : "pin"
 										)
 									}
@@ -155,7 +155,7 @@ struct LoadoutPresetsView: View {
 			NewLoadoutPresetSheet(
 				currentLoadout: loadout,
 				inventory: inventory,
-				defaultName: "Preset \(items.count + 1)"
+				defaultName: String(localized: "Preset \(items.count + 1)")
 			)
 		}
 		.sheet(item: $bannerEditTarget) { target in
@@ -405,7 +405,7 @@ private struct NewLoadoutPresetSheet: View {
 									}
 								} label: {
 									HStack {
-										Text(allSelected ? "Clear Weapon Selection" : "Select All Weapons")
+										Text(allSelected ? LocalizedStringKey("Clear Weapon Selection") : LocalizedStringKey("Select All Weapons"))
 											.font(.subheadline.weight(.semibold))
 											.foregroundStyle(Color.accentColor)
 										Spacer()
@@ -526,11 +526,11 @@ private struct NewLoadoutPresetSheet: View {
 	
 	private var bannerDescription: String {
 		if bannerImageData != nil {
-			return "Custom photo"
+			return String(localized: "Custom photo")
 		} else if let bannerCardID, let card = assets?.playerCards[bannerCardID] {
 			return card.displayName
 		}
-		return "None (default icon)"
+		return String(localized: "None (default icon)")
 	}
 }
 
@@ -552,10 +552,10 @@ struct LoadoutPresetInspectorView: View {
 	@State private var showingDeleteConfirmation = false
 	
 	private static let expressionSlotNames = [
-		0: "Bottom Slot",
-		1: "Left Slot",
-		2: "Top Slot",
-		3: "Right Slot",
+		0: String(localized: "Bottom Slot"),
+		1: String(localized: "Left Slot"),
+		2: String(localized: "Top Slot"),
+		3: String(localized: "Right Slot"),
 	]
 	
 	var body: some View {
@@ -786,7 +786,7 @@ struct LoadoutPresetInspectorView: View {
 								}
 								let expr = preset.loadout.expressions[index] ?? .empty
 								HStack {
-									Text(Self.expressionSlotNames[index] ?? "Slot \(index + 1)")
+									Text(Self.expressionSlotNames[index] ?? String(localized: "Slot \(index + 1)"))
 										.font(.body.weight(.medium))
 									Spacer()
 									if expr.isEmpty {
@@ -1004,7 +1004,7 @@ struct FavoritesPresetsView: View {
 										}
 									} label: {
 										Label(
-											preset.isPinned ? "Unpin" : "Pin to Top",
+											preset.isPinned ? String(localized: "Unpin") : String(localized: "Pin to Top"),
 											systemImage: preset.isPinned ? "pin.slash" : "pin"
 										)
 									}
@@ -1073,7 +1073,7 @@ struct FavoritesPresetsView: View {
 				accountID: accountID,
 				equippedCardID: equippedCardID,
 				inventory: inventory,
-				defaultName: "Favorites Preset \(items.count + 1)"
+				defaultName: String(localized: "Favorites Preset \(items.count + 1)")
 			)
 		}
 		.sheet(item: $bannerEditTarget) { target in
@@ -1194,7 +1194,7 @@ struct FavoritesPresetsView: View {
 	
 	@MainActor
 	private func applyPreset(_ preset: FavoritesPreset) async {
-		applyingStatus = "Syncing \(preset.name)..."
+		applyingStatus = String(localized: "Syncing \(preset.name)...")
 		defer { applyingStatus = nil }
 		await load { client in
 			do {
@@ -1203,7 +1203,7 @@ struct FavoritesPresetsView: View {
 					using: client
 				) { completed, total in
 					Task { @MainActor in
-						applyingStatus = "Syncing \(completed) / \(total)..."
+						applyingStatus = String(localized: "Syncing \(completed) / \(total)...")
 					}
 				}
 			} catch {
@@ -1432,11 +1432,11 @@ private struct NewFavoritesPresetSheet: View {
 	
 	private var bannerDescription: String {
 		if bannerImageData != nil {
-			return "Custom photo"
+			return String(localized: "Custom photo")
 		} else if let bannerCardID, let card = assets?.playerCards[bannerCardID] {
 			return card.displayName
 		}
-		return "None (default icon)"
+		return String(localized: "None (default icon)")
 	}
 }
 
@@ -1829,7 +1829,7 @@ struct FavoritesPresetInspectorView: View {
 	) -> [ResolvedFavoriteRow] {
 		guard let assets else {
 			return itemIDs.map {
-				ResolvedFavoriteRow(id: $0, title: $0.description, category: "Item", icon: nil)
+				ResolvedFavoriteRow(id: $0, title: $0.description, category: String(localized: "Item"), icon: nil)
 			}
 		}
 		
@@ -1840,7 +1840,7 @@ struct FavoritesPresetInspectorView: View {
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: card.displayName,
-					category: "Player Card",
+					category: String(localized: "Player Card"),
 					icon: card.smallArt
 				)
 			}
@@ -1848,7 +1848,7 @@ struct FavoritesPresetInspectorView: View {
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: spray.displayName,
-					category: "Spray",
+					category: String(localized: "Spray"),
 					icon: spray.bestIcon
 				)
 			}
@@ -1857,15 +1857,15 @@ struct FavoritesPresetInspectorView: View {
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: buddy.displayName,
-					category: "Gun Buddy",
+					category: String(localized: "Gun Buddy"),
 					icon: buddy.displayIcon
 				)
 			}
 			if let title = assets.playerTitles[PlayerTitle.ID(rawID: rawID)] {
 				return ResolvedFavoriteRow(
 					id: rawID,
-					title: title.titleText ?? title.displayName ?? "Title",
-					category: "Player Title",
+					title: title.titleText ?? title.displayName ?? String(localized: "Title"),
+					category: String(localized: "Player Title"),
 					icon: nil
 				)
 			}
@@ -1873,7 +1873,7 @@ struct FavoritesPresetInspectorView: View {
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: flex.displayName,
-					category: "Flex",
+					category: String(localized: "Flex"),
 					icon: flex.displayIcon
 				)
 			}
@@ -1882,14 +1882,14 @@ struct FavoritesPresetInspectorView: View {
 				return ResolvedFavoriteRow(
 					id: rawID,
 					title: skin.displayName,
-					category: "Weapon Skin",
+					category: String(localized: "Weapon Skin"),
 					icon: icon
 				)
 			}
 			return ResolvedFavoriteRow(
 				id: rawID,
 				title: String(rawID.description.prefix(8)) + "…",
-				category: "Item",
+				category: String(localized: "Item"),
 				icon: nil
 			)
 		}

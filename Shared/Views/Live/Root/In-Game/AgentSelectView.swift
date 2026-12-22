@@ -629,7 +629,7 @@ struct AgentSelectView: View {
 							}
 						}
 						if partyGroup == nil && (tags.isEmpty || isExpanded) {
-							Text(isExpanded ? "Hide stats" : "Tap for stats")
+							Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
 								.font(.caption2)
 								.foregroundStyle(.tertiary)
 								.contentShape(Rectangle())
@@ -836,7 +836,7 @@ struct AgentSelectView: View {
 									}
 								}
 								if partyGroup == nil && (tags.isEmpty || isExpanded) {
-									Text(isExpanded ? "Hide stats" : "Tap for stats")
+									Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
 										.font(.caption2)
 										.foregroundStyle(.tertiary)
 										.contentShape(Rectangle())

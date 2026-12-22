@@ -32,7 +32,7 @@ final class LiveLobbyIntelligence: ObservableObject {
 			case 3: return String(localized: "Trio")
 			case 4: return String(localized: "4-Stack")
 			case 5: return String(localized: "5-Stack")
-			default: return "\(memberIDs.count)-Stack"
+			default: return String(localized: "\(memberIDs.count)-Stack")
 			}
 		}
 	}

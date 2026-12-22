@@ -269,7 +269,7 @@ struct PlayerTitlePreviewSheet: View {
 	}
 	
 	private var resolvedTitleText: String {
-		title.titleText ?? title.displayName ?? "Title"
+		title.titleText ?? title.displayName ?? String(localized: "Title")
 	}
 	
 	var body: some View {
@@ -305,7 +305,7 @@ struct PlayerTitlePreviewSheet: View {
 						
 						if activeAccountID != nil {
 							Label(
-								isOwned ? "Owned" : "Not Owned",
+								isOwned ? String(localized: "Owned") : String(localized: "Not Owned"),
 								systemImage: isOwned ? "checkmark.circle.fill" : "circle.dashed"
 							)
 							.font(.caption.weight(.semibold))

@@ -21,11 +21,11 @@ enum SkinRarityTier: Int, CaseIterable, Identifiable {
 	
 	var title: String {
 		switch self {
-		case .ultra: return "ULTRA"
-		case .exclusive: return "EXCLUSIVE"
-		case .premium: return "PREMIUM"
-		case .deluxe: return "DELUXE"
-		case .select: return "SELECT"
+		case .ultra: return String(localized: "ULTRA")
+		case .exclusive: return String(localized: "EXCLUSIVE")
+		case .premium: return String(localized: "PREMIUM")
+		case .deluxe: return String(localized: "DELUXE")
+		case .select: return String(localized: "SELECT")
 		}
 	}
 	
@@ -99,6 +99,13 @@ struct ShareLoadoutCardSheet: View {
 		case all = "All Weapons"
 		
 		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .featured: return String(localized: "Featured (6)")
+			case .all: return String(localized: "All Weapons")
+			}
+		}
 	}
 	
 	private static let featuredWeaponIDs: [Weapon.ID] = [
@@ -131,7 +138,7 @@ struct ShareLoadoutCardSheet: View {
 			return LoadoutShareWeaponEntry(
 				id: gunID,
 				skinName: resolved.skin.displayName,
-				rarityTitle: tier?.title ?? "STANDARD",
+				rarityTitle: tier?.title ?? String(localized: "STANDARD"),
 				rarityIcon: contentTier?.displayIcon,
 				accentColor: tier?.accentColor ?? Color(white: 0.62),
 				tileTint: tier?.tileTint ?? Color(white: 0.16),
@@ -154,7 +161,7 @@ struct ShareLoadoutCardSheet: View {
 			ScrollView {
 				VStack(spacing: 18) {
 					LoadoutShareCardCanvas(
-						gameName: showRiotID ? (user?.gameName ?? "Player") : nil,
+						gameName: showRiotID ? (user?.gameName ?? String(localized: "Player")) : nil,
 						tagLine: showRiotID ? user?.tagLine : nil,
 						titleText: titleText,
 						cardImage: cardSmallImage.flatMap { preloadedImages[$0] },
@@ -177,7 +184,7 @@ struct ShareLoadoutCardSheet: View {
 						renderedImage: renderedImage,
 						isPreparing: isPreparing,
 						shareTitle: "Share Loadout Card",
-						previewTitle: "VALORANT Loadout",
+						previewTitle: String(localized: "VALORANT Loadout"),
 						didCopyImage: $didCopyImage
 					)
 				}
@@ -211,7 +218,7 @@ struct ShareLoadoutCardSheet: View {
 		VStack(spacing: 12) {
 			Picker("Weapons", selection: $scope) {
 				ForEach(WeaponScope.allCases) { option in
-					Text(option.rawValue).tag(option)
+					Text(option.localizedTitle).tag(option)
 				}
 			}
 			.pickerStyle(.segmented)
@@ -485,7 +492,7 @@ struct ShareCollectionCardSheet: View {
 						renderedImage: renderedImage,
 						isPreparing: isPreparing,
 						shareTitle: "Share Collection Card",
-						previewTitle: "VALORANT Collection",
+						previewTitle: String(localized: "VALORANT Collection"),
 						didCopyImage: $didCopyImage
 					)
 				}
@@ -734,7 +741,7 @@ private struct CollectionShareCardCanvas: View {
 		.modifier(ShareCardChromeModifier(clipCorners: clipCorners))
 	}
 	
-	private func summaryStatColumn(value: Int, label: String) -> some View {
+	private func summaryStatColumn(value: Int, label: LocalizedStringKey) -> some View {
 		VStack(spacing: 3) {
 			Text("\(value)")
 				.font(.system(size: 20, weight: .bold, design: .rounded))
@@ -881,7 +888,7 @@ enum ShareCardRenderer {
 struct ShareCardActionButtons: View {
 	let renderedImage: UIImage?
 	let isPreparing: Bool
-	let shareTitle: String
+	let shareTitle: LocalizedStringKey
 	let previewTitle: String
 	@Binding var didCopyImage: Bool
 	
@@ -903,14 +910,14 @@ struct ShareCardActionButtons: View {
 				
 				Button {
 					UIPasteboard.general.image = renderedImage
-					UIImpactFeedbackGenerator(style: .light).impactOccurred()
+					AppHaptics.impact(.light)
 					withAnimation { didCopyImage = true }
 					DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
 						withAnimation { didCopyImage = false }
 					}
 				} label: {
 					Label(
-						didCopyImage ? "Copied to Clipboard" : "Copy Image",
+						didCopyImage ? String(localized: "Copied to Clipboard") : String(localized: "Copy Image"),
 						systemImage: didCopyImage ? "checkmark" : "doc.on.doc"
 					)
 					.font(.subheadline.weight(.semibold))
@@ -934,6 +941,14 @@ enum ProfileCardStyle: String, CaseIterable, Identifiable {
 	case ranked = "Ranked"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .showcase: return String(localized: "Showcase")
+		case .idCard: return String(localized: "ID Card")
+		case .ranked: return String(localized: "Ranked")
+		}
+	}
 }
 
 enum ProfileModularArtStyle: String, CaseIterable, Identifiable {
@@ -943,6 +958,15 @@ enum ProfileModularArtStyle: String, CaseIterable, Identifiable {
 	case none = "Minimal"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .banner: return String(localized: "Banner")
+		case .portrait: return String(localized: "Poster")
+		case .compact: return String(localized: "Compact")
+		case .none: return String(localized: "Minimal")
+		}
+	}
 }
 
 enum ProfileCardTheme: String, CaseIterable, Identifiable {
@@ -952,6 +976,15 @@ enum ProfileCardTheme: String, CaseIterable, Identifiable {
 	case glass = "Frosted Glass"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .tactical: return String(localized: "Tactical")
+		case .blurredBanner: return String(localized: "Blurred Banner")
+		case .accentBorder: return String(localized: "Neon Border")
+		case .glass: return String(localized: "Frosted Glass")
+		}
+	}
 }
 
 enum ProfileGlowMode: String, CaseIterable, Identifiable {
@@ -961,6 +994,15 @@ enum ProfileGlowMode: String, CaseIterable, Identifiable {
 	case none = "Off"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .app: return String(localized: "App Color")
+		case .rank: return String(localized: "Rank Color")
+		case .defaultRed: return String(localized: "Default")
+		case .none: return String(localized: "Off")
+		}
+	}
 }
 
 enum ProfileSkinShowcaseMode: String, CaseIterable, Identifiable {
@@ -969,6 +1011,14 @@ enum ProfileSkinShowcaseMode: String, CaseIterable, Identifiable {
 	case dual = "Dual Loadout"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .none: return String(localized: "None")
+		case .single: return String(localized: "Single Skin")
+		case .dual: return String(localized: "Dual Loadout")
+		}
+	}
 }
 
 enum ProfileStatsMode: String, CaseIterable, Identifiable {
@@ -978,6 +1028,15 @@ enum ProfileStatsMode: String, CaseIterable, Identifiable {
 	case performance = "K/D • HS% • ACS"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .none: return String(localized: "None")
+		case .act: return String(localized: "Current Act")
+		case .both: return String(localized: "Act & Career")
+		case .performance: return String(localized: "K/D • HS% • ACS")
+		}
+	}
 }
 
 struct ProfileCardOptions: Equatable {
@@ -1286,7 +1345,7 @@ struct ShareProfileCardSheet: View {
 						renderedImage: renderedImage,
 						isPreparing: isPreparing,
 						shareTitle: "Share Profile Card",
-						previewTitle: "VALORANT Profile",
+						previewTitle: String(localized: "VALORANT Profile"),
 						didCopyImage: $didCopyImage
 					)
 				}
@@ -1294,7 +1353,7 @@ struct ShareProfileCardSheet: View {
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
 		}
-		.navigationTitle(isEmbedded ? "Profile Studio" : "Share Profile")
+		.navigationTitle(isEmbedded ? String(localized: "Profile Studio") : String(localized: "Share Profile"))
 		.navigationBarTitleDisplayMode(.inline)
 	}
 	
@@ -1305,7 +1364,7 @@ struct ShareProfileCardSheet: View {
 				set: { style = $0 }
 			)) {
 				ForEach(availableStyles) { option in
-					Text(option.rawValue).tag(option)
+					Text(option.localizedTitle).tag(option)
 				}
 			}
 			.pickerStyle(.segmented)
@@ -1318,7 +1377,7 @@ struct ShareProfileCardSheet: View {
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Glow", selection: $glowMode) {
 					ForEach(ProfileGlowMode.allCases) { mode in
-						Text(mode.rawValue).tag(mode)
+						Text(mode.localizedTitle).tag(mode)
 					}
 				}
 			}
@@ -1386,14 +1445,14 @@ struct ShareProfileCardSheet: View {
 			SettingsCard {
 				menuPickerRow("Theme", selection: $cardTheme) {
 					ForEach(ProfileCardTheme.allCases) { theme in
-						Text(theme.rawValue).tag(theme)
+						Text(theme.localizedTitle).tag(theme)
 					}
 				}
 				
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Layout", selection: $modularArt) {
 					ForEach(ProfileModularArtStyle.allCases) { art in
-						Text(art.rawValue).tag(art)
+						Text(art.localizedTitle).tag(art)
 					}
 				}
 				
@@ -1415,14 +1474,14 @@ struct ShareProfileCardSheet: View {
 			SettingsCard {
 				menuPickerRow("Skins", selection: $skinMode) {
 					ForEach(ProfileSkinShowcaseMode.allCases) { mode in
-						Text(mode.rawValue).tag(mode)
+						Text(mode.localizedTitle).tag(mode)
 					}
 				}
 				
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Stats", selection: $statsMode) {
 					ForEach(ProfileStatsMode.allCases) { mode in
-						Text(mode.rawValue).tag(mode)
+						Text(mode.localizedTitle).tag(mode)
 					}
 				}
 				
@@ -1761,21 +1820,21 @@ struct ProfileCardData {
 		let secSkinImage = secondarySkin?.chromas.first?.fullRender ?? secondarySkin?.displayIcon
 		
 		return ProfileCardData(
-			gameName: showRiotID ? (user?.gameName ?? "Player") : nil,
+			gameName: showRiotID ? (user?.gameName ?? String(localized: "Player")) : nil,
 			tagLine: showRiotID ? user?.tagLine : nil,
 			titleText: titleText,
 			accountLevel: accountLevel,
-			currentRankName: currentTier?.name ?? "Unranked",
+			currentRankName: currentTier?.name ?? String(localized: "Unranked"),
 			currentRankColor: rankAccentColor(for: currentTier),
 			currentRankIcon: currentTier?.icon,
 			currentRR: currentRR,
 			currentActLabel: currentAct.map(formattedActLabel),
 			nextRankName: nextTier?.name,
 			rrToNextRank: rrToNext,
-			targetRankName: targetTier?.name ?? "Radiant",
+			targetRankName: targetTier?.name ?? String(localized: "Radiant"),
 			targetRankColor: rankAccentColor(for: targetTier),
 			targetRankIcon: targetTier?.icon,
-			peakRankName: peakTier?.name ?? "Unranked",
+			peakRankName: peakTier?.name ?? String(localized: "Unranked"),
 			peakRankColor: rankAccentColor(for: peakTier),
 			peakRankIcon: peakTier?.icon,
 			peakActLabel: peakAct.map(formattedActLabel),
@@ -2241,7 +2300,7 @@ private struct ProfileShareCardCanvas: View {
 		.fixedSize(horizontal: false, vertical: true)
 	}
 	
-	private func skinMiniTile(label: String, name: String, image: UIImage?) -> some View {
+	private func skinMiniTile(label: LocalizedStringKey, name: String, image: UIImage?) -> some View {
 		VStack(alignment: .leading, spacing: 5) {
 			Text(label)
 				.font(.system(size: 8, weight: .bold))
@@ -2337,7 +2396,7 @@ private struct ProfileShareCardCanvas: View {
 			
 			HStack(spacing: 5) {
 				ForEach(Array(recentWins.enumerated()), id: \.offset) { _, won in
-					Text(won ? "W" : "L")
+					Text(won ? LocalizedStringKey("W") : LocalizedStringKey("L"))
 						.font(.system(size: 10, weight: .heavy, design: .rounded))
 						.foregroundStyle(.white)
 						.frame(width: 22, height: 22)
@@ -2386,7 +2445,7 @@ private struct ProfileShareCardCanvas: View {
 		}
 	}
 	
-	private func winRateBarRow(title: String, games: Int, wins: Int, winRate: Int, tint: Color) -> some View {
+	private func winRateBarRow(title: LocalizedStringKey, games: Int, wins: Int, winRate: Int, tint: Color) -> some View {
 		VStack(alignment: .leading, spacing: 6) {
 			HStack {
 				Text(title)
@@ -2677,7 +2736,7 @@ private struct ProfileShareCardCanvas: View {
 			rankColor: data.targetRankColor,
 			rr: nil,
 			rrProgress: nil,
-			actLabel: "SEASON GOAL"
+			actLabel: String(localized: "SEASON GOAL")
 		)
 	}
 	
@@ -2769,13 +2828,13 @@ private struct ProfileShareCardCanvas: View {
 		}
 	}
 	
-	private func statsStrip(games: Int, wins: Int, winRate: Int, prefix: String = "") -> some View {
+	private func statsStrip(games: Int, wins: Int, winRate: Int) -> some View {
 		HStack(spacing: 0) {
-			statColumn(value: "\(games)", label: "\(prefix)GAMES")
+			statColumn(value: "\(games)", label: "GAMES")
 			Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
-			statColumn(value: "\(wins)", label: "\(prefix)WINS")
+			statColumn(value: "\(wins)", label: "WINS")
 			Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
-			statColumn(value: "\(winRate) %", label: "\(prefix)WIN RATE")
+			statColumn(value: "\(winRate) %", label: "WIN RATE")
 		}
 		.padding(.vertical, 14)
 		.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -2816,7 +2875,7 @@ private struct ProfileShareCardCanvas: View {
 	private func rankTile(
 		rankImage: UIImage?,
 		fallbackIcon: String,
-		header: String,
+		header: LocalizedStringKey,
 		rankName: String,
 		rankColor: Color,
 		rr: Int?,
@@ -2872,7 +2931,7 @@ private struct ProfileShareCardCanvas: View {
 		}
 	}
 	
-	private func statColumn(value: String, label: String) -> some View {
+	private func statColumn(value: String, label: LocalizedStringKey) -> some View {
 		VStack(spacing: 3) {
 			Text(value)
 				.font(.system(size: 19, weight: .bold, design: .rounded))

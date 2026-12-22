@@ -262,7 +262,7 @@ struct DraftCoachCardView: View {
 	}
 	
 	private func recommendationRow(_ rec: DraftRecommendation) -> some View {
-		let agentName = assets?.agents[rec.agentID]?.displayName ?? "Agent"
+		let agentName = assets?.agents[rec.agentID]?.displayName ?? String(localized: "Agent")
 		let role = rec.role
 		
 		return HStack(spacing: 10) {

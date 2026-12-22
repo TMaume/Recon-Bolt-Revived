@@ -170,13 +170,24 @@ struct LevelBorderPicker: View {
 			.padding(.bottom, 12)
 			
 			VStack(alignment: .leading, spacing: 6) {
-				Text(selection.isPseudoNull ? "Automatic" : (activeBorder?.displayName ?? "Custom Border"))
-					.font(.headline)
+				Group {
+					if selection.isPseudoNull {
+						Text("Automatic")
+					} else if let name = activeBorder?.displayName {
+						Text(name)
+					} else {
+						Text("Custom Border")
+					}
+				}
+				.font(.headline)
 				if let activeBorder {
-					Text(selection.isPseudoNull
-						? "Using \(activeBorder.displayName) at Level \(displayLevel)"
-						: "Requires Level \(activeBorder.startingLevel)+"
-					)
+					Group {
+						if selection.isPseudoNull {
+							Text("Using \(activeBorder.displayName) at Level \(displayLevel)")
+						} else {
+							Text("Requires Level \(activeBorder.startingLevel)+")
+						}
+					}
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 				}
@@ -217,9 +228,15 @@ struct LevelBorderPicker: View {
 				Text(border.displayName)
 					.font(.body.weight(.medium))
 					.foregroundStyle(isLocked ? .secondary : .primary)
-				Text(isLocked ? "Unlocks at Level \(border.startingLevel)" : "Level \(border.startingLevel)+")
-					.font(.caption)
-					.foregroundStyle(.secondary)
+				Group {
+					if isLocked {
+						Text("Unlocks at Level \(border.startingLevel)")
+					} else {
+						Text("Level \(border.startingLevel)+")
+					}
+				}
+				.font(.caption)
+				.foregroundStyle(.secondary)
 			}
 		}
 	}
