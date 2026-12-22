@@ -52,6 +52,33 @@ resources:
   - Shared/BundledIcons/AppIconTemplate60x60@2x.png
   - Shared/BundledIcons/AppIconTemplate60x60@3x.png
   - Shared/BundledIcons/AppIconTemplate76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankIron60x60@2x.png
+  - Shared/BundledIcons/AppIconRankIron60x60@3x.png
+  - Shared/BundledIcons/AppIconRankIron76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankBronze60x60@2x.png
+  - Shared/BundledIcons/AppIconRankBronze60x60@3x.png
+  - Shared/BundledIcons/AppIconRankBronze76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankSilver60x60@2x.png
+  - Shared/BundledIcons/AppIconRankSilver60x60@3x.png
+  - Shared/BundledIcons/AppIconRankSilver76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankGold60x60@2x.png
+  - Shared/BundledIcons/AppIconRankGold60x60@3x.png
+  - Shared/BundledIcons/AppIconRankGold76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankPlatinum60x60@2x.png
+  - Shared/BundledIcons/AppIconRankPlatinum60x60@3x.png
+  - Shared/BundledIcons/AppIconRankPlatinum76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankDiamond60x60@2x.png
+  - Shared/BundledIcons/AppIconRankDiamond60x60@3x.png
+  - Shared/BundledIcons/AppIconRankDiamond76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankAscendant60x60@2x.png
+  - Shared/BundledIcons/AppIconRankAscendant60x60@3x.png
+  - Shared/BundledIcons/AppIconRankAscendant76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankImmortal60x60@2x.png
+  - Shared/BundledIcons/AppIconRankImmortal60x60@3x.png
+  - Shared/BundledIcons/AppIconRankImmortal76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconRankRadiant60x60@2x.png
+  - Shared/BundledIcons/AppIconRankRadiant60x60@3x.png
+  - Shared/BundledIcons/AppIconRankRadiant76x76@2x~ipad.png
   - Widgets/Base.lproj
 extensions:
   - product: Recon_Bolt_Widgets

@@ -2,10 +2,18 @@ import SwiftUI
 
 struct AppIconPicker: View {
 	@ObservedObject var manager: AppIconManager
+	var accountManager: AccountManager? = nil
 	@ObservedObject private var secretCodeManager = SecretCodeManager.shared
 	@Environment(\.ownsProVersion) var ownsProVersion
 	@Environment(\.colorScheme) private var colorScheme
 	@State var selectionError: Error?
+	@State private var expandedSections: Set<SectionID> = [
+		.defaults, .tactical, .blueprint, .overhaul, .secret, .pro, .special,
+	]
+	
+	private enum SectionID: Hashable {
+		case defaults, tactical, blueprint, overhaul, ranks, secret, pro, special
+	}
 	
 	var body: some View {
 		ScrollView {
@@ -16,61 +24,77 @@ struct AppIconPicker: View {
 					subtitle: "Personalize how Recon Bolt appears on your Home Screen."
 				)
 				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Default Icons")
-					SettingsCard {
-						cell(for: .default)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .revived)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .og)
-					}
+				collapsibleSection(id: .defaults, title: "Default Icons", badge: "3") {
+					cell(for: .default)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .revived)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .og)
 				}
 				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Tactical")
-					SettingsCard {
-						cell(for: .wrappedGold)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .radarEmerald)
-					}
-					SettingsFooter("v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette.")
+				collapsibleSection(
+					id: .tactical,
+					title: "Tactical",
+					badge: "2",
+					footer: "v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette."
+				) {
+					cell(for: .wrappedGold)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .radarEmerald)
 				}
 
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Blueprint")
-					SettingsCard {
-						cell(for: .blueprintDark)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .blueprintBlue)
-					}
-					SettingsFooter("Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette.")
+				collapsibleSection(
+					id: .blueprint,
+					title: "Blueprint",
+					badge: "2",
+					footer: "Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette."
+				) {
+					cell(for: .blueprintDark)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .blueprintBlue)
 				}
 				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Overhaul")
-					SettingsCard {
-						cell(for: .stealthCrimson)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .obsidianCrimson)
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .crimsonStats)
+				collapsibleSection(
+					id: .overhaul,
+					title: "Overhaul",
+					badge: "3",
+					footer: "v2.4 Overhaul colorways built on the classic Recon Bolt icon."
+				) {
+					cell(for: .stealthCrimson)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .obsidianCrimson)
+					SettingsRowDivider(leadingInset: 94)
+					cell(for: .crimsonStats)
+				}
+				
+				let unlockedRankCount = AppIcon.rankIcons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
+				collapsibleSection(
+					id: .ranks,
+					title: "Ranks",
+					badge: "\(unlockedRankCount)/\(AppIcon.rankIcons.count)",
+					footer: "Reach the peak rank on any connected account to unlock each icon. Unlocked icons persist even if an account expires."
+				) {
+					ForEach(Array(AppIcon.rankIcons.enumerated()), id: \.element.id) { index, icon in
+						if index > 0 {
+							SettingsRowDivider(leadingInset: 94)
+						}
+						cell(for: icon)
 					}
-					SettingsFooter("v2.4 Overhaul colorways built on the classic Recon Bolt icon.")
 				}
 				
 				if !secretCodeManager.unlockedSecretIcons.isEmpty {
-					VStack(alignment: .leading, spacing: 8) {
-						SettingsSectionHeader("Secret")
-						SettingsCard {
-							ForEach(Array(secretCodeManager.unlockedSecretIcons.enumerated()), id: \.element.id) { index, icon in
-								if index > 0 {
-									SettingsRowDivider(leadingInset: 94)
-								}
-								cell(for: icon)
+					collapsibleSection(
+						id: .secret,
+						title: "Secret",
+						badge: "\(secretCodeManager.unlockedSecretIcons.count)",
+						footer: "Exclusive icons unlocked with secret codes."
+					) {
+						ForEach(Array(secretCodeManager.unlockedSecretIcons.enumerated()), id: \.element.id) { index, icon in
+							if index > 0 {
+								SettingsRowDivider(leadingInset: 94)
 							}
+							cell(for: icon)
 						}
-						SettingsFooter("Exclusive icons unlocked with secret codes.")
 					}
 				}
 				
@@ -88,25 +112,27 @@ struct AppIconPicker: View {
 				}
 				.padding(.top, 4)
 				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Pro Icons")
-					SettingsCard {
-						cell(for: .proBlue)
-						if isProud {
-							SettingsRowDivider(leadingInset: 94)
-							cell(for: .prideDark)
-						}
+				collapsibleSection(
+					id: .pro,
+					title: "Pro Icons",
+					badge: isProud ? "2" : "1",
+					footer: "The pro version lets you change the app icon! More icons might be coming in future updates."
+				) {
+					cell(for: .proBlue)
+					if isProud {
+						SettingsRowDivider(leadingInset: 94)
+						cell(for: .prideDark)
 					}
-					SettingsFooter("The pro version lets you change the app icon! More icons might be coming in future updates.")
 				}
 				
 				if isProud {
-					VStack(alignment: .leading, spacing: 8) {
-						SettingsSectionHeader("Special Icons")
-						SettingsCard {
-							cell(for: .pride)
-						}
-						SettingsFooter("Special Icons are available year-round for Pro users, while free users can only select them during a certain time window.")
+					collapsibleSection(
+						id: .special,
+						title: "Special Icons",
+						badge: "1",
+						footer: "Special Icons are available year-round for Pro users, while free users can only select them during a certain time window."
+					) {
+						cell(for: .pride)
 					}
 				}
 			}
@@ -117,10 +143,76 @@ struct AppIconPicker: View {
 		.navigationTitle("Choose App Icon")
 		.navigationBarTitleDisplayMode(.inline)
 		.alert(Text("Could not Change App Icon!"), for: $selectionError)
+		.task {
+			if let accountManager {
+				await secretCodeManager.syncPeakRanks(from: accountManager)
+			}
+		}
+	}
+	
+	private func collapsibleSection<Content: View>(
+		id: SectionID,
+		title: LocalizedStringKey,
+		badge: String? = nil,
+		footer: LocalizedStringKey? = nil,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		let isExpanded = expandedSections.contains(id)
+		return VStack(alignment: .leading, spacing: 8) {
+			Button {
+				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+					if isExpanded {
+						expandedSections.remove(id)
+					} else {
+						expandedSections.insert(id)
+					}
+				}
+			} label: {
+				HStack(spacing: 8) {
+					Text(title)
+						.font(.footnote.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.textCase(.uppercase)
+					
+					if let badge {
+						Text(badge)
+							.font(.caption2.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 2)
+							.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+					}
+					
+					Spacer()
+					
+					Image(systemName: "chevron.down")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.rotationEffect(.degrees(Double(isExpanded ? 0 : -90)))
+				}
+				.padding(.horizontal, 6)
+				.padding(.vertical, 2)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.plain)
+			
+			if isExpanded {
+				SettingsCard {
+					content()
+				}
+				.transition(.opacity.combined(with: .move(edge: .top)))
+				
+				if let footer {
+					SettingsFooter(footer)
+						.transition(.opacity)
+				}
+			}
+		}
 	}
 	
 	func cell(for icon: AppIcon) -> some View {
-		let isAllowed = ownsProVersion || icon.isFree || isInSwiftUIPreview
+		let isRankLocked = icon.requiredRankTier != nil && !secretCodeManager.isRankIconUnlocked(icon)
+		let isAllowed = isRankLocked ? false : (ownsProVersion || icon.isFree || isInSwiftUIPreview)
 		let isSelected = manager.currentIcon == icon
 		return AsyncButton {
 			do {
@@ -134,7 +226,11 @@ struct AppIconPicker: View {
 				
 				VStack(alignment: .leading, spacing: 4) {
 					HStack(spacing: 6) {
-						if !isAllowed {
+						if isRankLocked {
+							Image(systemName: "lock.fill")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.secondary)
+						} else if !isAllowed {
 							ProExclusiveBadge()
 						}
 						icon.name
@@ -209,6 +305,11 @@ final class AppIconManager: ObservableObject {
 }
 
 struct AppIcon: Identifiable, Equatable {
+	static let rankIcons = [
+		rankIron, rankBronze, rankSilver,
+		rankGold, rankPlatinum, rankDiamond,
+		rankAscendant, rankImmortal, rankRadiant,
+	]
 	static let secretIcons = [
 		france, chrome, template,
 	]
@@ -217,6 +318,9 @@ struct AppIcon: Identifiable, Equatable {
 		revived, og,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson, crimsonStats,
+		rankIron, rankBronze, rankSilver,
+		rankGold, rankPlatinum, rankDiamond,
+		rankAscendant, rankImmortal, rankRadiant,
 		france, chrome, template,
 		pride, proBlue, prideDark,
 	]
@@ -300,11 +404,66 @@ struct AppIcon: Identifiable, Equatable {
 		name: Text("Template", comment: "App Icon Name"),
 		description: Text("Minimalist template edition of the Recon Bolt icon.", comment: "App Icon Description: template")
 	)
+	static let rankIron = Self(
+		key: "AppIconRankIron", isFree: true,
+		name: Text("Iron", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Iron peak rank.", comment: "App Icon Description: rank iron"),
+		requiredRankTier: 3
+	)
+	static let rankBronze = Self(
+		key: "AppIconRankBronze", isFree: true,
+		name: Text("Bronze", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Bronze peak rank.", comment: "App Icon Description: rank bronze"),
+		requiredRankTier: 6
+	)
+	static let rankSilver = Self(
+		key: "AppIconRankSilver", isFree: true,
+		name: Text("Silver", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Silver peak rank.", comment: "App Icon Description: rank silver"),
+		requiredRankTier: 9
+	)
+	static let rankGold = Self(
+		key: "AppIconRankGold", isFree: true,
+		name: Text("Gold", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Gold peak rank.", comment: "App Icon Description: rank gold"),
+		requiredRankTier: 12
+	)
+	static let rankPlatinum = Self(
+		key: "AppIconRankPlatinum", isFree: true,
+		name: Text("Platinum", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Platinum peak rank.", comment: "App Icon Description: rank platinum"),
+		requiredRankTier: 15
+	)
+	static let rankDiamond = Self(
+		key: "AppIconRankDiamond", isFree: true,
+		name: Text("Diamond", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Diamond peak rank.", comment: "App Icon Description: rank diamond"),
+		requiredRankTier: 18
+	)
+	static let rankAscendant = Self(
+		key: "AppIconRankAscendant", isFree: true,
+		name: Text("Ascendant", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Ascendant peak rank.", comment: "App Icon Description: rank ascendant"),
+		requiredRankTier: 21
+	)
+	static let rankImmortal = Self(
+		key: "AppIconRankImmortal", isFree: true,
+		name: Text("Immortal", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Immortal peak rank.", comment: "App Icon Description: rank immortal"),
+		requiredRankTier: 24
+	)
+	static let rankRadiant = Self(
+		key: "AppIconRankRadiant", isFree: true,
+		name: Text("Radiant", comment: "App Icon Name"),
+		description: Text("Unlock by reaching Radiant peak rank.", comment: "App Icon Description: rank radiant"),
+		requiredRankTier: 27
+	)
 	
 	var key: String?
 	var isFree: Bool
 	var name: Text
 	var description: Text
+	var requiredRankTier: Int? = nil
 	
 	var id: String {
 		key ?? ""

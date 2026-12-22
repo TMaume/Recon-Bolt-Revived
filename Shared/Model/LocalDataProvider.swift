@@ -283,6 +283,10 @@ public extension ValorantClient {
 		} else {
 			try await manager.fetchIfNecessary(for: userID, fetch: getCareerSummary)
 		}
+		
+		if userID == self.userID, let summary = await manager.cachedObject(for: userID) {
+			await SecretCodeManager.shared.recordPeakRank(from: summary)
+		}
 	}
 	
 	func fetchUsers(for ids: [User.ID], forceFetch: Bool = false) async throws {
