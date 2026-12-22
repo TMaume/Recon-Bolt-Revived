@@ -153,7 +153,7 @@ struct FetchedTimelineEntry<Value: FetchedTimelineValue, Intent: FetchingIntent>
 		do {
 			return try info.get().nextRefresh
 		} catch APIError.rateLimited(let retryAfter) {
-			return .init(timeIntervalSinceNow: .init(retryAfter ?? 60))
+			return .init(timeIntervalSinceNow: max(Double(30), Double(retryAfter ?? 60)))
 		} catch APIError.sessionResumptionFailure(let error) where error is URLError {
 			return .init(timeIntervalSinceNow: 120) // can't fallthrough in catch
 		} catch is URLError {

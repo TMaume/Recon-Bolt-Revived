@@ -8,9 +8,14 @@ struct AssetClient {
 	var language: String
 	let networkLayer: Protolayer
 	
+	private static let sharedSession = URLSession(configuration: .ephemeral <- {
+		$0.timeoutIntervalForRequest = Double(15)
+		$0.timeoutIntervalForResource = Double(45)
+	})
+	
 	private let shouldTrace = true
 	
-	init(language: String, networkLayer: Protolayer = .urlSession()) {
+	init(language: String, networkLayer: Protolayer = .urlSession(Self.sharedSession)) {
 		self.language = language
 		self.networkLayer = networkLayer
 	}

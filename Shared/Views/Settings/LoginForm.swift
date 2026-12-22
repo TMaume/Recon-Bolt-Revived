@@ -5,6 +5,7 @@ struct LoginForm: View {
 	@ObservedObject var accountManager: AccountManager
 	@ObservedObject var webViewModel: RiotLoginWebViewModel
 	@State var isSigningIn = false
+	@State private var signInTask: Task<Void, Never>?
 	
 	@Environment(\.loadWithErrorAlerts) private var load
 	@Environment(\.dismiss) private var dismiss
@@ -81,20 +82,31 @@ struct LoginForm: View {
 		}
 		.onAppear {
 			webViewModel.onAuthRedirect = { url, cookies in
-				Task {
+				signInTask?.cancel()
+				signInTask = Task {
 					await completeSignIn(redirectURL: url, cookies: cookies)
 				}
 			}
 			webViewModel.loadIfNeeded()
+		}
+		.onDisappear {
+			signInTask?.cancel()
+			signInTask = nil
+			webViewModel.onAuthRedirect = nil
 		}
 		.interactiveDismissDisabled(isSigningIn)
 		.navigationTitle(Text("Sign In with your Riot account", comment: "Login Form"))
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItemGroup(placement: .cancellationAction) {
-				Button { dismiss() } label: {
+				Button {
+					signInTask?.cancel()
+					signInTask = nil
+					dismiss()
+				} label: {
 					Text("Cancel")
 				}
+				.disabled(isSigningIn)
 			}
 			ToolbarItemGroup(placement: .primaryAction) {
 				if webViewModel.canGoBack {
@@ -118,11 +130,17 @@ struct LoginForm: View {
 	}
 	
 	func completeSignIn(redirectURL: URL, cookies: [HTTPCookie]) async {
+		guard !Task.isCancelled else { return }
 		isSigningIn = true
-		defer { isSigningIn = false }
+		defer {
+			isSigningIn = false
+			signInTask = nil
+		}
 		
 		await load {
+			try Task.checkCancellation()
 			try await accountManager.addAccount(redirectURL: redirectURL, cookies: cookies)
+			guard !Task.isCancelled else { return }
 			dismiss()
 		}
 	}

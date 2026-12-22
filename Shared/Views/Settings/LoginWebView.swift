@@ -158,7 +158,12 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 		Task { @MainActor [weak self] in
 			guard let self, !self.didCompleteAuth else { return }
 			let nsError = error as NSError
-			if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+			if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+				if !self.webView.isLoading {
+					self.isLoading = false
+				}
+				return
+			}
 			self.isLoading = false
 			self.loadError = error.localizedDescription
 		}
@@ -172,7 +177,12 @@ final class RiotLoginWebViewModel: NSObject, ObservableObject, WKNavigationDeleg
 		Task { @MainActor [weak self] in
 			guard let self, !self.didCompleteAuth else { return }
 			let nsError = error as NSError
-			if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+			if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled {
+				if !self.webView.isLoading {
+					self.isLoading = false
+				}
+				return
+			}
 			self.isLoading = false
 			self.loadError = error.localizedDescription
 		}
