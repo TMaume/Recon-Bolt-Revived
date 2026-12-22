@@ -113,6 +113,12 @@ public final class AccountManager: ObservableObject {
 	}
 	
 	private static let sharedDecoder = JSONDecoder()
+	
+	private struct RegisteredClient {
+		var client: ValorantClient
+		var sessionSubscription: AnyCancellable?
+	}
+	private var clientRegistry: [User.ID: RegisteredClient] = [:]
 
 	public var allKnownAccountIDs: [User.ID] {
 		var seen: Set<User.ID> = []
@@ -126,45 +132,46 @@ public final class AccountManager: ObservableObject {
 		return result
 	}
 	
-	public func makeReadOnlyClient(for id: User.ID) -> ValorantClient? {
+	public func client(for id: User.ID) -> ValorantClient? {
 		if id == activeAccount?.id, let client = activeAccount?.client {
 			return client
+		}
+		if var registered = clientRegistry[id] {
+			if let clientVersion, registered.client.clientVersion != clientVersion {
+				registered.client.clientVersion = clientVersion
+				clientRegistry[id] = registered
+			}
+			return registered.client
 		}
 		guard let stored = try? keychain.loadData(forKey: id.rawID.description),
 			  let session = try? Self.sharedDecoder.decode(APISession.self, from: stored) else {
 			return nil
 		}
-		var client = ValorantClient(session: session)
+		var client = ValorantClient(session: session, urlSessionOverride: StoredAccount.sharedURLSession)
 		if let clientVersion {
 			client.clientVersion = clientVersion
 		}
+		var subscription: AnyCancellable?
+		if !RuntimeEnvironment.isWidgetExtension, keychain is OSKeychain {
+			let accountKey = id.rawID.description
+			subscription = client.onSessionUpdate { updatedSession in
+				guard let data = try? StoredAccount.sharedEncoder.encode(updatedSession) else { return }
+				try? OSKeychain.instance.store(data, forKey: accountKey)
+			}
+		}
+		clientRegistry[id] = RegisteredClient(client: client, sessionSubscription: subscription)
 		return client
+	}
+	
+	public func makeReadOnlyClient(for id: User.ID) -> ValorantClient? {
+		client(for: id)
 	}
 	
 	public func makeSessionUpdatingClient(
 		for id: User.ID,
 		cancellables: inout [AnyCancellable]
 	) -> ValorantClient? {
-		if id == activeAccount?.id, let client = activeAccount?.client {
-			return client
-		}
-		guard let stored = try? keychain.loadData(forKey: id.rawID.description),
-			  let session = try? Self.sharedDecoder.decode(APISession.self, from: stored) else {
-			return nil
-		}
-		var client = ValorantClient(session: session)
-		if let clientVersion {
-			client.clientVersion = clientVersion
-		}
-		if !RuntimeEnvironment.isWidgetExtension, keychain is OSKeychain {
-			let accountKey = id.rawID.description
-			let sub = client.onSessionUpdate { updatedSession in
-				guard let data = try? JSONEncoder().encode(updatedSession) else { return }
-				try? OSKeychain.instance.store(data, forKey: accountKey)
-			}
-			cancellables.append(sub)
-		}
-		return client
+		client(for: id)
 	}
 	
 	func addAccount(using credentials: Credentials) async throws {
@@ -177,6 +184,7 @@ public final class AccountManager: ObservableObject {
 		if !storedAccounts.contains(session.userID) {
 			storedAccounts.append(session.userID)
 		}
+		clientRegistry.removeValue(forKey: session.userID)
 		activeAccount = try StoredAccount(session: session, context: context)
 		SharedAppGroup.reloadAllWidgets()
 	}
@@ -186,16 +194,22 @@ public final class AccountManager: ObservableObject {
 		if !storedAccounts.contains(session.userID) {
 			storedAccounts.append(session.userID)
 		}
+		clientRegistry.removeValue(forKey: session.userID)
 		activeAccount = try StoredAccount(session: session, context: context)
 		SharedAppGroup.reloadAllWidgets()
 	}
 	
 	func removeAccounts(at offsets: IndexSet) {
-		let isDeletingActive = offsets.contains { storedAccounts[$0] == activeAccount?.id }
+		let removedIDs = offsets.map { storedAccounts[$0] }
+		let isDeletingActive = removedIDs.contains { $0 == activeAccount?.id }
 		if isDeletingActive {
 			activeAccount = nil
 		}
 		storedAccounts.remove(atOffsets: offsets)
+		for id in removedIDs {
+			clientRegistry.removeValue(forKey: id)
+			try? keychain.deleteEntry(forKey: id.rawID.description)
+		}
 		SharedAppGroup.reloadAllWidgets()
 	}
 	
@@ -209,13 +223,19 @@ public final class AccountManager: ObservableObject {
 	
 	public func setActive(_ id: User.ID) throws {
 		guard activeAccount?.id != id else { return }
+		clientRegistry.removeValue(forKey: id)
 		activeAccount = try loadAccount(for: id)
 		SharedAppGroup.reloadAllWidgets() // some widgets might be based on the active user
 	}
 	
 	func clear() {
+		let allIDs = allKnownAccountIDs
 		activeAccount = nil
 		storedAccounts = []
+		clientRegistry.removeAll()
+		for id in allIDs {
+			try? keychain.deleteEntry(forKey: id.rawID.description)
+		}
 		SharedAppGroup.reloadAllWidgets()
 	}
 	
@@ -230,6 +250,9 @@ public final class AccountManager: ObservableObject {
 	func updateClientVersion() {
 		guard let clientVersion else { return }
 		activeAccount?.setClientVersion(clientVersion)
+		for id in clientRegistry.keys {
+			clientRegistry[id]?.client.clientVersion = clientVersion
+		}
 	}
 	
 	private struct Storage {
@@ -244,13 +267,38 @@ public final class AccountManager: ObservableObject {
 	}
 	
 	func handleMultifactor(info: MultifactorInfo) async throws -> String {
-		defer { multifactorPrompt = nil }
-		let code = try await withRobustThrowingContinuation { completion in
-			// really shouldn't need this but here we are…
-			Task {
-				await MainActor.run {
-					multifactorPrompt = .init(info: info, completion: completion)
+		try Task.checkCancellation()
+		if let existing = multifactorPrompt {
+			existing.completion(.failure(MultifactorPromptError.cancelled))
+			multifactorPrompt = nil
+		}
+		let promptID = UUID()
+		defer {
+			if multifactorPrompt?.id == promptID {
+				multifactorPrompt = nil
+			}
+		}
+		let code = try await withTaskCancellationHandler {
+			try await withRobustThrowingContinuation { completion in
+				let prompt = MultifactorPrompt(id: promptID, info: info, completion: completion)
+				Task { @MainActor [weak self] in
+					guard let self else {
+						completion(.failure(MultifactorPromptError.cancelled))
+						return
+					}
+					if Task.isCancelled {
+						completion(.failure(CancellationError()))
+						return
+					}
+					self.multifactorPrompt = prompt
 				}
+			}
+		} onCancel: {
+			Task { @MainActor [weak self] in
+				guard let self, self.multifactorPrompt?.id == promptID else { return }
+				let cancelled = self.multifactorPrompt
+				self.multifactorPrompt = nil
+				cancelled?.completion(.failure(CancellationError()))
 			}
 		}
 		return code
@@ -269,9 +317,15 @@ public final class AccountManager: ObservableObject {
 }
 
 struct MultifactorPrompt: Identifiable {
-	let id = UUID()
+	let id: UUID
 	let info: MultifactorInfo
 	let completion: (Result<String, Error>) -> Void
+	
+	init(id: UUID = UUID(), info: MultifactorInfo, completion: @escaping (Result<String, Error>) -> Void) {
+		self.id = id
+		self.info = info
+		self.completion = completion
+	}
 }
 
 public final class StoredAccount: ObservableObject, Identifiable {
@@ -282,8 +336,8 @@ public final class StoredAccount: ObservableObject, Identifiable {
 	}
 	
 	private static let sharedDecoder = JSONDecoder()
-	private static let sharedEncoder = JSONEncoder()
-	private static let sharedURLSession = URLSession(configuration: .ephemeral <- {
+	fileprivate static let sharedEncoder = JSONEncoder()
+	fileprivate static let sharedURLSession = URLSession(configuration: .ephemeral <- {
 		$0.httpAdditionalHeaders = ["User-Agent": ""]
 		$0.timeoutIntervalForRequest = 20
 		$0.timeoutIntervalForResource = 60

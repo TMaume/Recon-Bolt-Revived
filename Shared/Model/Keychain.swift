@@ -106,12 +106,20 @@ public final class OSKeychain: Keychain {
 				kSecValueData: data,
 				kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock,
 			]
-			if let _ = try? loadData() {
-				try SecItemUpdate(makeQuery(), attributes as CFDictionary) <- checkStatus
-			} else {
-				let query = makeQuery(setting: attributes)
-				try SecItemAdd(query, nil) <- checkStatus
+			let updateStatus = SecItemUpdate(makeQuery(), attributes as CFDictionary)
+			if updateStatus == noErr {
+				return
 			}
+			if updateStatus == errSecItemNotFound {
+				let addStatus = SecItemAdd(makeQuery(setting: attributes), nil)
+				if addStatus == errSecDuplicateItem {
+					try SecItemUpdate(makeQuery(), attributes as CFDictionary) <- checkStatus
+					return
+				}
+				try checkStatus(addStatus)
+				return
+			}
+			try checkStatus(updateStatus)
 		}
 		
 		func loadData() throws -> Data {
@@ -121,12 +129,19 @@ public final class OSKeychain: Keychain {
 			
 			var item: CFTypeRef?
 			try SecItemCopyMatching(query, &item) <- checkStatus
-			return try item! as? Data ??? error(reason: .wrongType(type(of: item)))
+			guard let data = item as? Data else {
+				throw error(reason: .wrongType(item.map { type(of: $0) } ?? CFTypeRef?.self))
+			}
+			return data
 		}
 		
 		func deleteEntry() throws {
 			let query = makeQuery()
-			try SecItemDelete(query) <- checkStatus
+			let status = SecItemDelete(query)
+			guard status == noErr || status == errSecItemNotFound else {
+				try checkStatus(status)
+				return
+			}
 		}
 		
 		private func checkStatus(_ status: OSStatus) throws {

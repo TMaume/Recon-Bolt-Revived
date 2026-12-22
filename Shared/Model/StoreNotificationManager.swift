@@ -1654,8 +1654,8 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		clientVersion: String?,
 		cancellables: inout [AnyCancellable]
 	) -> ValorantClient? {
-		if let active = accountManager?.activeAccount, active.id == accountID {
-			return active.client
+		if let accountManager, let sharedClient = accountManager.client(for: accountID) {
+			return sharedClient
 		}
 		guard let data = try? OSKeychain.instance.loadData(forKey: accountID.rawID.description),
 			  let session = try? JSONDecoder().decode(APISession.self, from: data) else {

@@ -306,12 +306,43 @@ extension View {
 		content: @escaping (Item) -> Content,
 		onDismiss: @escaping (Item) -> Void
 	) -> some View where Item: Identifiable, Content: View {
-		let cached = item.wrappedValue
-		return sheet(
-			item: item,
-			onDismiss: { onDismiss(cached!) },
-			content: content
-		)
+		modifier(CachingSheetModifier(item: item, sheetContent: content, onDismiss: onDismiss))
+	}
+}
+
+private struct CachingSheetModifier<Item: Identifiable, SheetContent: View>: ViewModifier {
+	@Binding var item: Item?
+	let sheetContent: (Item) -> SheetContent
+	let onDismiss: (Item) -> Void
+	@State private var cachedItem: Item?
+	
+	func body(content: Content) -> some View {
+		content
+			.onAppear {
+				if let current = item {
+					cachedItem = current
+				}
+			}
+			.onChange(of: item?.id) { _ in
+				if let current = item {
+					cachedItem = current
+				}
+			}
+			.sheet(
+				item: $item,
+				onDismiss: {
+					if let dismissed = cachedItem {
+						cachedItem = nil
+						onDismiss(dismissed)
+					}
+				},
+				content: { presented in
+					sheetContent(presented)
+						.onAppear {
+							cachedItem = presented
+						}
+				}
+			)
 	}
 }
 
