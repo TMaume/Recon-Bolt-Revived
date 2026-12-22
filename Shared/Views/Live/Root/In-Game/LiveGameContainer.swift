@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import ValorantAPI
 import HandyOperators
 
@@ -14,10 +15,11 @@ struct LiveGameContainer: View {
 	@State private var isRefreshingMatch = false
 	@State private var needsFollowUpRefresh = false
 	@State private var lastObservedPresence: XMPPFriendStatus?
+	@State private var currentPresence: XMPPPresenceUpdate?
 	@State private var isShowingDeskCompanion = false
 	@StateObject private var lobbyIntel = LiveLobbyIntelligence()
 	
-	@EnvironmentObject private var socialManager: SocialManager
+	@Environment(\.socialManagerRef) private var socialManager
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.scenePhase) private var scenePhase
 	@Environment(\.dismiss) private var dismiss
@@ -29,7 +31,7 @@ struct LiveGameContainer: View {
 					userID: userID,
 					details: details,
 					lobbyIntel: lobbyIntel,
-					xmppPresence: socialManager.myPresence,
+					xmppPresence: currentPresence ?? socialManager?.myPresence,
 					onPregameUpdated: { updated in
 						if case .pregame(_, let inventory) = details {
 							details = .pregame(updated, inventory)
@@ -65,11 +67,12 @@ struct LiveGameContainer: View {
 					matchID: details.matchID,
 					players: currentLobbyPlayers,
 					localUserID: userID,
-					socialFriends: socialManager.friends,
+					socialFriends: socialManager?.friends ?? [],
 					using: client
 				)
 			}
-			.onReceive(socialManager.$myPresence) { presence in
+			.onReceive(socialManager?.$myPresence.eraseToAnyPublisher() ?? Empty(completeImmediately: false).eraseToAnyPublisher()) { presence in
+				currentPresence = presence
 				let status = presence?.status
 				guard status != lastObservedPresence else { return }
 				lastObservedPresence = status
@@ -137,7 +140,7 @@ struct LiveGameContainer: View {
 					gameInfo: liveGameInfo,
 					userID: userID,
 					lobbyIntel: lobbyIntel,
-					xmppPresence: socialManager.myPresence,
+					xmppPresence: currentPresence ?? socialManager?.myPresence,
 					onOpenDeskMode: { isShowingDeskCompanion = true }
 				)
 			case nil:
@@ -218,7 +221,7 @@ struct LiveGameContainer: View {
 					let threshold: Int
 					if activeMatch?.inPregame == true || isTransitioningFromPregame {
 						isTransitioningFromPregame = true
-						threshold = socialManager.myPresence?.status == .online ? 2 : 8
+						threshold = (currentPresence ?? socialManager?.myPresence)?.status == .online ? 2 : 8
 					} else {
 						threshold = 2
 					}

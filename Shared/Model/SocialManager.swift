@@ -246,7 +246,11 @@ final class SocialManager: ObservableObject {
 	private var lastFriendOnlineNotificationAt: [String: Date] = [:]
 	private var hydrateCardsTask: Task<Void, Never>?
 	private var historyTimeoutTasks: [String: Task<Void, Never>] = [:]
+	private var historyLoadTasks: [String: Task<Void, Never>] = [:]
 	private var friendsWidgetSaveTask: Task<Void, Never>?
+	private var friendsWidgetPersistTask: Task<Void, Never>?
+	private var pendingCacheSaveTask: Task<Void, Never>?
+	private var cachedAssets: AssetCollection?
 	
 	private(set) var friends: [XMPPFriend] = []
 	private(set) var friendsRevision: Int = 0
@@ -350,16 +354,28 @@ final class SocialManager: ObservableObject {
 		}
 	}
 	
+	func updateCachedAssets(_ assets: AssetCollection?) {
+		cachedAssets = assets
+	}
+	
 	private func saveFriendsWidgetSnapshotNow() {
 		guard let accountID = connectedUserID else { return }
-		let assets = AssetManager.loadCachedAssetsFromDisk()
-		let snapshot = WidgetSnapshotStore.buildFriendsSnapshot(
-			friends: friends,
-			accountID: accountID,
-			assets: assets,
-			syncedAt: lastSyncedAt ?? lastPresenceAt ?? .now
-		)
-		WidgetSnapshotStore.saveFriends(snapshot, reloadWidget: true)
+		let friendsSnapshot = friends
+		let assetsSnapshot = cachedAssets
+		let syncedAt = lastSyncedAt ?? lastPresenceAt ?? .now
+		friendsWidgetPersistTask?.cancel()
+		friendsWidgetPersistTask = Task.detached(priority: .utility) {
+			let resolvedAssets = assetsSnapshot ?? AssetManager.loadCachedAssetsFromDisk()
+			guard !Task.isCancelled else { return }
+			let snapshot = WidgetSnapshotStore.buildFriendsSnapshot(
+				friends: friendsSnapshot,
+				accountID: accountID,
+				assets: resolvedAssets,
+				syncedAt: syncedAt
+			)
+			guard !Task.isCancelled else { return }
+			WidgetSnapshotStore.saveFriends(snapshot, reloadWidget: true)
+		}
 	}
 	
 	private func syncChangesFeedMetadata() {
@@ -625,12 +641,20 @@ final class SocialManager: ObservableObject {
 			task.cancel()
 		}
 		historyTimeoutTasks.removeAll()
+		for task in historyLoadTasks.values {
+			task.cancel()
+		}
+		historyLoadTasks.removeAll()
 		refreshResetTask?.cancel()
 		refreshResetTask = nil
 		deferredSaveTask?.cancel()
 		deferredSaveTask = nil
+		pendingCacheSaveTask?.cancel()
+		pendingCacheSaveTask = nil
 		friendsWidgetSaveTask?.cancel()
 		friendsWidgetSaveTask = nil
+		friendsWidgetPersistTask?.cancel()
+		friendsWidgetPersistTask = nil
 		await client.disconnect()
 		connectedUserID = nil
 		loadedCacheUserID = nil
@@ -951,13 +975,22 @@ final class SocialManager: ObservableObject {
 			}
 			pendingHistoryJIDs.removeAll()
 			for peer in toLoad {
-				Task { await self.loadHistory(for: peer) }
+				historyLoadTasks[peer]?.cancel()
+				historyLoadTasks[peer] = Task { @MainActor [weak self] in
+					defer { self?.historyLoadTasks.removeValue(forKey: peer) }
+					guard let self, !Task.isCancelled else { return }
+					await self.loadHistory(for: peer)
+				}
 			}
 			
 		case .disconnected(let error):
 			PerfMonitor.log("XMPP", "disconnected error=\(error?.localizedDescription ?? "none")")
 			self.isRefreshing = false
 			self.syncChangesFeedMetadata()
+			for task in self.historyLoadTasks.values {
+				task.cancel()
+			}
+			self.historyLoadTasks.removeAll()
 			self.loadingHistoryJIDs.removeAll()
 			if self.isInBackground {
 				self.connectionState = .disconnected
@@ -1525,6 +1558,10 @@ final class SocialManager: ObservableObject {
 			task.cancel()
 		}
 		historyTimeoutTasks.removeAll()
+		for task in historyLoadTasks.values {
+			task.cancel()
+		}
+		historyLoadTasks.removeAll()
 		myPresence = nil
 		locallyRemovedJIDs = []
 		resourcesByJID = [:]
@@ -1615,17 +1652,23 @@ final class SocialManager: ObservableObject {
 	private func saveCacheNow() {
 		guard let userID = connectedUserID ?? loadedCacheUserID else { return }
 		let key = cacheKey(for: userID)
-		let snapshot = currentAccountSnapshot()
 		if var allCaches = cachedAccountsByKey {
-			allCaches[key] = snapshot
+			pendingCacheSaveTask?.cancel()
+			pendingCacheSaveTask = nil
+			allCaches[key] = currentAccountSnapshot()
 			cachedAccountsByKey = allCaches
 			LocalJSONStore.save(allCaches, to: Self.cacheFilename)
 		} else {
-			Task { @MainActor [weak self] in
+			pendingCacheSaveTask?.cancel()
+			pendingCacheSaveTask = Task { @MainActor [weak self] in
 				guard let self else { return }
 				var allCaches = await self.ensureAllCachesLoaded()
-				allCaches[key] = snapshot
+				guard !Task.isCancelled else { return }
+				guard let activeUserID = self.connectedUserID ?? self.loadedCacheUserID,
+					  self.cacheKey(for: activeUserID) == key else { return }
+				allCaches[key] = self.currentAccountSnapshot()
 				self.cachedAccountsByKey = allCaches
+				self.pendingCacheSaveTask = nil
 				LocalJSONStore.save(allCaches, to: Self.cacheFilename)
 			}
 		}

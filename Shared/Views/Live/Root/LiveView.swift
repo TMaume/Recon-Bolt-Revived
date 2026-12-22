@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import WidgetKit
 import ValorantAPI
 import HandyOperators
@@ -33,7 +34,7 @@ struct LiveView: View {
 	
 	@StateObject private var liveSession = LivePartySession()
 	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
-	@EnvironmentObject private var socialManager: SocialManager
+	@Environment(\.socialManagerRef) private var socialManager
 	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .contracts
 	@AppStorage("LiveGameBox.shouldAutoShow") private var shouldAutoShowMatch = false
 	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
@@ -174,7 +175,7 @@ struct LiveView: View {
 				UINotificationFeedbackGenerator().notificationOccurred(.success)
 			}
 		}
-		.onReceive(socialManager.$myPresence) { presence in
+		.onReceive(socialManager?.$myPresence.eraseToAnyPublisher() ?? Empty(completeImmediately: false).eraseToAnyPublisher()) { presence in
 			let status = presence?.status
 			guard status != lastPresenceStatus else { return }
 			lastPresenceStatus = status
@@ -680,7 +681,7 @@ private extension LiveView {
 				info,
 				userID: userID,
 				assets: assets,
-				presence: socialManager.myPresence,
+				presence: socialManager?.myPresence,
 				accountName: accountName
 			)
 		}

@@ -96,6 +96,7 @@ public struct ReconBoltApp: App {
 					.environment(\.progressTimelineStoreRef, services.progressTimelineStore)
 					.environment(\.shopHistoryStoreRef, services.shopHistoryStore)
 					.environment(\.wishlistManagerRef, services.wishlistManager)
+					.environment(\.socialManagerRef, services.socialManager)
 					.preferredColorScheme(settings.theme.colorScheme)
 					.tint(settings.effectiveAccentColor)
 					.accentColor(settings.effectiveAccentColor)
@@ -120,6 +121,7 @@ public struct ReconBoltApp: App {
 				))
 				.task(id: assetManager.assets?.version) {
 					guard let assets = assetManager.assets else { return }
+					services.socialManager.updateCachedAssets(assets)
 					accountManager.clientVersion = assets.version.riotClientVersion
 					ImageManager.shared.setVersion(assets.version)
 					ImageManager.shared.prewarmHotAssets(from: assets)
@@ -300,6 +302,11 @@ extension EnvironmentValues {
 		set { self[WishlistManagerRefKey.self] = newValue }
 	}
 	
+	var socialManagerRef: SocialManager? {
+		get { self[SocialManagerRefKey.self] }
+		set { self[SocialManagerRefKey.self] = newValue }
+	}
+	
 	private enum OwnsProVersionKey: EnvironmentKey {
 		static let defaultValue = true
 	}
@@ -322,5 +329,9 @@ extension EnvironmentValues {
 	
 	private enum WishlistManagerRefKey: EnvironmentKey {
 		static let defaultValue: WishlistManager? = nil
+	}
+	
+	private enum SocialManagerRefKey: EnvironmentKey {
+		static let defaultValue: SocialManager? = nil
 	}
 }
