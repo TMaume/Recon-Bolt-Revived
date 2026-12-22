@@ -189,17 +189,17 @@ struct SystemSettingsView: View {
 							HStack(spacing: 14) {
 								Image(systemName: "lock.fill")
 									.font(.system(size: 18))
-									.foregroundStyle(secretCodeManager.unlockedKeys.isEmpty ? Color.secondary : Color.red)
+									.foregroundStyle(secretCodeManager.hasAnyCodeUnlock ? Color.red : Color.secondary)
 									.frame(width: 24)
 								
 								Text("Re-lock Secret Codes")
 									.font(.body)
-									.foregroundStyle(secretCodeManager.unlockedKeys.isEmpty ? Color.secondary : Color.red)
+									.foregroundStyle(secretCodeManager.hasAnyCodeUnlock ? Color.red : Color.secondary)
 								
 								Spacer()
 								
-								if !secretCodeManager.unlockedKeys.isEmpty {
-									Text("\(secretCodeManager.unlockedKeys.count) unlocked")
+								if secretCodeManager.hasAnyCodeUnlock {
+									Text("\(secretCodeManager.unlockedCodeCount) unlocked")
 										.font(.footnote)
 										.foregroundStyle(.secondary)
 								}
@@ -209,7 +209,7 @@ struct SystemSettingsView: View {
 							.contentShape(Rectangle())
 						}
 						.buttonStyle(.tactileRow)
-						.disabled(secretCodeManager.unlockedKeys.isEmpty)
+						.disabled(!secretCodeManager.hasAnyCodeUnlock)
 					}
 					
 					SettingsFooter("Locks all redeemed secret codes and hides the Secret category in the App Icon picker again.")
