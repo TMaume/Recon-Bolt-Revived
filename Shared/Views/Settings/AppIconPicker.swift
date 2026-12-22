@@ -311,7 +311,7 @@ struct AppIcon: Identifiable, Equatable {
 		rankAscendant, rankImmortal, rankRadiant,
 	]
 	static let secretIcons = [
-		france, chrome, template,
+		france, chrome, template, sunset,
 	]
 	static let all = [
 		`default`, wrappedGold, radarEmerald,
@@ -321,7 +321,7 @@ struct AppIcon: Identifiable, Equatable {
 		rankIron, rankBronze, rankSilver,
 		rankGold, rankPlatinum, rankDiamond,
 		rankAscendant, rankImmortal, rankRadiant,
-		france, chrome, template,
+		france, chrome, template, sunset,
 		pride, proBlue, prideDark,
 	]
 	static let `default` = Self(
@@ -403,6 +403,11 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconTemplate", isFree: true,
 		name: Text("Template", comment: "App Icon Name"),
 		description: Text("Minimalist template edition of the Recon Bolt icon.", comment: "App Icon Description: template")
+	)
+	static let sunset = Self(
+		key: "AppIconSunset", isFree: true,
+		name: Text("Sunset", comment: "App Icon Name"),
+		description: Text("Sunset palm gradient with a glowing white Recon Bolt emblem.", comment: "App Icon Description: sunset")
 	)
 	static let rankIron = Self(
 		key: "AppIconRankIron", isFree: true,

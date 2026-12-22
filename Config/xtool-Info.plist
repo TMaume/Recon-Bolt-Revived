@@ -168,6 +168,15 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
+			<key>AppIconSunset</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconSunset60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
 			<key>AppIconRankIron</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -411,6 +420,16 @@
 				<array>
 					<string>AppIconTemplate60x60</string>
 					<string>AppIconTemplate76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconSunset</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconSunset60x60</string>
+					<string>AppIconSunset76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

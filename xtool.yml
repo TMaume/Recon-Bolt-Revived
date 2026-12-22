@@ -52,6 +52,9 @@ resources:
   - Shared/BundledIcons/AppIconTemplate60x60@2x.png
   - Shared/BundledIcons/AppIconTemplate60x60@3x.png
   - Shared/BundledIcons/AppIconTemplate76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconSunset60x60@2x.png
+  - Shared/BundledIcons/AppIconSunset60x60@3x.png
+  - Shared/BundledIcons/AppIconSunset76x76@2x~ipad.png
   - Shared/BundledIcons/AppIconRankIron60x60@2x.png
   - Shared/BundledIcons/AppIconRankIron60x60@3x.png
   - Shared/BundledIcons/AppIconRankIron76x76@2x~ipad.png
