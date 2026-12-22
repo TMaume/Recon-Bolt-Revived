@@ -9,7 +9,7 @@
 &nbsp;
 <a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
 &nbsp;
-<a href="https://swift.org"><img src="Resources/GitHub/Badges/swift.png" alt="Swift 5.9 SwiftUI" height="32" /></a>
+<a href="https://swift.org"><img src="Resources/GitHub/Badges/swift.png" alt="Swift 6 SwiftUI" height="32" /></a>
 &nbsp;
 <a href="https://github.com/xtool-org/xtool"><img src="Resources/GitHub/Badges/build.png" alt="Build xtool / SwiftPM" height="32" /></a>
 
@@ -25,12 +25,12 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Career & Match Stats** | Competitive RR progression, rank impact cards, full match scoreboards with lobby rank & ACS% badges, 2D round maps, **Key Round Highlights**, kill & damage breakdowns, **9-chapter Act Wrapped** (chronotype, mechanics, quizzes, Hype/Roast tone, multi-account merge & 9:16 cards), per-map **Heat Maps** (kills & cemetery zones), preloaded **Stats** (Win Rate, K/D, Hit Distribution, Economy, Playtime), **Ranked & MMR Analysis**, **Map Ranks**, and **Group Performance** analytics. |
-| **Widgets & Lock Screen** | Interactive Home & Lock Screen widgets (with Store reset countdown & Lock Screen page switcher), iOS 18 accented rendering, offline snapshots, Siri & Shortcuts (`AppIntents`), and custom **Sync Widget Accent** color theming. |
-| **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, **Landscape Desk Companion** 2nd-screen mode (live scoreboard, quick agent lock, team Scout & Awake lock), server ping selection, custom game configuration, **Live Loadout Inspector**, remote **Agent Pick/Lock**, and confirmed **Dodge Match** action. |
-| **Store, Wishlist & Loadout** | Daily Store & **Night Market** showcase with Shop History appearance badges, **Wishlist** (rarity/absence sorting, total VP estimate & smart **Notifications** with Quiet Hours & Battle Pass reminders), **Shop History Calendar & Stats**, Weapon Loadout grid, Gun Customizer, and Loadout/Favorites **Presets**. |
-| **Hub, Crosshairs & Archives** | **Collection** locker explorer with estimated VP value, **Profile Studio** custom card builder, **Crosshair Studio** with a **12k+ crosshairs database**, trait filters, **Side-by-Side & Overlay Comparator**, **Player Settings Inspector**, artwork-first **Agents**, **Maps**, **Weapons**, **Interactive Line-Ups Map** with spot clustering & video previews, Contract Pass & Archive, Season Goals, and Progress Timelines. |
-| **Multi-Account & Backups** | Seamless multi-account switching with **Account Overview** & merged Wrapped/Stats, encrypted `.rbbackup` export/import (weekly/monthly split archives, multi-file batch restore & 1.5 GiB limit), GitHub release update checker, and **Tactical** (**Tactical Heatmap** default, **Wrapped Gold**, **Radar Emerald**) + **Blueprint** + **Overhaul** app icon suites. |
+| **Career & Match Stats** | Competitive RR progression, rank impact cards, full scoreboards (rank & ACS% badges), 2D round maps, key round highlights, **9-chapter Act Wrapped**, per-map **Heat Maps**, preloaded **Stats**, **Ranked/MMR Analysis**, **Map Ranks**, and **Group Performance**. |
+| **Widgets & Lock Screen** | Interactive Home & Lock Screen widgets (Store countdown, pager), iOS 18 accented rendering, Live Activities & Dynamic Island, offline snapshots, Siri & Shortcuts (`AppIntents`), and **Sync Widget Accent** theming. |
+| **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, **Landscape Desk Companion** mode, server ping selection, custom game settings, **Live Loadout Inspector**, remote Agent Pick/Lock, and confirmed Dodge action. |
+| **Store, Wishlist & Loadout** | Daily Store & **Night Market** with Shop History badges, **Wishlist** (total VP estimate & smart **Notifications** with Quiet Hours), **Shop History Calendar**, Weapon Loadout grid, Gun Customizer, and Presets. |
+| **Hub, Crosshairs & Archives** | **Collection** locker (estimated VP value), **Profile Studio** card builder, **Crosshair Studio** (12k+ database & Comparator), **Agents/Maps/Weapons**, **Interactive Line-Ups Map**, Contract Pass/Archive, and Season Goals. |
+| **Multi-Account & Icons** | Seamless multi-account switching, merged Wrapped/Stats, encrypted `.rbbackup` backups (1.5 GiB limit, split export/batch import), update checker, plus **v2.7 – v2.4** app icon suites, **Rank** icons, and hidden **secret-code** icons. |
 
 > [!NOTE]
 > **Security & Privacy:** Authentication uses Riot's official web login page directly inside an isolated `WKWebView`, supporting 2FA app switching and automatic cookie-based token refresh. Your Riot credentials are never handled in plaintext or sent anywhere outside Riot's servers.
@@ -111,24 +111,28 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
   <sub><strong>Row 1:</strong> Career · Match Summary · Duel Matrix · Store · Loadout &nbsp;|&nbsp; <strong>Row 2:</strong> Missions · Hub · Weapons · Statistics · Settings</sub>
 </p>
 
-### Tactical, Blueprint & Overhaul App Icons (v2.4 – v2.6)
+### App Icon Suites (v2.4 – v2.7)
 
 <p align="center">
-  <img src="Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" alt="Tactical Heatmap (Default)" width="100" />
-  &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconWrappedGold.png" alt="Wrapped Gold" width="100" />
-  &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconRadarEmerald.png" alt="Radar Emerald" width="100" />
-  &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png" alt="Blueprint Blue" width="100" />
-  &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png" alt="Blueprint Dark" width="100" />
-  &nbsp;&nbsp;
-  <img src="Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Stealth Crimson" width="100" />
+  <img src="Shared/BundledAssets/app%20icons/AppIconReveal.png" alt="Reveal (Default)" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconDamascus.png" alt="Damascus" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconTacticalHeatmap.png" alt="Tactical Heatmap" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconWrappedGold.png" alt="Wrapped Gold" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintDark.png" alt="Blueprint Dark" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconBlueprintBlue.png" alt="Blueprint Blue" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconStealthCrimson.png" alt="Stealth Crimson" width="88" />
+  &nbsp;
+  <img src="Shared/BundledAssets/app%20icons/AppIconObsidianCrimson.png" alt="Obsidian Crimson" width="88" />
 </p>
 
 <p align="center">
-  <sub><strong>Tactical Heatmap</strong> (Default) · <strong>Wrapped Gold</strong> · <strong>Radar Emerald</strong> · <strong>Blueprint Blue</strong> · <strong>Blueprint Dark</strong> · <strong>Stealth Crimson</strong></sub>
+  <sub><strong>Reveal</strong> (Default) · <strong>Damascus</strong> · <strong>Tactical Heatmap</strong> · <strong>Wrapped Gold</strong> · <strong>Blueprint Dark</strong> · <strong>Blueprint Blue</strong> · <strong>Stealth Crimson</strong> · <strong>Obsidian Crimson</strong><br />Plus unlockable <strong>Rank</strong> icons (reach the peak rank on any connected account) and hidden <strong>Secret</strong> icons unlocked via codes in Settings.</sub>
 </p>
 
 <details>
@@ -203,13 +207,14 @@ Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xt
 # Debug app bundle
 xtool dev build
 
-# Release IPA package (outputs xtool/Recon_Bolt.ipa)
-# Note: xtool.yml / Config/xtool.widgets.yml includes the Widgets extension (2 App IDs).
-# To build the 1-App-ID app-only IPA, remove the `extensions:` block in xtool.yml before building.
+# Stripped & DEFLATE-compressed release IPAs (Widgets + NoWidgets)
+python3 scripts/package_release_ipa.py --variant both --version v2.7
+
+# Or raw xtool release IPA (outputs xtool/Recon_Bolt.ipa)
 xtool dev build --configuration release --ipa
 
 # Install onto a connected iOS device
-xtool install --usb xtool/Recon_Bolt.ipa
+xtool install --usb xtool/Recon_Bolt-v2.7-Widgets.ipa
 ```
 
 ---
@@ -222,15 +227,14 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 
 **[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and modernize it from top to bottom:
 
-- **Restored Connectivity & Riot Auth:** Persistent `WKWebView` OAuth login with 2FA app-switching support, automatic session refresh, and updated Riot & asset endpoints.
-- **Full UI Overhaul (`v2.4` – `v2.5`):** Ground-up redesign across all five tabs (`Career`, `Live`, `Store`, `Hub`, `Settings`), including adaptive light/dark card surfaces, custom accent theming, the **Blueprint** & **Overhaul** app icon suites (**Blueprint Blue** default), and formatted Riot ability descriptions.
-- **Act Wrapped, Heatmaps, Line-Ups Map & Desk Mode (`v2.6`):** Rebuilt **Act Wrapped** into 9 interactive chapters (chronotype, gunplay mechanics, spatial heatmap & cemetery, economy/clutch, annotated RR narrative, squad/nemesis, Store & Recon Bolt Archive, interactive quizzes, Hype/Roast tone, multi-account merge, and 4-theme 9:16 share cards), added per-map **Heat Maps** & preloaded **Stats** (excluding Skirmish), launched the **Interactive Line-Ups Map** with dynamic spot clustering, introduced **Landscape Desk Companion** mode for live matches, and added the **Tactical** app icon suite (**Tactical Heatmap** default, **Wrapped Gold**, **Radar Emerald**).
-- **Dynamic Island, Collection Locker & Crosshair Compare (`v2.5.2`):** Added Live Activities &amp; Dynamic Island match tracking (3 layout styles), **Collection** owned skins locker with estimated VP value, **Crosshair Comparator** (side-by-side &amp; overlay with image export) &amp; trait filters, **Smart Notifications** (Quiet Hours, Battle Pass reminders, accessory toggle, pinned friend online notifications), Lock Screen Store reset countdown &amp; interactive pager, Siri &amp; Shortcuts (`AppIntents`), Shop History stats, Wishlist total VP estimate, Match Details key round highlights, GitHub release update checker, and scrollable Release Card picker defaulting to IG Story 9:16.
-- **Profile Studio, Backups & Share Card Upgrades (`v2.5.1`):** Added the **Profile Studio** custom card builder in Hub (5 layouts, 7 themes, custom badges, agent portraits, skins, and 9:16 Story export), redesigned Loadout & Profile share cards with a default accent glow toggle, upgraded `.rbbackup` (1.5 GiB import limit, weekly/monthly split export, multi-file batch import, Profile Studio cards & saved crosshairs), fixed Lock Screen Battle Pass & Missions widget countdowns & Blueprint icons, and added the official Discord link in Settings.
-- **Widgets, Crosshair Studio & Expanded Stats (`v2.5`):** Added 6 new interactive Home & Lock Screen widgets, Crosshair Studio with a 12k+ VCRDB database & Player Settings Inspector, tabbed Win Rate & K/D stats, round damage breakdowns, Shop History Calendar, Live Loadout Inspector, and dual 1-ID / 2-ID `.ipa` builds.
-- **Expanded Analytics & Stats:** Added Ranked & MMR Analysis, Map Ranks, Group Performance, Session Recaps, Duel History breakdowns, Agent Mastery, Accolades, Season Goals, Lineups, and Progress Timelines.
-- **Live Lobby, Store & Loadout Upgrades:** Redesigned Party & Custom Game controls, remote Agent Select with Dodge confirmation, Store & Night Market notifications, Wishlist & Shop History tracking, Loadout/Favorites Presets, and Pro features unlocked by default.
-- **Multi-Account, Backups & Performance:** Unified Account Overview, encrypted `.rbbackup` export/import, major async caching & storage optimizations, and `xtool` SwiftPM packaging for iOS 16+ sideloading.
+- **Upcoming (`main` / `v2.7`):** **Reveal** (new default) & **Damascus** app icons, stripped & DEFLATE-compressed `.ipa` builds (`~23 MiB` Widgets / `~19 MiB` NoWidgets via split `ReconBoltWidgetCore`), major cold-start/120 Hz & offline resilience hardening, and bundled root `.lproj` localization for `xtool` builds.
+- **`v2.6`:** Rebuilt **Act Wrapped** (9 interactive chapters & 9:16 share cards), per-map **Heat Maps**, preloaded **Stats**, **Interactive Line-Ups Map**, **Landscape Desk Companion**, and the **Tactical** icon suite.
+- **`v2.5.2`:** Dynamic Island & Live Activities, **Collection** locker, **Crosshair Comparator**, smart **Notifications** (Quiet Hours, Battle Pass reminders), Siri & Shortcuts (`AppIntents`), and update checker.
+- **`v2.5.1`:** **Profile Studio** card builder, redesigned Loadout & Profile share cards, and upgraded `.rbbackup` (1.5 GiB limit, split export & batch import).
+- **`v2.5`:** 6 new interactive Home & Lock Screen widgets, **Crosshair Studio** (12k+ VCRDB database), Player Settings Inspector, Shop History Calendar, Live Loadout Inspector, and dual 1-ID / 2-ID `.ipa` builds.
+- **`v2.4`:** Ground-up **UI Overhaul** across all five tabs, adaptive light/dark card surfaces, custom accent theming, **Blueprint** & **Overhaul** icon suites, and restored `WKWebView` OAuth login with 2FA app-switching support.
+
+For the complete release-by-release history, see [**GitHub Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases).
 
 ---
 
