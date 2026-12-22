@@ -25,7 +25,7 @@ struct AppIconPicker: View {
 				)
 				
 				collapsibleSection(id: .defaults, title: "Default Icons", badge: "3") {
-					cell(for: .default)
+					cell(for: .reveal)
 					SettingsRowDivider(leadingInset: 94)
 					cell(for: .revived)
 					SettingsRowDivider(leadingInset: 94)
@@ -34,18 +34,18 @@ struct AppIconPicker: View {
 				
 				collapsibleSection(
 					id: .tactical,
-					title: "Tactical",
+					title: "v2.6",
 					badge: "2",
 					footer: "v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette."
 				) {
-					cell(for: .wrappedGold)
+					cell(for: .default)
 					SettingsRowDivider(leadingInset: 94)
-					cell(for: .radarEmerald)
+					cell(for: .wrappedGold)
 				}
 
 				collapsibleSection(
 					id: .blueprint,
-					title: "Blueprint",
+					title: "v2.5",
 					badge: "2",
 					footer: "Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette."
 				) {
@@ -56,15 +56,13 @@ struct AppIconPicker: View {
 				
 				collapsibleSection(
 					id: .overhaul,
-					title: "Overhaul",
-					badge: "3",
+					title: "v2.4",
+					badge: "2",
 					footer: "v2.4 Overhaul colorways built on the classic Recon Bolt icon."
 				) {
 					cell(for: .stealthCrimson)
 					SettingsRowDivider(leadingInset: 94)
 					cell(for: .obsidianCrimson)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .crimsonStats)
 				}
 				
 				let unlockedRankCount = AppIcon.rankIcons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
@@ -314,10 +312,10 @@ struct AppIcon: Identifiable, Equatable {
 		france, chrome, template, sunset,
 	]
 	static let all = [
-		`default`, wrappedGold, radarEmerald, reveal,
+		`default`, wrappedGold, reveal,
 		revived, og,
 		blueprintDark, blueprintBlue,
-		stealthCrimson, obsidianCrimson, crimsonStats,
+		stealthCrimson, obsidianCrimson,
 		rankIron, rankBronze, rankSilver,
 		rankGold, rankPlatinum, rankDiamond,
 		rankAscendant, rankImmortal, rankRadiant,
