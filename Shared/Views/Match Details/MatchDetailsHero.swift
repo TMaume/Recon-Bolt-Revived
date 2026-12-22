@@ -3,6 +3,7 @@ import ValorantAPI
 
 struct MatchDetailsHero: View {
 	let data: MatchViewData
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
 		ZStack {
@@ -22,8 +23,8 @@ struct MatchDetailsHero: View {
 					.foregroundStyle(.secondary)
 			}
 			.padding()
-			.background(Material.ultraThin)
-			.cornerRadius(8)
+			.background(Material.ultraThin, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+			.cardStroke(AppRadius.thumb, colorScheme: colorScheme)
 			.shadow(radius: 10)
 			.contextMenu {
 				Button {

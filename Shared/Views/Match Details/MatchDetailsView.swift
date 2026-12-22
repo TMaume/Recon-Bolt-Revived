@@ -1642,7 +1642,7 @@ private struct KeyRoundHighlightsBar: View {
 #if DEBUG
 struct MatchDetailsView_Previews: PreviewProvider {
 	static var previews: some View {
-		NavigationView {
+		NavigationStack {
 			MatchDetailsView(
 				data: PreviewData.singleMatchData
 			)

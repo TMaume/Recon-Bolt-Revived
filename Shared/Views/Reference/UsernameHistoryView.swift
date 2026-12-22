@@ -293,7 +293,7 @@ struct UsernameHistoryView: View {
 	}
 	
 	private var scopeSettingsSheet: some View {
-		NavigationView {
+		NavigationStack {
 			Form {
 				Section {
 					Toggle("Friends", isOn: $settings.trackFriendNameHistory)

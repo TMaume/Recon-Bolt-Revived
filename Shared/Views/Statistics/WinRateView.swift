@@ -632,8 +632,7 @@ private struct RoundsByLoadoutDeltaChart: View {
 			}
 			.monospacedDigit()
 			.padding(8)
-			.background(.regularMaterial)
-			.cornerRadius(8)
+			.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 		}
 	}
 	

@@ -808,7 +808,7 @@ struct StoreDetailsView: View {
 			(assets?.flex[.init(rawID: reward.itemID)]?.displayIcon).view(bucket: .icon)
 		case .cards:
 			(assets?.playerCards[.init(rawID: reward.itemID)]?.smallArt).view(bucket: .icon)
-				.cornerRadius(8)
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 		case .titles:
 			Image.bundledAsset("Player Title", renderingMode: .template)
 				.resizable()

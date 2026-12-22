@@ -314,7 +314,7 @@ struct ContractDetailsView: View {
 					HStack(spacing: 12) {
 						AgentImage.icon(recruitment.agentID)
 							.frame(width: 48, height: 48)
-							.cornerRadius(10)
+							.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 						AgentLabel(agent: recruitment.agentID)
 							.font(.headline)
 						Spacer()
@@ -444,7 +444,7 @@ struct ContractDetailsView: View {
 	private func nextRewardIcon(for reward: ContractInfo.Reward) -> some View {
 		if let image = PassPlanner.rewardIcon(for: reward, assets: assets) {
 			image.view(bucket: .icon)
-				.cornerRadius(reward.type == .playerCard ? 6 : 0)
+				.clipShape(RoundedRectangle(cornerRadius: reward.type == .playerCard ? 6 : 0, style: .continuous))
 		} else {
 			Image(systemName: "gift.fill")
 				.foregroundStyle(.secondary)

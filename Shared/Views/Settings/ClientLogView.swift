@@ -449,11 +449,11 @@ struct ClientLogView_Previews: PreviewProvider {
 			)
 		}
 		
-		NavigationView {
+		NavigationStack {
 			ClientLogView(client: .mocked, log: log)
 		}
 		
-		NavigationView {
+		NavigationStack {
 			ClientLogView.ExchangeView(exchange: log.exchanges[1])
 		}
 		.previewDisplayName("Exchange View")
