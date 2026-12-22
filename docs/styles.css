@@ -999,6 +999,33 @@ section {
   font-weight: 500;
 }
 
+.icon-img-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.icon-tile .icon-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent, #ff4655);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.icons-note {
+  margin: 18px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  text-align: center;
+}
+
 .btn-size {
   font-size: 0.78rem;
   opacity: 0.85;
