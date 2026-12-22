@@ -99,7 +99,7 @@ struct PostMatchCoachCard: View {
 		}
 	}
 	
-	private func stripTile(label: String, value: String, tint: Color) -> some View {
+	private func stripTile(label: LocalizedStringKey, value: String, tint: Color) -> some View {
 		VStack(spacing: 2) {
 			Text(value)
 				.font(.caption.weight(.bold).monospacedDigit())

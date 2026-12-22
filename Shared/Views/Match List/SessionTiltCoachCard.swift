@@ -109,7 +109,7 @@ struct SessionTiltCoachCard: View {
 		}
 	}
 	
-	private func comparisonCell(title: String, early: String, late: String, isDeclining: Bool) -> some View {
+	private func comparisonCell(title: LocalizedStringKey, early: String, late: String, isDeclining: Bool) -> some View {
 		VStack(alignment: .leading, spacing: 3) {
 			Text(title)
 				.font(.system(size: 9.5, weight: .bold))

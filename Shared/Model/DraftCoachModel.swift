@@ -12,19 +12,19 @@ enum ValorantRoleKind: String, CaseIterable, Hashable, Identifiable, Sendable {
 	
 	var displayName: String {
 		switch self {
-		case .duelist: return "Duelist"
-		case .initiator: return "Initiator"
-		case .controller: return "Controller"
-		case .sentinel: return "Sentinel"
+		case .duelist: return String(localized: "Duelist")
+		case .initiator: return String(localized: "Initiator")
+		case .controller: return String(localized: "Controller")
+		case .sentinel: return String(localized: "Sentinel")
 		}
 	}
 	
 	var shortName: String {
 		switch self {
-		case .duelist: return "DUEL"
-		case .initiator: return "INIT"
-		case .controller: return "CTRL"
-		case .sentinel: return "SENT"
+		case .duelist: return String(localized: "DUEL")
+		case .initiator: return String(localized: "INIT")
+		case .controller: return String(localized: "CTRL")
+		case .sentinel: return String(localized: "SENT")
 		}
 	}
 	
@@ -111,9 +111,9 @@ enum LobbyThreatLevel: Int, Comparable, Hashable {
 	
 	var label: String {
 		switch self {
-		case .low: return "Standard"
-		case .moderate: return "Strong"
-		case .high: return "High Threat"
+		case .low: return String(localized: "Standard")
+		case .moderate: return String(localized: "Strong")
+		case .high: return String(localized: "High Threat")
 		}
 	}
 	
@@ -159,7 +159,7 @@ enum LobbyScoutAnalyzer {
 			result.append(LobbyPlayerTag(
 				id: "smurf_signal",
 				kind: .smurfSignal,
-				title: "Smurf Signal",
+				title: String(localized: "Smurf Signal"),
 				icon: "bolt.shield.fill",
 				tint: .valorantRed,
 				priority: 100
@@ -171,7 +171,7 @@ enum LobbyScoutAnalyzer {
 				result.append(LobbyPlayerTag(
 					id: "hot_streak",
 					kind: .hotStreak(wins: streak.count),
-					title: "\(streak.count)W Streak",
+					title: String(localized: "\(streak.count)W Streak"),
 					icon: "flame.fill",
 					tint: .valorantPositive,
 					priority: 85
@@ -180,7 +180,7 @@ enum LobbyScoutAnalyzer {
 				result.append(LobbyPlayerTag(
 					id: "tilt_risk",
 					kind: .tiltRisk(losses: streak.count),
-					title: "Tilt Risk (\(streak.count)L)",
+					title: String(localized: "Tilt Risk (\(streak.count)L)"),
 					icon: "exclamationmark.triangle.fill",
 					tint: .orange,
 					priority: 82
@@ -189,10 +189,11 @@ enum LobbyScoutAnalyzer {
 		}
 		
 		if stats.matchesAnalyzed >= 3 && stats.avgACS >= Double(250) && stats.avgKD >= Double(1.25) {
+			let avgACS = Int(stats.avgACS.rounded())
 			result.append(LobbyPlayerTag(
 				id: "carry_threat",
 				kind: .carryThreat,
-				title: "\(Int(stats.avgACS.rounded())) ACS Carry",
+				title: String(localized: "\(avgACS) ACS Carry"),
 				icon: "crown.fill",
 				tint: .valorantGold,
 				priority: 78
@@ -207,7 +208,7 @@ enum LobbyScoutAnalyzer {
 				result.append(LobbyPlayerTag(
 					id: "one_trick",
 					kind: .oneTrick(agentName: name, sharePercent: pct),
-					title: "\(name) OTP \(pct)%",
+					title: String(localized: "\(name) OTP \(pct)%"),
 					icon: "star.circle.fill",
 					tint: .valorantBlue,
 					priority: 72
@@ -220,7 +221,7 @@ enum LobbyScoutAnalyzer {
 			result.append(LobbyPlayerTag(
 				id: "sharp_aim",
 				kind: .sharpAim(hsPercent: hsInt),
-				title: "\(hsInt)% HS",
+				title: String(localized: "\(hsInt)% HS"),
 				icon: "scope",
 				tint: .purple,
 				priority: 65
@@ -396,19 +397,19 @@ enum DraftCoachCalculator {
 		
 		let readinessLabel: String
 		if agentIDs.isEmpty {
-			readinessLabel = "Open Draft"
+			readinessLabel = String(localized: "Open Draft")
 		} else if isBalanced && missing.isEmpty {
-			readinessLabel = "Balanced Comp"
+			readinessLabel = String(localized: "Balanced Comp")
 		} else if !hasController {
-			readinessLabel = "Needs Controller"
+			readinessLabel = String(localized: "Needs Controller")
 		} else if !hasInitiator {
-			readinessLabel = "Needs Initiator"
+			readinessLabel = String(localized: "Needs Initiator")
 		} else if hasTriple {
-			readinessLabel = "Role Heavy"
+			readinessLabel = String(localized: "Role Heavy")
 		} else if !missing.isEmpty {
-			readinessLabel = "Missing \(missing[0].displayName)"
+			readinessLabel = String(localized: "Missing \(missing[0].displayName)")
 		} else {
-			readinessLabel = "Solid Comp"
+			readinessLabel = String(localized: "Solid Comp")
 		}
 		
 		return TeamCompStatus(
@@ -531,21 +532,21 @@ enum DraftCoachCalculator {
 	) -> String {
 		var parts: [String] = []
 		if fillsMissing, let role {
-			parts.append("Fills \(role.displayName)")
+			parts.append(String(localized: "Fills \(role.displayName)"))
 		} else if let role {
 			parts.append(role.displayName)
 		}
 		if let mapRec, mapRec.matches >= 2 {
 			let wr = Int((mapRec.winRate * Double(100)).rounded())
-			let mapLabel = mapName ?? "this map"
-			parts.append("\(wr)% WR on \(mapLabel) (\(mapRec.matches)G)")
+			let mapLabel = mapName ?? String(localized: "this map")
+			parts.append(String(localized: "\(wr)% WR on \(mapLabel) (\(mapRec.matches)G)"))
 		} else if let overallRec, overallRec.matches >= 2 {
 			let wr = Int((overallRec.winRate * Double(100)).rounded())
-			parts.append("\(wr)% WR (\(overallRec.matches)G)")
+			parts.append(String(localized: "\(wr)% WR (\(overallRec.matches)G)"))
 		} else if let overallRec, overallRec.avgACS > 0 {
-			parts.append("\(overallRec.avgACS) ACS avg")
+			parts.append(String(localized: "\(overallRec.avgACS) ACS avg"))
 		} else {
-			parts.append("Strong role synergy")
+			parts.append(String(localized: "Strong role synergy"))
 		}
 		return parts.joined(separator: " · ")
 	}

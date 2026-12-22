@@ -92,13 +92,15 @@ extension StoreNotificationContentBuilder {
 		let phrase = remainingHoursPhrase(remainingHours)
 		let body: String
 		if wishlistMatchCount > 0 {
-			let itemLabel = wishlistMatchCount == 1 ? "1 wishlisted skin" : "\(wishlistMatchCount) wishlisted skins"
-			body = "Your Night Market closes in \(phrase) with \(itemLabel) still discounted."
+			let itemLabel = wishlistMatchCount == 1
+				? String(localized: "1 wishlisted skin")
+				: String(localized: "\(wishlistMatchCount) wishlisted skins")
+			body = String(localized: "Your Night Market closes in \(phrase) with \(itemLabel) still discounted.")
 		} else {
-			body = "Your Night Market closes in \(phrase) — check your discounted offers before they're gone."
+			body = String(localized: "Your Night Market closes in \(phrase) — check your discounted offers before they're gone.")
 		}
 		return NotificationPreviewContent(
-			title: "Night Market Ending Soon",
+			title: String(localized: "Night Market Ending Soon"),
 			subtitle: nil,
 			body: truncateText(body, limit: 140),
 			routeExpandNightMarket: true,
@@ -113,10 +115,10 @@ extension StoreNotificationContentBuilder {
 		remainingHours: Int
 	) -> NotificationPreviewContent {
 		let phrase = remainingHoursPhrase(remainingHours)
-		let passName = name.isEmpty ? "Battle Pass" : name
-		let body = "\(passName) ends in \(phrase) — currently Tier \(currentTier)/\(totalTiers)."
+		let passName = name.isEmpty ? String(localized: "Battle Pass") : name
+		let body = String(localized: "\(passName) ends in \(phrase) — currently Tier \(currentTier)/\(totalTiers).")
 		return NotificationPreviewContent(
-			title: "Battle Pass Ending Soon",
+			title: String(localized: "Battle Pass Ending Soon"),
 			subtitle: nil,
 			body: truncateText(body, limit: 140),
 			routeExpandNightMarket: false,

@@ -132,3 +132,58 @@
 
 /* No comment provided by engineer. */
 "xE0FGm" = "Utiliser le compte actif";
+
+/* Widget Intent: ViewSeasonGoal */
+"SgTit1" = "Objectif de saison";
+"SgDsc1" = "Suivez votre objectif de rang compétitif et votre rythme.";
+"SgPc01" = "Afficher les détails du rythme";
+"SgAc01" = "Utiliser le compte actif";
+"SgAc02" = "Compte";
+
+/* Widget Intent: ViewBattlePass */
+"BpTit1" = "Passe de combat";
+"BpDsc1" = "Suivez votre palier du Passe de combat et votre objectif d'XP quotidien.";
+"BpEp01" = "Inclure l'épilogue";
+"BpDg01" = "Afficher l'objectif quotidien";
+"BpAc01" = "Utiliser le compte actif";
+"BpAc02" = "Compte";
+
+/* Widget Intent: ViewLastMatch */
+"LmTit1" = "Dernière partie";
+"LmDsc1" = "Consultez un résumé de vos parties les plus récentes.";
+"LmMt01" = "Afficher les statistiques de partie";
+"LmAc01" = "Utiliser le compte actif";
+"LmAc02" = "Compte";
+
+/* Widget Intent: ViewSessionRecap */
+"SrTit1" = "Résumé de session";
+"SrDsc1" = "Consultez le bilan de votre dernière session et votre gain net de RR.";
+"SrHl01" = "Afficher les temps forts";
+"SrAc01" = "Utiliser le compte actif";
+"SrAc02" = "Compte";
+
+/* Widget Intent: ViewTopAgent */
+"TaTit1" = "Meilleurs agents";
+"TaDsc1" = "Consultez vos meilleurs agents, leur maîtrise et leurs statistiques.";
+"TaAc01" = "Utiliser le compte actif";
+"TaAc02" = "Compte";
+
+/* Widget Intent: ViewSquadSynergy */
+"SqTit1" = "Synergie d'escouade";
+"SqDsc1" = "Consultez votre taux de victoire avec vos meilleurs partenaires.";
+"SqAc01" = "Utiliser le compte actif";
+"SqAc02" = "Compte";
+
+/* Widget Intent: ViewWallet */
+"WlTit1" = "Portefeuille";
+"WlDsc1" = "Consultez votre solde de VP, Radianite et Crédits Kingdom.";
+"WlKc01" = "Afficher le plafond de Crédits Kingdom";
+"WlAc01" = "Utiliser le compte actif";
+"WlAc02" = "Compte";
+
+/* Widget Intent: ViewFriends */
+"FrTit1" = "Radar d'amis";
+"FrDsc1" = "Consultez vos amis en ligne, leurs parties en cours et leur groupe.";
+"FrAc01" = "Utiliser le compte actif";
+"FrAc02" = "Compte";
+

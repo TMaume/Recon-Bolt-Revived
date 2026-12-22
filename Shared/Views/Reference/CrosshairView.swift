@@ -15,6 +15,7 @@ enum CrosshairPreviewBackground: String, CaseIterable, Identifiable {
 	case vcrdbSky = "Overcast Sky"
 	
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 	
 	var bundledImageName: String? {
 		switch self {
@@ -278,7 +279,7 @@ struct CrosshairQuickBackgroundStrip: View {
 					Button {
 						selectedBackground = bg
 					} label: {
-						Text(bg.rawValue)
+						Text(bg.localizedTitle)
 							.font(.caption2.weight(.semibold))
 							.foregroundStyle(isActive ? Color.white : Color.accentColor)
 							.padding(.horizontal, 10)
@@ -345,7 +346,7 @@ struct CrosshairBackgroundPickerSheet: View {
 							.aspectRatio(1, contentMode: .fit)
 							.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 							
-							Text(bg.rawValue)
+							Text(bg.localizedTitle)
 								.font(.caption.weight(isSelected ? .semibold : .regular))
 								.foregroundStyle(isSelected ? Color.accentColor : .primary)
 								.lineLimit(1)

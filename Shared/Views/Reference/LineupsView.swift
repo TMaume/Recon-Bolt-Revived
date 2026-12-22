@@ -264,7 +264,9 @@ struct LineupsView: View {
 			
 			if items.isEmpty {
 				VStack(spacing: 6) {
-					Text(favoritesOnly ? "No saved favorite line-ups yet." : "No line-ups matched your current filter.")
+					Text(favoritesOnly
+						? LocalizedStringKey("No saved favorite line-ups yet.")
+						: LocalizedStringKey("No line-ups matched your current filter."))
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
 						.multilineTextAlignment(.center)
@@ -902,9 +904,9 @@ private enum LineupMediaError: LocalizedError {
 	var errorDescription: String? {
 		switch self {
 		case .httpError(let code):
-			return "Video server returned HTTP \(code)."
+			return String(localized: "Video server returned HTTP \(code).")
 		case .unsupportedStream:
-			return "Unsupported video stream format."
+			return String(localized: "Unsupported video stream format.")
 		}
 	}
 }

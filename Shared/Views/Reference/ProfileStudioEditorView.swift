@@ -49,6 +49,10 @@ struct ProfileStudioEditorView: View {
 		
 		var id: String { rawValue }
 		
+		var localizedTitle: LocalizedStringKey {
+			LocalizedStringKey(rawValue)
+		}
+		
 		var icon: String {
 			switch self {
 			case .canvas: return "aspectratio.fill"
@@ -327,7 +331,7 @@ struct ProfileStudioEditorView: View {
 							HStack(spacing: 6) {
 								Image(systemName: tab.icon)
 									.font(.caption.weight(.bold))
-								Text(tab.rawValue)
+								Text(tab.localizedTitle)
 									.font(.caption.weight(.semibold))
 							}
 							.padding(.horizontal, 12)
@@ -473,19 +477,19 @@ struct ProfileStudioEditorView: View {
 		case .canvas:
 			SettingsCard {
 				menuPickerRow("Ratio", selection: $design.ratio) {
-					ForEach(ProfileStudioRatio.allCases) { r in Text(r.rawValue).tag(r) }
+					ForEach(ProfileStudioRatio.allCases) { r in Text(r.localizedTitle).tag(r) }
 				}
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Layout", selection: $design.layoutMode) {
-					ForEach(ProfileStudioLayoutMode.allCases) { l in Text(l.rawValue).tag(l) }
+					ForEach(ProfileStudioLayoutMode.allCases) { l in Text(l.localizedTitle).tag(l) }
 				}
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Tile Style", selection: $design.tileStyle) {
-					ForEach(ProfileStudioTileStyle.allCases) { t in Text(t.rawValue).tag(t) }
+					ForEach(ProfileStudioTileStyle.allCases) { t in Text(t.localizedTitle).tag(t) }
 				}
 				SettingsRowDivider(leadingInset: 16)
 				menuPickerRow("Footer", selection: $design.footerStyle) {
-					ForEach(ProfileStudioFooterStyle.allCases) { f in Text(f.rawValue).tag(f) }
+					ForEach(ProfileStudioFooterStyle.allCases) { f in Text(f.localizedTitle).tag(f) }
 				}
 			}
 			
@@ -493,11 +497,11 @@ struct ProfileStudioEditorView: View {
 			VStack(spacing: 12) {
 				SettingsCard {
 					menuPickerRow("Background", selection: $design.cardTheme) {
-						ForEach(ProfileStudioTheme.allCases) { t in Text(t.rawValue).tag(t) }
+						ForEach(ProfileStudioTheme.allCases) { t in Text(t.localizedTitle).tag(t) }
 					}
 					SettingsRowDivider(leadingInset: 16)
 					menuPickerRow("Glow", selection: $design.glowMode) {
-						ForEach(ProfileStudioGlowMode.allCases) { g in Text(g.rawValue).tag(g) }
+						ForEach(ProfileStudioGlowMode.allCases) { g in Text(g.localizedTitle).tag(g) }
 					}
 					if design.glowMode == .agent && !availableAgents.isEmpty {
 						SettingsRowDivider(leadingInset: 16)
@@ -521,11 +525,11 @@ struct ProfileStudioEditorView: View {
 					}
 					SettingsRowDivider(leadingInset: 16)
 					menuPickerRow("Border", selection: $design.borderStyle) {
-						ForEach(ProfileStudioBorderStyle.allCases) { b in Text(b.rawValue).tag(b) }
+						ForEach(ProfileStudioBorderStyle.allCases) { b in Text(b.localizedTitle).tag(b) }
 					}
 					SettingsRowDivider(leadingInset: 16)
 					menuPickerRow("Typography", selection: $design.typography) {
-						ForEach(ProfileStudioTypography.allCases) { typo in Text(typo.rawValue).tag(typo) }
+						ForEach(ProfileStudioTypography.allCases) { typo in Text(typo.localizedTitle).tag(typo) }
 					}
 				}
 				
@@ -773,7 +777,7 @@ struct ProfileStudioEditorView: View {
 					if design.showFavoriteAgent {
 						SettingsRowDivider(leadingInset: 16)
 						menuPickerRow("Agent Style", selection: $design.agentStyle) {
-							ForEach(ProfileStudioAgentStyle.allCases) { s in Text(s.rawValue).tag(s) }
+							ForEach(ProfileStudioAgentStyle.allCases) { s in Text(s.localizedTitle).tag(s) }
 						}
 						if !availableAgents.isEmpty {
 							SettingsRowDivider(leadingInset: 16)
@@ -791,7 +795,7 @@ struct ProfileStudioEditorView: View {
 				
 				SettingsCard {
 					menuPickerRow("Skins", selection: $design.skinMode) {
-						ForEach(ProfileStudioSkinMode.allCases) { mode in Text(mode.rawValue).tag(mode) }
+						ForEach(ProfileStudioSkinMode.allCases) { mode in Text(mode.localizedTitle).tag(mode) }
 					}
 					if design.skinMode != .none && !availableWeapons.isEmpty {
 						SettingsRowDivider(leadingInset: 16)
@@ -911,7 +915,7 @@ struct ProfileStudioEditorView: View {
 				
 				SettingsCard {
 					menuPickerRow("Collection Stats", selection: $design.collectionMode) {
-						ForEach(ProfileStudioCollectionMode.allCases) { m in Text(m.rawValue).tag(m) }
+						ForEach(ProfileStudioCollectionMode.allCases) { m in Text(m.localizedTitle).tag(m) }
 					}
 				}
 			}
@@ -934,7 +938,7 @@ struct ProfileStudioEditorView: View {
 							Image(systemName: block.icon)
 								.foregroundStyle(.tint)
 								.frame(width: 20)
-							Text(block.rawValue)
+							Text(block.localizedTitle)
 								.font(.subheadline.weight(.medium))
 								.lineLimit(1)
 							Spacer(minLength: 4)

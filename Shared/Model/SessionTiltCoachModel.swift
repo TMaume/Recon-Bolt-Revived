@@ -23,9 +23,9 @@ struct TiltFatigueReport: Equatable {
 		
 		var label: String {
 			switch self {
-			case .fresh: return "Locked In"
-			case .watch: return "Watch Fatigue"
-			case .high: return "Take a Break"
+			case .fresh: return String(localized: "Locked In")
+			case .watch: return String(localized: "Watch Fatigue")
+			case .high: return String(localized: "Take a Break")
 			}
 		}
 		
@@ -295,8 +295,8 @@ extension TiltFatigueAnalyzer {
 		if lossStreak >= 3 {
 			signals.append(TiltSignal(
 				id: "loss_streak",
-				title: "\(lossStreak)-Game Losing Streak",
-				detail: "Momentum has stalled across your last \(lossStreak) matches — reset before re-queuing.",
+				title: String(localized: "\(lossStreak)-Game Losing Streak"),
+				detail: String(localized: "Momentum has stalled across your last \(lossStreak) matches — reset before re-queuing."),
 				icon: "flame.fill",
 				tint: .valorantRed,
 				weight: 3
@@ -304,8 +304,8 @@ extension TiltFatigueAnalyzer {
 		} else if lossStreak == 2 && matchCount >= 3 {
 			signals.append(TiltSignal(
 				id: "mini_slump",
-				title: "Back-to-Back Losses",
-				detail: "2 consecutive losses at the end of this session.",
+				title: String(localized: "Back-to-Back Losses"),
+				detail: String(localized: "2 consecutive losses at the end of this session."),
 				icon: "arrow.down.right.circle.fill",
 				tint: .orange,
 				weight: 1
@@ -330,11 +330,14 @@ extension TiltFatigueAnalyzer {
 		let acsDropPct = earlyACSVal > Double(0) ? (earlyACSVal - lateACSVal) / earlyACSVal : Double(0)
 		let hsDropPts = earlyHSVal - lateHSVal
 		if acsDropPct >= Double(0.14) || hsDropPts >= Double(4.5) {
+			let earlyA = Int(earlyACSVal.rounded())
+			let lateA = Int(lateACSVal.rounded())
+			let earlyH = Int(earlyHSVal.rounded())
+			let lateH = Int(lateHSVal.rounded())
 			signals.append(TiltSignal(
 				id: "mechanical_decay",
-				title: "Aim & Impact Decay",
-				detail: "Later games dipped from \(Int(earlyACSVal.rounded())) → \(Int(lateACSVal.rounded())) ACS "
-					+ "(\(Int(earlyHSVal.rounded()))% → \(Int(lateHSVal.rounded()))% HS).",
+				title: String(localized: "Aim & Impact Decay"),
+				detail: String(localized: "Later games dipped from \(earlyA) → \(lateA) ACS (\(earlyH)% → \(lateH)% HS)."),
 				icon: "chart.line.downtrend.xyaxis",
 				tint: acsDropPct >= Double(0.22) ? .valorantRed : .orange,
 				weight: acsDropPct >= Double(0.22) ? 2 : 1
@@ -344,10 +347,12 @@ extension TiltFatigueAnalyzer {
 		let earlyDPR = earlySlice.map(\.deathsPerRound).reduce(Double(0), +) / Double(earlySlice.count)
 		let lateDPR = lateSlice.map(\.deathsPerRound).reduce(Double(0), +) / Double(lateSlice.count)
 		if earlyDPR > Double(0), lateDPR >= earlyDPR * Double(1.22), lateDPR >= Double(0.72) {
+			let earlyDPRStr = String(format: "%.2f", earlyDPR)
+			let lateDPRStr = String(format: "%.2f", lateDPR)
 			signals.append(TiltSignal(
 				id: "death_spike",
-				title: "Death Rate Spike",
-				detail: "Deaths per round climbed from \(String(format: "%.2f", earlyDPR)) → \(String(format: "%.2f", lateDPR)) later on.",
+				title: String(localized: "Death Rate Spike"),
+				detail: String(localized: "Deaths per round climbed from \(earlyDPRStr) → \(lateDPRStr) later on."),
 				icon: "exclamationmark.shield.fill",
 				tint: .orange,
 				weight: 1
@@ -367,11 +372,13 @@ extension TiltFatigueAnalyzer {
 		var dropoffIndex: Int?
 		if let cliff, chronological.count >= cliff.gameIndex {
 			dropoffIndex = cliff.gameIndex
+			let earlyWR = Int(cliff.earlyWR.rounded())
+			let tailWR = Int(cliff.tailWR.rounded())
+			let prevGame = cliff.gameIndex - 1
 			signals.append(TiltSignal(
 				id: "historical_dropoff",
-				title: "Game \(cliff.gameIndex)+ Win Rate Drop",
-				detail: "Your WR shifts from \(Int(cliff.earlyWR.rounded()))% (G1–\(cliff.gameIndex - 1)) "
-					+ "to \(Int(cliff.tailWR.rounded()))% from game #\(cliff.gameIndex) onward.",
+				title: String(localized: "Game \(cliff.gameIndex)+ Win Rate Drop"),
+				detail: String(localized: "Your WR shifts from \(earlyWR)% (G1–\(prevGame)) to \(tailWR)% from game #\(cliff.gameIndex) onward."),
 				icon: "gauge.with.dots.needle.33percent",
 				tint: .valorantRed,
 				weight: 2
@@ -380,10 +387,12 @@ extension TiltFatigueAnalyzer {
 		
 		let endsLate = chronological.last.map { isLateNightHour($0.startHour) } ?? false
 		if endsLate, let dayWR = baseline.dayWinRate, let nightWR = baseline.nightWinRate, dayWR - nightWR >= Double(12) {
+			let dayPct = Int(dayWR.rounded())
+			let nightPct = Int(nightWR.rounded())
 			signals.append(TiltSignal(
 				id: "late_night_dip",
-				title: "Late-Night Queue Dip",
-				detail: "Win rate drops from \(Int(dayWR.rounded()))% (daytime) to \(Int(nightWR.rounded()))% after 23:00.",
+				title: String(localized: "Late-Night Queue Dip"),
+				detail: String(localized: "Win rate drops from \(dayPct)% (daytime) to \(nightPct)% after 23:00."),
 				icon: "moon.zzz.fill",
 				tint: .orange,
 				weight: 2
@@ -394,8 +403,8 @@ extension TiltFatigueAnalyzer {
 		if closeLosses >= 2 {
 			signals.append(TiltSignal(
 				id: "close_loss_drain",
-				title: "Close-Game Mental Drain",
-				detail: "\(closeLosses) razor-thin defeats (OT / ≤2 rounds) — those drain focus faster than stomps.",
+				title: String(localized: "Close-Game Mental Drain"),
+				detail: String(localized: "\(closeLosses) razor-thin defeats (OT / ≤2 rounds) — those drain focus faster than stomps."),
 				icon: "heart.text.square.fill",
 				tint: .orange,
 				weight: 1
@@ -409,8 +418,8 @@ extension TiltFatigueAnalyzer {
 		if distinctAgents >= 4 && sessionWR < Double(50) {
 			signals.append(TiltSignal(
 				id: "agent_hopping",
-				title: "Role / Agent Hopping",
-				detail: "\(distinctAgents) different agents played while below 50% WR — locking 1–2 comfort picks helps reset.",
+				title: String(localized: "Role / Agent Hopping"),
+				detail: String(localized: "\(distinctAgents) different agents played while below 50% WR — locking 1–2 comfort picks helps reset."),
 				icon: "arrow.triangle.branch",
 				tint: .orange,
 				weight: 1
@@ -421,10 +430,12 @@ extension TiltFatigueAnalyzer {
 			let rest = Array(chronological.dropFirst())
 			let restACS = rest.map(\.acs).reduce(Double(0), +) / Double(rest.count)
 			if restACS >= Double(180), first.acs <= restACS * Double(0.72) {
+				let firstACS = Int(first.acs.rounded())
+				let restACSInt = Int(restACS.rounded())
 				signals.append(TiltSignal(
 					id: "cold_start",
-					title: "Cold Opener",
-					detail: "Game #1 (\(Int(first.acs.rounded())) ACS) lagged behind your warmed-up average (\(Int(restACS.rounded())) ACS).",
+					title: String(localized: "Cold Opener"),
+					detail: String(localized: "Game #1 (\(firstACS) ACS) lagged behind your warmed-up average (\(restACSInt) ACS)."),
 					icon: "thermometer.snowflake",
 					tint: .valorantBlue,
 					weight: 1
@@ -438,8 +449,8 @@ extension TiltFatigueAnalyzer {
 			let hours = String(format: "%.1f", duration / Double(3600))
 			signals.append(TiltSignal(
 				id: "session_volume",
-				title: "Extended Session Load",
-				detail: "\(chronological.count) matches over \(hours)h — focus naturally fades without a break.",
+				title: String(localized: "Extended Session Load"),
+				detail: String(localized: "\(chronological.count) matches over \(hours)h — focus naturally fades without a break."),
 				icon: "clock.badge.exclamationmark.fill",
 				tint: .orange,
 				weight: 1
@@ -461,18 +472,19 @@ extension TiltFatigueAnalyzer {
 		if winStreak >= 3 {
 			highlights.append(TiltSignal(
 				id: "win_streak",
-				title: "\(winStreak)-Game Win Streak",
-				detail: "Riding strong momentum across your last \(winStreak) matches.",
+				title: String(localized: "\(winStreak)-Game Win Streak"),
+				detail: String(localized: "Riding strong momentum across your last \(winStreak) matches."),
 				icon: "flame.fill",
 				tint: .valorantPositive,
 				weight: 0
 			))
 		}
 		if let earlyACS = split.earlyACS, let lateACS = split.lateACS, lateACS >= earlyACS + 28 {
+			let delta = lateACS - earlyACS
 			highlights.append(TiltSignal(
 				id: "heating_up",
-				title: "Heating Up (+\(lateACS - earlyACS) ACS)",
-				detail: "Your impact ramped up from \(earlyACS) → \(lateACS) ACS as the session progressed.",
+				title: String(localized: "Heating Up (+\(delta) ACS)"),
+				detail: String(localized: "Your impact ramped up from \(earlyACS) → \(lateACS) ACS as the session progressed."),
 				icon: "arrow.up.right.circle.fill",
 				tint: .valorantPositive,
 				weight: 0
@@ -482,8 +494,8 @@ extension TiltFatigueAnalyzer {
 		if closeWins >= 2 {
 			highlights.append(TiltSignal(
 				id: "clutch_composure",
-				title: "Clutch Composure",
-				detail: "Closed out \(closeWins) tight OT or ≤2-round finishes.",
+				title: String(localized: "Clutch Composure"),
+				detail: String(localized: "Closed out \(closeWins) tight OT or ≤2-round finishes."),
 				icon: "checkmark.seal.fill",
 				tint: .valorantPositive,
 				weight: 0
@@ -495,10 +507,11 @@ extension TiltFatigueAnalyzer {
 			let maxDPR = chronological.map(\.deathsPerRound).max() ?? Double(1)
 			let kd = Double(totalKills) / Double(totalDeaths)
 			if maxDPR <= Double(0.65) && kd >= Double(1.15) {
+				let kdStr = String(format: "%.2f", kd)
 				highlights.append(TiltSignal(
 					id: "disciplined_anchor",
-					title: "Disciplined Positioning",
-					detail: "Kept deaths low (≤0.65/round) with \(String(format: "%.2f", kd)) K/D all session.",
+					title: String(localized: "Disciplined Positioning"),
+					detail: String(localized: "Kept deaths low (≤0.65/round) with \(kdStr) K/D all session."),
 					icon: "shield.checkered",
 					tint: .valorantPositive,
 					weight: 0
@@ -516,16 +529,31 @@ extension TiltFatigueAnalyzer {
 		switch riskLevel {
 		case .high:
 			if lossStreak >= 3 {
-				return ("Tilt Risk Detected", "Stop queuing ranked for 20+ mins or end on a Deathmatch reset to protect your RR.")
+				return (
+					String(localized: "Tilt Risk Detected"),
+					String(localized: "Stop queuing ranked for 20+ mins or end on a Deathmatch reset to protect your RR.")
+				)
 			}
-			return ("Fatigue Limit Reached", "Performance signals are trending down — bank your form and take a breather before queuing.")
+			return (
+				String(localized: "Fatigue Limit Reached"),
+				String(localized: "Performance signals are trending down — bank your form and take a breather before queuing.")
+			)
 		case .watch:
 			if let dropoffIndex {
-				return ("Approaching Drop-Off Zone", "You hit your typical drop-off point (#\(dropoffIndex)+ games) — keep next queue intentional.")
+				return (
+					String(localized: "Approaching Drop-Off Zone"),
+					String(localized: "You hit your typical drop-off point (#\(dropoffIndex)+ games) — keep next queue intentional.")
+				)
 			}
-			return ("Mild Fatigue Signals", "Small dip in recent sharpness. Hydrate, reset your posture, or play one swiftplay.")
+			return (
+				String(localized: "Mild Fatigue Signals"),
+				String(localized: "Small dip in recent sharpness. Hydrate, reset your posture, or play one swiftplay.")
+			)
 		case .fresh:
-			return ("All Good — Sharp Form", "Everything looks great across this session — no fatigue or tilt signs detected.")
+			return (
+				String(localized: "All Good — Sharp Form"),
+				String(localized: "Everything looks great across this session — no fatigue or tilt signs detected.")
+			)
 		}
 	}
 	

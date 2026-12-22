@@ -241,7 +241,7 @@ struct CrosshairStudioView: View {
 				} label: {
 					HStack(spacing: 5) {
 						Image(systemName: "photo.fill")
-						Text(previewBackground.rawValue)
+						Text(previewBackground.localizedTitle)
 					}
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.white)
@@ -597,7 +597,7 @@ struct CrosshairStudioView: View {
 							databaseFilter = filter
 						}
 					} label: {
-						Text(filter.rawValue)
+						Text(filter.localizedTitle)
 							.font(.caption.weight(.semibold))
 							.foregroundStyle(isActive ? .white : Color.accentColor)
 							.padding(.horizontal, 12)
@@ -624,7 +624,7 @@ struct CrosshairStudioView: View {
 								}
 							}
 						} label: {
-							Text(trait.rawValue)
+							Text(trait.localizedTitle)
 								.font(.caption2.weight(.semibold))
 								.foregroundStyle(isActive ? .white : .secondary)
 								.padding(.horizontal, 10)
@@ -1168,7 +1168,7 @@ struct CrosshairCreatorView: View {
 				} label: {
 					HStack(spacing: 5) {
 						Image(systemName: "photo.fill")
-						Text(previewBackground.rawValue)
+						Text(previewBackground.localizedTitle)
 					}
 					.font(.caption2.weight(.semibold))
 					.foregroundStyle(.white)
@@ -1355,7 +1355,9 @@ struct AddCrosshairToGameSheet: View {
 									Text(existing.name)
 										.font(.subheadline.weight(.semibold))
 										.foregroundStyle(.primary)
-									Text(index == parsedCloud.activeCrosshairIndex ? "Slot \(index + 1) • Active" : "Slot \(index + 1)")
+									Text(index == parsedCloud.activeCrosshairIndex
+										? LocalizedStringKey("Slot \(index + 1) • Active")
+										: LocalizedStringKey("Slot \(index + 1)"))
 										.font(.caption)
 										.foregroundStyle(.secondary)
 								}

@@ -153,7 +153,7 @@ struct ProfileStudioView: View {
 									Image(systemName: starter.icon)
 										.font(.title3.weight(.semibold))
 										.foregroundStyle(.tint)
-									Text(starter.rawValue)
+									Text(starter.localizedTitle)
 										.font(.subheadline.weight(.bold))
 										.foregroundStyle(.primary)
 										.lineLimit(1)
@@ -248,7 +248,7 @@ struct ProfileStudioView: View {
 						.font(.subheadline.weight(.bold))
 						.foregroundStyle(.primary)
 						.lineLimit(1)
-					Text("\(item.layoutMode.rawValue) • \(item.cardTheme.rawValue)")
+					Text("\(item.layoutMode.localizedName) • \(item.cardTheme.localizedName)")
 						.font(.caption2)
 						.foregroundStyle(.secondary)
 						.lineLimit(1)
@@ -302,7 +302,7 @@ struct ProfileStudioView: View {
 						activeDesignID = created.id
 					}
 				} label: {
-					Label(starter.rawValue, systemImage: starter.icon)
+					Label(starter.localizedTitle, systemImage: starter.icon)
 				}
 			}
 		} label: {
@@ -400,7 +400,7 @@ private struct StudioMiniCardThumbnail: View {
 							.frame(width: 22, height: 6)
 					}
 					Spacer()
-					Text(design.ratio == .story ? "9:16" : "FEED")
+					Text(design.ratio == .story ? LocalizedStringKey("9:16") : LocalizedStringKey("FEED"))
 						.font(.system(size: 7, weight: .bold, design: .monospaced))
 						.foregroundStyle(.white.opacity(Double(0.45)))
 				}

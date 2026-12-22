@@ -39,9 +39,9 @@ struct CoachTakeaway: Identifiable, Hashable {
 		
 		var label: String {
 			switch self {
-			case .positive: return "STRENGTH"
-			case .tip: return "ADJUST"
-			case .warning: return "LEAK"
+			case .positive: return String(localized: "STRENGTH")
+			case .tip: return String(localized: "ADJUST")
+			case .warning: return String(localized: "LEAK")
 			}
 		}
 	}
@@ -187,15 +187,15 @@ enum PostMatchCoachAnalyzer {
 	) -> String {
 		let warningCount = takeaways.count { $0.severity == .warning }
 		if warningCount >= 2 {
-			return "\(warningCount) Key Leaks Found"
+			return String(localized: "\(warningCount) Key Leaks Found")
 		}
 		if warningCount == 1 {
-			return "1 Priority Fix"
+			return String(localized: "1 Priority Fix")
 		}
 		if stats.performanceScore >= 320 {
-			return "Strong Tactical Form"
+			return String(localized: "Strong Tactical Form")
 		}
-		return "Solid Fundamentals"
+		return String(localized: "Solid Fundamentals")
 	}
 	
 	private static func computeUntradedSummary(
@@ -271,20 +271,20 @@ enum PostMatchCoachAnalyzer {
 			let sideHint: String
 			if untraded.defenseDeaths >= 4
 				&& Double(untraded.defenseUntraded) / Double(untraded.defenseDeaths) >= Double(0.65) {
-				sideHint = "mostly on Defense — hold crossfires or fall back after contact."
+				sideHint = String(localized: "mostly on Defense — hold crossfires or fall back after contact.")
 			} else if untraded.attackDeaths >= 4
 				&& Double(untraded.attackUntraded) / Double(untraded.attackDeaths) >= Double(0.65) {
-				sideHint = "mostly on Attack — sync entries with a teammate's flash or swing."
+				sideHint = String(localized: "mostly on Attack — sync entries with a teammate's flash or swing.")
 			} else {
-				sideHint = "try anchoring closer to a teammate for immediate trade potential."
+				sideHint = String(localized: "try anchoring closer to a teammate for immediate trade potential.")
 			}
 			output.append(CoachTakeaway(
 				id: "untraded_deaths",
 				category: .positioning,
 				severity: .warning,
-				title: "Too Many Untraded Deaths",
-				detail: "\(untraded.untradedTotal) of \(untraded.totalDeaths) deaths (\(pct)%) went untraded, \(sideHint)",
-				metricBadge: "\(pct)% UNTRADED",
+				title: String(localized: "Too Many Untraded Deaths"),
+				detail: String(localized: "\(untraded.untradedTotal) of \(untraded.totalDeaths) deaths (\(pct)%) went untraded, \(sideHint)"),
+				metricBadge: String(localized: "\(pct)% UNTRADED"),
 				priorityScore: Double(78) + untraded.untradedRate * Double(20)
 			))
 		} else if stats.kastPercent >= Double(76) && stats.trades >= 3 {
@@ -293,9 +293,9 @@ enum PostMatchCoachAnalyzer {
 				id: "high_kast_impact",
 				category: .positioning,
 				severity: .positive,
-				title: "Consistent Teamplay & Trades",
-				detail: "You contributed KAST in \(kast)% of rounds with \(stats.trades) trade kills.",
-				metricBadge: "\(kast)% KAST",
+				title: String(localized: "Consistent Teamplay & Trades"),
+				detail: String(localized: "You contributed KAST in \(kast)% of rounds with \(stats.trades) trade kills."),
+				metricBadge: String(localized: "\(kast)% KAST"),
 				priorityScore: Double(68)
 			))
 		}
@@ -309,14 +309,16 @@ enum PostMatchCoachAnalyzer {
 		forceLeaks: Int
 	) {
 		if forceLeaks > 0 {
-			let label = forceLeaks == 1 ? "post-pistol force" : "\(forceLeaks) post-pistol forces"
+			let label = forceLeaks == 1
+				? String(localized: "post-pistol force")
+				: String(localized: "\(forceLeaks) post-pistol forces")
 			output.append(CoachTakeaway(
 				id: "post_pistol_force",
 				category: .economy,
 				severity: .warning,
-				title: "Post-Pistol Force Leak",
-				detail: "Lost \(label) after dropping pistol, delaying your Round 3/15 full rifle buy.",
-				metricBadge: "\(forceLeaks)× LEAK",
+				title: String(localized: "Post-Pistol Force Leak"),
+				detail: String(localized: "Lost \(label) after dropping pistol, delaying your Round 3/15 full rifle buy."),
+				metricBadge: String(localized: "\(forceLeaks)× LEAK"),
 				priorityScore: Double(88) + Double(forceLeaks * 6)
 			))
 		}
@@ -331,9 +333,9 @@ enum PostMatchCoachAnalyzer {
 				id: "advantage_rounds_lost",
 				category: .economy,
 				severity: .warning,
-				title: "Thrown Buy-Advantage Rounds",
-				detail: "Your team lost \(econ.advantageLost) of \(econ.advantageTotal) rounds with a clear loadout advantage.",
-				metricBadge: "\(econ.advantageLost) THROWN",
+				title: String(localized: "Thrown Buy-Advantage Rounds"),
+				detail: String(localized: "Your team lost \(econ.advantageLost) of \(econ.advantageTotal) rounds with a clear loadout advantage."),
+				metricBadge: String(localized: "\(econ.advantageLost) THROWN"),
 				priorityScore: Double(80)
 			))
 		} else if stats.roundsPlayed >= 12 && playerEcon.otherAvgSpend > Double(0)
@@ -344,9 +346,9 @@ enum PostMatchCoachAnalyzer {
 				id: "credit_efficiency_low",
 				category: .economy,
 				severity: .tip,
-				title: "Low Credit-to-Damage Return",
-				detail: "Dealt \(mine) DMG per 1k credits spent vs \(lobby) lobby avg — preserve rifles on save rounds.",
-				metricBadge: "\(mine) DMG/1K",
+				title: String(localized: "Low Credit-to-Damage Return"),
+				detail: String(localized: "Dealt \(mine) DMG per 1k credits spent vs \(lobby) lobby avg — preserve rifles on save rounds."),
+				metricBadge: String(localized: "\(mine) DMG/1K"),
 				priorityScore: Double(72)
 			))
 		} else if stats.roundsPlayed >= 12 && playerEcon.playerDiedHolding >= Double(1_450) {
@@ -355,9 +357,9 @@ enum PostMatchCoachAnalyzer {
 				id: "died_holding_credits",
 				category: .economy,
 				severity: .tip,
-				title: "Unspent Utility & Shield Value",
-				detail: "Averaged \(banked) credits left unspent when eliminated — commit light/heavy shields on buy rounds.",
-				metricBadge: "\(banked) BANKED",
+				title: String(localized: "Unspent Utility & Shield Value"),
+				detail: String(localized: "Averaged \(banked) credits left unspent when eliminated — commit light/heavy shields on buy rounds."),
+				metricBadge: String(localized: "\(banked) BANKED"),
 				priorityScore: Double(66)
 			))
 		}
@@ -373,9 +375,9 @@ enum PostMatchCoachAnalyzer {
 				id: "opening_deaths",
 				category: .duels,
 				severity: .warning,
-				title: "Early Opening-Duel Risk",
-				detail: "Died first \(stats.firstDeaths) times vs \(stats.firstBloods) First Bloods — vary timings or wait for recon.",
-				metricBadge: "\(stats.firstBloods)FB / \(stats.firstDeaths)FD",
+				title: String(localized: "Early Opening-Duel Risk"),
+				detail: String(localized: "Died first \(stats.firstDeaths) times vs \(stats.firstBloods) First Bloods — vary timings or wait for recon."),
+				metricBadge: String(localized: "\(stats.firstBloods)FB / \(stats.firstDeaths)FD"),
 				priorityScore: Double(84) + Double(abs(diff) * 3)
 			))
 		} else if stats.firstBloods >= 4 && diff >= 2 {
@@ -383,9 +385,9 @@ enum PostMatchCoachAnalyzer {
 				id: "opening_impact",
 				category: .duels,
 				severity: .positive,
-				title: "Dominant Opening Duels",
-				detail: "Created early 5v4 advantages with \(stats.firstBloods) First Bloods (only \(stats.firstDeaths) first deaths).",
-				metricBadge: "+\(diff) FB DIFF",
+				title: String(localized: "Dominant Opening Duels"),
+				detail: String(localized: "Created early 5v4 advantages with \(stats.firstBloods) First Bloods (only \(stats.firstDeaths) first deaths)."),
+				metricBadge: String(localized: "+\(diff) FB DIFF"),
 				priorityScore: Double(76) + Double(diff * 2)
 			))
 		}
@@ -407,15 +409,19 @@ enum PostMatchCoachAnalyzer {
 		let kdGap = abs(atkKD - defKD)
 		
 		guard wrGap >= Double(0.30) || kdGap >= Double(0.55) else { return }
-		let weakerSide = (atkWR < defWR || (wrGap < Double(0.15) && atkKD < defKD)) ? "Attack" : "Defense"
+		let weakerSide = (atkWR < defWR || (wrGap < Double(0.15) && atkKD < defKD))
+			? String(localized: "Attack")
+			: String(localized: "Defense")
 		let atkPct = Int((atkWR * Double(100)).rounded())
 		let defPct = Int((defWR * Double(100)).rounded())
+		let atkKDStr = String(format: "%.2f", atkKD)
+		let defKDStr = String(format: "%.2f", defKD)
 		output.append(CoachTakeaway(
 			id: "half_split_gap",
 			category: .halves,
 			severity: .tip,
-			title: "\(weakerSide) Side Drop-Off",
-			detail: "Attack \(atkPct)% WR (\(String(format: "%.2f", atkKD)) K/D) vs Defense \(defPct)% WR (\(String(format: "%.2f", defKD)) K/D).",
+			title: String(localized: "\(weakerSide) Side Drop-Off"),
+			detail: String(localized: "Attack \(atkPct)% WR (\(atkKDStr) K/D) vs Defense \(defPct)% WR (\(defKDStr) K/D)."),
 			metricBadge: "\(atkPct)% / \(defPct)%",
 			priorityScore: Double(70) + wrGap * Double(25)
 		))
@@ -431,22 +437,23 @@ enum PostMatchCoachAnalyzer {
 				id: "clutch_conversion",
 				category: .clutch,
 				severity: .positive,
-				title: "Ice-Cold Clutch Conversion",
-				detail: "Closed out \(stats.clutchesWon) clutch situations to swing key late rounds.",
-				metricBadge: "\(stats.clutchesWon) CLUTCHES",
+				title: String(localized: "Ice-Cold Clutch Conversion"),
+				detail: String(localized: "Closed out \(stats.clutchesWon) clutch situations to swing key late rounds."),
+				metricBadge: String(localized: "\(stats.clutchesWon) CLUTCHES"),
 				priorityScore: Double(74)
 			))
 		}
 		if let comparison, stats.adr >= comparison.avgADR * Double(1.22) && stats.adr >= Double(165) {
 			let adrVal = Int(stats.adr.rounded())
 			let lobbyVal = Int(comparison.avgADR.rounded())
+			let delta = adrVal - lobbyVal
 			output.append(CoachTakeaway(
 				id: "high_adr_output",
 				category: .impact,
 				severity: .positive,
-				title: "High Round-to-Round Damage",
-				detail: "Averaged \(adrVal) ADR — \(adrVal - lobbyVal) above the lobby average (\(lobbyVal)).",
-				metricBadge: "\(adrVal) ADR",
+				title: String(localized: "High Round-to-Round Damage"),
+				detail: String(localized: "Averaged \(adrVal) ADR — \(delta) above the lobby average (\(lobbyVal))."),
+				metricBadge: String(localized: "\(adrVal) ADR"),
 				priorityScore: Double(69)
 			))
 		} else if stats.roundsPlayed >= 10 && stats.kastPercent < Double(60) {
@@ -455,9 +462,9 @@ enum PostMatchCoachAnalyzer {
 				id: "low_kast_consistency",
 				category: .impact,
 				severity: .tip,
-				title: "Round Consistency Gap",
-				detail: "KAST dipped to \(kast)% — prioritize surviving or trading utility when outnumbered.",
-				metricBadge: "\(kast)% KAST",
+				title: String(localized: "Round Consistency Gap"),
+				detail: String(localized: "KAST dipped to \(kast)% — prioritize surviving or trading utility when outnumbered."),
+				metricBadge: String(localized: "\(kast)% KAST"),
 				priorityScore: Double(71)
 			))
 		}

@@ -133,3 +133,58 @@
 /* No comment provided by engineer. */
 "xE0FGm" = "Use Active Account";
 
+/* Widget Intent: ViewSeasonGoal */
+"SgTit1" = "View Season Goal";
+"SgDsc1" = "Track your competitive rank goal and pace.";
+"SgPc01" = "Show Pace Details";
+"SgAc01" = "Use Active Account";
+"SgAc02" = "Account";
+
+/* Widget Intent: ViewBattlePass */
+"BpTit1" = "View Battle Pass";
+"BpDsc1" = "Track your Battle Pass tier and daily XP target.";
+"BpEp01" = "Include Epilogue";
+"BpDg01" = "Show Daily Goal";
+"BpAc01" = "Use Active Account";
+"BpAc02" = "Account";
+
+/* Widget Intent: ViewLastMatch */
+"LmTit1" = "View Last Match";
+"LmDsc1" = "View a recap of your most recent matches.";
+"LmMt01" = "Show Match Metrics";
+"LmAc01" = "Use Active Account";
+"LmAc02" = "Account";
+
+/* Widget Intent: ViewSessionRecap */
+"SrTit1" = "View Session Recap";
+"SrDsc1" = "View your latest play session summary and net RR.";
+"SrHl01" = "Show Highlights";
+"SrAc01" = "Use Active Account";
+"SrAc02" = "Account";
+
+/* Widget Intent: ViewTopAgent */
+"TaTit1" = "View Top Agents";
+"TaDsc1" = "View your top agents, mastery level, and stats.";
+"TaAc01" = "Use Active Account";
+"TaAc02" = "Account";
+
+/* Widget Intent: ViewSquadSynergy */
+"SqTit1" = "View Squad Synergy";
+"SqDsc1" = "View your win rate with your top duo and squad partners.";
+"SqAc01" = "Use Active Account";
+"SqAc02" = "Account";
+
+/* Widget Intent: ViewWallet */
+"WlTit1" = "View Wallet";
+"WlDsc1" = "View your VP, Radianite, and Kingdom Credits balance.";
+"WlKc01" = "Show Kingdom Credits Cap";
+"WlAc01" = "Use Active Account";
+"WlAc02" = "Account";
+
+/* Widget Intent: ViewFriends */
+"FrTit1" = "View Friends Radar";
+"FrDsc1" = "View your online friends, active matches, and party status.";
+"FrAc01" = "Use Active Account";
+"FrAc02" = "Account";
+
+

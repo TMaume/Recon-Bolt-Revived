@@ -7,6 +7,7 @@ struct CrosshairCompareView: View {
 		case overlay = "Overlay"
 		
 		var id: String { rawValue }
+		var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 	}
 	
 	@State private var leftProfile: CrosshairProfile
@@ -125,7 +126,7 @@ struct CrosshairCompareView: View {
 		VStack(spacing: 12) {
 			Picker("Mode", selection: $stageMode) {
 				ForEach(StageMode.allCases) { mode in
-					Text(mode.rawValue).tag(mode)
+					Text(mode.localizedTitle).tag(mode)
 				}
 			}
 			.pickerStyle(.segmented)
@@ -226,7 +227,7 @@ struct CrosshairCompareView: View {
 					.opacity(isHoldingSoloOverlay ? Double(1) : overlayRightOpacity)
 					.frame(maxWidth: .infinity, maxHeight: .infinity)
 				
-				Text(isHoldingSoloOverlay ? "Showing B Only" : "A + B")
+				Text(isHoldingSoloOverlay ? LocalizedStringKey("Showing B Only") : LocalizedStringKey("A + B"))
 					.font(.caption2.weight(.bold))
 					.foregroundStyle(.white)
 					.padding(.horizontal, 9)
@@ -376,7 +377,7 @@ private struct CrosshairCompareDiffSection: View {
 	
 	private struct DiffRow: Identifiable {
 		let id: String
-		let label: String
+		let label: LocalizedStringKey
 		let leftValue: String
 		let rightValue: String
 		var differs: Bool { leftValue != rightValue }
@@ -402,8 +403,8 @@ private struct CrosshairCompareDiffSection: View {
 			DiffRow(
 				id: "fade",
 				label: "Firing Fade",
-				leftValue: left.fadeWithFiringError ? "On" : "Off",
-				rightValue: right.fadeWithFiringError ? "On" : "Off"
+				leftValue: left.fadeWithFiringError ? String(localized: "On") : String(localized: "Off"),
+				rightValue: right.fadeWithFiringError ? String(localized: "On") : String(localized: "Off")
 			),
 		]
 		return showOnlyDifferences ? all.filter(\.differs) : all
@@ -477,21 +478,21 @@ private struct CrosshairCompareDiffSection: View {
 	}
 	
 	private func formatOutlines(_ layer: CrosshairLayerSettings) -> String {
-		guard layer.outlinesEnabled else { return "Off" }
+		guard layer.outlinesEnabled else { return String(localized: "Off") }
 		let thick = CrosshairCodeCodec.formatNumber(layer.outlineThickness)
 		let alpha = CrosshairCodeCodec.formatNumber(layer.outlineOpacity)
 		return "\(thick)px · \(alpha)"
 	}
 	
 	private func formatDot(_ layer: CrosshairLayerSettings) -> String {
-		guard layer.centerDotEnabled else { return "Off" }
+		guard layer.centerDotEnabled else { return String(localized: "Off") }
 		let thick = CrosshairCodeCodec.formatNumber(layer.centerDotThickness)
 		let alpha = CrosshairCodeCodec.formatNumber(layer.centerDotOpacity)
 		return "\(thick)px · \(alpha)"
 	}
 	
 	private func formatLines(_ lines: CrosshairLineSettings) -> String {
-		guard lines.isShown else { return "Off" }
+		guard lines.isShown else { return String(localized: "Off") }
 		let alpha = CrosshairCodeCodec.formatNumber(lines.opacity)
 		let len = CrosshairCodeCodec.formatNumber(lines.length)
 		let thick = CrosshairCodeCodec.formatNumber(lines.thickness)

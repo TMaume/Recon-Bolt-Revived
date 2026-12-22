@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import SwiftUI
 
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
@@ -13,6 +14,7 @@ public enum CrosshairTraitFilter: String, CaseIterable, Identifiable, Hashable, 
 	case thin = "Thin"
 	
 	public var id: String { rawValue }
+	public var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 	
 	var sqlPredicate: String {
 		switch self {

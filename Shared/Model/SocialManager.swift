@@ -1273,8 +1273,10 @@ final class SocialManager: ObservableObject {
 		lastFriendOnlineNotificationAt[key] = now
 		
 		let content = UNMutableNotificationContent()
-		content.title = "\(friend.displayName) is online"
-		content.body = friend.status == .inGame ? "Playing VALORANT" : "Online in VALORANT"
+		content.title = String(localized: "\(friend.displayName) is online")
+		content.body = friend.status == .inGame
+			? String(localized: "Playing VALORANT")
+			: String(localized: "Online in VALORANT")
 		content.sound = .default
 		let request = UNNotificationRequest(
 			identifier: "reconbolt.friend.online.\(key)",

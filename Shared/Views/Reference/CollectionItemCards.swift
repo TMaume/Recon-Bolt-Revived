@@ -8,6 +8,18 @@ enum CollectionCategory: String, CaseIterable, Identifiable {
 	
 	var id: String { rawValue }
 	
+	var localizedTitle: LocalizedStringKey {
+		LocalizedStringKey(rawValue)
+	}
+	
+	var localizedName: String {
+		switch self {
+		case .skins: return String(localized: "Skins")
+		case .buddies: return String(localized: "Buddies")
+		case .banners: return String(localized: "Banners")
+		}
+	}
+	
 	var symbol: String {
 		switch self {
 		case .skins: return "square.stack.3d.up.fill"
@@ -23,6 +35,7 @@ enum CollectionSortOption: String, CaseIterable, Identifiable {
 	case name = "Name"
 	
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum CollectionBuddySortOption: String, CaseIterable, Identifiable {
@@ -30,6 +43,7 @@ enum CollectionBuddySortOption: String, CaseIterable, Identifiable {
 	case quantity = "Most Owned"
 	
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum CollectionBannerSortOption: String, CaseIterable, Identifiable {
@@ -37,6 +51,7 @@ enum CollectionBannerSortOption: String, CaseIterable, Identifiable {
 	case nameDesc = "Name (Z–A)"
 	
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 struct OwnedCollectionSkinItem: Identifiable {

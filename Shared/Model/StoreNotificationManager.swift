@@ -147,9 +147,9 @@ enum TestNotificationDelay: Int, CaseIterable, Identifiable {
 	
 	var label: String {
 		switch self {
-		case .now: return "Now"
-		case .fiveSeconds: return "5s"
-		case .thirtySeconds: return "30s"
+		case .now: return String(localized: "Now")
+		case .fiveSeconds: return String(localized: "5s")
+		case .thirtySeconds: return String(localized: "30s")
 		}
 	}
 }
@@ -159,9 +159,9 @@ enum StoreNotificationContentBuilder {
 	
 	static func shopRefresh() -> NotificationPreviewContent {
 		NotificationPreviewContent(
-			title: "Daily Shop Refreshed",
+			title: String(localized: "Daily Shop Refreshed"),
 			subtitle: nil,
-			body: "Your new daily weapon skins are now available in the Valorant store.",
+			body: String(localized: "Your new daily weapon skins are now available in the Valorant store."),
 			routeExpandNightMarket: false
 		)
 	}
@@ -172,8 +172,8 @@ enum StoreNotificationContentBuilder {
 	) -> NotificationPreviewContent {
 		let count = items.count
 		let title = count == 1
-			? "Wishlist Match in Your Shop!"
-			: "\(count) Wishlist Items in Your Shop!"
+			? String(localized: "Wishlist Match in Your Shop!")
+			: String(localized: "\(count) Wishlist Items in Your Shop!")
 		
 		let subtitle: String?
 		if accountNames.isEmpty {
@@ -183,7 +183,8 @@ enum StoreNotificationContentBuilder {
 		} else if accountNames.count == 2 {
 			subtitle = "\(accountNames[0]) & \(accountNames[1])"
 		} else {
-			subtitle = "\(accountNames[0]) +\(accountNames.count - 1) accounts"
+			let extraCount = accountNames.count - 1
+			subtitle = String(localized: "\(accountNames[0]) +\(extraCount) accounts")
 		}
 		
 		let body = formatWishlistBody(items: items)
@@ -203,12 +204,13 @@ enum StoreNotificationContentBuilder {
 		let phrase = remainingHoursPhrase(remainingHours)
 		let body: String
 		if let totalVP, totalVP > 0 {
-			body = "\(name) (\(totalVP.formatted()) VP) leaves the store in \(phrase)."
+			let vpText = totalVP.formatted()
+			body = String(localized: "\(name) (\(vpText) VP) leaves the store in \(phrase).")
 		} else {
-			body = "\(name) leaves the store in \(phrase)."
+			body = String(localized: "\(name) leaves the store in \(phrase).")
 		}
 		return NotificationPreviewContent(
-			title: "Bundle Leaving Soon",
+			title: String(localized: "Bundle Leaving Soon"),
 			subtitle: nil,
 			body: truncateText(body, limit: maxBodyLength),
 			routeExpandNightMarket: false
@@ -227,25 +229,27 @@ enum StoreNotificationContentBuilder {
 			let firstText = "\(firstMatch.name) (-\(firstMatch.discount)%)"
 			let matchSummary: String
 			if wishlistMatches.count > 1 {
-				matchSummary = "\(firstText) +\(wishlistMatches.count - 1) more"
+				let moreCount = wishlistMatches.count - 1
+				matchSummary = String(localized: "\(firstText) +\(moreCount) more")
 			} else {
 				matchSummary = firstText
 			}
-			let candidate = "\(offerCount) discounted skins (\(endsText)) — Wishlist: \(matchSummary)!"
+			let candidate = String(localized: "\(offerCount) discounted skins (\(endsText)) — Wishlist: \(matchSummary)!")
 			if candidate.count <= maxBodyLength {
 				body = candidate
 			} else {
-				let prefix = "\(offerCount) discounted skins (\(endsText)) — Wishlist: "
+				let prefix = String(localized: "\(offerCount) discounted skins (\(endsText)) — Wishlist: ")
 				let available = max(12, maxBodyLength - prefix.count - 1)
 				body = "\(prefix)\(truncateText(matchSummary, limit: available))!"
 			}
+		} else if maxDiscountPercent > 0 {
+			body = String(localized: "Your Night Market is open with \(offerCount) discounted skins (up to \(maxDiscountPercent)% off, \(endsText)).")
 		} else {
-			let discountPart = maxDiscountPercent > 0 ? "up to \(maxDiscountPercent)% off, " : ""
-			body = "Your Night Market is open with \(offerCount) discounted skins (\(discountPart)\(endsText))."
+			body = String(localized: "Your Night Market is open with \(offerCount) discounted skins (\(endsText)).")
 		}
 		
 		return NotificationPreviewContent(
-			title: "Night Market is Live!",
+			title: String(localized: "Night Market is Live!"),
 			subtitle: nil,
 			body: truncateText(body, limit: maxBodyLength),
 			routeExpandNightMarket: true
@@ -255,16 +259,16 @@ enum StoreNotificationContentBuilder {
 	static func nightMarketLeavingSoon(remainingHours: Int) -> NotificationPreviewContent {
 		let phrase = remainingHoursPhrase(remainingHours)
 		return NotificationPreviewContent(
-			title: "Night Market Ending Soon",
+			title: String(localized: "Night Market Ending Soon"),
 			subtitle: nil,
-			body: "Your Night Market closes in \(phrase) — check your discounted offers before they're gone.",
+			body: String(localized: "Your Night Market closes in \(phrase) — check your discounted offers before they're gone."),
 			routeExpandNightMarket: true
 		)
 	}
 	
 	private static func formatWishlistBody(items: [MatchedWishlistOffer]) -> String {
 		guard let first = items.first else {
-			return "Check today's shop for your wishlisted items."
+			return String(localized: "Check today's shop for your wishlisted items.")
 		}
 		
 		func fullLabel(_ item: MatchedWishlistOffer) -> String {
@@ -275,15 +279,16 @@ enum StoreNotificationContentBuilder {
 		}
 		
 		if items.count == 1 {
-			let candidate = "\(fullLabel(first)) is in today's shop!"
+			let firstFull = fullLabel(first)
+			let candidate = String(localized: "\(firstFull) is in today's shop!")
 			if candidate.count <= maxBodyLength {
 				return candidate
 			}
 			let suffix: String
 			if let price = first.priceText, !price.isEmpty {
-				suffix = " (\(price)) is in today's shop!"
+				suffix = String(localized: " (\(price)) is in today's shop!")
 			} else {
-				suffix = " is in today's shop!"
+				suffix = String(localized: " is in today's shop!")
 			}
 			let maxNameLen = max(12, maxBodyLength - suffix.count)
 			return "\(truncateText(first.name, limit: maxNameLen))\(suffix)"
@@ -291,51 +296,57 @@ enum StoreNotificationContentBuilder {
 		
 		if items.count == 2 {
 			let second = items[1]
-			let detailed = "\(fullLabel(first)) and \(fullLabel(second)) are in today's shop!"
+			let firstFull = fullLabel(first)
+			let secondFull = fullLabel(second)
+			let detailed = String(localized: "\(firstFull) and \(secondFull) are in today's shop!")
 			if detailed.count <= maxBodyLength {
 				return detailed
 			}
-			let namesOnly = "\(first.name) and \(second.name) are in today's shop!"
+			let namesOnly = String(localized: "\(first.name) and \(second.name) are in today's shop!")
 			if namesOnly.count <= maxBodyLength {
 				return namesOnly
 			}
-			let fallbackSuffix = " and 1 more in today's shop!"
+			let fallbackSuffix = String(localized: " and 1 more in today's shop!")
 			let maxFirstLen = max(12, maxBodyLength - fallbackSuffix.count)
-			return "\(truncateText(fullLabel(first), limit: maxFirstLen))\(fallbackSuffix)"
+			return "\(truncateText(firstFull, limit: maxFirstLen))\(fallbackSuffix)"
 		}
 		
 		let second = items[1]
 		let remainingAfterTwo = items.count - 2
-		let detailed = "\(fullLabel(first)), \(fullLabel(second)), and \(remainingAfterTwo) more in today's shop!"
+		let firstFull = fullLabel(first)
+		let secondFull = fullLabel(second)
+		let detailed = String(localized: "\(firstFull), \(secondFull), and \(remainingAfterTwo) more in today's shop!")
 		if detailed.count <= maxBodyLength {
 			return detailed
 		}
-		let namesOnly = "\(first.name), \(second.name), and \(remainingAfterTwo) more in today's shop!"
+		let namesOnly = String(localized: "\(first.name), \(second.name), and \(remainingAfterTwo) more in today's shop!")
 		if namesOnly.count <= maxBodyLength {
 			return namesOnly
 		}
 		let remainingAfterOne = items.count - 1
-		let singleSuffix = ", and \(remainingAfterOne) more in today's shop!"
+		let singleSuffix = String(localized: ", and \(remainingAfterOne) more in today's shop!")
 		let maxFirstLen = max(12, maxBodyLength - singleSuffix.count)
 		return "\(truncateText(first.name, limit: maxFirstLen))\(singleSuffix)"
 	}
 	
 	static func remainingHoursPhrase(_ hours: Int) -> String {
 		if hours >= 48 && hours % 24 == 0 {
-			return "\(hours / 24) days"
+			let days = hours / 24
+			return String(localized: "\(days) days")
 		}
 		if hours == 1 {
-			return "1 hour"
+			return String(localized: "1 hour")
 		}
-		return "\(hours) hours"
+		return String(localized: "\(hours) hours")
 	}
 	
 	private static func shortDurationText(_ seconds: TimeInterval) -> String {
 		let totalHours = max(1, Int(seconds / TimeInterval(3_600)))
 		if totalHours >= 48 {
-			return "ends in \(totalHours / 24)d"
+			let days = totalHours / 24
+			return String(localized: "ends in \(days)d")
 		}
-		return "ends in \(totalHours)h"
+		return String(localized: "ends in \(totalHours)h")
 	}
 	
 	static func truncateText(_ text: String, limit: Int) -> String {

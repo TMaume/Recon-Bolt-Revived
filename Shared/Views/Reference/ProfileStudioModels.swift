@@ -19,6 +19,10 @@ enum ProfileStudioBlock: String, Codable, CaseIterable, Identifiable, Hashable {
 	
 	var id: String { rawValue }
 	
+	var localizedTitle: LocalizedStringKey {
+		LocalizedStringKey(rawValue)
+	}
+	
 	var icon: String {
 		switch self {
 		case .badges: return "tag.fill"
@@ -64,6 +68,7 @@ enum ProfileStudioRatio: String, Codable, CaseIterable, Identifiable, Hashable {
 	case feed = "Feed"
 	case story = "Story 9:16"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioLayoutMode: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -73,6 +78,16 @@ enum ProfileStudioLayoutMode: String, Codable, CaseIterable, Identifiable, Hasha
 	case centered = "Centered"
 	case minimal = "Minimal"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
+	var localizedName: String {
+		switch self {
+		case .banner: return String(localized: "Banner")
+		case .poster: return String(localized: "Poster")
+		case .compact: return String(localized: "Compact")
+		case .centered: return String(localized: "Centered")
+		case .minimal: return String(localized: "Minimal")
+		}
+	}
 }
 
 enum ProfileStudioTileStyle: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -81,6 +96,7 @@ enum ProfileStudioTileStyle: String, Codable, CaseIterable, Identifiable, Hashab
 	case outline = "Outline"
 	case minimalist = "Flat"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioTheme: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -92,6 +108,18 @@ enum ProfileStudioTheme: String, Codable, CaseIterable, Identifiable, Hashable {
 	case scanlines = "Scanlines"
 	case frostedGlass = "Frosted Glass"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
+	var localizedName: String {
+		switch self {
+		case .tactical: return String(localized: "Tactical")
+		case .dualGlow: return String(localized: "Dual Glow")
+		case .blurredBanner: return String(localized: "Blurred Banner")
+		case .luminous: return String(localized: "Luminous")
+		case .tacticalGrid: return String(localized: "Tactical Grid")
+		case .scanlines: return String(localized: "Scanlines")
+		case .frostedGlass: return String(localized: "Frosted Glass")
+		}
+	}
 }
 
 enum ProfileStudioGlowMode: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -101,6 +129,7 @@ enum ProfileStudioGlowMode: String, Codable, CaseIterable, Identifiable, Hashabl
 	case custom = "Custom Color"
 	case none = "Off"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioBorderStyle: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -109,6 +138,7 @@ enum ProfileStudioBorderStyle: String, Codable, CaseIterable, Identifiable, Hash
 	case doubleTactical = "Tactical Corners"
 	case neonGlow = "Neon Glow"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioTypography: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -116,6 +146,7 @@ enum ProfileStudioTypography: String, Codable, CaseIterable, Identifiable, Hasha
 	case mono = "Tactical Mono"
 	case editorial = "Editorial"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioFooterStyle: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -123,6 +154,7 @@ enum ProfileStudioFooterStyle: String, Codable, CaseIterable, Identifiable, Hash
 	case iconOnly = "Icon Only"
 	case hidden = "Hidden"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioAgentStyle: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -131,6 +163,7 @@ enum ProfileStudioAgentStyle: String, Codable, CaseIterable, Identifiable, Hasha
 	case brightPortrait = "Portrait (Bright)"
 	case encyclopediaGradient = "Portrait (Agent Gradient)"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioSkinMode: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -138,6 +171,7 @@ enum ProfileStudioSkinMode: String, Codable, CaseIterable, Identifiable, Hashabl
 	case single = "Single Skin"
 	case dual = "Dual Loadout"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 enum ProfileStudioCollectionMode: String, Codable, CaseIterable, Identifiable, Hashable {
@@ -145,6 +179,7 @@ enum ProfileStudioCollectionMode: String, Codable, CaseIterable, Identifiable, H
 	case summary = "Summary"
 	case rarity = "Rarity Breakdown"
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 // MARK: - Main Design Model
@@ -221,6 +256,10 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 	
 	var id: String { rawValue }
 	
+	var localizedTitle: LocalizedStringKey {
+		LocalizedStringKey(rawValue)
+	}
+	
 	var icon: String {
 		switch self {
 		case .blank: return "doc.badge.plus"
@@ -230,7 +269,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 		}
 	}
 	
-	var subtitle: String {
+	var subtitle: LocalizedStringKey {
 		switch self {
 		case .blank: return "Start clean from scratch"
 		case .aesthetic: return "Blurred banner, full agent & badges"
@@ -243,7 +282,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 		switch self {
 		case .blank:
 			return ProfileStudioDesign(
-				name: "Card \(index)",
+				name: String(localized: "Card \(index)"),
 				layoutMode: .compact,
 				showFavoriteAgent: false,
 				skinMode: .none,
@@ -254,7 +293,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 			)
 		case .aesthetic:
 			return ProfileStudioDesign(
-				name: "Aesthetic \(index)",
+				name: String(localized: "Aesthetic \(index)"),
 				layoutMode: .poster,
 				tileStyle: .softRounded,
 				cardTheme: .blurredBanner,
@@ -275,7 +314,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 			)
 		case .ranked:
 			return ProfileStudioDesign(
-				name: "Ranked \(index)",
+				name: String(localized: "Ranked \(index)"),
 				layoutMode: .compact,
 				tileStyle: .tacticalSharp,
 				cardTheme: .tacticalGrid,
@@ -296,7 +335,7 @@ enum ProfileStudioQuickStarter: String, CaseIterable, Identifiable {
 			)
 		case .collector:
 			return ProfileStudioDesign(
-				name: "Collector \(index)",
+				name: String(localized: "Collector \(index)"),
 				layoutMode: .banner,
 				tileStyle: .outline,
 				cardTheme: .frostedGlass,

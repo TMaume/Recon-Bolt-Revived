@@ -101,7 +101,7 @@ struct CollectionView: View {
 					ReconSegmentedBar(
 						options: CollectionCategory.allCases,
 						selection: $selectedCategory,
-						label: \.rawValue,
+						label: \.localizedName,
 						icon: \.symbol
 					)
 					
@@ -217,9 +217,9 @@ struct CollectionView: View {
 					sortOption = option
 				} label: {
 					if sortOption == option {
-						Label(option.rawValue, systemImage: "checkmark")
+						Label(option.localizedTitle, systemImage: "checkmark")
 					} else {
-						Text(option.rawValue)
+						Text(option.localizedTitle)
 					}
 				}
 			}
@@ -229,9 +229,9 @@ struct CollectionView: View {
 					buddySortOption = option
 				} label: {
 					if buddySortOption == option {
-						Label(option.rawValue, systemImage: "checkmark")
+						Label(option.localizedTitle, systemImage: "checkmark")
 					} else {
-						Text(option.rawValue)
+						Text(option.localizedTitle)
 					}
 				}
 			}
@@ -241,9 +241,9 @@ struct CollectionView: View {
 					bannerSortOption = option
 				} label: {
 					if bannerSortOption == option {
-						Label(option.rawValue, systemImage: "checkmark")
+						Label(option.localizedTitle, systemImage: "checkmark")
 					} else {
-						Text(option.rawValue)
+						Text(option.localizedTitle)
 					}
 				}
 			}

@@ -18,15 +18,15 @@ public enum CrosshairColorPreset: Int, CaseIterable, Codable, Hashable, Identifi
 	
 	public var displayName: String {
 		switch self {
-		case .white: return "White"
-		case .green: return "Green"
-		case .yellowGreen: return "Yellow Green"
-		case .greenYellow: return "Green Yellow"
-		case .yellow: return "Yellow"
-		case .cyan: return "Cyan"
-		case .pink: return "Pink"
-		case .red: return "Red"
-		case .custom: return "Custom"
+		case .white: return String(localized: "White")
+		case .green: return String(localized: "Green")
+		case .yellowGreen: return String(localized: "Yellow Green")
+		case .greenYellow: return String(localized: "Green Yellow")
+		case .yellow: return String(localized: "Yellow")
+		case .cyan: return String(localized: "Cyan")
+		case .pink: return String(localized: "Pink")
+		case .red: return String(localized: "Red")
+		case .custom: return String(localized: "Custom")
 		}
 	}
 	
@@ -716,6 +716,7 @@ enum CrosshairDatabaseFilter: String, CaseIterable, Identifiable {
 	case fun = "Fun"
 	
 	var id: String { rawValue }
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 }
 
 @MainActor

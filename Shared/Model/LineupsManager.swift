@@ -10,9 +10,9 @@ enum LineupSide: String, CaseIterable, Identifiable {
 	
 	var displayName: String {
 		switch self {
-		case .all: return "All Sides"
-		case .attack: return "Attack"
-		case .defense: return "Defense"
+		case .all: return String(localized: "All Sides")
+		case .attack: return String(localized: "Attack")
+		case .defense: return String(localized: "Defense")
 		}
 	}
 	
@@ -34,9 +34,9 @@ enum LineupSort: String, CaseIterable, Identifiable {
 	
 	var displayName: String {
 		switch self {
-		case .top: return "Top Rated"
-		case .trending: return "Newest"
-		case .views: return "Most Viewed"
+		case .top: return String(localized: "Top Rated")
+		case .trending: return String(localized: "Newest")
+		case .views: return String(localized: "Most Viewed")
 		}
 	}
 }

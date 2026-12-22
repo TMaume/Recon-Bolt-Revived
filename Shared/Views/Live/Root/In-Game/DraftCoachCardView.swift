@@ -79,7 +79,7 @@ struct LobbyScoutHeaderCard: View {
 						} else {
 							Image(systemName: hasScoutedAny ? "arrow.clockwise" : "bolt.fill")
 								.font(.caption2.weight(.bold))
-							Text(hasScoutedAny ? "Refresh Scout" : "Scout Lobby")
+							Text(hasScoutedAny ? LocalizedStringKey("Refresh Scout") : LocalizedStringKey("Scout Lobby"))
 								.font(.caption.weight(.bold))
 						}
 					}
@@ -96,7 +96,8 @@ struct LobbyScoutHeaderCard: View {
 				ScrollView(.horizontal, showsIndicators: false) {
 					HStack(spacing: 6) {
 						if let topACS = summary.topThreatACS {
-							let threatLabel = summary.topThreatName.map { "\($0) · \(topACS) ACS" } ?? "Top Threat \(topACS) ACS"
+							let threatLabel = summary.topThreatName.map { String(localized: "\($0) · \(topACS) ACS") }
+								?? String(localized: "Top Threat \(topACS) ACS")
 							signalPill(icon: "crown.fill", text: threatLabel, tint: .valorantGold)
 						}
 						
@@ -107,7 +108,7 @@ struct LobbyScoutHeaderCard: View {
 						if summary.smurfSignalCount > 0 {
 							signalPill(
 								icon: "bolt.shield.fill",
-								text: "\(summary.smurfSignalCount) Smurf Signal",
+								text: String(localized: "\(summary.smurfSignalCount) Smurf Signal"),
 								tint: .valorantRed
 							)
 						}
@@ -115,7 +116,7 @@ struct LobbyScoutHeaderCard: View {
 						if summary.tiltRiskCount > 0 {
 							signalPill(
 								icon: "exclamationmark.triangle.fill",
-								text: "\(summary.tiltRiskCount) Tilt Risk",
+								text: String(localized: "\(summary.tiltRiskCount) Tilt Risk"),
 								tint: .orange
 							)
 						}
@@ -133,12 +134,13 @@ struct LobbyScoutHeaderCard: View {
 	
 	private var subtitleText: String {
 		if lobbyIntel.isDetectingParties {
-			return "Detecting queued parties…"
+			return String(localized: "Detecting queued parties…")
 		}
 		if summary.scoutedCount > 0 {
-			return "\(summary.scoutedCount)/\(max(playerIDs.count, summary.scoutedCount)) players scouted"
+			let total = max(playerIDs.count, summary.scoutedCount)
+			return String(localized: "\(summary.scoutedCount)/\(total) players scouted")
 		}
-		return "Analyze streaks, OTPs & threats in 1 tap"
+		return String(localized: "Analyze streaks, OTPs & threats in 1 tap")
 	}
 	
 	private func signalPill(icon: String, text: String, tint: Color) -> some View {
