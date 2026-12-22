@@ -32,13 +32,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		maxInMemoryEntries: Int? = nil,
 		onObjectsStored: (@MainActor @Sendable ([Object], Date) -> Void)? = nil
 	) {
-		self.folderURL = FolderLocations.localData.appendingPathComponent(localPath) <- {
-			try? FileManager.default.createDirectory(
-				at: $0,
-				withIntermediateDirectories: true,
-				attributes: nil
-			)
-		}
+		self.folderURL = FolderLocations.localData.appendingPathComponent(localPath)
 		self.ageCausingAutoUpdate = ageCausingAutoUpdate
 		self.maxInMemoryEntries = maxInMemoryEntries
 		self.storage = .init(folderURL: folderURL)
@@ -208,7 +202,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		}
 		
 		if !missingIDs.isEmpty {
-			let loadedEntries = await storage.tryLoadEntries(with: missingIDs)
+			let loadedEntries = await storage.loadEntriesFromDiskConcurrently(with: Array(missingIDs))
 			let loadedByID = Dictionary(values: loadedEntries)
 			for id in missingIDs {
 				if let existing = cache[id] {
@@ -243,10 +237,81 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 	}
 	
 	/// Loads objects directly from disk without populating or evicting the in-memory LRU cache.
+	/// Prefers non-nil in-memory entries without touching LRU access order.
 	func loadFromDiskOnly(for ids: some Sequence<Object.ID>) async -> [Object] {
 		let uniqueIDs = Set(ids)
 		guard !uniqueIDs.isEmpty else { return [] }
-		return await storage.tryLoadEntries(with: uniqueIDs).map(\.object)
+		var result: [Object] = []
+		result.reserveCapacity(uniqueIDs.count)
+		var remaining: [Object.ID] = []
+		for id in uniqueIDs {
+			if let cached = cache[id] ?? nil {
+				result.append(cached.object)
+			} else {
+				remaining.append(id)
+			}
+		}
+		if !remaining.isEmpty {
+			let loaded = await storage.loadEntriesFromDiskConcurrently(with: remaining)
+			result.append(contentsOf: loaded.map(\.object))
+		}
+		return result
+	}
+	
+	/// Concurrently pre-warms the in-memory LRU cache for a batch of IDs (e.g., visible viewport items),
+	/// notifying any subscribed Combine subjects and emitting at most one `changePublisher` event.
+	@discardableResult
+	func prewarmCache(for ids: some Sequence<Object.ID>) async -> [Object] {
+		let orderedIDs = Array(ids)
+		guard !orderedIDs.isEmpty else { return [] }
+		var missingIDs: [Object.ID] = []
+		var seenMissing: Set<Object.ID> = []
+		var pendingTasks: [(Object.ID, Task<Entry?, Never>)] = []
+		
+		for id in orderedIDs {
+			if let cached = cache[id] {
+				if cached != nil {
+					recordAccess(for: id)
+				}
+			} else if let inFlight = inFlightDiskLoads[id] {
+				pendingTasks.append((id, inFlight))
+			} else if seenMissing.insert(id).inserted {
+				missingIDs.append(id)
+			}
+		}
+		
+		for (id, task) in pendingTasks {
+			if await task.value != nil {
+				recordAccess(for: id)
+			}
+		}
+		
+		if !missingIDs.isEmpty {
+			let loadedEntries = await storage.loadEntriesFromDiskConcurrently(with: missingIDs)
+			let loadedByID = Dictionary(values: loadedEntries)
+			var didInsertAny = false
+			for id in missingIDs {
+				if let existing = cache[id] {
+					if existing != nil {
+						recordAccess(for: id)
+					}
+					continue
+				}
+				let entry = loadedByID[id]
+				cache[id] = entry
+				if let entry {
+					recordAccess(for: id)
+					subjects[id]?.send(entry.object)
+					didInsertAny = true
+				}
+			}
+			evictIfNeeded()
+			if didInsertAny {
+				changePublisher.send()
+			}
+		}
+		
+		return orderedIDs.compactMap { cache[$0]??.object }
 	}
 	
 	func allCachedIDs() async -> [Object.ID] {
@@ -440,9 +505,20 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		let folderURL: URL
 		private let decoder = JSONDecoder()
 		private let encoder = JSONEncoder()
+		private var hasEnsuredDirectory = false
 		
 		init(folderURL: URL) {
 			self.folderURL = folderURL
+		}
+		
+		private func ensureDirectoryExists() throws {
+			guard !hasEnsuredDirectory else { return }
+			try FileManager.default.createDirectory(
+				at: folderURL,
+				withIntermediateDirectories: true,
+				attributes: nil
+			)
+			hasEnsuredDirectory = true
 		}
 		
 		private nonisolated func fileURL(for id: Object.ID) -> URL {
@@ -476,7 +552,7 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		/// Loads and decodes cached entries in bounded parallel chunks on GCD so Swift's cooperative pool stays unblocked.
 		nonisolated func loadEntriesFromDiskConcurrently(with ids: [Object.ID]) async -> [Entry] {
 			guard !ids.isEmpty else { return [] }
-			if ids.count < 64 {
+			if ids.count < 8 {
 				return await tryLoadEntries(with: ids)
 			}
 			let urls = ids.map { fileURL(for: $0) }
@@ -535,15 +611,18 @@ public final class LocalDataManager<Object: Identifiable & Codable> where Object
 		}
 		
 		private func save(_ entry: Entry) throws {
+			try ensureDirectoryExists()
 			let raw = try encoder.encode(entry)
 			let url = fileURL(for: entry.id)
 			try raw.write(to: url, options: .atomic)
 		}
 		
 		func saveEntries(_ entries: [Entry]) throws {
-			try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+			try ensureDirectoryExists()
 			for entry in entries {
-				try save(entry)
+				let raw = try encoder.encode(entry)
+				let url = fileURL(for: entry.id)
+				try raw.write(to: url, options: .atomic)
 			}
 		}
 		

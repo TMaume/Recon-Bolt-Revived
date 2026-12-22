@@ -83,6 +83,7 @@ struct StatisticsView: View {
 	@State private var selectedSeasonID: Season.ID? = nil
 	@State private var showingFilters = false
 	@State private var showingMatchLoader = false
+	@State private var fetchedMatchesGeneration = 0
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
@@ -302,10 +303,14 @@ struct StatisticsView: View {
 			}
 		}
 		.task(id: matchList.matches.count) {
-			let cached = await LocalDataProvider.shared.matchDetailsManager.cachedObjects(for: matchList.matches.map(\.id))
-			if !cached.isEmpty {
-				fetchedMatches = cached
+			let loaded = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: matchList.matches.map(\.id))
+			if !loaded.isEmpty {
+				fetchedMatches = loaded
+				fetchedMatchesGeneration &+= 1
 			}
+		}
+		.onChange(of: fetchedMatches.count) { _ in
+			fetchedMatchesGeneration &+= 1
 		}
 		.withLocalData($summary, id: user.id)
 		.task(id: rankedPreviewKey) {
@@ -319,17 +324,18 @@ struct StatisticsView: View {
 				return
 			}
 			let top5IDs = Array(rankedUpdates.prefix(5).map(\.id))
-			let cachedTop5 = await LocalDataProvider.shared.matchDetailsManager.cachedObjects(for: top5IDs)
-			var detailsMap = Dictionary(fetchedMatches.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-			for match in cachedTop5 {
-				detailsMap[match.id] = match
-			}
+			let cachedTop5 = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: top5IDs)
+			let fetchedSnapshot = fetchedMatches
 			let userID = user.id
 			let updates = matchList.matches
 			let summarySnapshot = summary
 			let seasonsSnapshot = seasons
 			let previewWorker = Task.detached(priority: .userInitiated) {
-				RankedAnalysis(
+				var detailsMap = Dictionary(fetchedSnapshot.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+				for match in cachedTop5 {
+					detailsMap[match.id] = match
+				}
+				return RankedAnalysis(
 					userID: userID,
 					updates: updates,
 					detailsByID: detailsMap,
@@ -360,16 +366,31 @@ struct StatisticsView: View {
 				try? await Task.sleep(for: .milliseconds(80))
 				guard !Task.isCancelled else { return }
 			}
-			let matches = filteredMatches
-			if matches.isEmpty {
+			let allMatches = fetchedMatches
+			if allMatches.isEmpty {
 				statistics = nil
 				return
 			}
 			let updates = matchList.matches
 			let primaryID = user.id
 			let ids = activeUserIDs
-			let statsWorker = Task.detached(priority: .userInitiated) {
-				Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
+			let excludedQueuesSnapshot = excludedQueues
+			let excludedMapsSnapshot = excludedMaps
+			let excludedAgentsSnapshot = excludedAgents
+			let cutoff = dateRange.cutoffDate
+			let seasonFilter = selectedSeasonID
+			let statsWorker = Task.detached(priority: .userInitiated) { () -> Statistics? in
+				let matches = allMatches.filter { match in
+					guard !excludedQueuesSnapshot.contains(match.matchInfo.queueID ?? .custom) else { return false }
+					guard !excludedMapsSnapshot.contains(match.matchInfo.mapID) else { return false }
+					if let cutoff, match.matchInfo.gameStart < cutoff { return false }
+					if let seasonFilter, match.matchInfo.seasonID != seasonFilter { return false }
+					guard let player = match.players.first(where: { ids.contains($0.id) }) else { return false }
+					guard player.agentID.map(excludedAgentsSnapshot.contains(_:)) != true else { return false }
+					return true
+				}
+				guard !matches.isEmpty, !Task.isCancelled else { return nil }
+				return Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
 			}
 			let stats = await withTaskCancellationHandler {
 				await statsWorker.value
@@ -410,7 +431,7 @@ struct StatisticsView: View {
 	
 	var dataSourceHash: Int {
 		(Hasher() <- {
-			$0.combine(fetchedMatches.map(\.id))
+			$0.combine(fetchedMatchesGeneration)
 			$0.combine(excludedQueues)
 			$0.combine(excludedMaps)
 			$0.combine(excludedAgents)

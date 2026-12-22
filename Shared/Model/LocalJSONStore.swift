@@ -1,26 +1,40 @@
 import Foundation
 
 public enum LocalJSONStore {
-	// Sendable: transfers a freshly decoded value once from ioQueue to the caller continuation.
+	// Sendable: transfers a freshly decoded value once from a file queue to the caller continuation.
 	private struct UncheckedBox<T>: @unchecked Sendable {
 		let value: T
 	}
 	
-	private static let ioQueue = DispatchQueue(label: "com.reconbolt.localjsonstore", qos: .utility)
+	private static let registryLock = NSLock()
+	private static var queuesByFilename: [String: DispatchQueue] = [:]
+	private static var ensuredDirectories: Set<URL> = []
 	
-	private static let sharedDecoder: JSONDecoder = {
+	private static func queue(for filename: String) -> DispatchQueue {
+		registryLock.lock()
+		defer { registryLock.unlock() }
+		if let existing = queuesByFilename[filename] {
+			return existing
+		}
+		let created = DispatchQueue(
+			label: "com.reconbolt.localjsonstore.\(filename)",
+			qos: .utility
+		)
+		queuesByFilename[filename] = created
+		return created
+	}
+	
+	private static func makeDecoder() -> JSONDecoder {
 		let decoder = JSONDecoder()
 		decoder.dateDecodingStrategy = .iso8601
 		return decoder
-	}()
+	}
 	
-	private static let sharedEncoder: JSONEncoder = {
+	private static func makeEncoder() -> JSONEncoder {
 		let encoder = JSONEncoder()
 		encoder.dateEncodingStrategy = .iso8601
 		return encoder
-	}()
-	
-	private static var ensuredDirectories: Set<URL> = []
+	}
 	
 	public static func url(for filename: String) -> URL {
 		FolderLocations.localData.appendingPathComponent(filename, isDirectory: false)
@@ -28,15 +42,21 @@ public enum LocalJSONStore {
 	
 	public static func load<T: Decodable>(_ type: T.Type, from filename: String) -> T? {
 		let fileURL = url(for: filename)
-		return ioQueue.sync {
+		return queue(for: filename).sync {
 			decodeOnQueue(T.self, from: fileURL)
 		}
 	}
 	
-	public static func loadAsync<T: Decodable>(_ type: T.Type, from filename: String) async -> T? {
+	public static func loadAsync<T: Decodable>(
+		_ type: T.Type,
+		from filename: String,
+		qos: DispatchQoS.QoSClass = .utility
+	) async -> T? {
 		let fileURL = url(for: filename)
+		let fileQueue = queue(for: filename)
+		let dispatchQoS = DispatchQoS(qosClass: qos, relativePriority: 0)
 		let box = await withCheckedContinuation { (continuation: CheckedContinuation<UncheckedBox<T?>, Never>) in
-			ioQueue.async {
+			fileQueue.async(qos: dispatchQoS) {
 				let decoded = decodeOnQueue(T.self, from: fileURL)
 				continuation.resume(returning: UncheckedBox(value: decoded))
 			}
@@ -51,7 +71,7 @@ public enum LocalJSONStore {
 	) {
 		let fileURL = url(for: filename)
 		let boxed = UncheckedBox(value: value)
-		ioQueue.async {
+		queue(for: filename).async {
 			writeOnQueue(boxed.value, to: fileURL, filename: filename)
 			completion?()
 		}
@@ -60,8 +80,9 @@ public enum LocalJSONStore {
 	public static func saveAndWait<T: Encodable>(_ value: T, to filename: String) async {
 		let fileURL = url(for: filename)
 		let boxed = UncheckedBox(value: value)
+		let fileQueue = queue(for: filename)
 		await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-			ioQueue.async {
+			fileQueue.async {
 				writeOnQueue(boxed.value, to: fileURL, filename: filename)
 				continuation.resume()
 			}
@@ -71,14 +92,19 @@ public enum LocalJSONStore {
 	private static func writeOnQueue<T: Encodable>(_ value: T, to fileURL: URL, filename: String) {
 		do {
 			let directory = fileURL.deletingLastPathComponent()
-			if !ensuredDirectories.contains(directory) {
+			registryLock.lock()
+			let needsCreate = !ensuredDirectories.contains(directory)
+			registryLock.unlock()
+			if needsCreate {
 				try FileManager.default.createDirectory(
 					at: directory,
 					withIntermediateDirectories: true
 				)
+				registryLock.lock()
 				ensuredDirectories.insert(directory)
+				registryLock.unlock()
 			}
-			let data = try sharedEncoder.encode(value)
+			let data = try makeEncoder().encode(value)
 			try data.write(to: fileURL, options: .atomic)
 		} catch {
 			AppLogger.storage.error("failed saving \(filename, privacy: .public): \(String(describing: error), privacy: .private)")
@@ -87,6 +113,6 @@ public enum LocalJSONStore {
 	
 	private static func decodeOnQueue<T: Decodable>(_ type: T.Type, from fileURL: URL) -> T? {
 		guard let data = try? Data(contentsOf: fileURL) else { return nil }
-		return try? sharedDecoder.decode(T.self, from: data)
+		return try? makeDecoder().decode(T.self, from: data)
 	}
 }

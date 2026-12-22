@@ -38,7 +38,11 @@ final class AccoladesCacheStore: ObservableObject {
 	private init() {
 		initialLoadTask = Task { @MainActor [weak self] in
 			guard let self else { return }
-			let persisted = await LocalJSONStore.loadAsync([PersistedUserCache].self, from: Self.filename) ?? []
+			let persisted = await LocalJSONStore.loadAsync(
+				[PersistedUserCache].self,
+				from: Self.filename,
+				qos: .userInitiated
+			) ?? []
 			self.mergeDiskBuckets(persisted)
 		}
 	}

@@ -63,7 +63,12 @@ public final class AccountManager: ObservableObject {
 		self.storage = storage // can't use @Published's value before self is initialized, so we'll go this way instead
 		
 		if !RuntimeEnvironment.isWidgetExtension {
-			OSKeychain.mirrorExistingEntriesIfNeeded(keys: storage.storedAccounts.map(\.rawID.description))
+			let keysToMirror = storage.storedAccounts.map(\.rawID.description)
+			if !keysToMirror.isEmpty {
+				Task.detached(priority: .utility) {
+					OSKeychain.mirrorExistingEntriesIfNeeded(keys: keysToMirror)
+				}
+			}
 		}
 		
 		if let accountID = storage.activeAccount {
@@ -94,10 +99,32 @@ public final class AccountManager: ObservableObject {
 	}
 #endif
 	
+	private struct ActiveSessionSummary: Equatable {
+		let userID: User.ID
+		let hasExpired: Bool
+		let location: Location
+	}
+	
 	private var accountChangeForwarding: AnyCancellable?
 	private func linkActiveAccount() {
-		accountChangeForwarding = activeAccount?.objectWillChange
-			.sink { [objectWillChange] in objectWillChange.send() }
+		guard let activeAccount else {
+			accountChangeForwarding = nil
+			return
+		}
+		let summaries: AnyPublisher<ActiveSessionSummary, Never> = activeAccount.$session
+			.map { session in
+				ActiveSessionSummary(
+					userID: session.userID,
+					hasExpired: session.hasExpired,
+					location: session.location
+				)
+			}
+			.removeDuplicates()
+			.dropFirst()
+			.eraseToAnyPublisher()
+		accountChangeForwarding = summaries.sink { [weak self] _ in
+			self?.objectWillChange.send()
+		}
 	}
 	
 	private func syncOwnAccountsToNameHistory() {

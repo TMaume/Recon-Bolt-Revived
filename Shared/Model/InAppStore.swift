@@ -31,7 +31,7 @@ public final class InAppStore: ObservableObject {
 	public init(isReadOnly: Bool = false) {
 		ownedProducts = _storedProducts.wrappedValue
 		
-		if !isReadOnly {
+		if !isReadOnly && !ownsProVersion {
 			updateListenerTask = listenForTransactions()
 			
 			Task {
@@ -41,7 +41,9 @@ public final class InAppStore: ObservableObject {
 					AppLogger.iap.info("found existing transaction for \(transaction.productID, privacy: .public)")
 					update(&owned, from: transaction)
 				}
-				ownedProducts = owned
+				if ownedProducts != owned {
+					ownedProducts = owned
+				}
 			}
 			
 			Task { await fetchProducts() }
