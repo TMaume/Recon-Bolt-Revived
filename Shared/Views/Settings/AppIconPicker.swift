@@ -314,7 +314,7 @@ struct AppIcon: Identifiable, Equatable {
 		france, chrome, template, sunset,
 	]
 	static let all = [
-		`default`, wrappedGold, radarEmerald,
+		`default`, wrappedGold, radarEmerald, reveal,
 		revived, og,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson, crimsonStats,
@@ -338,6 +338,11 @@ struct AppIcon: Identifiable, Equatable {
 		key: "AppIconRadarEmerald", isFree: true,
 		name: Text("Radar Emerald", comment: "App Icon Name"),
 		description: Text("Night-ops dark teal with tactical range rings and emerald glow.", comment: "App Icon Description: radar emerald")
+	)
+	static let reveal = Self(
+		key: "AppIconReveal", isFree: true,
+		name: Text("Reveal", comment: "App Icon Name"),
+		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal")
 	)
 	static let blueprintBlue = Self(
 		key: "AppIconBlueprintBlue", isFree: true,
