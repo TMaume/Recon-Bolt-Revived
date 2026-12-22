@@ -451,24 +451,26 @@ struct ShareCollectionCardSheet: View {
 	@AppStorage("ShareCard.useDefaultAccentGlow") private var useDefaultGlow = false
 	@State private var cachedSummary: CollectionCardSummary?
 	
-	private var summary: CollectionCardSummary {
-		cachedSummary ?? CollectionCardSummary.build(inventory: inventory, assets: assets)
-	}
-	
 	var body: some View {
 		NavigationStack {
 			ScrollView {
 				VStack(spacing: 18) {
-					CollectionShareCardCanvas(
-						summary: summary,
-						riotID: showRiotID ? user.map { "\($0.gameName) #\($0.tagLine)" } : nil
-					)
-					.frame(maxWidth: 380)
-					.shadow(
-						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
-						radius: colorScheme == .dark ? 20 : 12,
-						y: colorScheme == .dark ? 10 : 6
-					)
+					if let summary = cachedSummary {
+						CollectionShareCardCanvas(
+							summary: summary,
+							riotID: showRiotID ? user.map { "\($0.gameName) #\($0.tagLine)" } : nil
+						)
+						.frame(maxWidth: 380)
+						.shadow(
+							color: .black.opacity(Double(colorScheme == .dark ? 0.45 : 0.16)),
+							radius: colorScheme == .dark ? 20 : 12,
+							y: colorScheme == .dark ? 10 : 6
+						)
+					} else {
+						ProgressView()
+							.frame(maxWidth: 380, minHeight: 220)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+					}
 					
 					SettingsCard {
 						Toggle("Show Riot ID", isOn: $showRiotID)
@@ -503,9 +505,20 @@ struct ShareCollectionCardSheet: View {
 				}
 			}
 			.task(id: assets?.version) {
-				cachedSummary = CollectionCardSummary.build(inventory: inventory, assets: assets)
+				let inv = inventory
+				let assetsSnapshot = assets
+				let worker = Task.detached(priority: .userInitiated) {
+					CollectionCardSummary.build(inventory: inv, assets: assetsSnapshot)
+				}
+				let built = await withTaskCancellationHandler {
+					await worker.value
+				} onCancel: {
+					worker.cancel()
+				}
+				guard !Task.isCancelled else { return }
+				cachedSummary = built
 			}
-			.task(id: "\(showRiotID)-\(useDefaultGlow)") {
+			.task(id: "\(showRiotID)-\(useDefaultGlow)-\(assets?.version.riotClientVersion ?? "")") {
 				await renderSnapshot()
 			}
 		}
@@ -519,7 +532,17 @@ struct ShareCollectionCardSheet: View {
 		if let cachedSummary {
 			resolvedSummary = cachedSummary
 		} else {
-			let built = CollectionCardSummary.build(inventory: inventory, assets: assets)
+			let inv = inventory
+			let assetsSnapshot = assets
+			let worker = Task.detached(priority: .userInitiated) {
+				CollectionCardSummary.build(inventory: inv, assets: assetsSnapshot)
+			}
+			let built = await withTaskCancellationHandler {
+				await worker.value
+			} onCancel: {
+				worker.cancel()
+			}
+			guard !Task.isCancelled else { return }
 			cachedSummary = built
 			resolvedSummary = built
 		}
@@ -1013,6 +1036,39 @@ struct ShareProfileCardSheet: View {
 	@State private var renderedImage: UIImage?
 	@State private var isPreparing = true
 	@State private var didCopyImage = false
+	@State private var assetCache = AssetCatalogCache()
+	
+	private struct AssetCatalogCache {
+		var agents: [AgentInfo] = []
+		var weapons: [WeaponInfo] = []
+		var skinsByWeaponID: [Weapon.ID: [WeaponSkin]] = [:]
+		var ranks: [CompetitiveTier] = []
+		
+		static func build(assets: AssetCollection?, seasons: SeasonCollection.Accessor?) -> AssetCatalogCache {
+			let agents = assets?.agents.values.sorted { $0.displayName < $1.displayName } ?? []
+			let allWeapons = assets.map { Array($0.weapons.values) } ?? []
+			let orderedWeapons = Weapon.ID.orderInCollection.compactMap { assets?.weapons[$0] }
+			let weapons = orderedWeapons.isEmpty ? allWeapons.sorted { $0.displayName < $1.displayName } : orderedWeapons
+			var skinsByWeaponID: [Weapon.ID: [WeaponSkin]] = Dictionary(minimumCapacity: weapons.count)
+			for weapon in weapons {
+				skinsByWeaponID[weapon.id] = weapon.skins
+					.filter { !$0.displayName.lowercased().contains("random") }
+					.sorted { $0.displayName < $1.displayName }
+			}
+			let ranks = (seasons?.currentTiers()?.tiers.values.filter { $0.number >= 3 } ?? [])
+				.sorted { $0.number < $1.number }
+			return AssetCatalogCache(
+				agents: agents,
+				weapons: weapons,
+				skinsByWeaponID: skinsByWeaponID,
+				ranks: ranks
+			)
+		}
+	}
+	
+	private var assetCacheKey: String {
+		"\(assets?.version.riotClientVersion ?? "")|\(seasons?.currentAct()?.id.description ?? "")"
+	}
 	
 	private var playerCard: PlayerCardInfo? {
 		cardID.flatMap { assets?.playerCards[$0] }
@@ -1027,7 +1083,7 @@ struct ShareProfileCardSheet: View {
 	}
 	
 	private var availableAgents: [AgentInfo] {
-		assets?.agents.values.sorted { $0.displayName < $1.displayName } ?? []
+		assetCache.agents
 	}
 	
 	private var selectedAgent: AgentInfo? {
@@ -1038,9 +1094,7 @@ struct ShareProfileCardSheet: View {
 	}
 	
 	private var availableWeapons: [WeaponInfo] {
-		let all = assets.map { Array($0.weapons.values) } ?? []
-		let ordered = Weapon.ID.orderInCollection.compactMap { assets?.weapons[$0] }
-		return ordered.isEmpty ? all.sorted { $0.displayName < $1.displayName } : ordered
+		assetCache.weapons
 	}
 	
 	private func resolveWeapon(rawID: String, fallback: Weapon.ID) -> WeaponInfo? {
@@ -1051,9 +1105,8 @@ struct ShareProfileCardSheet: View {
 	}
 	
 	private func skins(for weapon: WeaponInfo?) -> [WeaponSkin] {
-		(weapon?.skins ?? [])
-			.filter { !$0.displayName.lowercased().contains("random") }
-			.sorted { $0.displayName < $1.displayName }
+		guard let weapon else { return [] }
+		return assetCache.skinsByWeaponID[weapon.id] ?? []
 	}
 	
 	private func resolveSkin(rawID: String, weapon: WeaponInfo?) -> WeaponSkin? {
@@ -1084,8 +1137,7 @@ struct ShareProfileCardSheet: View {
 	private var secondarySkin: WeaponSkin? { resolveSkin(rawID: secondarySkinRawID, weapon: secondaryWeapon) }
 	
 	private var availableRanks: [CompetitiveTier] {
-		(seasons?.currentTiers()?.tiers.values.filter { $0.number >= 3 } ?? [])
-			.sorted { $0.number < $1.number }
+		assetCache.ranks
 	}
 	
 	private var selectedTargetTier: CompetitiveTier? {
@@ -1100,17 +1152,21 @@ struct ShareProfileCardSheet: View {
 		return availableRanks.last
 	}
 	
-	private var resolvedGlowColor: Color {
+	private func resolvedGlowColor(for data: ProfileCardData) -> Color {
 		switch glowMode {
 		case .app:
 			return AppSettings.color(fromComponents: customAccentColorComponents)
 		case .rank:
-			return profileData.currentRankColor
+			return data.currentRankColor
 		case .defaultRed:
 			return AppSettings.defaultAccentColor
 		case .none:
 			return .clear
 		}
+	}
+	
+	private var resolvedGlowColor: Color {
+		resolvedGlowColor(for: profileData)
 	}
 	
 	private var options: ProfileCardOptions {
@@ -1173,6 +1229,9 @@ struct ShareProfileCardSheet: View {
 				}
 			}
 		}
+		.task(id: assetCacheKey) {
+			assetCache = AssetCatalogCache.build(assets: assets, seasons: seasons)
+		}
 		.task(id: user?.id) {
 			await loadRankedPerformance()
 		}
@@ -1182,23 +1241,24 @@ struct ShareProfileCardSheet: View {
 	}
 	
 	private var studioContent: some View {
-		VStack(spacing: 0) {
+		let data = profileData
+		return VStack(spacing: 0) {
 			// Pinned fixed-height preview tray so toggling options never shifts controls below
 			ScrollView(.vertical, showsIndicators: false) {
 				ProfileShareCardCanvas(
-					data: profileData,
+					data: data,
 					options: options,
-					glowColor: resolvedGlowColor,
+					glowColor: resolvedGlowColor(for: data),
 					smallCardImage: cardSmallImage.flatMap { preloadedImages[$0] },
 					wideCardImage: cardWideImage.flatMap { preloadedImages[$0] },
 					largeCardImage: cardLargeImage.flatMap { preloadedImages[$0] },
-					currentRankImage: profileData.currentRankIcon.flatMap { preloadedImages[$0] },
-					targetRankImage: profileData.targetRankIcon.flatMap { preloadedImages[$0] },
-					peakRankImage: profileData.peakRankIcon.flatMap { preloadedImages[$0] },
-					agentImage: profileData.favoriteAgentIcon.flatMap { preloadedImages[$0] },
-					skinImage: profileData.favoriteSkinIcon.flatMap { preloadedImages[$0] },
-					secondarySkinImage: profileData.secondarySkinIcon.flatMap { preloadedImages[$0] },
-					topAgentImages: profileData.topRankedAgents.compactMap { agent in
+					currentRankImage: data.currentRankIcon.flatMap { preloadedImages[$0] },
+					targetRankImage: data.targetRankIcon.flatMap { preloadedImages[$0] },
+					peakRankImage: data.peakRankIcon.flatMap { preloadedImages[$0] },
+					agentImage: data.favoriteAgentIcon.flatMap { preloadedImages[$0] },
+					skinImage: data.favoriteSkinIcon.flatMap { preloadedImages[$0] },
+					secondarySkinImage: data.secondarySkinIcon.flatMap { preloadedImages[$0] },
+					topAgentImages: data.topRankedAgents.compactMap { agent in
 						agent.icon.flatMap { preloadedImages[$0] }.map { (agent.name, $0) }
 					}
 				)
@@ -1414,7 +1474,18 @@ struct ShareProfileCardSheet: View {
 		guard let matchList = await LocalDataProvider.shared.matchListManager.cachedObject(for: userID) else { return }
 		let details = await LocalDataProvider.shared.matchDetailsManager.cachedObjects(for: matchList.matches.prefix(40).map(\.id))
 		guard !Task.isCancelled else { return }
-		rankedPerformance = ProfileRankedPerformance.build(userID: userID, matches: matchList.matches, details: details, assets: assets)
+		let matches = matchList.matches
+		let assetsSnapshot = assets
+		let worker = Task.detached(priority: .userInitiated) {
+			ProfileRankedPerformance.build(userID: userID, matches: matches, details: details, assets: assetsSnapshot)
+		}
+		let built = await withTaskCancellationHandler {
+			await worker.value
+		} onCancel: {
+			worker.cancel()
+		}
+		guard !Task.isCancelled else { return }
+		rankedPerformance = built
 	}
 	
 	@MainActor

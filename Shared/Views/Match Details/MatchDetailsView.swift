@@ -23,8 +23,8 @@ struct MatchDetailsView: View {
 	
 	let data: MatchViewData
 	let competitiveUpdate: CompetitiveUpdate?
-	private let analytics: MatchAnalytics
 	
+	@State private var analytics: MatchAnalytics?
 	@State private var activeTab: Tab = .summary
 	@State private var focusedPlayerID: Player.ID
 	@State private var cachedFocusedData: MatchViewData
@@ -61,13 +61,18 @@ struct MatchDetailsView: View {
 		private var entries: [Match.ID: (roundCount: Int, playerCount: Int, analytics: MatchAnalytics)] = [:]
 		private var order: [Match.ID] = []
 		
-		func analytics(for details: MatchDetails) -> MatchAnalytics {
+		func cachedAnalytics(for details: MatchDetails) -> MatchAnalytics? {
 			let rCount = details.roundResults.count
 			let pCount = details.players.count
 			if let cached = entries[details.id], cached.roundCount == rCount, cached.playerCount == pCount {
 				return cached.analytics
 			}
-			let built = MatchAnalytics(details: details)
+			return nil
+		}
+		
+		func store(_ built: MatchAnalytics, for details: MatchDetails) {
+			let rCount = details.roundResults.count
+			let pCount = details.players.count
 			entries[details.id] = (rCount, pCount, built)
 			order.removeAll { $0 == details.id }
 			order.append(details.id)
@@ -75,14 +80,13 @@ struct MatchDetailsView: View {
 				let oldest = order.removeFirst()
 				entries.removeValue(forKey: oldest)
 			}
-			return built
 		}
 	}
 	
 	init(data: MatchViewData, competitiveUpdate: CompetitiveUpdate? = nil) {
 		self.data = data
 		self.competitiveUpdate = competitiveUpdate
-		self.analytics = AnalyticsCache.shared.analytics(for: data.details)
+		self._analytics = State(initialValue: AnalyticsCache.shared.cachedAnalytics(for: data.details))
 		let initialFocus = data.myself?.id
 			?? data.details.players.first(where: { $0.teamID != .neutral })?.id
 			?? data.details.players.first?.id
@@ -127,18 +131,53 @@ struct MatchDetailsView: View {
 	}
 	
 	var body: some View {
-		if let focusedPlayer {
-			mainContent(for: focusedPlayer)
-		} else {
-			Text("Match data unavailable.")
-				.foregroundStyle(.secondary)
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.background(Color.groupedBackground)
+		Group {
+			if let focusedPlayer {
+				if let analytics {
+					mainContent(for: focusedPlayer, analytics: analytics)
+				} else {
+					VStack(spacing: 12) {
+						ProgressView()
+						Text("Analyzing match…", comment: "Match Details: loading analytics")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+					}
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.background(Color.groupedBackground)
+					.navigationTitle(Text("Match Details", comment: "Match Details: title"))
+					.navigationBarTitleDisplayMode(.inline)
+				}
+			} else {
+				Text("Match data unavailable.")
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
+					.background(Color.groupedBackground)
+			}
+		}
+		.task(id: data.details.id) {
+			if let cached = AnalyticsCache.shared.cachedAnalytics(for: data.details) {
+				if analytics == nil {
+					analytics = cached
+				}
+				return
+			}
+			let details = data.details
+			let worker = Task.detached(priority: .userInitiated) {
+				MatchAnalytics(details: details)
+			}
+			let built = await withTaskCancellationHandler {
+				await worker.value
+			} onCancel: {
+				worker.cancel()
+			}
+			guard !Task.isCancelled else { return }
+			AnalyticsCache.shared.store(built, for: details)
+			analytics = built
 		}
 	}
 	
 	@ViewBuilder
-	private func mainContent(for focusedPlayer: Player) -> some View {
+	private func mainContent(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
 		let focusedData = resolvedFocusedData(for: focusedPlayer)
 		ScrollView {
 			LazyVStack(spacing: 12, pinnedViews: [.sectionHeaders]) {
@@ -179,7 +218,7 @@ struct MatchDetailsView: View {
 							)
 							
 						case .rounds:
-							roundsTab(focusedData: focusedData, focusedPlayer: focusedPlayer)
+							roundsTab(focusedData: focusedData, focusedPlayer: focusedPlayer, analytics: analytics)
 							
 						case .duels:
 							MatchDuelsTabView(
@@ -219,14 +258,14 @@ struct MatchDetailsView: View {
 		}
 		.background(Color.groupedBackground)
 		.safeAreaInset(edge: .bottom) {
-			focusedPlayerFloatingBar(for: focusedPlayer)
+			focusedPlayerFloatingBar(for: focusedPlayer, analytics: analytics)
 		}
 		.navigationTitle(activeTab == .summary ? Text("Match Details", comment: "Match Details: title") : Text(""))
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			if activeTab != .summary {
 				ToolbarItem(placement: .principal) {
-					compactHeaderTitle(for: focusedPlayer)
+					compactHeaderTitle(for: focusedPlayer, analytics: analytics)
 				}
 			}
 			
@@ -279,7 +318,7 @@ struct MatchDetailsView: View {
 	}
 	
 	@ViewBuilder
-	private func compactHeaderTitle(for focusedPlayer: Player) -> some View {
+	private func compactHeaderTitle(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
 		let info = data.details.matchInfo
 		let mapName = assets?.maps[info.mapID]?.displayName ?? "Map"
 		HStack(spacing: 6) {
@@ -348,7 +387,7 @@ struct MatchDetailsView: View {
 	// MARK: - Rounds Tab
 	
 	@ViewBuilder
-	private func roundsTab(focusedData: MatchViewData, focusedPlayer: Player) -> some View {
+	private func roundsTab(focusedData: MatchViewData, focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
 		VStack(spacing: 16) {
 			if focusedData.isTeamDeathmatch {
 				TeamDeathmatchTimelineView(
@@ -413,7 +452,7 @@ struct MatchDetailsView: View {
 	
 	// MARK: - Floating Focused Player Bar & Menu
 	
-	private func focusedPlayerFloatingBar(for focusedPlayer: Player) -> some View {
+	private func focusedPlayerFloatingBar(for focusedPlayer: Player, analytics: MatchAnalytics) -> some View {
 		let menuPlayers = data.details.players
 			.filter { $0.teamID != .neutral }
 			.sorted { lhs, rhs in

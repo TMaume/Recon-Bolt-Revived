@@ -82,8 +82,51 @@ struct ProfileStudioEditorView: View {
 	
 	// MARK: - Resolved Assets
 	
+	private struct EditorAssetCache {
+		var playerCards: [PlayerCardInfo] = []
+		var agents: [AgentInfo] = []
+		var weapons: [WeaponInfo] = []
+		var skinsByWeaponID: [Weapon.ID: [WeaponSkin]] = [:]
+		var buddies: [BuddyInfo] = []
+		var maps: [MapInfo] = []
+		var ranks: [CompetitiveTier] = []
+		
+		static func build(assets: AssetCollection?, seasons: SeasonCollection.Accessor?) -> EditorAssetCache {
+			let playerCards = assets?.playerCards.values.sorted { $0.displayName < $1.displayName } ?? []
+			let agents = assets?.agents.values.filter(\.isPlayableCharacter).sorted { $0.displayName < $1.displayName } ?? []
+			let allWeapons = assets.map { Array($0.weapons.values) } ?? []
+			let orderedWeapons = Weapon.ID.orderInCollection.compactMap { assets?.weapons[$0] }
+			let weapons = orderedWeapons.isEmpty ? allWeapons.sorted { $0.displayName < $1.displayName } : orderedWeapons
+			var skinsByWeaponID: [Weapon.ID: [WeaponSkin]] = Dictionary(minimumCapacity: weapons.count)
+			for weapon in weapons {
+				skinsByWeaponID[weapon.id] = weapon.skins
+					.filter { !$0.displayName.lowercased().contains("random") }
+					.sorted { $0.displayName < $1.displayName }
+			}
+			let buddies = assets?.buddies.values.sorted { $0.displayName < $1.displayName } ?? []
+			let maps = assets?.maps.values.sorted { $0.displayName < $1.displayName } ?? []
+			let ranks = (seasons?.currentTiers()?.tiers.values.filter { $0.number >= 3 } ?? [])
+				.sorted { $0.number < $1.number }
+			return EditorAssetCache(
+				playerCards: playerCards,
+				agents: agents,
+				weapons: weapons,
+				skinsByWeaponID: skinsByWeaponID,
+				buddies: buddies,
+				maps: maps,
+				ranks: ranks
+			)
+		}
+	}
+	
+	@State private var assetCache = EditorAssetCache()
+	
+	private var assetCacheKey: String {
+		"\(assets?.version.riotClientVersion ?? "")|\(seasons?.currentAct()?.id.description ?? "")"
+	}
+	
 	private var availablePlayerCards: [PlayerCardInfo] {
-		assets?.playerCards.values.sorted { $0.displayName < $1.displayName } ?? []
+		assetCache.playerCards
 	}
 	
 	private var selectedPlayerCard: PlayerCardInfo? {
@@ -99,7 +142,7 @@ struct ProfileStudioEditorView: View {
 	}
 	
 	private var availableAgents: [AgentInfo] {
-		assets?.agents.values.filter(\.isPlayableCharacter).sorted { $0.displayName < $1.displayName } ?? []
+		assetCache.agents
 	}
 	
 	private var selectedAgent: AgentInfo? {
@@ -111,9 +154,7 @@ struct ProfileStudioEditorView: View {
 	}
 	
 	private var availableWeapons: [WeaponInfo] {
-		let all = assets.map { Array($0.weapons.values) } ?? []
-		let ordered = Weapon.ID.orderInCollection.compactMap { assets?.weapons[$0] }
-		return ordered.isEmpty ? all.sorted { $0.displayName < $1.displayName } : ordered
+		assetCache.weapons
 	}
 	
 	private func resolveWeapon(rawID: String, fallback: Weapon.ID) -> WeaponInfo? {
@@ -124,9 +165,8 @@ struct ProfileStudioEditorView: View {
 	}
 	
 	private func skins(for weapon: WeaponInfo?) -> [WeaponSkin] {
-		(weapon?.skins ?? [])
-			.filter { !$0.displayName.lowercased().contains("random") }
-			.sorted { $0.displayName < $1.displayName }
+		guard let weapon else { return [] }
+		return assetCache.skinsByWeaponID[weapon.id] ?? []
 	}
 	
 	private func resolveSkin(rawID: String, weapon: WeaponInfo?) -> WeaponSkin? {
@@ -149,7 +189,7 @@ struct ProfileStudioEditorView: View {
 	private var selectedSecondarySkin: WeaponSkin? { resolveSkin(rawID: design.secondarySkinRawID, weapon: secondaryWeapon) }
 	
 	private var availableBuddies: [BuddyInfo] {
-		assets?.buddies.values.sorted { $0.displayName < $1.displayName } ?? []
+		assetCache.buddies
 	}
 	
 	private var selectedBuddy: BuddyInfo? {
@@ -158,7 +198,7 @@ struct ProfileStudioEditorView: View {
 	}
 	
 	private var availableMaps: [MapInfo] {
-		assets?.maps.values.sorted { $0.displayName < $1.displayName } ?? []
+		assetCache.maps
 	}
 	
 	private var selectedMap: MapInfo? {
@@ -172,8 +212,7 @@ struct ProfileStudioEditorView: View {
 	}
 	
 	private var availableRanks: [CompetitiveTier] {
-		(seasons?.currentTiers()?.tiers.values.filter { $0.number >= 3 } ?? [])
-			.sorted { $0.number < $1.number }
+		assetCache.ranks
 	}
 	
 	private var selectedTargetTier: CompetitiveTier? {
@@ -368,6 +407,9 @@ struct ProfileStudioEditorView: View {
 					}
 				}
 			}
+		}
+		.task(id: assetCacheKey) {
+			assetCache = EditorAssetCache.build(assets: assets, seasons: seasons)
 		}
 		.task(id: userID) {
 			await loadCachedMatchPerformance()
