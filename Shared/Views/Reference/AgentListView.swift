@@ -129,7 +129,7 @@ struct AgentListView: View {
 	private func agentCard(for agent: AgentInfo) -> some View {
 		let rawColors = (agent.backgroundGradientColors ?? []).compactMap(\.wrappedValue)
 		let gradientColors = rawColors.isEmpty
-			? [Color.accentColor.opacity(0.45), Color.secondaryGroupedBackground]
+			? [Color.accentColor.opacity(Double(0.45)), Color.secondaryGroupedBackground]
 			: rawColors
 		
 		return Color.secondaryGroupedBackground
@@ -152,7 +152,7 @@ struct AgentListView: View {
 			.clipped()
 			.overlay {
 				LinearGradient(
-					colors: [.clear, .clear, .black.opacity(0.84)],
+					colors: [.clear, .clear, .black.opacity(Double(0.84))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -163,10 +163,10 @@ struct AgentListView: View {
 						.frame(width: 14, height: 14)
 						.foregroundStyle(.white)
 						.padding(7)
-						.background(.black.opacity(0.45), in: Circle())
+						.background(.black.opacity(Double(0.45)), in: Circle())
 						.overlay {
 							Circle()
-								.strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+								.strokeBorder(.white.opacity(Double(0.22)), lineWidth: 0.75)
 						}
 						.padding(10)
 				}
@@ -178,7 +178,7 @@ struct AgentListView: View {
 							.font(.system(size: 10, weight: .bold))
 							.tracking(1.0)
 							.textCase(.uppercase)
-							.foregroundStyle(.white.opacity(0.76))
+							.foregroundStyle(.white.opacity(Double(0.76)))
 							.lineLimit(1)
 					}
 					

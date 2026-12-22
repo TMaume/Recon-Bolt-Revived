@@ -578,8 +578,8 @@ struct StoreDetailsView: View {
 					LinearGradient(
 						stops: [
 							.init(color: .clear, location: 0.2),
-							.init(color: .black.opacity(0.42), location: 0.55),
-							.init(color: .black.opacity(0.88), location: 1.0),
+							.init(color: .black.opacity(Double(0.42)), location: 0.55),
+							.init(color: .black.opacity(Double(0.88)), location: 1.0),
 						],
 						startPoint: .top,
 						endPoint: .bottom
@@ -594,10 +594,10 @@ struct StoreDetailsView: View {
 					.foregroundStyle(.white)
 					.padding(.horizontal, 10)
 					.padding(.vertical, 5)
-					.background(Color.black.opacity(0.55), in: Capsule())
+					.background(Color.black.opacity(Double(0.55)), in: Capsule())
 					.overlay {
 						Capsule()
-							.strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+							.strokeBorder(Color.white.opacity(Double(0.22)), lineWidth: 0.5)
 					}
 					.padding(12)
 				}
@@ -607,7 +607,7 @@ struct StoreDetailsView: View {
 							Text("FEATURED BUNDLE")
 								.font(.system(size: 10, weight: .bold))
 								.tracking(1.3)
-								.foregroundStyle(.white.opacity(0.72))
+								.foregroundStyle(.white.opacity(Double(0.72)))
 							
 							Text(info.displayName)
 								.font(.title2.bold())
@@ -617,7 +617,7 @@ struct StoreDetailsView: View {
 							if let extra = info.extraDescription, !extra.isEmpty {
 								Text(extra)
 									.font(.caption)
-									.foregroundStyle(.white.opacity(0.78))
+									.foregroundStyle(.white.opacity(Double(0.78)))
 									.lineLimit(1)
 							}
 						}
@@ -631,7 +631,7 @@ struct StoreDetailsView: View {
 								.font(.subheadline.weight(.bold).monospacedDigit())
 							Image(systemName: "chevron.right")
 								.font(.caption2.weight(.bold))
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 						}
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)
@@ -646,7 +646,7 @@ struct StoreDetailsView: View {
 					shape
 						.fill(Color.secondaryGroupedBackground)
 						.shadow(
-							color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+							color: colorScheme == .light ? .black.opacity(Double(0.10)) : .clear,
 							radius: 14, x: 0, y: 6
 						)
 				}
@@ -680,7 +680,7 @@ struct StoreDetailsView: View {
 						.font(.subheadline.weight(.bold).monospacedDigit())
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.bold))
-						.foregroundStyle(.white.opacity(0.78))
+						.foregroundStyle(.white.opacity(Double(0.78)))
 				}
 				.foregroundStyle(.white)
 				.padding(.horizontal, 12)

@@ -20,7 +20,7 @@ struct AccoladesSummaryBox: View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack {
 				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
+					withAnimation(.easeInOut(duration: Double(0.2))) {
 						isExpanded.toggle()
 					}
 				} label: {
@@ -63,7 +63,7 @@ struct AccoladesSummaryBox: View {
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(Color.accentColor.opacity(0.12), in: Capsule())
+						.background(Color.accentColor.opacity(Double(0.12)), in: Capsule())
 				}
 				.font(.caption.weight(.semibold).monospacedDigit())
 			}
@@ -253,7 +253,7 @@ struct AccoladesView: View {
 		return VStack(spacing: 7) {
 			ZStack {
 				Circle()
-					.fill(earned ? Color.accentColor : Color.primary.opacity(0.08))
+					.fill(earned ? Color.accentColor : Color.primary.opacity(Double(0.08)))
 					.frame(width: 48, height: 48)
 				AccoladeIcon(type: item.type, size: 24)
 					.foregroundStyle(earned ? Color.white : Color.secondary)
@@ -286,7 +286,7 @@ struct AccoladesView: View {
 		.padding(.vertical, 10)
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-		.opacity(earned ? 1 : 0.78)
+		.opacity(earned ? 1 : Double(0.78))
 	}
 	
 	private func recentMatchesSection(
@@ -304,7 +304,7 @@ struct AccoladesView: View {
 				ForEach(Array(recentMatches.enumerated()), id: \.element.id) { index, entry in
 					if index > 0 {
 						Divider()
-							.opacity(0.4)
+							.opacity(Double(0.4))
 							.padding(.horizontal, 16)
 					}
 					
@@ -400,8 +400,8 @@ struct AccoladeDetailView: View {
 			
 			LinearGradient(
 				colors: [
-					Color.accentColor.opacity(0.78),
-					Color.accentColor.opacity(0.35),
+					Color.accentColor.opacity(Double(0.78)),
+					Color.accentColor.opacity(Double(0.35)),
 					Color(red: 0.09, green: 0.12, blue: 0.17),
 				],
 				startPoint: .topLeading,
@@ -409,7 +409,7 @@ struct AccoladeDetailView: View {
 			)
 			
 			AccoladeIcon(type: item.type, size: 132)
-				.foregroundStyle(.white.opacity(0.1))
+				.foregroundStyle(.white.opacity(Double(0.1)))
 				.offset(x: 24, y: 12)
 			
 			VStack(alignment: .leading, spacing: 10) {
@@ -428,7 +428,7 @@ struct AccoladeDetailView: View {
 				VStack(alignment: .leading, spacing: 3) {
 					Text("HOW TO EARN")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.72))
+						.foregroundStyle(.white.opacity(Double(0.72)))
 					Text(item.type.howToEarn)
 						.font(.subheadline)
 						.foregroundStyle(.white)
@@ -442,7 +442,7 @@ struct AccoladeDetailView: View {
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		.overlay(
 			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-				.strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
+				.strokeBorder(.white.opacity(Double(0.12)), lineWidth: 0.5)
 		)
 	}
 	
@@ -454,7 +454,7 @@ struct AccoladeDetailView: View {
 				subtitle: item.thisActBest.map { "Best \(item.type.formattedValue($0))" } ?? "—"
 			)
 			
-			Divider().frame(height: 44).opacity(0.35)
+			Divider().frame(height: 44).opacity(Double(0.35))
 			
 			statColumn(
 				label: "All Acts",
@@ -462,7 +462,7 @@ struct AccoladeDetailView: View {
 				subtitle: item.allTimeBest.map { "Best \(item.type.formattedValue($0))" } ?? "—"
 			)
 			
-			Divider().frame(height: 44).opacity(0.35)
+			Divider().frame(height: 44).opacity(Double(0.35))
 			
 			statColumn(
 				label: "Personal Best",
@@ -512,7 +512,7 @@ struct AccoladeDetailView: View {
 						minWidth: 8
 					)
 						.fill(Color.accentColor)
-						.background(Color.secondary.opacity(0.18), in: Capsule())
+						.background(Color.secondary.opacity(Double(0.18)), in: Capsule())
 						.frame(height: 6)
 				}
 			}
@@ -563,7 +563,7 @@ struct AccoladeDetailView: View {
 								.foregroundStyle(Color.orange)
 								.padding(.horizontal, 8)
 								.padding(.vertical, 4)
-								.background(Color.orange.opacity(0.15), in: Capsule())
+								.background(Color.orange.opacity(Double(0.15)), in: Capsule())
 							}
 							
 							Text(item.type.formattedValue(record.value))

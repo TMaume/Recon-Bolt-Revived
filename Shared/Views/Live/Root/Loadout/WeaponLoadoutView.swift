@@ -125,7 +125,7 @@ struct WeaponLoadoutView: View {
 										.frame(width: 26, height: 26)
 										.padding(2)
 										.background(
-											Color.tertiaryGroupedBackground.opacity(0.9),
+											Color.tertiaryGroupedBackground.opacity(Double(0.9)),
 											in: RoundedRectangle(cornerRadius: 6, style: .continuous)
 										)
 								}

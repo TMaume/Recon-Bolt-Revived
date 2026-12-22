@@ -355,7 +355,7 @@ struct StatisticsOverviewView: View {
 						.font(.system(size: 10, weight: .bold))
 						.foregroundStyle(trend?.color ?? .accentColor)
 						.frame(width: 22, height: 22)
-						.background((trend?.color ?? .accentColor).opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+						.background((trend?.color ?? .accentColor).opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 					
 					Text(title)
 						.font(.system(size: 10.5, weight: .bold))
@@ -368,7 +368,7 @@ struct StatisticsOverviewView: View {
 					
 					Image(systemName: "info.circle")
 						.font(.caption2)
-						.foregroundStyle(.secondary.opacity(0.6))
+						.foregroundStyle(.secondary.opacity(Double(0.6)))
 				}
 				
 				HStack(alignment: .firstTextBaseline) {
@@ -387,7 +387,7 @@ struct StatisticsOverviewView: View {
 							.foregroundStyle(trend.color)
 							.padding(.horizontal, 6)
 							.padding(.vertical, 3)
-							.background(trend.color.opacity(0.14), in: Capsule())
+							.background(trend.color.opacity(Double(0.14)), in: Capsule())
 					}
 				}
 			}

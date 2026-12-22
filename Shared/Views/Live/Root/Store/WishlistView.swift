@@ -282,7 +282,7 @@ struct WishlistView: View {
 				.foregroundStyle(Color.accentColor)
 				.padding(.horizontal, 14)
 				.padding(.vertical, 8)
-				.background(Color.accentColor.opacity(0.18), in: Capsule())
+				.background(Color.accentColor.opacity(Double(0.18)), in: Capsule())
 			}
 			.buttonStyle(.reconCardPress)
 			.disabled(isCheckingShop || storedCount == 0)
@@ -452,7 +452,7 @@ struct WishlistView: View {
 				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
 				.overlay {
 					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.34) : Double(0.26)), lineWidth: 0.75)
 				}
 			}
 			.buttonStyle(.reconCardPress)
@@ -507,7 +507,7 @@ struct WishlistView: View {
 						Text(weapon.displayName)
 							.font(.caption)
 							.foregroundColor(tierColor, adjustedFor: colorScheme)
-							.opacity(0.8)
+							.opacity(Double(0.8))
 							.lineLimit(1)
 						
 						Text(statsText)
@@ -522,7 +522,7 @@ struct WishlistView: View {
 				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tierColor)
 				.overlay {
 					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.34 : 0.26), lineWidth: 0.75)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.34) : Double(0.26)), lineWidth: 0.75)
 				}
 			}
 			.buttonStyle(.reconCardPress)

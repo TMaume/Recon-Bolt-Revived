@@ -95,7 +95,7 @@ struct MapInfoView: View {
 			.clipped()
 			.overlay {
 				LinearGradient(
-					colors: [.clear, .black.opacity(0.25), .black.opacity(0.86)],
+					colors: [.clear, .black.opacity(Double(0.25)), .black.opacity(Double(0.86))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -108,14 +108,14 @@ struct MapInfoView: View {
 							.foregroundStyle(.white)
 							.padding(.horizontal, 9)
 							.padding(.vertical, 4)
-							.background(.black.opacity(0.45), in: Capsule())
+							.background(.black.opacity(Double(0.45)), in: Capsule())
 					}
 					
 					Image(systemName: "arrow.up.left.and.arrow.down.right")
 						.font(.caption.weight(.bold))
 						.foregroundStyle(.white)
 						.padding(7)
-						.background(.black.opacity(0.45), in: Circle())
+						.background(.black.opacity(Double(0.45)), in: Circle())
 				}
 				.padding(12)
 			}
@@ -128,7 +128,7 @@ struct MapInfoView: View {
 					if let coordinates = map.coordinates, !coordinates.isEmpty {
 						Label(coordinates, systemImage: "location.north.circle")
 							.font(.caption.weight(.medium).monospacedDigit())
-							.foregroundStyle(.white.opacity(0.82))
+							.foregroundStyle(.white.opacity(Double(0.82)))
 					}
 				}
 				.padding(14)
@@ -136,7 +136,7 @@ struct MapInfoView: View {
 			.clipShape(shape)
 			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 			.shadow(
-				color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+				color: colorScheme == .light ? .black.opacity(Double(0.10)) : .clear,
 				radius: 10, x: 0, y: 4
 			)
 			.contentShape(shape)

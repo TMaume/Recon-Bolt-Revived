@@ -46,7 +46,7 @@ struct UserCell: View {
 					PlayerCardImage.small(identity.cardID)
 				} else {
 					ZStack {
-						Color.primary.opacity(0.08)
+						Color.primary.opacity(Double(0.08))
 						Image(systemName: "person.fill")
 							.font(.title3)
 							.foregroundStyle(.secondary)

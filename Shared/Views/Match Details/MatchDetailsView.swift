@@ -444,7 +444,7 @@ struct MatchDetailsView: View {
 							.font(.title3.weight(.semibold))
 							.foregroundStyle(Color.accentColor)
 							.frame(width: 34, height: 34)
-							.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 						
 						VStack(alignment: .leading, spacing: 3) {
 							Text("Details by Round", comment: "Match Details: button to view details by round")
@@ -508,7 +508,7 @@ struct MatchDetailsView: View {
 				ControlGroup {
 					if !data.isDeathmatch {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								groupedByTeam.toggle()
 							}
 						} label: {
@@ -520,7 +520,7 @@ struct MatchDetailsView: View {
 					}
 					
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							isCompactScoreboard.toggle()
 						}
 					} label: {
@@ -608,7 +608,7 @@ struct MatchDetailsView: View {
 				.clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 7, style: .continuous)
-						.strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
+						.strokeBorder(Color.accentColor.opacity(Double(0.35)), lineWidth: 1)
 				}
 				
 				VStack(alignment: .leading, spacing: 1) {
@@ -664,15 +664,15 @@ struct MatchDetailsView: View {
 					.strokeBorder(
 						LinearGradient(
 							colors: colorScheme == .dark
-								? [Color.white.opacity(0.22), Color.white.opacity(0.06)]
-								: [Color.black.opacity(0.12), Color.black.opacity(0.04)],
+								? [Color.white.opacity(Double(0.22)), Color.white.opacity(Double(0.06))]
+								: [Color.black.opacity(Double(0.12)), Color.black.opacity(Double(0.04))],
 							startPoint: .top,
 							endPoint: .bottom
 						),
 						lineWidth: 0.75
 					)
 			)
-			.shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, y: 4)
+			.shadow(color: .black.opacity(colorScheme == .dark ? Double(0.35) : Double(0.12)), radius: 10, y: 4)
 		}
 		.menuOrder(.fixed)
 		.buttonStyle(.plain)
@@ -871,7 +871,7 @@ private struct MatchShareSheet: View {
 				VStack(spacing: 18) {
 					matchCardCanvas(images: preloadedImages, clipCorners: true)
 						.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-						.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+						.shadow(color: .black.opacity(Double(0.45)), radius: 22, y: 10)
 					
 					SettingsCard {
 						Toggle("Show Riot ID", isOn: $showRiotID)
@@ -1005,7 +1005,7 @@ private struct MatchShareSheet: View {
 						.textCase(.uppercase)
 						.font(.system(size: 11, weight: .semibold))
 						.tracking(1.1)
-						.foregroundStyle(.white.opacity(0.48))
+						.foregroundStyle(.white.opacity(Double(0.48)))
 					
 					Text(mapName)
 						.font(.system(size: 18, weight: .bold))
@@ -1016,7 +1016,7 @@ private struct MatchShareSheet: View {
 				
 				Text(info.gameStart.formatted(.dateTime.day().month(.wide).year()))
 					.font(.system(size: 11.5, weight: .medium))
-					.foregroundStyle(.white.opacity(0.48))
+					.foregroundStyle(.white.opacity(Double(0.48)))
 			}
 			
 			VStack(alignment: .leading, spacing: 4) {
@@ -1042,10 +1042,10 @@ private struct MatchShareSheet: View {
 						Text("\(gauntletTeam.roundsWon)W")
 							.font(.system(size: 15, weight: .bold, design: .rounded))
 							.monospacedDigit()
-							.foregroundStyle(.white.opacity(0.72))
+							.foregroundStyle(.white.opacity(Double(0.72)))
 							.padding(.horizontal, 10)
 							.padding(.vertical, 5)
-							.background(Color.white.opacity(0.08), in: Capsule())
+							.background(Color.white.opacity(Double(0.08)), in: Capsule())
 						
 						if gauntletTeam.won || gauntletTeam.placement == 1,
 						   let endHP = gauntletTeam.endingHealth {
@@ -1111,9 +1111,9 @@ private struct MatchShareSheet: View {
 						Text("\(own.roundsWon)")
 							.foregroundStyle(.white)
 						Text("–")
-							.foregroundStyle(.white.opacity(0.35))
+							.foregroundStyle(.white.opacity(Double(0.35)))
 						Text("\(enemy.roundsWon)")
-							.foregroundStyle(.white.opacity(0.55))
+							.foregroundStyle(.white.opacity(Double(0.55)))
 					}
 					.font(.system(size: 46, weight: .heavy, design: .rounded))
 					.monospacedDigit()
@@ -1144,7 +1144,7 @@ private struct MatchShareSheet: View {
 							Color(red: 0.21, green: 0.29, blue: 0.28)
 							Image(systemName: "person.fill")
 								.font(.system(size: 24))
-								.foregroundStyle(.white.opacity(0.55))
+								.foregroundStyle(.white.opacity(Double(0.55)))
 						}
 					}
 				}
@@ -1153,7 +1153,7 @@ private struct MatchShareSheet: View {
 				.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 12, style: .continuous)
-						.stroke(.white.opacity(0.10), lineWidth: 1)
+						.stroke(.white.opacity(Double(0.10)), lineWidth: 1)
 				}
 				
 				VStack(alignment: .leading, spacing: 3) {
@@ -1167,7 +1167,7 @@ private struct MatchShareSheet: View {
 							if !tag.isEmpty {
 								Text("#\(tag)")
 									.font(.system(size: 17, weight: .medium))
-									.foregroundStyle(.white.opacity(0.45))
+									.foregroundStyle(.white.opacity(Double(0.45)))
 							}
 						}
 						.lineLimit(1)
@@ -1181,7 +1181,7 @@ private struct MatchShareSheet: View {
 					if let agentName {
 						Text(agentName)
 							.font(.system(size: 12.5, weight: .medium))
-							.foregroundStyle(.white.opacity(0.58))
+							.foregroundStyle(.white.opacity(Double(0.58)))
 					}
 				}
 				
@@ -1319,10 +1319,10 @@ private struct MatchShareSheet: View {
 				}
 				.padding(.vertical, 13)
 				.padding(.horizontal, 4)
-				.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 14, style: .continuous)
-						.stroke(.white.opacity(0.08), lineWidth: 1)
+						.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 				}
 			}
 			
@@ -1432,7 +1432,7 @@ private struct MatchShareSheet: View {
 	
 	private var statDivider: some View {
 		Rectangle()
-			.fill(.white.opacity(0.09))
+			.fill(.white.opacity(Double(0.09)))
 			.frame(width: 1, height: 34)
 	}
 	
@@ -1448,7 +1448,7 @@ private struct MatchShareSheet: View {
 			Text(label)
 				.font(.system(size: 9, weight: .semibold))
 				.tracking(0.5)
-				.foregroundStyle(.white.opacity(0.45))
+				.foregroundStyle(.white.opacity(Double(0.45)))
 			
 			if let delta, delta != 0 {
 				let sign = delta > 0 ? "+" : ""

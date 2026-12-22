@@ -163,7 +163,7 @@ struct ShareLoadoutCardSheet: View {
 					)
 					.frame(maxWidth: 380)
 					.shadow(
-						color: .black.opacity(colorScheme == .dark ? 0.45 : 0.16),
+						color: .black.opacity(colorScheme == .dark ? Double(0.45) : Double(0.16)),
 						radius: colorScheme == .dark ? 20 : 12,
 						y: colorScheme == .dark ? 10 : 6
 					)
@@ -296,7 +296,7 @@ private struct LoadoutShareCardCanvas: View {
 					Text("LOADOUT")
 						.font(.system(size: 11, weight: .semibold))
 						.tracking(1.2)
-						.foregroundStyle(.white.opacity(0.45))
+						.foregroundStyle(.white.opacity(Double(0.45)))
 					
 					if let gameName {
 						HStack(spacing: 3) {
@@ -307,7 +307,7 @@ private struct LoadoutShareCardCanvas: View {
 							if let tagLine, !tagLine.isEmpty {
 								Text("#\(tagLine)")
 									.font(.system(size: 17, weight: .medium))
-									.foregroundStyle(.white.opacity(0.45))
+									.foregroundStyle(.white.opacity(Double(0.45)))
 							}
 						}
 						.lineLimit(1)
@@ -337,7 +337,7 @@ private struct LoadoutShareCardCanvas: View {
 							Color(red: 0.24, green: 0.26, blue: 0.27)
 							Image(systemName: "person.fill")
 								.font(.system(size: 22))
-								.foregroundStyle(.white.opacity(0.45))
+								.foregroundStyle(.white.opacity(Double(0.45)))
 						}
 					}
 				}
@@ -345,7 +345,7 @@ private struct LoadoutShareCardCanvas: View {
 				.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 12, style: .continuous)
-						.stroke(.white.opacity(0.12), lineWidth: 1)
+						.stroke(.white.opacity(Double(0.12)), lineWidth: 1)
 				}
 			}
 			
@@ -395,7 +395,7 @@ private struct LoadoutShareCardCanvas: View {
 				} else {
 					Image(systemName: "scope")
 						.font(.system(size: isCompactGrid ? 14 : 20))
-						.foregroundStyle(.white.opacity(0.35))
+						.foregroundStyle(.white.opacity(Double(0.35)))
 						.frame(maxWidth: .infinity, maxHeight: artHeight)
 				}
 			}
@@ -426,10 +426,10 @@ private struct LoadoutShareCardCanvas: View {
 		.padding(.horizontal, isCompactGrid ? 7 : 10)
 		.padding(.vertical, isCompactGrid ? 8 : 12)
 		.frame(maxWidth: .infinity)
-		.background(entry.tileTint.opacity(0.92), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+		.background(entry.tileTint.opacity(Double(0.92)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: 14, style: .continuous)
-				.strokeBorder(entry.accentColor.opacity(0.38), lineWidth: 1)
+				.strokeBorder(entry.accentColor.opacity(Double(0.38)), lineWidth: 1)
 		}
 	}
 }
@@ -624,12 +624,12 @@ private struct CollectionShareCardCanvas: View {
 						Text("MY COLLECTION")
 							.font(.system(size: 11, weight: .semibold))
 							.tracking(1.2)
-							.foregroundStyle(.white.opacity(0.45))
+							.foregroundStyle(.white.opacity(Double(0.45)))
 						
 						if let riotID, !riotID.isEmpty {
 							Text("· \(riotID)")
 								.font(.system(size: 11, weight: .semibold))
-								.foregroundStyle(.white.opacity(0.65))
+								.foregroundStyle(.white.opacity(Double(0.65)))
 								.lineLimit(1)
 						}
 					}
@@ -642,7 +642,7 @@ private struct CollectionShareCardCanvas: View {
 					Text("WEAPON SKINS")
 						.font(.system(size: 11, weight: .bold))
 						.tracking(1.0)
-						.foregroundStyle(.white.opacity(0.5))
+						.foregroundStyle(.white.opacity(Double(0.5)))
 				}
 				
 				Spacer()
@@ -666,7 +666,7 @@ private struct CollectionShareCardCanvas: View {
 				Text("SKINS BY RARITY")
 					.font(.system(size: 10.5, weight: .bold))
 					.tracking(1.1)
-					.foregroundStyle(.white.opacity(0.45))
+					.foregroundStyle(.white.opacity(Double(0.45)))
 				
 				VStack(spacing: 11) {
 					ForEach(SkinRarityTier.allCases) { tier in
@@ -680,12 +680,12 @@ private struct CollectionShareCardCanvas: View {
 							
 							Text(tier.title)
 								.font(.system(size: 11.5, weight: .semibold))
-								.foregroundStyle(.white.opacity(0.88))
+								.foregroundStyle(.white.opacity(Double(0.88)))
 								.frame(width: 82, alignment: .leading)
 							
 							ZStack(alignment: .leading) {
 								Capsule()
-									.fill(.white.opacity(0.08))
+									.fill(.white.opacity(Double(0.08)))
 								
 								if count > 0 {
 									HorizontalFillCapsuleShape(fraction: fraction, minWidth: 8)
@@ -697,33 +697,33 @@ private struct CollectionShareCardCanvas: View {
 							Text("\(count)")
 								.font(.system(size: 12, weight: .semibold, design: .rounded))
 								.monospacedDigit()
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 								.frame(minWidth: 26, alignment: .trailing)
 						}
 					}
 				}
 			}
 			.padding(16)
-			.background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.white.opacity(Double(0.045)), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: 16, style: .continuous)
-					.stroke(.white.opacity(0.08), lineWidth: 1)
+					.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 			}
 			
 			HStack(spacing: 0) {
 				summaryStatColumn(value: summary.agentsCount, label: "AGENTS")
-				Divider().frame(height: 30).overlay(.white.opacity(0.10))
+				Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
 				summaryStatColumn(value: summary.cardsCount, label: "CARDS")
-				Divider().frame(height: 30).overlay(.white.opacity(0.10))
+				Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
 				summaryStatColumn(value: summary.spraysCount, label: "SPRAYS")
-				Divider().frame(height: 30).overlay(.white.opacity(0.10))
+				Divider().frame(height: 30).overlay(.white.opacity(Double(0.10)))
 				summaryStatColumn(value: summary.buddiesCount, label: "BUDDIES")
 			}
 			.padding(.vertical, 13)
-			.background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.background(Color.white.opacity(Double(0.045)), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: 16, style: .continuous)
-					.stroke(.white.opacity(0.08), lineWidth: 1)
+					.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 			}
 			
 			ShareCardFooterRow()
@@ -743,7 +743,7 @@ private struct CollectionShareCardCanvas: View {
 			Text(label)
 				.font(.system(size: 9.5, weight: .semibold))
 				.tracking(0.6)
-				.foregroundStyle(.white.opacity(0.45))
+				.foregroundStyle(.white.opacity(Double(0.45)))
 		}
 		.frame(maxWidth: .infinity)
 	}
@@ -801,12 +801,12 @@ struct ShareCardWatermarkBadge: View {
 	var body: some View {
 		ZStack {
 			RoundedRectangle(cornerRadius: 8, style: .continuous)
-				.fill(Color.white.opacity(0.06))
+				.fill(Color.white.opacity(Double(0.06)))
 			RoundedRectangle(cornerRadius: 8, style: .continuous)
-				.stroke(Color.white.opacity(0.09), lineWidth: 1)
+				.stroke(Color.white.opacity(Double(0.09)), lineWidth: 1)
 			Image(systemName: "bolt.shield.fill")
 				.font(.system(size: 13, weight: .bold))
-				.foregroundStyle(Color(red: 0.94, green: 0.25, blue: 0.36).opacity(0.55))
+				.foregroundStyle(Color(red: 0.94, green: 0.25, blue: 0.36).opacity(Double(0.55)))
 		}
 		.frame(width: 28, height: 28)
 	}
@@ -818,7 +818,7 @@ struct ShareCardFooterRow: View {
 			Text("Recon Bolt Revived")
 				.font(.system(size: 10, weight: .semibold))
 				.tracking(0.8)
-				.foregroundStyle(.white.opacity(0.32))
+				.foregroundStyle(.white.opacity(Double(0.32)))
 			Spacer()
 			ShareCardWatermarkBadge()
 		}
@@ -851,7 +851,7 @@ struct ShareCardChromeModifier: ViewModifier {
 				.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 24, style: .continuous)
-						.strokeBorder(.white.opacity(0.08), lineWidth: 1)
+						.strokeBorder(.white.opacity(Double(0.08)), lineWidth: 1)
 				}
 		} else {
 			content
@@ -1802,7 +1802,7 @@ struct ProfileCardData {
 	
 	private static func rankAccentColor(for tier: CompetitiveTier?) -> Color {
 		guard let name = tier?.name.lowercased() else {
-			return Color.white.opacity(0.65)
+			return Color.white.opacity(Double(0.65))
 		}
 		if name.contains("radiant") { return Color(red: 1.00, green: 0.90, blue: 0.45) }
 		if name.contains("immortal") { return Color(red: 0.92, green: 0.30, blue: 0.45) }
@@ -1813,7 +1813,7 @@ struct ProfileCardData {
 		if name.contains("silver") { return Color(red: 0.78, green: 0.82, blue: 0.86) }
 		if name.contains("bronze") { return Color(red: 0.76, green: 0.54, blue: 0.34) }
 		if name.contains("iron") { return Color(red: 0.58, green: 0.58, blue: 0.60) }
-		return Color.white.opacity(0.65)
+		return Color.white.opacity(Double(0.65))
 	}
 }
 

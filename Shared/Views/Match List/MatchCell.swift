@@ -165,9 +165,9 @@ struct MatchCell: View {
 				.overlay {
 					LinearGradient(
 						stops: [
-							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.92), location: 0.0),
-							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.64), location: 0.52),
-							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(0.90), location: 1.0),
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(Double(0.92)), location: 0.0),
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(Double(0.64)), location: 0.52),
+							.init(color: Color(red: 0.05, green: 0.07, blue: 0.10).opacity(Double(0.90)), location: 1.0),
 						],
 						startPoint: .leading,
 						endPoint: .trailing
@@ -182,15 +182,15 @@ struct MatchCell: View {
 						.clipShape(RoundedRectangle(cornerRadius: portraitRadius, style: .continuous))
 						.overlay {
 							RoundedRectangle(cornerRadius: portraitRadius, style: .continuous)
-								.strokeBorder((outcomeColor ?? .white.opacity(0.25)).opacity(0.9), lineWidth: 1.5)
+								.strokeBorder((outcomeColor ?? .white.opacity(Double(0.25))).opacity(Double(0.9)), lineWidth: 1.5)
 						}
 				} else {
 					ZStack {
 						RoundedRectangle(cornerRadius: portraitRadius, style: .continuous)
-							.fill(Color.white.opacity(0.10))
+							.fill(Color.white.opacity(Double(0.10)))
 						Image(systemName: match.isRanked ? "shield.lefthalf.filled" : "gamecontroller.fill")
 							.font(.title3)
-							.foregroundStyle(.white.opacity(0.75))
+							.foregroundStyle(.white.opacity(Double(0.75)))
 					}
 					.frame(width: portraitSize, height: portraitSize)
 				}
@@ -210,7 +210,7 @@ struct MatchCell: View {
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
 								.background(
-									mvpTitle == "Match MVP" ? Color.valorantGold : Color.white.opacity(0.22),
+									mvpTitle == "Match MVP" ? Color.valorantGold : Color.white.opacity(Double(0.22)),
 									in: Capsule()
 								)
 								.lineLimit(1)
@@ -229,27 +229,27 @@ struct MatchCell: View {
 						Text(Self.compactRelativeFormatter.string(from: match.startTime, to: .now) ?? "")
 					}
 					.font(.caption2.weight(.medium))
-					.foregroundStyle(.white.opacity(0.72))
+					.foregroundStyle(.white.opacity(Double(0.72)))
 					.lineLimit(1)
 					
 					if !isCompact, let myself {
 						HStack(spacing: 5) {
 							KDASummaryView(player: myself)
 								.font(.caption.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.92))
+								.foregroundStyle(.white.opacity(Double(0.92)))
 							
 							if let stats = myself.stats, stats.roundsPlayed > 0 {
 								if isTDM || isDM {
 									Text("· \(stats.score) PTS")
 										.font(.caption2.weight(.semibold).monospacedDigit())
-										.foregroundStyle(.white.opacity(0.72))
+										.foregroundStyle(.white.opacity(Double(0.72)))
 										.lineLimit(1)
 										.fixedSize(horizontal: true, vertical: false)
 								} else {
 									let acs = stats.score / stats.roundsPlayed
 									Text("· \(acs) ACS")
 										.font(.caption2.weight(.semibold).monospacedDigit())
-										.foregroundStyle(.white.opacity(0.72))
+										.foregroundStyle(.white.opacity(Double(0.72)))
 										.lineLimit(1)
 										.fixedSize(horizontal: true, vertical: false)
 								}
@@ -286,7 +286,7 @@ struct MatchCell: View {
 						} else if matchDetails == nil && !match.isRanked {
 							Text(inList ? "Swipe" : "Open")
 								.font(.caption2.weight(.medium))
-								.foregroundStyle(.white.opacity(0.65))
+								.foregroundStyle(.white.opacity(Double(0.65)))
 								.lineLimit(1)
 						}
 						
@@ -298,7 +298,7 @@ struct MatchCell: View {
 								
 								if !isCompact {
 									Text("· \(match.tierProgressAfterUpdate)")
-										.foregroundStyle(.white.opacity(0.65))
+										.foregroundStyle(.white.opacity(Double(0.65)))
 								}
 							}
 							.font(.caption2.weight(.bold).monospacedDigit())
@@ -307,7 +307,7 @@ struct MatchCell: View {
 						} else if isCompact, let myself {
 							KDASummaryView(player: myself)
 								.font(.caption2.weight(.medium).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 						}
 					}
 					
@@ -318,7 +318,7 @@ struct MatchCell: View {
 					
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.48))
+						.foregroundStyle(.white.opacity(Double(0.48)))
 				}
 				.fixedSize(horizontal: true, vertical: false)
 			}
@@ -399,7 +399,7 @@ struct MatchCell: View {
 				Text(verbatim: "\(scorePair.ally)")
 					.foregroundStyle(Color.valorantBlue)
 				Text("–")
-					.foregroundStyle(.white.opacity(0.42))
+					.foregroundStyle(.white.opacity(Double(0.42)))
 				Text(verbatim: "\(scorePair.enemy)")
 					.foregroundStyle(Color.valorantRed)
 			}
@@ -413,14 +413,14 @@ struct MatchCell: View {
 	private var changeColorOnDark: Color {
 		match.ratingEarned > 0 ? Color(red: 0.24, green: 0.85, blue: 0.50)
 			: match.ratingEarned < 0 ? Color(red: 0.96, green: 0.36, blue: 0.42)
-			: .white.opacity(0.72)
+			: .white.opacity(Double(0.72))
 	}
 	
 	private func fallbackRankedOutcomeColor() -> Color? {
 		guard match.isRanked else { return nil }
 		if match.ratingEarned > 0 { return .valorantPositive }
 		if match.ratingEarned < 0 { return .valorantRed }
-		return .secondary.opacity(0.45)
+		return .secondary.opacity(Double(0.45))
 	}
 	
 	private var changeInfo: some View {
@@ -674,7 +674,7 @@ private struct ChangeRing: View {
 						color: changeColor
 					)
 				}
-			} base: { Color.gray.opacity(0.2) }
+			} base: { Color.gray.opacity(Double(0.2)) }
 			
 			CompetitiveTierImage(tier: match.tierAfterUpdate, time: match.startTime)
 				.padding(8)

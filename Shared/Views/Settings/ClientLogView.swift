@@ -52,14 +52,14 @@ struct ClientLogView: View {
 												.foregroundStyle(statusColor(for: code))
 												.padding(.horizontal, 8)
 												.padding(.vertical, 3)
-												.background(statusColor(for: code).opacity(0.14), in: Capsule())
+												.background(statusColor(for: code).opacity(Double(0.14)), in: Capsule())
 										} else {
 											Text("ERROR", comment: "Request Log: shown in place of a status code (like 200 or 404) when sending failed.")
 												.font(.caption.weight(.bold))
 												.foregroundStyle(Color.valorantRed)
 												.padding(.horizontal, 8)
 												.padding(.vertical, 3)
-												.background(Color.valorantRed.opacity(0.14), in: Capsule())
+												.background(Color.valorantRed.opacity(Double(0.14)), in: Capsule())
 										}
 										
 										Spacer()

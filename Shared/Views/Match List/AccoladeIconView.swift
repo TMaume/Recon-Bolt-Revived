@@ -95,7 +95,7 @@ struct AccoladePillView: View {
 			
 			Text(item.type.formattedValue(item.value))
 				.font(.caption2.weight(.semibold).monospacedDigit())
-				.foregroundStyle(tint.opacity(0.75))
+				.foregroundStyle(tint.opacity(Double(0.75)))
 			
 			if showNewBest && item.isNewBest {
 				NewBestBadge(size: 14)
@@ -103,10 +103,10 @@ struct AccoladePillView: View {
 		}
 		.padding(.horizontal, 10)
 		.padding(.vertical, 6)
-		.background(tint.opacity(0.14), in: Capsule())
+		.background(tint.opacity(Double(0.14)), in: Capsule())
 		.overlay(
 			Capsule()
-				.stroke(tint.opacity(0.28), lineWidth: 1)
+				.stroke(tint.opacity(Double(0.28)), lineWidth: 1)
 		)
 		.fixedSize()
 	}

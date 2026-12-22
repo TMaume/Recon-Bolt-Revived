@@ -116,8 +116,8 @@ struct StoreEntryView: TimelineEntryView {
 		.padding(.vertical, 2.5)
 		.background(
 			isAccented
-				? Color.white.opacity(0.12)
-				: (isExpired ? Color.valorantRed.opacity(0.14) : Color.tertiaryGroupedBackground),
+				? Color.white.opacity(Double(0.12))
+				: (isExpired ? Color.valorantRed.opacity(Double(0.14)) : Color.tertiaryGroupedBackground),
 			in: Capsule()
 		)
 		.fixedSize(horizontal: true, vertical: false)
@@ -134,7 +134,7 @@ struct StoreEntryView: TimelineEntryView {
 					WidgetInnerCard(
 						radius: WidgetLayout.compactRadius,
 						ambientTint: isHit ? .valorantGold : tierTint,
-						borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+						borderTint: isHit ? Color.valorantGold.opacity(Double(0.75)) : nil,
 						borderWidth: isHit ? 1.2 : 0.75
 					) {
 						ZStack(alignment: .topTrailing) {
@@ -171,7 +171,7 @@ struct StoreEntryView: TimelineEntryView {
 					WidgetInnerCard(
 						radius: WidgetLayout.compactRadius,
 						ambientTint: isHit ? .valorantGold : tierTint,
-						borderTint: isHit ? Color.valorantGold.opacity(0.70) : nil,
+						borderTint: isHit ? Color.valorantGold.opacity(Double(0.70)) : nil,
 						borderWidth: isHit ? 1.1 : 0.75
 					) {
 						HStack(spacing: 6) {
@@ -242,7 +242,7 @@ struct StoreEntryView: TimelineEntryView {
 		return WidgetInnerCard(
 			radius: WidgetLayout.compactRadius,
 			ambientTint: isHit ? .valorantGold : tierTint,
-			borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+			borderTint: isHit ? Color.valorantGold.opacity(Double(0.75)) : nil,
 			borderWidth: isHit ? 1.25 : 0.75
 		) {
 			ZStack(alignment: .topTrailing) {
@@ -286,13 +286,13 @@ struct StoreEntryView: TimelineEntryView {
 						)) {
 							Image(systemName: isHit ? "heart.fill" : "heart")
 								.font(.system(size: 9, weight: .bold))
-								.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(0.65))
+								.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(Double(0.65)))
 								.reconAccentable()
 								.padding(3.5)
 								.background(
 									isHit
-										? (renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.18))
-										: Color.primary.opacity(0.06),
+										? (renderingMode == .accented ? Color.white.opacity(Double(0.14)) : Color.valorantGold.opacity(Double(0.18)))
+										: Color.primary.opacity(Double(0.06)),
 									in: Circle()
 								)
 						}
@@ -303,14 +303,14 @@ struct StoreEntryView: TimelineEntryView {
 							.foregroundStyle(Color.valorantGold)
 							.reconAccentable()
 							.padding(3.5)
-							.background((renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.18)), in: Circle())
+							.background((renderingMode == .accented ? Color.white.opacity(Double(0.14)) : Color.valorantGold.opacity(Double(0.18))), in: Circle())
 					} else if let tierIcon = skin.tierIcon {
 						tierIcon
 							.resizable()
 							.widgetFullColorInAccented()
 							.aspectRatio(contentMode: .fit)
 							.frame(width: 12, height: 12)
-							.opacity(0.92)
+							.opacity(Double(0.92))
 					}
 				}
 				.padding(5)
@@ -344,7 +344,7 @@ struct StoreEntryView: TimelineEntryView {
 		return WidgetInnerCard(
 			radius: WidgetLayout.compactRadius,
 			ambientTint: isHit ? .valorantGold : tierTint,
-			borderTint: isHit ? Color.valorantGold.opacity(0.75) : nil,
+			borderTint: isHit ? Color.valorantGold.opacity(Double(0.75)) : nil,
 			borderWidth: isHit ? 1.25 : 0.75
 		) {
 			HStack(spacing: 10) {
@@ -399,13 +399,13 @@ struct StoreEntryView: TimelineEntryView {
 					)) {
 						Image(systemName: isHit ? "heart.fill" : "heart")
 							.font(.system(size: 13, weight: .bold))
-							.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(0.55))
+							.foregroundStyle(isHit ? Color.valorantGold : Color.secondary.opacity(Double(0.55)))
 							.reconAccentable()
 							.padding(5)
 							.background(
 								isHit
-									? (renderingMode == .accented ? Color.white.opacity(0.14) : Color.valorantGold.opacity(0.16))
-									: Color.primary.opacity(0.06),
+									? (renderingMode == .accented ? Color.white.opacity(Double(0.14)) : Color.valorantGold.opacity(Double(0.16)))
+									: Color.primary.opacity(Double(0.06)),
 								in: Circle()
 							)
 					}
@@ -428,7 +428,7 @@ struct StoreEntryView: TimelineEntryView {
 		WidgetInnerCard(
 			radius: WidgetLayout.compactRadius,
 			ambientTint: .valorantGold,
-			borderTint: Color.valorantGold.opacity(0.55),
+			borderTint: Color.valorantGold.opacity(Double(0.55)),
 			borderWidth: 1
 		) {
 			HStack(spacing: 8) {

@@ -74,7 +74,7 @@ struct RoundInfoContainer: View {
 						let teamColor = matchData.relativeColor(of: result.winningTeam) ?? .secondary
 						
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								roundNumber = index
 							}
 						} label: {
@@ -84,13 +84,13 @@ struct RoundInfoContainer: View {
 								.padding(.horizontal, 10)
 								.padding(.vertical, 6)
 								.background(
-									isSelected ? teamColor : teamColor.opacity(0.14),
+									isSelected ? teamColor : teamColor.opacity(Double(0.14)),
 									in: Capsule()
 								)
 								.overlay(
 									Capsule()
 										.strokeBorder(
-											isSelected ? Color.clear : teamColor.opacity(0.32),
+											isSelected ? Color.clear : teamColor.opacity(Double(0.32)),
 											lineWidth: 0.75
 										)
 								)
@@ -102,7 +102,7 @@ struct RoundInfoContainer: View {
 				.padding(.vertical, 2)
 			}
 			.onChange(of: roundNumber) { target in
-				withAnimation(.easeInOut(duration: 0.2)) {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
 					proxy.scrollTo(target, anchor: .center)
 				}
 			}

@@ -45,7 +45,7 @@ struct AutoRefresher: View {
 						}
 						await Task.sleep(seconds: remaining, tolerance: tolerance)
 						guard !Task.isCancelled else { return }
-						withAnimation(.easeIn(duration: 0.1)) {
+						withAnimation(.easeIn(duration: Double(0.1))) {
 							isFilledUp = true
 						}
 					}
@@ -62,7 +62,7 @@ struct AutoRefresher: View {
 					await Task.sleep(seconds: refreshInterval, tolerance: tolerance)
 					guard !Task.isCancelled else { return }
 					
-					withAnimation(.easeIn(duration: 0.1)) {
+					withAnimation(.easeIn(duration: Double(0.1))) {
 						isFilledUp = true
 					}
 				}

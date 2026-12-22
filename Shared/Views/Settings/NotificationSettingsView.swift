@@ -367,10 +367,10 @@ struct NotificationSettingsView: View {
 			}
 			.padding(14)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+			.background(Color.orange.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-					.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+					.strokeBorder(Color.orange.opacity(Double(0.25)), lineWidth: 0.5)
 			}
 		} else if notificationManager.authorizationStatus == .notDetermined && settings.anyStoreNotificationEnabled {
 			HStack(spacing: 12) {
@@ -419,10 +419,10 @@ struct NotificationSettingsView: View {
 			}
 			.padding(12)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+			.background(Color.orange.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-					.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+					.strokeBorder(Color.orange.opacity(Double(0.25)), lineWidth: 0.5)
 			}
 		}
 	}

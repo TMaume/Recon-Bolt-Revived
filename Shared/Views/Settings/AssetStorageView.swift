@@ -180,7 +180,7 @@ struct AssetStorageView: View {
 			HStack(spacing: 14) {
 				ZStack {
 					Circle()
-						.fill(Color.secondary.opacity(0.22))
+						.fill(Color.secondary.opacity(Double(0.22)))
 						.frame(width: 26, height: 26)
 					
 					if hasError || assets == nil {

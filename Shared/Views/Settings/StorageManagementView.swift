@@ -211,11 +211,11 @@ struct StorageManagementView: View {
 							.font(.subheadline.weight(.semibold))
 							.foregroundStyle(Color.valorantRed)
 							.frame(width: 30, height: 30)
-							.background(Color.valorantRed.opacity(0.12), in: Circle())
+							.background(Color.valorantRed.opacity(Double(0.12)), in: Circle())
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(bytes == 0)
-					.opacity(bytes == 0 ? 0.35 : 1)
+					.opacity(bytes == 0 ? Double(0.35) : 1)
 					.accessibilityLabel(Text("Clear All", comment: "Storage Management: button to delete all entries of a certain kind"))
 				}
 			}

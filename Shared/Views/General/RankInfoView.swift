@@ -73,8 +73,8 @@ public struct RankInfoView: View {
 				let thickerWidth = lineWidth * 1.5
 				
 				ZStack {
-					Circle().foregroundColor(.primary.opacity(0.08))
-					Circle().strokeBorder(.primary.opacity(0.14), lineWidth: 1)
+					Circle().foregroundColor(.primary.opacity(Double(0.08)))
+					Circle().strokeBorder(.primary.opacity(Double(0.14)), lineWidth: 1)
 				}
 				.padding(-0.5 * thickerWidth)
 			}
@@ -86,11 +86,11 @@ public struct RankInfoView: View {
 	@ViewBuilder
 	func tierIcon(info: CompetitiveTier?) -> some View {
 		let base = CompetitiveTierImage(tierInfo: info)
-			.opacity(shouldFadeUnranked && info?.number == 0 ? 0.5 : 1)
+			.opacity(shouldFadeUnranked && info?.number == 0 ? Double(0.5) : 1)
 		if size > 48 {
 			base
-				.shadow(color: .white.opacity(0.35), radius: max(0.5, unit * 0.75))
-				.shadow(color: .black.opacity(0.2), radius: 2 * unit, x: 0, y: 2 * unit)
+				.shadow(color: .white.opacity(Double(0.35)), radius: max(0.5, unit * 0.75))
+				.shadow(color: .black.opacity(Double(0.2)), radius: 2 * unit, x: 0, y: 2 * unit)
 		} else {
 			base
 		}
@@ -110,7 +110,7 @@ public struct RankInfoView: View {
 			Color.white.opacity(Self.darkening).blendMode(.plusLighter)
 		} background: {
 			if RuntimeEnvironment.isWidgetExtension && widgetRenderingMode == .accented {
-				Color.white.opacity(0.10)
+				Color.white.opacity(Double(0.10))
 			} else {
 				Self.darkenedBackground(for: tierInfo)
 			}
@@ -132,7 +132,7 @@ public struct RankInfoView: View {
 			Spacer(minLength: 0)
 		}
 		.aspectRatio(shouldShowProgress ? 0.85 : 1.0, contentMode: .fit)
-		.shadow(color: .black.opacity(0.2), radius: 2 * unit, x: 0, y: 2 * unit)
+		.shadow(color: .black.opacity(Double(0.2)), radius: 2 * unit, x: 0, y: 2 * unit)
 		.overlay {
 			VStack {
 				Spacer(minLength: 0)
@@ -144,7 +144,7 @@ public struct RankInfoView: View {
 			.font(.body.bold())
 			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 			.foregroundColor(.white)
-			.shadow(color: .black.opacity(0.5), radius: 2 * unit, x: 0, y: 1 * unit)
+			.shadow(color: .black.opacity(Double(0.5)), radius: 2 * unit, x: 0, y: 1 * unit)
 		}
 	}
 }
@@ -184,7 +184,7 @@ struct RankInfoView_Previews: PreviewProvider, PreviewProviderWithAssets {
 				RankInfoView(summary: summary(forTier: 0), shouldShowProgress: false, shouldFallBackOnPrevious: true)
 			}
 			.padding(.horizontal, 64)
-			.background(Color.primary.opacity(0.2))
+			.background(Color.primary.opacity(Double(0.2)))
 		}
 		
 		func differentSizes() -> some View {
@@ -195,7 +195,7 @@ struct RankInfoView_Previews: PreviewProvider, PreviewProviderWithAssets {
 					RankInfoView(summary: summary(forTier: 0), size: size, shouldShowProgress: false)
 					RankInfoView(summary: summary(forTier: 0), size: size)
 				}
-				.background(Color.primary.opacity(0.1))
+				.background(Color.primary.opacity(Double(0.1)))
 			}
 		}
 		

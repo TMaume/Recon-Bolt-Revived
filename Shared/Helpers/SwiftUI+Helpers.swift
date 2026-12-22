@@ -35,7 +35,7 @@ public extension Color {
 	})
 	
 	static func cardBorder(for colorScheme: ColorScheme) -> Self {
-		.primary.opacity(colorScheme == .dark ? 0.08 : 0.05)
+		.primary.opacity(colorScheme == .dark ? Double(0.08) : Double(0.05))
 	}
 	
 	private static func adaptive(
@@ -74,8 +74,8 @@ public extension View {
 				.strokeBorder(
 					LinearGradient(
 						colors: colorScheme == .dark
-							? [Color.white.opacity(0.14), Color.white.opacity(0.03)]
-							: [Color.black.opacity(0.08), Color.black.opacity(0.03)],
+							? [Color.white.opacity(Double(0.14)), Color.white.opacity(Double(0.03))]
+							: [Color.black.opacity(Double(0.08)), Color.black.opacity(Double(0.03))],
 						startPoint: .top,
 						endPoint: .bottom
 					),
@@ -90,10 +90,10 @@ struct TactileRowButtonStyle: ButtonStyle {
 		configuration.label
 			.overlay {
 				if configuration.isPressed {
-					Color.primary.opacity(0.06)
+					Color.primary.opacity(Double(0.06))
 				}
 			}
-			.animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+			.animation(.easeOut(duration: Double(0.12)), value: configuration.isPressed)
 	}
 }
 

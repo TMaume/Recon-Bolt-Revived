@@ -60,7 +60,7 @@ struct MatchHeroBanner: View {
 			}
 			.overlay {
 				LinearGradient(
-					colors: [.black.opacity(0.68), .black.opacity(0.32), .black.opacity(0.86)],
+					colors: [.black.opacity(Double(0.68)), .black.opacity(Double(0.32)), .black.opacity(Double(0.86))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -88,7 +88,7 @@ struct MatchHeroBanner: View {
 							
 							Text(subtitle)
 								.font(.caption.weight(.medium))
-								.foregroundStyle(.white.opacity(0.76))
+								.foregroundStyle(.white.opacity(Double(0.76)))
 								.lineLimit(1)
 						}
 						
@@ -99,19 +99,19 @@ struct MatchHeroBanner: View {
 								Text(outcomeTitle)
 									.font(.system(size: 10, weight: .black))
 									.tracking(1.0)
-									.foregroundStyle(outcomeColor == .secondary ? Color.white.opacity(0.9) : outcomeColor)
+									.foregroundStyle(outcomeColor == .secondary ? Color.white.opacity(Double(0.9)) : outcomeColor)
 									.padding(.horizontal, 8)
 									.padding(.vertical, 3)
-									.background(.black.opacity(0.48), in: Capsule())
+									.background(.black.opacity(Double(0.48)), in: Capsule())
 									.overlay {
 										Capsule()
-											.strokeBorder(outcomeColor.opacity(0.45), lineWidth: 0.75)
+											.strokeBorder(outcomeColor.opacity(Double(0.45)), lineWidth: 0.75)
 									}
 							}
 							
 							Text("\(Self.heroDateFormatter.string(from: matchInfo.gameStart)) · \(lengthText)")
 								.font(.caption2.weight(.medium).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 								.lineLimit(1)
 						}
 					}
@@ -133,11 +133,11 @@ struct MatchHeroBanner: View {
 									)
 								} else {
 									Image(systemName: "person.fill")
-										.foregroundStyle(.white.opacity(0.75))
+										.foregroundStyle(.white.opacity(Double(0.75)))
 								}
 							}
 							.frame(width: 22, height: 22)
-							.background(Color.white.opacity(0.14), in: Circle())
+							.background(Color.white.opacity(Double(0.14)), in: Circle())
 							.clipShape(Circle())
 							
 							Text("\(stats.kills)/\(stats.deaths)/\(stats.assists)")
@@ -146,26 +146,26 @@ struct MatchHeroBanner: View {
 							
 							Text("•")
 								.font(.caption2)
-								.foregroundStyle(.white.opacity(0.45))
+								.foregroundStyle(.white.opacity(Double(0.45)))
 							
 							Text(data.isTeamDeathmatch || data.isDeathmatch ? "\(stats.score) PTS" : "\(Int(stats.acs.rounded())) ACS")
 								.font(.caption.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.92))
+								.foregroundStyle(.white.opacity(Double(0.92)))
 							
 							Text("•")
 								.font(.caption2)
-								.foregroundStyle(.white.opacity(0.45))
+								.foregroundStyle(.white.opacity(Double(0.45)))
 							
 							Text(data.isDeathmatch ? String(format: "%.2f K/D", stats.kd) : String(format: "%.0f%% HS", stats.hsPercent))
 								.font(.caption.weight(.semibold).monospacedDigit())
-								.foregroundStyle(.white.opacity(0.86))
+								.foregroundStyle(.white.opacity(Double(0.86)))
 						}
 						.padding(.horizontal, 12)
 						.padding(.vertical, 6)
-						.background(.black.opacity(0.42), in: Capsule())
+						.background(.black.opacity(Double(0.42)), in: Capsule())
 						.overlay {
 							Capsule()
-								.strokeBorder(.white.opacity(0.16), lineWidth: 0.75)
+								.strokeBorder(.white.opacity(Double(0.16)), lineWidth: 0.75)
 						}
 					}
 				}
@@ -174,7 +174,7 @@ struct MatchHeroBanner: View {
 			.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
 			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 			.shadow(
-				color: colorScheme == .light ? .black.opacity(0.14) : .clear,
+				color: colorScheme == .light ? .black.opacity(Double(0.14)) : .clear,
 				radius: 12, x: 0, y: 6
 			)
 			.contextMenu {
@@ -257,13 +257,13 @@ struct MatchHeroBanner: View {
 				Text("\(ownScore)")
 					.foregroundStyle(.white)
 				Text("–")
-					.foregroundStyle(.white.opacity(0.55))
+					.foregroundStyle(.white.opacity(Double(0.55)))
 				Text("\(enemyScore)")
 					.foregroundStyle(Color.valorantRed)
 			}
 			.font(.system(size: 38, weight: .black, design: .rounded))
 			.monospacedDigit()
-			.shadow(color: .black.opacity(0.55), radius: 8, y: 2)
+			.shadow(color: .black.opacity(Double(0.55)), radius: 8, y: 2)
 		} else {
 			ScoreSummaryView(
 				teams: data.details.teams,
@@ -273,7 +273,7 @@ struct MatchHeroBanner: View {
 			.font(.system(size: 32, weight: .black, design: .rounded))
 			.monospacedDigit()
 			.foregroundStyle(.white)
-			.shadow(color: .black.opacity(0.55), radius: 8, y: 2)
+			.shadow(color: .black.opacity(Double(0.55)), radius: 8, y: 2)
 		}
 	}
 }
@@ -506,7 +506,7 @@ struct MatchSummaryTabView: View {
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
 							.background(
-								(isTop3 ? Color.valorantPositive : Color.secondary).opacity(0.14),
+								(isTop3 ? Color.valorantPositive : Color.secondary).opacity(Double(0.14)),
 								in: Capsule()
 							)
 					}
@@ -567,7 +567,7 @@ struct MatchSummaryTabView: View {
 									.padding(.horizontal, 6)
 									.padding(.vertical, 2)
 									.background(
-										(promoted ? Color.valorantPositive : Color.valorantRed).opacity(0.15),
+										(promoted ? Color.valorantPositive : Color.valorantRed).opacity(Double(0.15)),
 										in: Capsule()
 									)
 							}
@@ -594,7 +594,7 @@ struct MatchSummaryTabView: View {
 				if !isImmortalPlus {
 					let progress = Double(max(0, min(100, update.tierProgressAfterUpdate))) / Double(100)
 					Capsule()
-						.fill(Color.secondary.opacity(0.18))
+						.fill(Color.secondary.opacity(Double(0.18)))
 						.overlay(alignment: .leading) {
 							if progress > 0 {
 								HorizontalFillCapsuleShape(fraction: progress, minWidth: 6)
@@ -613,7 +613,7 @@ struct MatchSummaryTabView: View {
 								.foregroundStyle(Color.valorantGold)
 								.padding(.horizontal, 9)
 								.padding(.vertical, 4)
-								.background(Color.valorantGold.opacity(0.14), in: Capsule())
+								.background(Color.valorantGold.opacity(Double(0.14)), in: Capsule())
 						}
 						
 						if update.afkPenalty != 0 {
@@ -622,7 +622,7 @@ struct MatchSummaryTabView: View {
 								.foregroundStyle(Color.valorantRed)
 								.padding(.horizontal, 9)
 								.padding(.vertical, 4)
-								.background(Color.valorantRed.opacity(0.14), in: Capsule())
+								.background(Color.valorantRed.opacity(Double(0.14)), in: Capsule())
 						}
 					}
 				}
@@ -632,7 +632,7 @@ struct MatchSummaryTabView: View {
 						?? seasons?.currentTierInfo(number: avgLobbyTier)?.name
 						?? "Tier \(avgLobbyTier)"
 					
-					Divider().opacity(0.25)
+					Divider().opacity(Double(0.25))
 					
 					HStack(spacing: 8) {
 						CompetitiveTierImage(tier: avgLobbyTier, time: data.details.matchInfo.gameStart)
@@ -662,7 +662,7 @@ struct MatchSummaryTabView: View {
 									.foregroundStyle(color)
 									.padding(.horizontal, 8)
 									.padding(.vertical, 3)
-									.background(color.opacity(0.14), in: Capsule())
+									.background(color.opacity(Double(0.14)), in: Capsule())
 							}
 						}
 					}
@@ -725,15 +725,15 @@ struct MatchSummaryTabView: View {
 					}
 				}
 				
-				Divider().opacity(0.3)
+				Divider().opacity(Double(0.3))
 				
 				subScoreRow(title: "Fights", value: stats.fightsScore)
 				subScoreRow(title: "Support", value: stats.supportScore)
 				
-				Divider().opacity(0.3)
+				Divider().opacity(Double(0.3))
 				
 				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
+					withAnimation(.easeInOut(duration: Double(0.2))) {
 						showBreakdown.toggle()
 					}
 				} label: {
@@ -1009,7 +1009,7 @@ struct MatchSummaryTabView: View {
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
 					.background(
-						(isTop3 ? Color.valorantPositive : Color.secondary).opacity(0.14),
+						(isTop3 ? Color.valorantPositive : Color.secondary).opacity(Double(0.14)),
 						in: Capsule()
 					)
 			}
@@ -1022,7 +1022,7 @@ struct MatchSummaryTabView: View {
 					
 					VStack(spacing: 8) {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								if isExpanded {
 									expandedMetrics.remove(row.key)
 								} else {
@@ -1071,12 +1071,12 @@ struct MatchSummaryTabView: View {
 								let maxVal = max(0.01, max(row.mine, row.avg) * 1.15)
 								GeometryReader { geo in
 									ZStack(alignment: .leading) {
-										Capsule().fill(Color.secondary.opacity(0.18))
+										Capsule().fill(Color.secondary.opacity(Double(0.18)))
 										Capsule()
 											.fill(isBetter ? Color.green : Color.valorantRed)
 											.frame(width: max(6, geo.size.width * CGFloat(min(1, row.mine / maxVal))))
 										Rectangle()
-											.fill(Color.primary.opacity(0.75))
+											.fill(Color.primary.opacity(Double(0.75)))
 											.frame(width: 2, height: 10)
 											.offset(x: max(0, min(geo.size.width - 2, geo.size.width * CGFloat(row.avg / maxVal))))
 									}
@@ -1090,7 +1090,7 @@ struct MatchSummaryTabView: View {
 					
 					if index < rows.count - 1 {
 						Divider()
-							.opacity(0.25)
+							.opacity(Double(0.25))
 							.padding(.leading, 16)
 					}
 				}
@@ -1131,7 +1131,7 @@ struct MatchSummaryTabView: View {
 					.foregroundStyle(.secondary)
 			}
 			
-			Divider().opacity(0.3)
+			Divider().opacity(Double(0.3))
 			
 			VStack(spacing: 6) {
 				halfStatRow("Kills", half.kills)
@@ -1200,9 +1200,9 @@ struct MatchSummaryTabView: View {
 						.foregroundStyle(tint)
 						.padding(.horizontal, 10)
 						.padding(.vertical, 6)
-						.background(tint.opacity(0.14), in: Capsule())
+						.background(tint.opacity(Double(0.14)), in: Capsule())
 						.overlay(
-							Capsule().stroke(tint.opacity(0.28), lineWidth: 1)
+							Capsule().stroke(tint.opacity(Double(0.28)), lineWidth: 1)
 						)
 				}
 			}
@@ -1595,11 +1595,11 @@ private struct PerformanceBellCurveView: View {
 				ZStack(alignment: .topLeading) {
 					// Shaded green performance zone (330...420)
 					curveAreaPath(width: width, height: plotHeight, startX: 330, endX: 420)
-						.fill(Color.valorantPositive.opacity(0.45))
+						.fill(Color.valorantPositive.opacity(Double(0.45)))
 					
 					// Shaded teal Masterful zone (420...500)
 					curveAreaPath(width: width, height: plotHeight, startX: 420, endX: 500)
-						.fill(Color.valorantBlue.opacity(0.55))
+						.fill(Color.valorantBlue.opacity(Double(0.55)))
 					
 					// Midpoint dashed line at 250
 					Path { p in
@@ -1608,18 +1608,18 @@ private struct PerformanceBellCurveView: View {
 						p.move(to: CGPoint(x: midX, y: midTop))
 						p.addLine(to: CGPoint(x: midX, y: plotHeight))
 					}
-					.stroke(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+					.stroke(Color.secondary.opacity(Double(0.45)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
 					
 					// Bell curve outline
 					curveStrokePath(width: width, height: plotHeight)
-						.stroke(Color.secondary.opacity(0.75), lineWidth: 1.8)
+						.stroke(Color.secondary.opacity(Double(0.75)), lineWidth: 1.8)
 					
 					// Bottom baseline
 					Path { p in
 						p.move(to: CGPoint(x: 0, y: plotHeight))
 						p.addLine(to: CGPoint(x: width, y: plotHeight))
 					}
-					.stroke(Color.secondary.opacity(0.3), lineWidth: 1)
+					.stroke(Color.secondary.opacity(Double(0.3)), lineWidth: 1)
 					
 					// Active player marker stem + dot + score callout
 					Path { p in

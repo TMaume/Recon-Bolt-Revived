@@ -111,7 +111,7 @@ struct ExpressionPicker: View {
 			ToolbarItemGroup(placement: .navigationBarTrailing) {
 				if tab == .sprays {
 					Button {
-						withAnimation(.easeInOut(duration: 0.15)) {
+						withAnimation(.easeInOut(duration: Double(0.15))) {
 							spraysAsGrid.toggle()
 						}
 					} label: {
@@ -255,7 +255,7 @@ struct ExpressionPicker: View {
 				
 				ForEach(cachedSprays.visible) { spray in
 					Divider()
-						.opacity(0.25)
+						.opacity(Double(0.25))
 						.padding(.leading, 16)
 					
 					sprayRow(spray)
@@ -263,7 +263,7 @@ struct ExpressionPicker: View {
 				
 				if cachedSprays.visible.isEmpty {
 					Divider()
-						.opacity(0.25)
+						.opacity(Double(0.25))
 						.padding(.leading, 16)
 					emptyFilterRow(label: "No matching sprays found.")
 				}
@@ -291,7 +291,7 @@ struct ExpressionPicker: View {
 				spray.bestIcon.view(bucket: .icon)
 					.frame(width: 68, height: 68)
 					.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
-					.opacity(isOwned ? 1 : 0.48)
+					.opacity(isOwned ? 1 : Double(0.48))
 					.frame(maxWidth: .infinity)
 					.overlay(alignment: .topTrailing) {
 						HStack(spacing: 3) {
@@ -354,7 +354,7 @@ struct ExpressionPicker: View {
 				spray.bestIcon.view(bucket: .icon)
 					.frame(width: 44, height: 44)
 					.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-					.opacity(isOwned ? 1 : 0.5)
+					.opacity(isOwned ? 1 : Double(0.5))
 				
 				VStack(alignment: .leading, spacing: 2) {
 					HStack(spacing: 6) {
@@ -457,7 +457,7 @@ struct ExpressionPicker: View {
 			
 			ForEach(cachedTotems.visible) { flex in
 				Divider()
-					.opacity(0.25)
+					.opacity(Double(0.25))
 					.padding(.leading, 16)
 				
 				totemRow(flex, isOwned: cachedTotems.ownedIDs.contains(flex.id))
@@ -465,7 +465,7 @@ struct ExpressionPicker: View {
 			
 			if cachedTotems.visible.isEmpty {
 				Divider()
-					.opacity(0.25)
+					.opacity(Double(0.25))
 					.padding(.leading, 16)
 				emptyFilterRow(label: "No matching flex items found.")
 			}
@@ -501,7 +501,7 @@ struct ExpressionPicker: View {
 				}
 				.frame(width: 44, height: 44)
 				.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-				.opacity(isOwned ? 1 : 0.5)
+				.opacity(isOwned ? 1 : Double(0.5))
 				
 				VStack(alignment: .leading, spacing: 2) {
 					Text(flex.displayName)

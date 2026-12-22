@@ -301,7 +301,7 @@ struct SettingsView: View {
 					RoundedRectangle(cornerRadius: 3)
 						.fill(Color.white)
 					RoundedRectangle(cornerRadius: 3)
-						.fill(Color.white.opacity(0.75))
+						.fill(Color.white.opacity(Double(0.75)))
 				}
 			}
 			.padding(6)
@@ -336,10 +336,10 @@ struct SettingsView: View {
 			.overlay {
 				VStack(spacing: 5) {
 					RoundedRectangle(cornerRadius: 4, style: .continuous)
-						.fill(Color.accentColor.opacity(0.88))
+						.fill(Color.accentColor.opacity(Double(0.88)))
 						.frame(height: 14)
 					RoundedRectangle(cornerRadius: 4, style: .continuous)
-						.fill(Color.gray.opacity(0.35))
+						.fill(Color.gray.opacity(Double(0.35)))
 						.frame(height: 14)
 				}
 				.padding(8)
@@ -375,7 +375,7 @@ struct SettingsView: View {
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 10)
 						.padding(.vertical, 4)
-						.background(Color.accentColor.opacity(0.14), in: Capsule())
+						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -985,7 +985,7 @@ struct SettingsView: View {
 				.font(.system(size: 14, weight: .semibold))
 				.foregroundStyle(tint)
 				.frame(width: 30, height: 30)
-				.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			Text(title)
 				.font(.body.weight(.medium))

@@ -96,7 +96,7 @@ struct PartyCodeSheet: View {
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(!canModifyCode)
-					.opacity(canModifyCode ? 1 : 0.45)
+					.opacity(canModifyCode ? 1 : Double(0.45))
 				} else {
 					Button {
 						generateCode()
@@ -105,7 +105,7 @@ struct PartyCodeSheet: View {
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(!canModifyCode)
-					.opacity(canModifyCode ? 1 : 0.45)
+					.opacity(canModifyCode ? 1 : Double(0.45))
 				}
 				
 				SettingsRowDivider(leadingInset: 48)

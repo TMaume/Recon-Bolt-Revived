@@ -171,10 +171,10 @@ struct NotificationDiagnosticsView: View {
 				}
 				.padding(12)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.valorantPositive.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background(Color.valorantPositive.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						.strokeBorder(Color.valorantPositive.opacity(0.25), lineWidth: 0.5)
+						.strokeBorder(Color.valorantPositive.opacity(Double(0.25)), lineWidth: 0.5)
 				}
 			}
 			
@@ -194,10 +194,10 @@ struct NotificationDiagnosticsView: View {
 				}
 				.padding(12)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background(Color.orange.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						.strokeBorder(Color.orange.opacity(0.25), lineWidth: 0.5)
+						.strokeBorder(Color.orange.opacity(Double(0.25)), lineWidth: 0.5)
 				}
 			}
 			
@@ -215,7 +215,7 @@ struct NotificationDiagnosticsView: View {
 			HStack(alignment: .top, spacing: 12) {
 				ZStack {
 					RoundedRectangle(cornerRadius: 10, style: .continuous)
-						.fill(Color.accentColor.opacity(0.18))
+						.fill(Color.accentColor.opacity(Double(0.18)))
 					Image(systemName: "bell.badge.fill")
 						.font(.system(size: 18))
 						.foregroundStyle(Color.accentColor)
@@ -237,7 +237,7 @@ struct NotificationDiagnosticsView: View {
 					if let subtitle = preview.subtitle, !subtitle.isEmpty {
 						Text(subtitle)
 							.font(.caption.weight(.medium))
-							.foregroundStyle(.primary.opacity(0.85))
+							.foregroundStyle(.primary.opacity(Double(0.85)))
 							.lineLimit(1)
 					}
 					
@@ -402,7 +402,7 @@ struct NotificationDiagnosticsView: View {
 											.foregroundStyle(.orange)
 											.padding(.horizontal, 6)
 											.padding(.vertical, 2)
-											.background(Color.orange.opacity(0.16), in: Capsule())
+											.background(Color.orange.opacity(Double(0.16)), in: Capsule())
 									}
 									Spacer()
 									if let triggerDate = item.nextTriggerDate {
@@ -415,7 +415,7 @@ struct NotificationDiagnosticsView: View {
 								if let subtitle = item.subtitle, !subtitle.isEmpty {
 									Text(subtitle)
 										.font(.caption.weight(.medium))
-										.foregroundStyle(.primary.opacity(0.85))
+										.foregroundStyle(.primary.opacity(Double(0.85)))
 								}
 								
 								Text(item.body)

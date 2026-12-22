@@ -199,11 +199,11 @@ struct CircularProgressView_Previews: PreviewProvider {
 				color: .white, opacity: 0.5, blendMode: .plusLighter
 			)
 		} base: {
-			Color.white.opacity(0.25).blendMode(.plusLighter)
+			Color.white.opacity(Double(0.25)).blendMode(.plusLighter)
 		} background: {
 			ZStack {
 				Color.green
-				Color.black.opacity(0.25).blendMode(.plusDarker)
+				Color.black.opacity(Double(0.25)).blendMode(.plusDarker)
 			}
 		}
 		.padding()
@@ -221,7 +221,7 @@ struct CircularProgressView_Previews: PreviewProvider {
 					shouldKnockOutSurroundings: true,
 					color: .green
 				)
-			} base: { Color.gray.opacity(0.25) }
+			} base: { Color.gray.opacity(Double(0.25)) }
 		}
 		.padding()
 		.previewLayout(.fixed(width: 100, height: 100))

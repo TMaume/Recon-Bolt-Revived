@@ -106,7 +106,7 @@ struct PlayerTitlePicker: View {
 									
 									if index < items.count - 1 {
 										Divider()
-											.opacity(0.25)
+											.opacity(Double(0.25))
 											.padding(.leading, 16)
 									}
 								}

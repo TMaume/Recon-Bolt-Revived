@@ -77,7 +77,7 @@ struct AccountSettingsView: View {
 				.font(.system(size: 16, weight: .bold))
 				.foregroundStyle(Color.valorantRed)
 				.frame(width: 34, height: 34)
-				.background(Color.valorantRed.opacity(0.16), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(Color.valorantRed.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			Text("Session expired!", comment: "Account Settings: shown when the current account's session has expired")
 				.font(.subheadline.weight(.semibold))
@@ -239,7 +239,7 @@ struct AccountSettingsView: View {
 					.clipped()
 					.overlay {
 						LinearGradient(
-							colors: [.black.opacity(0.22), .black.opacity(0.82)],
+							colors: [.black.opacity(Double(0.22)), .black.opacity(Double(0.82))],
 							startPoint: .top,
 							endPoint: .bottom
 						)
@@ -251,7 +251,7 @@ struct AccountSettingsView: View {
 								.clipShape(RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 								.overlay {
 									RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-										.strokeBorder(.white.opacity(0.32), lineWidth: 1)
+										.strokeBorder(.white.opacity(Double(0.32)), lineWidth: 1)
 								}
 							
 							VStack(alignment: .leading, spacing: 4) {
@@ -264,10 +264,10 @@ struct AccountSettingsView: View {
 									if let level = identity?.accountLevel, level > 0 {
 										Text("Level \(level)")
 											.font(.caption2.weight(.bold).monospacedDigit())
-											.foregroundStyle(.white.opacity(0.9))
+											.foregroundStyle(.white.opacity(Double(0.9)))
 											.padding(.horizontal, 8)
 											.padding(.vertical, 3)
-											.background(.black.opacity(0.45), in: Capsule())
+											.background(.black.opacity(Double(0.45)), in: Capsule())
 									}
 									
 									Text("Active")
@@ -275,7 +275,7 @@ struct AccountSettingsView: View {
 										.foregroundStyle(.white)
 										.padding(.horizontal, 8)
 										.padding(.vertical, 3)
-										.background(Color.accentColor.opacity(0.88), in: Capsule())
+										.background(Color.accentColor.opacity(Double(0.88)), in: Capsule())
 								}
 							}
 							
@@ -284,7 +284,7 @@ struct AccountSettingsView: View {
 							if let tierInfo = resolvedTierInfo {
 								CompetitiveTierImage(tierInfo: tierInfo)
 									.frame(width: 42, height: 42)
-									.shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+									.shadow(color: .black.opacity(Double(0.4)), radius: 4, y: 2)
 							}
 						}
 						.padding(12)

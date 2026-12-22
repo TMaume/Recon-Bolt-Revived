@@ -44,7 +44,7 @@ struct MapTierBadgeView: View {
 	
 	var body: some View {
 		let isUncalibrated = (tier == .uncalibrated)
-		let highlight = isUncalibrated ? Color.white.opacity(0.28) : tier.accentColor
+		let highlight = isUncalibrated ? Color.white.opacity(Double(0.28)) : tier.accentColor
 		
 		ZStack {
 			shape
@@ -64,9 +64,9 @@ struct MapTierBadgeView: View {
 				.stroke(
 					LinearGradient(
 						colors: [
-							.white.opacity(0.16),
-							highlight.opacity(0.45),
-							.white.opacity(0.28)
+							.white.opacity(Double(0.16)),
+							highlight.opacity(Double(0.45)),
+							.white.opacity(Double(0.28))
 						],
 						startPoint: .topLeading,
 						endPoint: .bottomTrailing
@@ -80,8 +80,8 @@ struct MapTierBadgeView: View {
 					.foregroundStyle(
 						LinearGradient(
 							colors: isUncalibrated
-								? [.white, .white.opacity(0.8)]
-								: [.white, tier.accentColor.opacity(0.85)],
+								? [.white, .white.opacity(Double(0.8))]
+								: [.white, tier.accentColor.opacity(Double(0.85))],
 							startPoint: .top,
 							endPoint: .bottom
 						)
@@ -151,7 +151,7 @@ struct MapRankRulerView: View {
 									.foregroundStyle(.secondary)
 							}
 							Rectangle()
-								.fill(Color.white.opacity(0.35))
+								.fill(Color.white.opacity(Double(0.35)))
 								.frame(width: 1, height: 10)
 						}
 						.position(x: min(max(24, xPos), width - 24), y: 16)
@@ -168,11 +168,11 @@ struct MapRankRulerView: View {
 							path.addLine(to: CGPoint(x: x, y: geo.size.height - h))
 						}
 					}
-					.stroke(Color.white.opacity(0.22), lineWidth: 1)
+					.stroke(Color.white.opacity(Double(0.22)), lineWidth: 1)
 					
 					// Baseline
 					Rectangle()
-						.fill(Color.white.opacity(0.18))
+						.fill(Color.white.opacity(Double(0.18)))
 						.frame(height: 1)
 					
 					// Active score needle
@@ -189,7 +189,7 @@ struct MapRankRulerView: View {
 							)
 						)
 						.frame(width: 2.5, height: 26)
-						.shadow(color: (report.tier == .uncalibrated ? Color.white : report.tier.accentColor).opacity(0.8), radius: 5)
+						.shadow(color: (report.tier == .uncalibrated ? Color.white : report.tier.accentColor).opacity(Double(0.8)), radius: 5)
 						.position(x: clampedScoreX, y: geo.size.height - 13)
 				}
 			}
@@ -325,7 +325,7 @@ struct MapRatingSummaryBox: View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack {
 				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
+					withAnimation(.easeInOut(duration: Double(0.2))) {
 						isExpanded.toggle()
 					}
 				} label: {
@@ -719,7 +719,7 @@ struct MapRatingsView: View {
 					let mapName = assets?.maps[report.mapID]?.displayName ?? report.mapID.rawValue
 					
 					Button {
-						withAnimation(.easeInOut(duration: 0.18)) {
+						withAnimation(.easeInOut(duration: Double(0.18))) {
 							selectedMapID = report.mapID
 						}
 					} label: {
@@ -731,8 +731,8 @@ struct MapRatingsView: View {
 								.overlay(
 									LinearGradient(
 										colors: [
-											Color.black.opacity(isSelected ? 0.25 : 0.55),
-											Color.black.opacity(0.85)
+											Color.black.opacity(isSelected ? Double(0.25) : Double(0.55)),
+											Color.black.opacity(Double(0.85))
 										],
 										startPoint: .leading,
 										endPoint: .trailing
@@ -751,11 +751,11 @@ struct MapRatingsView: View {
 										Text("\(report.score) · \(report.totalMatches)G")
 											.font(.caption2.weight(.semibold))
 											.monospacedDigit()
-											.foregroundStyle(.white.opacity(0.75))
+											.foregroundStyle(.white.opacity(Double(0.75)))
 									} else {
 										Text("No matches")
 											.font(.caption2)
-											.foregroundStyle(.white.opacity(0.5))
+											.foregroundStyle(.white.opacity(Double(0.5)))
 									}
 								}
 								
@@ -771,7 +771,7 @@ struct MapRatingsView: View {
 						.overlay(
 							RoundedRectangle(cornerRadius: 12, style: .continuous)
 								.strokeBorder(
-									isSelected ? Color(red: 0.45, green: 0.85, blue: 0.90) : Color.white.opacity(0.12),
+									isSelected ? Color(red: 0.45, green: 0.85, blue: 0.90) : Color.white.opacity(Double(0.12)),
 									lineWidth: isSelected ? 2 : 1
 								)
 						)
@@ -791,7 +791,7 @@ struct MapRatingsView: View {
 		return VStack(spacing: 16) {
 			HStack(spacing: 18) {
 				MapTierBadgeView(tier: report.tier, size: 92)
-					.shadow(color: report.tier.accentColor.opacity(0.25), radius: 14)
+					.shadow(color: report.tier.accentColor.opacity(Double(0.25)), radius: 14)
 				
 				VStack(alignment: .leading, spacing: 2) {
 					HStack(spacing: 6) {
@@ -853,7 +853,7 @@ struct MapRatingsView: View {
 							
 							Text("Play \(report.matchesRemainingForCalibration) more \(queueScope == .competitiveAndPremier ? "Competitive/Premier" : "eligible") match\(report.matchesRemainingForCalibration == 1 ? "" : "es") on \(mapName) to unlock your tier (C–S).")
 								.font(.caption2)
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 								.fixedSize(horizontal: false, vertical: true)
 						}
 						
@@ -866,17 +866,17 @@ struct MapRatingsView: View {
 								.fill(
 									index < playedCount
 									? Color.accentColor
-									: Color.white.opacity(0.16)
+									: Color.white.opacity(Double(0.16))
 								)
 								.frame(height: 5)
 						}
 					}
 				}
 				.padding(12)
-				.background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+				.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 				.overlay(
 					RoundedRectangle(cornerRadius: 12, style: .continuous)
-						.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+						.strokeBorder(Color.white.opacity(Double(0.1)), lineWidth: 1)
 				)
 			}
 		}
@@ -894,7 +894,7 @@ struct MapRatingsView: View {
 		)
 		.overlay(
 			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-				.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+				.strokeBorder(Color.white.opacity(Double(0.1)), lineWidth: 1)
 		)
 		.environment(\.colorScheme, .dark)
 	}
@@ -981,7 +981,7 @@ struct MapRatingsView: View {
 				)
 				.overlay(
 					RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-						.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+						.strokeBorder(Color.white.opacity(Double(0.1)), lineWidth: 1)
 				)
 				.environment(\.colorScheme, .dark)
 			}
@@ -1023,7 +1023,7 @@ struct MapRatingsView: View {
 			)
 			.overlay(
 				RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-					.strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+					.strokeBorder(Color.white.opacity(Double(0.1)), lineWidth: 1)
 			)
 			.environment(\.colorScheme, .dark)
 		}
@@ -1039,7 +1039,7 @@ struct MapRatingsView: View {
 				.clipped()
 				.overlay(
 					LinearGradient(
-						colors: [.clear, .black.opacity(0.84)],
+						colors: [.clear, .black.opacity(Double(0.84))],
 						startPoint: .center,
 						endPoint: .bottom
 					)
@@ -1055,7 +1055,7 @@ struct MapRatingsView: View {
 				Text("\(Int((stat.winRate * 100).rounded()))% WR · \(stat.matches)G · \(String(format: "%.2f", stat.kd)) KD")
 					.font(.system(size: 10, weight: .semibold))
 					.monospacedDigit()
-					.foregroundStyle(.white.opacity(0.84))
+					.foregroundStyle(.white.opacity(Double(0.84)))
 			}
 			.padding(.horizontal, 10)
 			.padding(.top, 10)
@@ -1171,10 +1171,10 @@ struct MapRatingsView: View {
 			? Color(red: 0.25, green: 0.87, blue: 0.69)
 			: (entry.tied ? .secondary : Color(red: 0.96, green: 0.36, blue: 0.38))
 		let rowTint: Color = entry.won
-			? Color(red: 0.13, green: 0.36, blue: 0.31).opacity(0.32)
+			? Color(red: 0.13, green: 0.36, blue: 0.31).opacity(Double(0.32))
 			: (entry.tied
 			   ? Color.tertiaryGroupedBackground
-			   : Color(red: 0.42, green: 0.14, blue: 0.17).opacity(0.32))
+			   : Color(red: 0.42, green: 0.14, blue: 0.17).opacity(Double(0.32)))
 		let deltaText = entry.ratingDelta >= 0 ? "+\(entry.ratingDelta)" : "\(entry.ratingDelta)"
 		let deltaColor: Color = entry.ratingDelta >= 0
 			? Color(red: 0.25, green: 0.87, blue: 0.69)
@@ -1220,7 +1220,7 @@ struct MapRatingsView: View {
 								.foregroundStyle(deltaColor)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
-								.background(deltaColor.opacity(0.16), in: Capsule())
+								.background(deltaColor.opacity(Double(0.16)), in: Capsule())
 						}
 						
 						Text("\(entry.scoreText) · \(entry.kdaText) · \(entry.matchStart.formatted(.dateTime.day().month(.abbreviated)))")
@@ -1257,7 +1257,7 @@ struct MapRatingsView: View {
 						RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 							.strokeBorder(
 								isBestOfAct
-								? Color.valorantGold.opacity(0.55)
+								? Color.valorantGold.opacity(Double(0.55))
 								: Color.cardBorder(for: colorScheme),
 								lineWidth: 1
 							)
@@ -1472,7 +1472,7 @@ private struct RatingSparklineView: View {
 					}
 					.fill(
 						LinearGradient(
-							colors: [accentColor.opacity(0.32), accentColor.opacity(0.02)],
+							colors: [accentColor.opacity(Double(0.32)), accentColor.opacity(Double(0.02))],
 							startPoint: .top,
 							endPoint: .bottom
 						)
@@ -1533,7 +1533,7 @@ private struct ZoomableMinimapSheet: View {
 							.onEnded { _ in
 								lastScale = scale
 								if scale <= 1.02 {
-									withAnimation(.easeOut(duration: 0.2)) {
+									withAnimation(.easeOut(duration: Double(0.2))) {
 										scale = 1.0
 										lastScale = 1.0
 										offset = .zero

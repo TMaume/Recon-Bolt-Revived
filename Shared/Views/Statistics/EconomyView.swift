@@ -80,7 +80,7 @@ struct EconomyView: View {
 							
 							ZStack(alignment: .leading) {
 								Capsule()
-									.fill(Color.valorantRed.opacity(0.45))
+									.fill(Color.valorantRed.opacity(Double(0.45)))
 								if stats.winRate > 0 {
 									HorizontalFillCapsuleShape(fraction: stats.winRate / Double(100), minWidth: 4)
 										.fill(Color.valorantBlue)
@@ -138,7 +138,7 @@ struct EconomyView: View {
 					.padding(14)
 					
 					if index < rows.endIndex - 1 {
-						Divider().opacity(0.22).padding(.leading, 14)
+						Divider().opacity(Double(0.22)).padding(.leading, 14)
 					}
 				}
 			}
@@ -159,7 +159,7 @@ struct EconomyView: View {
 				Chart {
 					RuleMark(y: .value("50%", Double(50)))
 						.lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-						.foregroundStyle(Color.secondary.opacity(0.5))
+						.foregroundStyle(Color.secondary.opacity(Double(0.5)))
 					
 					ForEach(buckets, id: \.label) { bucket in
 						BarMark(
@@ -175,7 +175,7 @@ struct EconomyView: View {
 				.chartYAxis {
 					AxisMarks(position: .trailing, values: [0, 50, 100]) { value in
 						AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-							.foregroundStyle(Color.secondary.opacity(0.25))
+							.foregroundStyle(Color.secondary.opacity(Double(0.25)))
 						if let pct = value.as(Int.self) {
 							AxisValueLabel {
 								Text("\(pct)%")
@@ -262,7 +262,7 @@ struct EconomyView: View {
 				Chart {
 					RuleMark(y: .value("50%", Double(50)))
 						.lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-						.foregroundStyle(Color.secondary.opacity(0.45))
+						.foregroundStyle(Color.secondary.opacity(Double(0.45)))
 					
 					ForEach(rows, id: \.name) { row in
 						BarMark(

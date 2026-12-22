@@ -110,7 +110,7 @@ struct SkinPicker: View {
 							skinRow(item, weapon: weapon)
 							if index < visibleSkins.count - 1 {
 								Divider()
-									.opacity(0.25)
+									.opacity(Double(0.25))
 									.padding(.horizontal, 16)
 							}
 						}
@@ -227,7 +227,7 @@ struct SkinPicker: View {
 						weapon.displayIcon.view(bucket: .banner)
 							.frame(height: 68)
 							.frame(maxWidth: .infinity)
-							.opacity(0.16)
+							.opacity(Double(0.16))
 						
 						Image(systemName: "shuffle")
 							.font(.system(size: 32, weight: .bold))
@@ -236,7 +236,7 @@ struct SkinPicker: View {
 						item.displayIcon.view(bucket: .banner)
 							.frame(height: 68)
 							.frame(maxWidth: .infinity)
-							.opacity(owned ? 1 : 0.55)
+							.opacity(owned ? 1 : Double(0.55))
 					}
 				}
 				

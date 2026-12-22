@@ -224,7 +224,7 @@ struct PartySettingsView: View {
 						.foregroundStyle(Color.accentColor)
 					}
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
-					.opacity(canEditMatchmakingSettings ? 1 : 0.6)
+					.opacity(canEditMatchmakingSettings ? 1 : Double(0.6))
 				}
 			}
 			.padding(.horizontal, 16)
@@ -351,7 +351,7 @@ struct PartySettingsView: View {
 				}
 				.buttonStyle(.reconCardPress)
 				.disabled(!canInvitePlayers)
-				.opacity(canInvitePlayers ? 1 : 0.45)
+				.opacity(canInvitePlayers ? 1 : Double(0.45))
 			}
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
@@ -415,7 +415,7 @@ struct PartySettingsView: View {
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
-					.opacity(canEditMatchmakingSettings ? 1 : 0.45)
+					.opacity(canEditMatchmakingSettings ? 1 : Double(0.45))
 				} else {
 					Button {
 						switchCustomMode(enabled: true)
@@ -446,7 +446,7 @@ struct PartySettingsView: View {
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
-					.opacity(canEditMatchmakingSettings ? 1 : 0.45)
+					.opacity(canEditMatchmakingSettings ? 1 : Double(0.45))
 				}
 				
 				SettingsRowDivider(leadingInset: 54)

@@ -170,7 +170,7 @@ struct SessionRecapView: View {
 				ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
 					let isSelected = min(selectedIndex, sessions.count - 1) == index
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							selectedIndex = index
 						}
 					} label: {
@@ -179,7 +179,7 @@ struct SessionRecapView: View {
 								.font(.caption.weight(.bold))
 							Text("\(session.items.count) \(session.items.count == 1 ? "match" : "matches") · \(session.wins)W-\(session.losses)L")
 								.font(.caption2.monospacedDigit())
-								.foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+								.foregroundStyle(isSelected ? .white.opacity(Double(0.85)) : .secondary)
 						}
 						.padding(.horizontal, 12)
 						.padding(.vertical, 8)
@@ -267,7 +267,7 @@ struct SessionRecapView: View {
 					.buttonStyle(.plain)
 					
 					if index < session.items.count - 1 {
-						Divider().opacity(0.22).padding(.leading, 60)
+						Divider().opacity(Double(0.22)).padding(.leading, 60)
 					}
 				}
 			}
@@ -289,7 +289,7 @@ private struct SessionRecapCard: View {
 	var body: some View {
 		ZStack(alignment: .topTrailing) {
 			RadialGradient(
-				colors: [Color.accentColor.opacity(0.18), Color.clear],
+				colors: [Color.accentColor.opacity(Double(0.18)), Color.clear],
 				center: .topTrailing,
 				startRadius: 10,
 				endRadius: 240
@@ -313,7 +313,7 @@ private struct SessionRecapCard: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 		.overlay(
 			RoundedRectangle(cornerRadius: 22, style: .continuous)
-				.strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+				.strokeBorder(Color.primary.opacity(Double(0.10)), lineWidth: 1)
 		)
 		.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
 	}
@@ -340,7 +340,7 @@ private struct SessionRecapCard: View {
 			VStack(alignment: .trailing, spacing: 3) {
 				Text("\(session.items.count) \(session.items.count == 1 ? "MATCH" : "MATCHES")")
 					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(.primary.opacity(0.85))
+					.foregroundStyle(.primary.opacity(Double(0.85)))
 				
 				Text(queueDisplayName.uppercased())
 					.font(.caption2.weight(.semibold))
@@ -540,13 +540,13 @@ private struct SessionRecapCard: View {
 						ForEach(session.highlights) { highlight in
 							Text(highlight.pillText)
 								.font(.caption2.weight(.bold).monospacedDigit())
-								.foregroundStyle(.primary.opacity(0.9))
+								.foregroundStyle(.primary.opacity(Double(0.9)))
 								.padding(.horizontal, 10)
 								.padding(.vertical, 5)
 								.background(Color.tertiaryGroupedBackground, in: Capsule())
 								.overlay(
 									Capsule()
-										.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+										.strokeBorder(Color.primary.opacity(Double(0.12)), lineWidth: 1)
 								)
 						}
 					}
@@ -561,7 +561,7 @@ private struct SessionRecapCard: View {
 			
 			Image(systemName: "shield.lefthalf.filled")
 				.font(.caption.weight(.semibold))
-				.foregroundStyle(Color.accentColor.opacity(0.85))
+				.foregroundStyle(Color.accentColor.opacity(Double(0.85)))
 		}
 	}
 }

@@ -98,7 +98,7 @@ struct SelectableRow<Content: View>: View {
 				Spacer(minLength: 8)
 				Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
 					.font(.body.weight(.semibold))
-					.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.35))
+					.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.35)))
 			}
 			.padding(.horizontal, 14)
 			.padding(.vertical, 11)

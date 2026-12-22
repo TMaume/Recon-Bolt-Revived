@@ -87,7 +87,7 @@ struct MatchPerformanceTabView: View {
 						let isExpanded = expandedMatchups.contains(row.id)
 						VStack(spacing: 0) {
 							Button {
-								withAnimation(.easeInOut(duration: 0.2)) {
+								withAnimation(.easeInOut(duration: Double(0.2))) {
 									if isExpanded {
 										expandedMatchups.remove(row.id)
 									} else {
@@ -176,7 +176,7 @@ struct MatchPerformanceTabView: View {
 						
 						if index < rows.count - 1 {
 							Divider()
-								.opacity(0.25)
+								.opacity(Double(0.25))
 								.padding(.leading, 14)
 						}
 					}
@@ -201,7 +201,7 @@ struct MatchPerformanceTabView: View {
 						let isExpanded = expandedSites.contains(site.id)
 						VStack(spacing: 0) {
 							Button {
-								withAnimation(.easeInOut(duration: 0.2)) {
+								withAnimation(.easeInOut(duration: Double(0.2))) {
 									if isExpanded {
 										expandedSites.remove(site.id)
 									} else {
@@ -255,7 +255,7 @@ struct MatchPerformanceTabView: View {
 						
 						if index < sites.count - 1 {
 							Divider()
-								.opacity(0.25)
+								.opacity(Double(0.25))
 								.padding(.leading, 14)
 						}
 					}
@@ -314,7 +314,7 @@ struct MatchPerformanceTabView: View {
 						
 						if index < weapons.count - 1 {
 							Divider()
-								.opacity(0.25)
+								.opacity(Double(0.25))
 								.padding(.leading, 14)
 						}
 					}

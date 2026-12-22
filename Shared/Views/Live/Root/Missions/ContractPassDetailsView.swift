@@ -23,7 +23,7 @@ struct ContractPassDetailsView: View {
 								.font(.system(size: 16, weight: .bold))
 								.foregroundStyle(Color.accentColor)
 								.frame(width: 32, height: 32)
-								.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 							
 							Text("Upgrade Cost")
 								.font(.body.weight(.semibold))
@@ -126,7 +126,7 @@ private struct ContractPassRewardRow: View {
 							.font(.caption2.bold())
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
-							.background(Color.valorantPositive.opacity(0.2), in: Capsule())
+							.background(Color.valorantPositive.opacity(Double(0.2)), in: Capsule())
 							.foregroundStyle(Color.valorantPositive)
 					}
 					if reward.isHighlighted {

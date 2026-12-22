@@ -412,7 +412,7 @@ struct WidgetRefreshButton: View {
 					.font(.system(size: 8.5, weight: .bold))
 					.foregroundStyle(.secondary)
 					.frame(width: 17, height: 17)
-					.background(Color.primary.opacity(0.08), in: Circle())
+					.background(Color.primary.opacity(Double(0.08)), in: Circle())
 			}
 			.buttonStyle(.plain)
 		}

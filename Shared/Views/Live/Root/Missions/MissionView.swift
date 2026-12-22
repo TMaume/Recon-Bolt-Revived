@@ -15,7 +15,7 @@ struct MissionView: View {
 			HStack(alignment: .lastTextBaseline) {
 				Text(resolved.name)
 					.font(.subheadline)
-					.opacity(isComplete ? 0.5 : 1)
+					.opacity(isComplete ? Double(0.5) : 1)
 				
 				Spacer()
 				
@@ -35,7 +35,7 @@ struct MissionView: View {
 						? Double(progress) / Double(resolved.toComplete)
 						: Double(0)
 					Capsule()
-						.fill(Color.primary.opacity(0.1))
+						.fill(Color.primary.opacity(Double(0.1)))
 						.overlay(alignment: .leading) {
 							if fractionComplete > 0 {
 								HorizontalFillCapsuleShape(fraction: fractionComplete, minWidth: 4)
@@ -53,7 +53,7 @@ struct MissionView: View {
 			} else {
 				Capsule()
 					.frame(height: 2)
-					.foregroundColor(isComplete ? .accentColor : .gray.opacity(0.1))
+					.foregroundColor(isComplete ? .accentColor : .gray.opacity(Double(0.1)))
 			}
 		}
 	}

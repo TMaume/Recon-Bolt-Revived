@@ -130,7 +130,7 @@ struct KillBreakdownView: View {
 					.background((relativeColor ?? .secondary).opacity(backgroundOpacity), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: 6, style: .continuous)
-							.strokeBorder((relativeColor ?? .secondary).opacity(0.35), lineWidth: 0.75)
+							.strokeBorder((relativeColor ?? .secondary).opacity(Double(0.35)), lineWidth: 0.75)
 					)
 			}
 			
@@ -146,7 +146,7 @@ struct KillBreakdownView: View {
 				)
 		}
 		.frame(width: width)
-		.opacity(round.result.outcome == .surrendered ? 0.5 : 1)
+		.opacity(round.result.outcome == .surrendered ? Double(0.5) : 1)
 	}
 	
 	@ViewBuilder
@@ -180,7 +180,7 @@ struct KillBreakdownView: View {
 						.aspectRatio(1, contentMode: .fit)
 				}
 			}
-			.background(Circle().fill(relativeColor).opacity(0.35).padding(1))
+			.background(Circle().fill(relativeColor).opacity(Double(0.35)).padding(1))
 			.clipShape(Circle())
 			.padding(1)
 			.overlay(Circle().strokeBorder(relativeColor, lineWidth: 1.5))

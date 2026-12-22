@@ -120,7 +120,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 					}
 					
 					Capsule()
-						.fill(Color.primary.opacity(0.10))
+						.fill(Color.primary.opacity(Double(0.10)))
 						.frame(height: 6)
 						.overlay(alignment: .leading) {
 							HorizontalFillCapsuleShape(fraction: trajectory.progress, minWidth: 6)
@@ -165,7 +165,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 						}
 						
 						Capsule()
-							.fill(Color.primary.opacity(0.10))
+							.fill(Color.primary.opacity(Double(0.10)))
 							.frame(height: 6.5)
 							.overlay(alignment: .leading) {
 								HorizontalFillCapsuleShape(fraction: trajectory.progress, minWidth: 6.5)
@@ -211,7 +211,7 @@ struct SeasonGoalEntryView: TimelineEntryView {
 	private func tierBadge(image: Image?, fallbackTint: Color, size: CGFloat) -> some View {
 		ZStack {
 			Circle()
-				.fill(renderingMode == .accented ? Color.white.opacity(0.12) : fallbackTint.opacity(0.18))
+				.fill(renderingMode == .accented ? Color.white.opacity(Double(0.12)) : fallbackTint.opacity(Double(0.18)))
 			if let image {
 				image
 					.resizable()

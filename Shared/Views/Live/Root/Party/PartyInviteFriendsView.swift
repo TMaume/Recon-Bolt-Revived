@@ -132,7 +132,7 @@ struct PartyInviteFriendsView: View {
 			.padding(.horizontal, 16)
 			.padding(.bottom, 10)
 			.background(
-				Color.groupedBackground.opacity(0.95)
+				Color.groupedBackground.opacity(Double(0.95))
 					.ignoresSafeArea(edges: .bottom)
 			)
 		}
@@ -199,7 +199,7 @@ struct PartyInviteFriendsView: View {
 				.background(Color.tertiaryGroupedBackground, in: Capsule())
 				.buttonStyle(.reconCardPress)
 				.disabled(!canInvite)
-				.opacity(canInvite ? 1 : 0.45)
+				.opacity(canInvite ? 1 : Double(0.45))
 			}
 		}
 		.padding(.horizontal, 14)

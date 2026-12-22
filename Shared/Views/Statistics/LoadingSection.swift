@@ -115,7 +115,7 @@ struct LoadingSection: View {
 									.font(.system(size: 15, weight: .bold))
 									.foregroundStyle(Color.valorantRed)
 									.frame(width: 34, height: 34)
-									.background(Color.valorantRed.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+									.background(Color.valorantRed.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 								
 								VStack(alignment: .leading, spacing: 2) {
 									Text("\(fetcher.errors.count) Error(s)", comment: "Stats: match loading")

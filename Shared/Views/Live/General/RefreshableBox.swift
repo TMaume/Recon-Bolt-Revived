@@ -52,7 +52,7 @@ struct RefreshableBox<Content: View>: View {
 			RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 				.fill(Color.secondaryGroupedBackground)
 				.shadow(
-					color: colorScheme == .light ? .black.opacity(0.06) : .clear,
+					color: colorScheme == .light ? .black.opacity(Double(0.06)) : .clear,
 					radius: 12, x: 0, y: 6
 				)
 		}
@@ -100,7 +100,7 @@ struct RefreshableBox<Content: View>: View {
 	func forPreviews() -> some View {
 		self.padding()
 			.background(Color.groupedBackground)
-			.shadow(color: .black.opacity(0.1), radius: 20, x: 0, y: 10)
+			.shadow(color: .black.opacity(Double(0.1)), radius: 20, x: 0, y: 10)
 			.previewLayout(.sizeThatFits)
 	}
 	#endif

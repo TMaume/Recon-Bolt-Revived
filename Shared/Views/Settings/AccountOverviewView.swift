@@ -574,7 +574,7 @@ private struct AccountOverviewCard: View {
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 6)
-						.background(Color.accentColor.opacity(0.18), in: Capsule())
+						.background(Color.accentColor.opacity(Double(0.18)), in: Capsule())
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -599,7 +599,7 @@ private struct AccountOverviewCard: View {
 						.fill(Color.tertiaryGroupedBackground)
 						.overlay {
 							Circle()
-								.strokeBorder(Color.secondary.opacity(0.35), lineWidth: 1)
+								.strokeBorder(Color.secondary.opacity(Double(0.35)), lineWidth: 1)
 						}
 						.frame(width: 36, height: 36)
 				}
@@ -623,7 +623,7 @@ private struct AccountOverviewCard: View {
 				
 				ZStack(alignment: .leading) {
 					Capsule()
-						.fill(Color.secondary.opacity(0.25))
+						.fill(Color.secondary.opacity(Double(0.25)))
 					if xp != nil, xpRatio > 0 {
 						HorizontalFillCapsuleShape(fraction: xpRatio, minWidth: 4)
 							.fill(Color.primary)

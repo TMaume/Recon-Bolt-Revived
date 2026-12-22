@@ -9,7 +9,7 @@ struct PassPlannerCard: View {
 	var body: some View {
 		VStack(spacing: 0) {
 			Button {
-				withAnimation(.easeInOut(duration: 0.2)) {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
 					isExpanded.toggle()
 				}
 			} label: {

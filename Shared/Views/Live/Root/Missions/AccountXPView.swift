@@ -43,7 +43,7 @@ struct AccountXPView: View {
 			}
 			
 			Capsule()
-				.fill(Color.secondary.opacity(0.2))
+				.fill(Color.secondary.opacity(Double(0.2)))
 				.overlay(alignment: .leading) {
 					if ratio > 0 {
 						HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
@@ -139,7 +139,7 @@ struct AccountXPView: View {
 				
 				if sorted.count > 3 {
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							showAllHistory.toggle()
 						}
 					} label: {

@@ -70,7 +70,7 @@ struct WalletEntryView: TimelineEntryView {
 						
 						if showKCCap {
 							Capsule()
-								.fill(Color.primary.opacity(0.10))
+								.fill(Color.primary.opacity(Double(0.10)))
 								.frame(height: 5)
 								.overlay(alignment: .leading) {
 									HorizontalFillCapsuleShape(fraction: s.kcProgress, minWidth: 5)
@@ -118,7 +118,7 @@ struct WalletEntryView: TimelineEntryView {
 							.lineLimit(1)
 						
 						Capsule()
-							.fill(Color.primary.opacity(0.10))
+							.fill(Color.primary.opacity(Double(0.10)))
 							.frame(height: 5.5)
 							.overlay(alignment: .leading) {
 								HorizontalFillCapsuleShape(fraction: s.kcProgress, minWidth: 5.5)

@@ -105,7 +105,7 @@ struct ContractDetailsView: View {
 				ForEach(SectionTab.allCases) { tab in
 					let isSelected = selectedTab == tab
 					Button {
-						withAnimation(.easeInOut(duration: 0.18)) {
+						withAnimation(.easeInOut(duration: Double(0.18))) {
 							selectedTab = tab
 						}
 					} label: {
@@ -232,7 +232,7 @@ struct ContractDetailsView: View {
 					let ratio = Double(stats.levelXP) / Double(max(1, stats.levelTotalXP))
 					HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
 						.fill(Color.accentColor)
-						.background(Color.secondary.opacity(0.2), in: Capsule())
+						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
 						.frame(height: 6)
 					
 					HStack {
@@ -322,7 +322,7 @@ struct ContractDetailsView: View {
 					
 					HorizontalFillCapsuleShape(fraction: pct, minWidth: 6)
 						.fill(Color.accentColor)
-						.background(Color.secondary.opacity(0.2), in: Capsule())
+						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
 						.frame(height: 6)
 					
 					HStack {

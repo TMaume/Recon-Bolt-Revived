@@ -162,7 +162,7 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 							.scaledToFit()
 					}
 				} else {
-					Color.primary.opacity(0.08)
+					Color.primary.opacity(Double(0.08))
 						.aspectRatio(aspectRatio, contentMode: .fit)
 				}
 			} else {
@@ -192,7 +192,7 @@ public struct AssetImage: Hashable, Identifiable, Sendable {
 							maxHeight: maxScale.map { $0 * displayed.size.height }
 						)
 				} else {
-					Color.primary.opacity(0.1)
+					Color.primary.opacity(Double(0.1))
 						.aspectRatio(aspectRatio, contentMode: .fit)
 						.overlay {
 							if isDownloading {
@@ -297,7 +297,7 @@ public extension Optional where Wrapped == AssetImage {
 		if let self {
 			self.view(renderingMode: renderingMode, bucket: bucket)
 		} else {
-			Color.primary.opacity(0.08)
+			Color.primary.opacity(Double(0.08))
 		}
 	}
 }

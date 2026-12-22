@@ -454,9 +454,9 @@ struct AgentSelectView: View {
 		.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		.overlay(
 			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-				.strokeBorder(.primary.opacity(0.12), lineWidth: 0.75)
+				.strokeBorder(.primary.opacity(Double(0.12)), lineWidth: 0.75)
 		)
-		.shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+		.shadow(color: .black.opacity(Double(0.16)), radius: 10, y: 4)
 		.padding()
 		.frame(minHeight: heroHeight)
 	}
@@ -683,14 +683,14 @@ struct AgentSelectView: View {
 				.background {
 					Circle()
 						.fill(.accentColor)
-						.opacity(isLockedIn ? 0.5 : 0.25)
+						.opacity(isLockedIn ? Double(0.5) : Double(0.25))
 						.padding(1)
 				}
 				.padding(3)
 				.background {
 					Circle()
 						.strokeBorder(.accentColor, lineWidth: isLockedIn ? 2 : 1)
-						.opacity(isLockedIn ? 1 : 0.75)
+						.opacity(isLockedIn ? 1 : Double(0.75))
 						.padding(isLockedIn ? 0 : 1)
 				}
 		}
@@ -703,7 +703,7 @@ struct AgentSelectView: View {
 				Image(systemName: "questionmark")
 					.font(.system(size: iconSize / 2, weight: .bold))
 					.foregroundColor(.white)
-					.opacity(0.25)
+					.opacity(Double(0.25))
 					.blendMode(.plusLighter)
 			}
 		}
@@ -764,7 +764,7 @@ struct AgentSelectView: View {
 						Image(systemName: "questionmark")
 							.font(.system(size: iconSize / 2, weight: .bold))
 							.foregroundColor(.white)
-							.opacity(0.35)
+							.opacity(Double(0.35))
 							.frame(width: iconSize, height: iconSize)
 							.background {
 								Circle()

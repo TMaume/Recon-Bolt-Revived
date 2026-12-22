@@ -50,7 +50,7 @@ struct PlayerSynergyRow: View, Equatable {
 				
 				ZStack(alignment: .leading) {
 					Capsule()
-						.fill(Color.secondary.opacity(0.18))
+						.fill(Color.secondary.opacity(Double(0.18)))
 					if stats.decidedMatches > 0 {
 						HorizontalFillCapsuleShape(fraction: stats.winRate, minWidth: 4)
 							.fill(wrColor == .primary ? Color.accentColor : wrColor)
@@ -103,7 +103,7 @@ struct PlayerSynergyRow: View, Equatable {
 						.foregroundStyle(dColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(dColor.opacity(0.14), in: Capsule())
+						.background(dColor.opacity(Double(0.14)), in: Capsule())
 						.fixedSize()
 				} else {
 					Text("0%")
@@ -118,7 +118,7 @@ struct PlayerSynergyRow: View, Equatable {
 					.foregroundStyle(
 						stats.rankedMatches > 0
 							? (stats.netRR >= 0 ? Color.valorantBlue : Color.valorantRed)
-							: Color.secondary.opacity(0.45)
+							: Color.secondary.opacity(Double(0.45))
 					)
 					.lineLimit(1)
 			}
@@ -166,7 +166,7 @@ struct PlayerSynergyRow: View, Equatable {
 			.padding(.horizontal, 6)
 			.padding(.vertical, 2)
 			.frame(minWidth: 48)
-			.background(color.opacity(0.14), in: Capsule())
+			.background(color.opacity(Double(0.14)), in: Capsule())
 			.fixedSize()
 	}
 }
@@ -205,7 +205,7 @@ struct SquadRow: View, Equatable {
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(Color.accentColor.opacity(0.14), in: Capsule())
+						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 						.fixedSize()
 					
 					Text("\(stats.matches)G · \(stats.recordText)")
@@ -247,7 +247,7 @@ struct SquadRow: View, Equatable {
 					.foregroundStyle(
 						stats.rankedMatches > 0
 							? (stats.netRR >= 0 ? Color.valorantBlue : Color.valorantRed)
-							: Color.secondary.opacity(0.45)
+							: Color.secondary.opacity(Double(0.45))
 					)
 					.lineLimit(1)
 				
@@ -315,7 +315,7 @@ struct SharedMatchEntryRow: View {
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 5)
 							.padding(.vertical, 1)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 					}
 				}
 				

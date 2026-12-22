@@ -75,7 +75,7 @@ struct StoreItemView<Item: UntypedStoreItem, PriceLabel: View>: View {
 						.overlay {
 							if let tierColor {
 								RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-									.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.32 : 0.24), lineWidth: 0.75)
+									.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.32) : Double(0.24)), lineWidth: 0.75)
 							}
 						}
 				}

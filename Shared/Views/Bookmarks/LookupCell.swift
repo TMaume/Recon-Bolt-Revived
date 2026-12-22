@@ -78,7 +78,7 @@ struct LookupCell: View {
 						.foregroundStyle(canSearch ? Color.white : Color.secondary)
 						.frame(width: 34, height: 34)
 						.background(
-							canSearch ? Color.accentColor : Color.primary.opacity(0.08),
+							canSearch ? Color.accentColor : Color.primary.opacity(Double(0.08)),
 							in: Circle()
 						)
 				}

@@ -420,7 +420,7 @@ struct FriendsView: View {
 	}
 	
 	private func toggleSection(_ key: String) {
-		withAnimation(.easeInOut(duration: 0.18)) {
+		withAnimation(.easeInOut(duration: Double(0.18))) {
 			if !collapsedSections.insert(key).inserted {
 				collapsedSections.remove(key)
 			}
@@ -452,7 +452,7 @@ struct FriendsView: View {
 		let activeKeys = activeCollapsibleSectionKeys
 		guard !activeKeys.isEmpty else { return }
 		let shouldExpand = activeKeys.contains { collapsedSections.contains($0) }
-		withAnimation(.easeInOut(duration: 0.18)) {
+		withAnimation(.easeInOut(duration: Double(0.18))) {
 			if shouldExpand {
 				collapsedSections.subtract(activeKeys)
 			} else {
@@ -498,7 +498,7 @@ struct FriendsView: View {
 			friendPartyRow(friend, isOfflineStyle: friend.status == .offline, currentTiers: currentTiers)
 			if friend.id != lastID {
 				Divider()
-					.opacity(0.22)
+					.opacity(Double(0.22))
 					.padding(.leading, friend.playerCardID == nil ? 14 : 72)
 			}
 		}
@@ -510,7 +510,7 @@ struct FriendsView: View {
 		ForEach(list) { friend in
 			friendRequestRow(friend, isIncoming: isIncoming)
 			if friend.id != lastID {
-				Divider().opacity(0.22).padding(.leading, 70)
+				Divider().opacity(Double(0.22)).padding(.leading, 70)
 			}
 		}
 	}
@@ -697,7 +697,7 @@ struct FriendsView: View {
 				
 				ForEach(partyFriends) { member in
 					Divider()
-						.opacity(0.22)
+						.opacity(Double(0.22))
 						.padding(.leading, 72)
 					friendPartyRow(member, isOfflineStyle: false, currentTiers: currentTiers)
 				}
@@ -749,7 +749,7 @@ struct FriendsView: View {
 					let hiddenCount = group.totalSize - group.members.count
 					if hiddenCount > 0 {
 						Divider()
-							.opacity(0.22)
+							.opacity(Double(0.22))
 						
 						HStack {
 							Text("+ \(hiddenCount) more")
@@ -1176,7 +1176,7 @@ private struct CollapsibleSectionHeader: View, Equatable {
 						.font(.caption.weight(.semibold))
 						.foregroundStyle(.tertiary)
 						.rotationEffect(.degrees(isCollapsed ? -90 : 0))
-						.animation(.easeInOut(duration: 0.18), value: isCollapsed)
+						.animation(.easeInOut(duration: Double(0.18)), value: isCollapsed)
 				}
 			}
 			.padding(.horizontal, 4)
@@ -1249,7 +1249,7 @@ private struct FriendCardRowView: View, Equatable {
 							.frame(width: 48, height: 48)
 							.background(Color.tertiaryGroupedBackground)
 							.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-							.opacity(isOfflineStyle ? 0.55 : 1)
+							.opacity(isOfflineStyle ? Double(0.55) : 1)
 						
 						PresenceBadgeView(status: friend.status)
 							.offset(x: 3, y: 3)
@@ -1261,7 +1261,7 @@ private struct FriendCardRowView: View, Equatable {
 					
 					Text(Self.statusHeadline(for: friend))
 						.font(.subheadline)
-						.foregroundStyle(isOfflineStyle ? Color.secondary : Color.primary.opacity(0.85))
+						.foregroundStyle(isOfflineStyle ? Color.secondary : Color.primary.opacity(Double(0.85)))
 						.lineLimit(1)
 					
 					if let matchDetail {
@@ -1300,7 +1300,7 @@ private struct FriendCardRowView: View, Equatable {
 							.frame(width: 34, height: 34)
 					} else {
 						Circle()
-							.opacity(0.1)
+							.opacity(Double(0.1))
 							.aspectRatio(1, contentMode: .fit)
 							.frame(width: 34, height: 34)
 					}
@@ -1316,7 +1316,7 @@ private struct FriendCardRowView: View, Equatable {
 				if friend.isPartyOwner && friend.status != .offline {
 					Image(systemName: "crown")
 						.font(.system(size: 46, weight: .ultraLight))
-						.foregroundStyle(Color.primary.opacity(0.06))
+						.foregroundStyle(Color.primary.opacity(Double(0.06)))
 						.offset(x: 20, y: 2)
 				}
 			}
@@ -1497,7 +1497,7 @@ private struct PresenceBadgeView: View {
 					.frame(width: 14, height: 14)
 					.overlay {
 						Rectangle()
-							.fill(.black.opacity(0.85))
+							.fill(.black.opacity(Double(0.85)))
 							.frame(width: 8, height: 2.2)
 							.clipShape(Capsule())
 					}

@@ -357,7 +357,7 @@ struct LiveView: View {
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 5)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 					}
 					.buttonStyle(.plain)
 				}
@@ -374,7 +374,7 @@ struct LiveView: View {
 		} else {
 			HStack(spacing: 10) {
 				Circle()
-					.fill(Color.secondary.opacity(0.45))
+					.fill(Color.secondary.opacity(Double(0.45)))
 					.frame(width: 8, height: 8)
 				
 				Text("VALORANT OFFLINE")
@@ -543,7 +543,7 @@ struct LiveView: View {
 					.font(.system(size: 26, weight: .semibold))
 					.foregroundStyle(.tint)
 					.frame(width: 52, height: 52)
-					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 				
 				Text(title)
 					.font(.headline)

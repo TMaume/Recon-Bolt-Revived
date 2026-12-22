@@ -76,7 +76,7 @@ public struct RankRatingChart: View {
 				if isAvailable {
 					let isSelected = maxCount == option.count
 					Button {
-						withAnimation(.easeInOut(duration: 0.18)) {
+						withAnimation(.easeInOut(duration: Double(0.18))) {
 							maxCount = option.count
 						}
 					} label: {
@@ -121,7 +121,7 @@ public struct RankRatingChart: View {
 						.padding(4)
 						.background {
 							Circle()
-								.fill(prettyDarkening.opacity(0.22))
+								.fill(prettyDarkening.opacity(Double(0.22)))
 								.aspectRatio(1, contentMode: .fill)
 						}
 						.foregroundColor(.white)
@@ -168,7 +168,7 @@ public struct RankRatingChart: View {
 						.foregroundStyle(gridColor)
 				} else {
 					AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-						.foregroundStyle(prettyDarkening.opacity(0.1))
+						.foregroundStyle(prettyDarkening.opacity(Double(0.1)))
 				}
 			}
 		}
@@ -346,7 +346,7 @@ public struct RankRatingChart: View {
 									.frame(width: 24)
 									.padding(2)
 									.padding(.horizontal, 4)
-									.shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+									.shadow(color: .black.opacity(Double(0.2)), radius: 1, y: 1)
 								
 								Color.clear // else nothing
 							}

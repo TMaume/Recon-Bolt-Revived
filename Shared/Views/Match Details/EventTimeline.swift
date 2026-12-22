@@ -51,9 +51,9 @@ struct EventTimeline: View {
 				
 				Circle()
 					.fill(Color.white)
-					.overlay(Circle().strokeBorder(Color.black.opacity(0.18), lineWidth: 0.75))
+					.overlay(Circle().strokeBorder(Color.black.opacity(Double(0.18)), lineWidth: 0.75))
 					.frame(width: knobSize, height: knobSize)
-					.shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+					.shadow(color: .black.opacity(Double(0.35)), radius: 2, x: 0, y: 1)
 					.position(x: horizontalInset + scaleFactor * clampedPos, y: barY)
 					.allowsHitTesting(false)
 				

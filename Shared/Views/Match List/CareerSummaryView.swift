@@ -174,7 +174,7 @@ struct CareerSummaryView: View {
 					Button {
 						if let idx = queues.firstIndex(of: activeQueue), idx > 0 {
 							let target = queues[idx - 1]
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								selectedQueue = target
 								proxy.scrollTo(target, anchor: .center)
 							}
@@ -190,7 +190,7 @@ struct CareerSummaryView: View {
 						ForEach(queues, id: \.self) { queue in
 							let isSelected = (queue == activeQueue)
 							Button {
-								withAnimation(.easeInOut(duration: 0.18)) {
+								withAnimation(.easeInOut(duration: Double(0.18))) {
 									selectedQueue = queue
 									proxy.scrollTo(queue, anchor: .center)
 								}
@@ -206,7 +206,7 @@ struct CareerSummaryView: View {
 												.fill(Color.secondaryGroupedBackground)
 												.overlay {
 													Capsule()
-														.stroke(Color.primary.opacity(0.14), lineWidth: 0.75)
+														.stroke(Color.primary.opacity(Double(0.14)), lineWidth: 0.75)
 												}
 										}
 									}
@@ -223,7 +223,7 @@ struct CareerSummaryView: View {
 					Button {
 						if let idx = queues.firstIndex(of: activeQueue), idx + 1 < queues.count {
 							let target = queues[idx + 1]
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								selectedQueue = target
 								proxy.scrollTo(target, anchor: .center)
 							}
@@ -368,14 +368,14 @@ struct CareerSummaryView: View {
 				.padding(.horizontal, 8)
 				
 				Rectangle()
-					.fill(Color.secondary.opacity(0.22))
+					.fill(Color.secondary.opacity(Double(0.22)))
 					.frame(width: 1)
 					.padding(.vertical, 18)
 				
 				VStack(spacing: 8) {
 					if isCurrentAct {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								isCurrentTriangleExpanded.toggle()
 							}
 						} label: {
@@ -418,7 +418,7 @@ struct CareerSummaryView: View {
 				Spacer()
 				Text("1 per 3 Acts")
 					.font(.caption2)
-					.foregroundStyle(.secondary.opacity(0.7))
+					.foregroundStyle(.secondary.opacity(Double(0.7)))
 			}
 			.padding(.horizontal, 2)
 			
@@ -597,7 +597,7 @@ struct CareerSummaryView: View {
 					
 					VStack(alignment: .leading, spacing: 12) {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								if isExpanded {
 									expandedPreviousActs.remove(item.act.id)
 								} else {
@@ -700,7 +700,7 @@ struct CareerSummaryView: View {
 			.frame(maxWidth: .infinity)
 			
 			Rectangle()
-				.fill(Color.secondary.opacity(0.22))
+				.fill(Color.secondary.opacity(Double(0.22)))
 				.frame(width: 1, height: 34)
 			
 			VStack(spacing: 4) {
@@ -794,7 +794,7 @@ struct ExpandableActRankView: View {
 	
 	var body: some View {
 		Button {
-			withAnimation(.easeInOut(duration: 0.2)) {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
 				isExpanded.toggle()
 			}
 		} label: {

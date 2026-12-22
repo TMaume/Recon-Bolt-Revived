@@ -109,7 +109,7 @@ struct ProgressTimelinesView: View {
 			ForEach(ProgressTimeRange.allCases) { option in
 				let isSelected = (range == option)
 				Button {
-					withAnimation(.easeInOut(duration: 0.18)) {
+					withAnimation(.easeInOut(duration: Double(0.18))) {
 						range = option
 					}
 				} label: {
@@ -692,7 +692,7 @@ private struct TimelineLineChartView: View {
 			)
 			.foregroundStyle(
 				LinearGradient(
-					colors: [color.opacity(0.22), color.opacity(0.01)],
+					colors: [color.opacity(Double(0.22)), color.opacity(Double(0.01))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -718,7 +718,7 @@ private struct TimelineLineChartView: View {
 		.chartYAxis {
 			AxisMarks(position: .trailing, values: .automatic(desiredCount: desiredYAxisCount)) { value in
 				AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-					.foregroundStyle(Color.secondary.opacity(0.25))
+					.foregroundStyle(Color.secondary.opacity(Double(0.25)))
 				if let number = value.as(Double.self) {
 					AxisValueLabel {
 						Text(yLabel(number))
@@ -731,7 +731,7 @@ private struct TimelineLineChartView: View {
 		.chartXAxis {
 			AxisMarks(values: .automatic(desiredCount: 3)) { _ in
 				AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-					.foregroundStyle(Color.secondary.opacity(0.25))
+					.foregroundStyle(Color.secondary.opacity(Double(0.25)))
 				AxisValueLabel(format: .dateTime.day().month(.abbreviated))
 					.font(.caption2)
 					.foregroundStyle(.secondary)
@@ -759,7 +759,7 @@ private struct TimelineChartEmptyPlaceholder: View {
 			.frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
 			.padding(.horizontal, 12)
 			.background(
-				Color.tertiaryGroupedBackground.opacity(0.65),
+				Color.tertiaryGroupedBackground.opacity(Double(0.65)),
 				in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
 			)
 			.cardStroke(AppRadius.nested, colorScheme: colorScheme)

@@ -542,7 +542,7 @@ struct BackupImportView: View {
 			}
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.padding(18)
-			.background(Color.valorantRed.opacity(0.12), in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+			.background(Color.valorantRed.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
 			
 			VStack(spacing: 12) {
 				Button {
@@ -618,7 +618,7 @@ struct BackupImportView: View {
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 13)
 						.background(
-							passwordInput.isEmpty || isUnlocking ? Color.secondary.opacity(0.35) : Color.accentColor,
+							passwordInput.isEmpty || isUnlocking ? Color.secondary.opacity(Double(0.35)) : Color.accentColor,
 							in: RoundedRectangle(cornerRadius: 12, style: .continuous)
 						)
 					}
@@ -707,7 +707,7 @@ struct BackupImportView: View {
 				}
 				.padding(12)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+				.background(Color.orange.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 			}
 			
 			VStack(alignment: .leading, spacing: 8) {
@@ -854,7 +854,7 @@ struct BackupImportView: View {
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 15)
 				.background(
-					canImport ? (importMode == .replace ? Color.valorantRed : Color.accentColor) : Color.secondary.opacity(0.35),
+					canImport ? (importMode == .replace ? Color.valorantRed : Color.accentColor) : Color.secondary.opacity(Double(0.35)),
 					in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
 				)
 			}
@@ -917,12 +917,12 @@ struct BackupImportView: View {
 						.foregroundStyle(accentColor)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(accentColor.opacity(0.14), in: Capsule())
+						.background(accentColor.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 		}
 		.padding(16)
-		.background(accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+		.background(accentColor.opacity(Double(0.10)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
 	private func completedView(summary: BackupImportSummary) -> some View {

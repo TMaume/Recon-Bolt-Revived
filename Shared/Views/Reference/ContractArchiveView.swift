@@ -238,7 +238,7 @@ struct ContractArchiveView: View {
 					.font(.system(size: 14, weight: .bold))
 					.foregroundStyle(tint)
 					.frame(width: 28, height: 28)
-					.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				
 				Text(title)
 					.font(.headline.weight(.bold))

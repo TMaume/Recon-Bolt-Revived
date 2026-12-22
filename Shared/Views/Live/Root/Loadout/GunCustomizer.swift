@@ -61,7 +61,7 @@ struct GunCustomizer: View {
 				ZStack {
 					if let tierColor {
 						RadialGradient(
-							colors: [tierColor.opacity(0.18), .clear],
+							colors: [tierColor.opacity(Double(0.18)), .clear],
 							center: .center,
 							startRadius: 8,
 							endRadius: 150
@@ -87,7 +87,7 @@ struct GunCustomizer: View {
 						.padding(.horizontal, 10)
 						.padding(.vertical, 4)
 						.background(
-							(tierColor ?? Color.secondary).opacity(0.14),
+							(tierColor ?? Color.secondary).opacity(Double(0.14)),
 							in: Capsule()
 						)
 						.padding(12)
@@ -95,21 +95,21 @@ struct GunCustomizer: View {
 				}
 				
 				if activeResolved.skin.chromas.count > 1 {
-					Divider().opacity(0.25)
+					Divider().opacity(Double(0.25))
 					chromaPicker(for: activeResolved, currentChroma: chroma)
 						.padding(.vertical, 12)
 						.padding(.horizontal, 12)
 				}
 				
 				if activeResolved.skin.levels.count > 1 {
-					Divider().opacity(0.25)
+					Divider().opacity(Double(0.25))
 					levelPicker(for: activeResolved)
 						.padding(.vertical, 14)
 						.padding(.horizontal, 12)
 				}
 				
 				if !activeResolved.skin.themeID.isFree {
-					Divider().opacity(0.25)
+					Divider().opacity(Double(0.25))
 					NavigationLink {
 						SkinDetailsView(skin: activeResolved.skin, inventory: inventory)
 					} label: {
@@ -118,7 +118,7 @@ struct GunCustomizer: View {
 					.buttonStyle(.reconCardPress)
 				}
 				
-				Divider().opacity(0.25)
+				Divider().opacity(Double(0.25))
 				NavigationLink {
 					SkinPicker(gun: $gun, inventory: inventory)
 				} label: {
@@ -188,7 +188,7 @@ struct GunCustomizer: View {
 								.foregroundStyle(.red)
 								.padding(.horizontal, 12)
 								.padding(.vertical, 6)
-								.background(Color.red.opacity(0.12), in: Capsule())
+								.background(Color.red.opacity(Double(0.12)), in: Capsule())
 						}
 						.buttonStyle(.reconCardPress)
 					} else {
@@ -210,7 +210,7 @@ struct GunCustomizer: View {
 				}
 				.padding(14)
 				
-				Divider().opacity(0.25)
+				Divider().opacity(Double(0.25))
 				
 				NavigationLink {
 					BuddyPicker(weapon: gun.id, loadout: $loadout, inventory: inventory)
@@ -290,7 +290,7 @@ struct GunCustomizer: View {
 										.font(.system(size: 8, weight: .bold))
 										.foregroundStyle(.white)
 										.padding(3)
-										.background(Color.black.opacity(0.65), in: Circle())
+										.background(Color.black.opacity(Double(0.65)), in: Circle())
 										.offset(x: 3, y: 3)
 								}
 							}
@@ -300,7 +300,7 @@ struct GunCustomizer: View {
 					.buttonStyle(.reconCardPress)
 					.disabled(!isOwned)
 					.saturation(isOwned ? 1 : 0)
-					.opacity(isOwned ? 1 : 0.45)
+					.opacity(isOwned ? 1 : Double(0.45))
 					.accessibilityLabel(cleanedChromaName(chroma.displayName, skinName: activeResolved.skin.displayName))
 				}
 			}
@@ -319,7 +319,7 @@ struct GunCustomizer: View {
 				VStack(spacing: 6) {
 					HStack(spacing: 0) {
 						Rectangle()
-							.fill(index > 0 ? (isActive ? Color.accentColor : Color.secondary.opacity(0.25)) : Color.clear)
+							.fill(index > 0 ? (isActive ? Color.accentColor : Color.secondary.opacity(Double(0.25))) : Color.clear)
 							.frame(height: 2)
 						
 						Button {
@@ -329,12 +329,12 @@ struct GunCustomizer: View {
 						} label: {
 							ZStack {
 								Circle()
-									.fill(isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(0.18) : Color.tertiaryGroupedBackground))
+									.fill(isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(Double(0.18)) : Color.tertiaryGroupedBackground))
 									.frame(width: 34, height: 34)
 									.overlay {
 										Circle()
 											.strokeBorder(
-												isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(0.45) : Color.cardBorder(for: colorScheme)),
+												isSelected ? Color.accentColor : (isActive ? Color.accentColor.opacity(Double(0.45)) : Color.cardBorder(for: colorScheme)),
 												lineWidth: isSelected ? 2 : 0.75
 											)
 									}
@@ -349,7 +349,7 @@ struct GunCustomizer: View {
 										.font(.system(size: 8, weight: .bold))
 										.foregroundStyle(.white)
 										.padding(3)
-										.background(Color.black.opacity(0.65), in: Circle())
+										.background(Color.black.opacity(Double(0.65)), in: Circle())
 								}
 							}
 							.frame(width: 44, height: 44)
@@ -357,10 +357,10 @@ struct GunCustomizer: View {
 						}
 						.buttonStyle(.reconCardPress)
 						.disabled(!isOwned)
-						.opacity(isOwned ? 1 : 0.5)
+						.opacity(isOwned ? 1 : Double(0.5))
 						
 						Rectangle()
-							.fill(index + 1 < totalCount ? (activeResolved.levelIndex > index ? Color.accentColor : Color.secondary.opacity(0.25)) : Color.clear)
+							.fill(index + 1 < totalCount ? (activeResolved.levelIndex > index ? Color.accentColor : Color.secondary.opacity(Double(0.25))) : Color.clear)
 							.frame(height: 2)
 					}
 					
@@ -371,7 +371,7 @@ struct GunCustomizer: View {
 							.multilineTextAlignment(.center)
 							.lineLimit(2)
 							.padding(.horizontal, 2)
-							.opacity(isOwned ? 1 : 0.5)
+							.opacity(isOwned ? 1 : Double(0.5))
 					}
 				}
 				.frame(maxWidth: .infinity)

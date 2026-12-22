@@ -158,7 +158,7 @@ struct SkinDetailsView: View {
 				ZStack {
 					if let tierColor {
 						RadialGradient(
-							colors: [tierColor.opacity(0.18), .clear],
+							colors: [tierColor.opacity(Double(0.18)), .clear],
 							center: .center,
 							startRadius: 8,
 							endRadius: 160
@@ -190,7 +190,7 @@ struct SkinDetailsView: View {
 						.padding(.horizontal, 10)
 						.padding(.vertical, 5)
 						.background(
-							(tierColor ?? Color.secondary).opacity(0.14),
+							(tierColor ?? Color.secondary).opacity(Double(0.14)),
 							in: Capsule()
 						)
 						.padding(12)
@@ -249,7 +249,7 @@ struct SkinDetailsView: View {
 			.overlay {
 				if let tierColor {
 					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-						.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.75)
+						.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.30) : Double(0.22)), lineWidth: 0.75)
 				}
 			}
 		}
@@ -278,7 +278,7 @@ struct SkinDetailsView: View {
 							.foregroundStyle(levelOwned ? Color.white : Color.accentColor)
 							.frame(width: 24, height: 24)
 							.background(
-								levelOwned ? Color.accentColor : Color.accentColor.opacity(0.14),
+								levelOwned ? Color.accentColor : Color.accentColor.opacity(Double(0.14)),
 								in: RoundedRectangle(cornerRadius: 7, style: .continuous)
 							)
 						
@@ -303,7 +303,7 @@ struct SkinDetailsView: View {
 					
 					if index < skin.levels.count - 1 {
 						Divider()
-							.opacity(0.25)
+							.opacity(Double(0.25))
 							.padding(.leading, 52)
 					}
 				}

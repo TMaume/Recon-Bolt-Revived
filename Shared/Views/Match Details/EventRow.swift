@@ -43,7 +43,7 @@ struct EventRow: View, Animatable {
 		.overlay(
 			RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
 				.strokeBorder(
-					proximity > 0.5 ? tintColor.opacity(0.45) : Color.cardBorder(for: colorScheme),
+					proximity > 0.5 ? tintColor.opacity(Double(0.45)) : Color.cardBorder(for: colorScheme),
 					lineWidth: proximity > 0.5 ? 1 : 0.5
 				)
 		)

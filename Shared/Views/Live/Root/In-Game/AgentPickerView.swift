@@ -60,7 +60,7 @@ struct AgentPickerView: View {
 					Label("Dodge", systemImage: "rectangle.portrait.and.arrow.right")
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
-						.opacity(isDodging ? 0.25 : 1)
+						.opacity(isDodging ? Double(0.25) : 1)
 						.overlay {
 							if isDodging {
 								ProgressView()
@@ -143,8 +143,8 @@ struct AgentPickerView: View {
 			gridButton(isSelected: agent.id == selectedAgentID) {
 				agent.displayIcon.view(outlineRadius: 1.5, shouldLoadImmediately: true)
 					.compositingGroup()
-					.opacity(ownsAgent ? 1 : 0.5)
-					.opacity(isTaken ? 0.8 : 1)
+					.opacity(ownsAgent ? 1 : Double(0.5))
+					.opacity(isTaken ? Double(0.8) : 1)
 			}
 		}
 		.disabled(!ownsAgent || isTaken)
@@ -159,13 +159,13 @@ struct AgentPickerView: View {
 			.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
 			.background(
 				RoundedRectangle(cornerRadius: max(0, cornerRadius - backgroundInset), style: .continuous)
-					.fill(Color.primary.opacity(0.08))
+					.fill(Color.primary.opacity(Double(0.08)))
 					.padding(backgroundInset)
 			)
 			.overlay(
 				RoundedRectangle(cornerRadius: cornerRadius + lineWidth, style: .continuous)
 					.strokeBorder(
-						isSelected ? Color.valorantSelf : Color.primary.opacity(0.16),
+						isSelected ? Color.valorantSelf : Color.primary.opacity(Double(0.16)),
 						lineWidth: lineWidth
 					)
 					.padding(-lineWidth)

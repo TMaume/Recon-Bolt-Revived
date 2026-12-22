@@ -160,7 +160,7 @@ struct LevelBorderPicker: View {
 						Text("\(displayLevel)")
 							.font(.caption2.weight(.bold).monospacedDigit())
 							.foregroundStyle(.white)
-							.shadow(color: .black.opacity(0.85), radius: 2, y: 1)
+							.shadow(color: .black.opacity(Double(0.85)), radius: 2, y: 1)
 					}
 					.offset(y: 9)
 				}
@@ -185,7 +185,7 @@ struct LevelBorderPicker: View {
 						.foregroundStyle(Color.accentColor)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(Color.accentColor.opacity(0.12), in: Capsule())
+						.background(Color.accentColor.opacity(Double(0.12)), in: Capsule())
 				}
 			}
 		}
@@ -196,7 +196,7 @@ struct LevelBorderPicker: View {
 			ZStack(alignment: .bottom) {
 				ZStack {
 					PlayerCardImage.small(cardID)
-						.opacity(0.45)
+						.opacity(Double(0.45))
 						.frame(width: 40, height: 40)
 						.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 					
@@ -210,7 +210,7 @@ struct LevelBorderPicker: View {
 			}
 			.padding(.top, 2)
 			.padding(.bottom, 6)
-			.opacity(isLocked ? 0.45 : 1)
+			.opacity(isLocked ? Double(0.45) : 1)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text(border.displayName)

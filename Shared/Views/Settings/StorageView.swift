@@ -325,7 +325,7 @@ struct StorageView: View {
 				VStack(alignment: .leading, spacing: 2) {
 					Text(breakdown.totalBytes, format: .byteCount(style: .file))
 						.font(.title2.bold().monospacedDigit())
-						.opacity(isLoaded ? 1 : 0.6)
+						.opacity(isLoaded ? 1 : Double(0.6))
 					
 					Text("Used by Recon Bolt on this device")
 						.font(.subheadline)
@@ -364,7 +364,7 @@ struct StorageView: View {
 			let nonZero = segments.filter { $0.bytes > 0 }
 			if nonZero.isEmpty {
 				Capsule()
-					.fill(Color.secondary.opacity(0.22))
+					.fill(Color.secondary.opacity(Double(0.22)))
 			} else {
 				let spacing: CGFloat = 2
 				let totalSpacing = spacing * CGFloat(max(0, nonZero.count - 1))
@@ -381,7 +381,7 @@ struct StorageView: View {
 					}
 				}
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.secondary.opacity(0.18))
+				.background(Color.secondary.opacity(Double(0.18)))
 				.clipShape(Capsule())
 			}
 		}

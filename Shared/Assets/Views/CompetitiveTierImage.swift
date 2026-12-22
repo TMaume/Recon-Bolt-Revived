@@ -34,7 +34,7 @@ public struct CompetitiveTierImage: View {
 			icon.view(shouldLoadImmediately: true)
 				.scaledToFit()
 		} else {
-			Circle().opacity(0.1)
+			Circle().opacity(Double(0.1))
 				.aspectRatio(1, contentMode: .fit)
 		}
 	}

@@ -85,7 +85,7 @@ struct LastMatchEntryView: TimelineEntryView {
 					Image(systemName: "chevron.left")
 						.font(.system(size: 8.5, weight: .bold))
 						.frame(width: 16, height: 16)
-						.background(Color.primary.opacity(0.08), in: Circle())
+						.background(Color.primary.opacity(Double(0.08)), in: Circle())
 				}
 				.buttonStyle(.plain)
 				
@@ -101,7 +101,7 @@ struct LastMatchEntryView: TimelineEntryView {
 					Image(systemName: "chevron.right")
 						.font(.system(size: 8.5, weight: .bold))
 						.frame(width: 16, height: 16)
-						.background(Color.primary.opacity(0.08), in: Circle())
+						.background(Color.primary.opacity(Double(0.08)), in: Circle())
 				}
 				.buttonStyle(.plain)
 			}
@@ -119,7 +119,7 @@ struct LastMatchEntryView: TimelineEntryView {
 		return WidgetInnerCard(
 			radius: WidgetLayout.cardRadius,
 			ambientTint: accent,
-			borderTint: accent.opacity(0.35)
+			borderTint: accent.opacity(Double(0.35))
 		) {
 			VStack(alignment: .leading, spacing: 6) {
 				HStack(spacing: 7) {
@@ -182,7 +182,7 @@ struct LastMatchEntryView: TimelineEntryView {
 			WidgetInnerCard(
 				radius: WidgetLayout.compactRadius,
 				ambientTint: accent,
-				borderTint: accent.opacity(0.32)
+				borderTint: accent.opacity(Double(0.32))
 			) {
 				HStack(spacing: 10) {
 					agentThumbnail(info.agentIcon, accent: accent, size: 44)
@@ -317,7 +317,7 @@ struct LastMatchEntryView: TimelineEntryView {
 		let isAccented = renderingMode == .accented
 		return ZStack {
 			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-				.fill(isAccented ? Color.white.opacity(0.12) : accent.opacity(0.15))
+				.fill(isAccented ? Color.white.opacity(Double(0.12)) : accent.opacity(Double(0.15)))
 			if let image {
 				image
 					.resizable()

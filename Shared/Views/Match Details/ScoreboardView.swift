@@ -319,7 +319,7 @@ struct ScoreboardView: View {
 	}
 	
 	private func toggleExpand(_ id: Player.ID) {
-		withAnimation(.easeInOut(duration: 0.2)) {
+		withAnimation(.easeInOut(duration: Double(0.2))) {
 			if expandedPlayers.contains(id) {
 				expandedPlayers.remove(id)
 			} else {
@@ -456,7 +456,7 @@ struct ScoreboardRowView: View {
 				}
 				
 				if isExpanded, let pStats {
-					Divider().opacity(0.28)
+					Divider().opacity(Double(0.28))
 					expandedDetails(stats: pStats)
 				}
 			}
@@ -509,7 +509,7 @@ struct ScoreboardRowView: View {
 		if let partyIdx = data.parties.firstIndex(of: player.partyID) {
 			return Self.partyPalette[partyIdx % Self.partyPalette.count]
 		}
-		return leadingAccentColor.opacity(0.6)
+		return leadingAccentColor.opacity(Double(0.6))
 	}
 	
 	private var resolvedName: String {
@@ -886,7 +886,7 @@ struct ScoreboardRowView: View {
 				}
 			}
 			
-			Divider().opacity(0.28)
+			Divider().opacity(Double(0.28))
 			
 			VStack(spacing: 8) {
 				HStack {
@@ -902,7 +902,7 @@ struct ScoreboardRowView: View {
 				subScoreStatRow("Support", value: stats.supportScore)
 			}
 			
-			Divider().opacity(0.28)
+			Divider().opacity(Double(0.28))
 			
 			let accountLevel = player.accountLevel ?? 0
 			HStack {

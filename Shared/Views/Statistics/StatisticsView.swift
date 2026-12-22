@@ -494,7 +494,7 @@ struct StatisticsView: View {
 						.font(.system(size: 13, weight: .bold))
 						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text("Overview")
 						.font(.headline.weight(.bold))
@@ -568,7 +568,7 @@ struct StatisticsView: View {
 						.foregroundStyle(trendColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 3)
-						.background(trendColor.opacity(0.14), in: Capsule())
+						.background(trendColor.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 		}
@@ -596,7 +596,7 @@ struct StatisticsView: View {
 						.font(.system(size: 13, weight: .bold))
 						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text(title)
 						.font(.headline.weight(.bold))
@@ -626,7 +626,7 @@ struct StatisticsView: View {
 				.chartYAxis(.hidden)
 				.overlay(alignment: .bottom) {
 					if showBaseline {
-						Color.primary.opacity(0.1).frame(height: 1)
+						Color.primary.opacity(Double(0.1)).frame(height: 1)
 					}
 				}
 			}
@@ -750,7 +750,7 @@ struct StatisticsView: View {
 											.font(.system(size: 15, weight: .semibold))
 											.foregroundStyle(Color.accentColor)
 											.frame(width: 28, height: 28)
-											.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+											.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 										
 										Text("Season")
 											.font(.body.weight(.medium))
@@ -923,7 +923,7 @@ struct StatisticsView: View {
 						.font(.system(size: 14, weight: .semibold))
 						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text(title)
 						.font(.body.weight(.medium))
@@ -970,13 +970,13 @@ struct StatisticsView: View {
 					id.label
 						.font(.body.weight(.medium))
 						.foregroundStyle(.primary)
-						.opacity(isAllowed ? 1 : 0.48)
+						.opacity(isAllowed ? 1 : Double(0.48))
 					
 					Spacer()
 					
 					Image(systemName: isAllowed ? "checkmark.circle.fill" : "circle")
 						.font(.body.weight(.semibold))
-						.foregroundStyle(isAllowed ? Color.accentColor : Color.secondary.opacity(0.5))
+						.foregroundStyle(isAllowed ? Color.accentColor : Color.secondary.opacity(Double(0.5)))
 				}
 				.padding(.horizontal, 14)
 				.padding(.vertical, 10)

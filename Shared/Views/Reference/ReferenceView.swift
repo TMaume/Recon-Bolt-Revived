@@ -310,7 +310,7 @@ struct ReferenceView: View {
 						.font(.system(size: 13, weight: .bold))
 						.foregroundStyle(.indigo)
 						.frame(width: 28, height: 28)
-						.background(Color.indigo.opacity(0.16), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.indigo.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text("Agents")
 						.font(.headline.weight(.bold))
@@ -326,7 +326,7 @@ struct ReferenceView: View {
 					.foregroundStyle(.indigo)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
-					.background(Color.indigo.opacity(0.14), in: Capsule())
+					.background(Color.indigo.opacity(Double(0.14)), in: Capsule())
 			}
 			.padding(.vertical, 14)
 			.padding(.leading, 14)
@@ -363,7 +363,7 @@ struct ReferenceView: View {
 			.clipped()
 			.overlay {
 				LinearGradient(
-					colors: [.black.opacity(0.12), .black.opacity(0.32), .black.opacity(0.84)],
+					colors: [.black.opacity(Double(0.12)), .black.opacity(Double(0.32)), .black.opacity(Double(0.84))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -375,10 +375,10 @@ struct ReferenceView: View {
 					Image(systemName: "chevron.right")
 						.font(.caption2.weight(.semibold))
 				}
-				.foregroundStyle(.white.opacity(0.88))
+				.foregroundStyle(.white.opacity(Double(0.88)))
 				.padding(.horizontal, 8)
 				.padding(.vertical, 5)
-				.background(.black.opacity(0.45), in: Capsule())
+				.background(.black.opacity(Double(0.45)), in: Capsule())
 				.padding(10)
 			}
 			.overlay(alignment: .bottomLeading) {
@@ -388,7 +388,7 @@ struct ReferenceView: View {
 						.foregroundStyle(.white)
 					Text("\(totalCount) Locations", comment: "Hub: map count")
 						.font(.caption.monospacedDigit())
-						.foregroundStyle(.white.opacity(0.78))
+						.foregroundStyle(.white.opacity(Double(0.78)))
 				}
 				.padding(12)
 			}
@@ -403,7 +403,7 @@ struct ReferenceView: View {
 					.font(.system(size: 12, weight: .bold))
 					.foregroundStyle(Color.accentColor)
 					.frame(width: 24, height: 24)
-					.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 				
 				Spacer()
 				
@@ -619,7 +619,7 @@ struct ReferenceView: View {
 					.font(.system(size: 16, weight: .bold))
 					.foregroundStyle(tint)
 					.frame(width: 34, height: 34)
-					.background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.background(tint.opacity(Double(0.16)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				
 				Spacer(minLength: 4)
 				
@@ -661,7 +661,7 @@ struct ReferenceView: View {
 					.font(.system(size: 14, weight: .semibold))
 					.foregroundStyle(tint)
 					.frame(width: 30, height: 30)
-					.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				
 				Spacer(minLength: 4)
 				
@@ -695,7 +695,7 @@ struct ReferenceView: View {
 				.font(.system(size: 14, weight: .semibold))
 				.foregroundStyle(tint)
 				.frame(width: 30, height: 30)
-				.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			Text(title)
 				.font(.body.weight(.medium))
@@ -907,7 +907,7 @@ private struct FriendsOnlineCountPill: View {
 			}
 			.padding(.horizontal, 7)
 			.padding(.vertical, 2)
-			.background(Color.valorantPositive.opacity(0.14), in: Capsule())
+			.background(Color.valorantPositive.opacity(Double(0.14)), in: Capsule())
 		}
 	}
 }

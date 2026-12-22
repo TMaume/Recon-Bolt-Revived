@@ -12,7 +12,7 @@ struct SettingsHeroCard: View {
 				.font(.system(size: 20, weight: .semibold))
 				.foregroundStyle(.tint)
 				.frame(width: 44, height: 44)
-				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			
 			Text(title)
 				.font(.title3.bold())
@@ -81,7 +81,7 @@ struct SettingsRowDivider: View {
 	
 	var body: some View {
 		Divider()
-			.opacity(0.25)
+			.opacity(Double(0.25))
 			.padding(.leading, leadingInset)
 	}
 }

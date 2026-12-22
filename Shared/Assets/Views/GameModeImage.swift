@@ -11,7 +11,7 @@ struct GameModeImage: View {
 			icon.view(renderingMode: .template, shouldLoadImmediately: true)
 		} else {
 			Circle()
-				.fill(Color.primary.opacity(0.08))
+				.fill(Color.primary.opacity(Double(0.08)))
 				.aspectRatio(1, contentMode: .fit)
 		}
 	}

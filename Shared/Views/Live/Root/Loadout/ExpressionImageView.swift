@@ -17,7 +17,7 @@ struct ExpressionImageView: View {
 		} else {
 			Image(systemName: "plus")
 				.font(.system(size: emptyPlaceholderSize, weight: .semibold))
-				.foregroundStyle(.secondary.opacity(0.6))
+				.foregroundStyle(.secondary.opacity(Double(0.6)))
 		}
 	}
 	

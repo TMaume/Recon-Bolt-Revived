@@ -150,7 +150,7 @@ struct ChatView: View {
 					.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: 12, style: .continuous)
-							.stroke(Color.primary.opacity(0.08), lineWidth: 1)
+							.stroke(Color.primary.opacity(Double(0.08)), lineWidth: 1)
 					)
 					.padding(.horizontal, 14)
 					.padding(.top, 6)
@@ -342,7 +342,7 @@ private struct ChatComposerView: View {
 					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
 					.frame(width: 30, height: 30)
-					.background(canSend ? Color.accentColor : Color.secondary.opacity(0.28), in: Circle())
+					.background(canSend ? Color.accentColor : Color.secondary.opacity(Double(0.28)), in: Circle())
 			}
 			.disabled(!canSend)
 			.padding(.trailing, 5)
@@ -350,7 +350,7 @@ private struct ChatComposerView: View {
 		.background(.ultraThinMaterial, in: Capsule())
 		.overlay(
 			Capsule()
-				.stroke(Color.primary.opacity(0.08), lineWidth: 1)
+				.stroke(Color.primary.opacity(Double(0.08)), lineWidth: 1)
 		)
 		.padding(.horizontal, 14)
 		.padding(.vertical, 8)
@@ -402,7 +402,7 @@ struct FriendNoteEditorSheet: View {
 						.lineLimit(3...6)
 						.focused($isFocused)
 						
-						Divider().opacity(0.22)
+						Divider().opacity(Double(0.22))
 						
 						HStack {
 							Text("Saved privately on your Riot account")
@@ -714,7 +714,7 @@ struct FriendNotesManagerSheet: View {
 					.buttonStyle(.tactileRow)
 					
 					if index < friends.count - 1 {
-						Divider().opacity(0.22).padding(.leading, 66)
+						Divider().opacity(Double(0.22)).padding(.leading, 66)
 					}
 				}
 			}

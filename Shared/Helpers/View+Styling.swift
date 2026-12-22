@@ -31,7 +31,7 @@ struct ReconCardPressStyle: ButtonStyle {
 		configuration.label
 			.overlay {
 				if configuration.isPressed {
-					Color.primary.opacity(0.05)
+					Color.primary.opacity(Double(0.05))
 				}
 			}
 			.scaleEffect(configuration.isPressed ? 0.985 : 1)
@@ -152,8 +152,8 @@ struct ReconSegmentedBar<Option: Hashable & Identifiable>: View {
 				.strokeBorder(
 					LinearGradient(
 						colors: colorScheme == .dark
-							? [Color.white.opacity(0.12), Color.white.opacity(0.03)]
-							: [Color.black.opacity(0.07), Color.black.opacity(0.02)],
+							? [Color.white.opacity(Double(0.12)), Color.white.opacity(Double(0.03))]
+							: [Color.black.opacity(Double(0.07)), Color.black.opacity(Double(0.02))],
 						startPoint: .top,
 						endPoint: .bottom
 					),
@@ -202,7 +202,7 @@ struct ReconSegmentedBar<Option: Hashable & Identifiable>: View {
 										.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
 								}
 								.shadow(
-									color: colorScheme == .light ? .black.opacity(0.08) : .clear,
+									color: colorScheme == .light ? .black.opacity(Double(0.08)) : .clear,
 									radius: 4, x: 0, y: 2
 								)
 								.matchedGeometryEffect(id: "reconSegment", in: pillNamespace)
@@ -237,7 +237,7 @@ struct ReconMetricTile: View {
 					.font(.system(size: 11, weight: .bold))
 					.foregroundStyle(iconColor)
 					.frame(width: 22, height: 22)
-					.background(iconColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+					.background(iconColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 				
 				Text(title)
 					.font(.system(size: 10.5, weight: .bold))
@@ -264,7 +264,7 @@ struct ReconMetricTile: View {
 						.foregroundStyle(deltaColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(deltaColor.opacity(0.14), in: Capsule())
+						.background(deltaColor.opacity(Double(0.14)), in: Capsule())
 						.lineLimit(1)
 				}
 			}

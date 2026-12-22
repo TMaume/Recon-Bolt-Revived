@@ -347,7 +347,7 @@ struct GroupPerformanceView: View {
 			ForEach(GroupViewMode.allCases) { mode in
 				let isSelected = (viewMode == mode)
 				Button {
-					withAnimation(.easeInOut(duration: 0.18)) {
+					withAnimation(.easeInOut(duration: Double(0.18))) {
 						viewMode = mode
 					}
 				} label: {
@@ -365,7 +365,7 @@ struct GroupPerformanceView: View {
 					.background {
 						if isSelected {
 							Capsule()
-								.fill(Color.secondary.opacity(0.24))
+								.fill(Color.secondary.opacity(Double(0.24)))
 								.matchedGeometryEffect(id: "group_perf_mode_pill", in: modeNamespace)
 						}
 					}
@@ -468,18 +468,18 @@ struct GroupPerformanceView: View {
 				.minimumScaleFactor(Double(0.75))
 			Image(systemName: "chevron.down")
 				.font(.caption2.weight(.bold))
-				.foregroundStyle(isActive ? Color.accentColor.opacity(0.8) : .secondary)
+				.foregroundStyle(isActive ? Color.accentColor.opacity(Double(0.8)) : .secondary)
 		}
 		.padding(.horizontal, 12)
 		.padding(.vertical, 8)
 		.background(
-			isActive ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
+			isActive ? Color.accentColor.opacity(Double(0.14)) : Color.secondaryGroupedBackground,
 			in: RoundedRectangle(cornerRadius: 11, style: .continuous)
 		)
 		.overlay {
 			RoundedRectangle(cornerRadius: 11, style: .continuous)
 				.strokeBorder(
-					isActive ? Color.accentColor.opacity(0.32) : Color.cardBorder(for: colorScheme),
+					isActive ? Color.accentColor.opacity(Double(0.32)) : Color.cardBorder(for: colorScheme),
 					lineWidth: 0.5
 				)
 		}
@@ -601,7 +601,7 @@ struct GroupPerformanceView: View {
 						ForEach(report.stackSizes) { item in
 							Button {
 								if item.stackSize >= 2 {
-									withAnimation(.easeInOut(duration: 0.18)) {
+									withAnimation(.easeInOut(duration: Double(0.18))) {
 										stackFilter = StackSizeFilter(rawValue: min(5, item.stackSize)) ?? .all
 										viewMode = .groups
 									}
@@ -682,7 +682,7 @@ struct GroupPerformanceView: View {
 			
 			ZStack(alignment: .leading) {
 				Capsule()
-					.fill(Color.secondary.opacity(0.18))
+					.fill(Color.secondary.opacity(Double(0.18)))
 				if stats.decidedMatches > 0 {
 					HorizontalFillCapsuleShape(fraction: stats.winRate, minWidth: 4)
 						.fill(accent)
@@ -772,13 +772,13 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 						
 						if index < visible.endIndex - 1 || (!isSearching && friends.count > limit) {
-							Divider().opacity(0.22).padding(.leading, 68)
+							Divider().opacity(Double(0.22)).padding(.leading, 68)
 						}
 					}
 					
 					if !isSearching && friends.count > limit {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								showAllFriends = true
 							}
 						} label: {
@@ -840,13 +840,13 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 						
 						if index < visible.endIndex - 1 || (!isSearching && randoms.count > limit) {
-							Divider().opacity(0.22).padding(.leading, 68)
+							Divider().opacity(Double(0.22)).padding(.leading, 68)
 						}
 					}
 					
 					if !isSearching && randoms.count > limit {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								showAllRandoms = true
 							}
 						} label: {
@@ -907,7 +907,7 @@ struct GroupPerformanceView: View {
 				
 				if multiMatchAvailable && query.isEmpty {
 					Button {
-						withAnimation(.easeInOut(duration: 0.18)) {
+						withAnimation(.easeInOut(duration: Double(0.18))) {
 							onlyMultiMatchSquads.toggle()
 						}
 					} label: {
@@ -944,13 +944,13 @@ struct GroupPerformanceView: View {
 						.buttonStyle(.tactileRow)
 						
 						if index < visible.endIndex - 1 || (query.isEmpty && filteredSquads.count > limit) {
-							Divider().opacity(0.22).padding(.leading, 14)
+							Divider().opacity(Double(0.22)).padding(.leading, 14)
 						}
 					}
 					
 					if query.isEmpty && filteredSquads.count > limit {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								showAllSquads = true
 							}
 						} label: {
@@ -981,7 +981,7 @@ struct GroupPerformanceView: View {
 			HStack(spacing: 12) {
 				ZStack {
 					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						.fill(Color.accentColor.opacity(0.16))
+						.fill(Color.accentColor.opacity(Double(0.16)))
 						.frame(width: 44, height: 44)
 					Image(systemName: "person.3.sequence.fill")
 						.font(.title3.weight(.semibold))
@@ -1009,7 +1009,7 @@ struct GroupPerformanceView: View {
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-					.strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 1)
+					.strokeBorder(Color.accentColor.opacity(Double(0.28)), lineWidth: 1)
 			}
 			.contentShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		}
@@ -1041,7 +1041,7 @@ struct GroupPerformanceView: View {
 						
 						ZStack(alignment: .leading) {
 							Capsule()
-								.fill(Color.secondary.opacity(0.18))
+								.fill(Color.secondary.opacity(Double(0.18)))
 							if item.stats.decidedMatches > 0 {
 								HorizontalFillCapsuleShape(fraction: item.stats.winRate, minWidth: 4)
 									.fill(accent)
@@ -1079,7 +1079,7 @@ struct GroupPerformanceView: View {
 				ForEach(StackSizeFilter.allCases) { option in
 					let selected = (stackFilter == option)
 					Button {
-						withAnimation(.easeInOut(duration: 0.15)) {
+						withAnimation(.easeInOut(duration: Double(0.15))) {
 							stackFilter = option
 						}
 					} label: {

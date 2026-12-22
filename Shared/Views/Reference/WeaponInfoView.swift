@@ -21,7 +21,7 @@ struct WeaponInfoView: View {
 							.font(.system(size: 14, weight: .bold))
 							.foregroundStyle(Color.accentColor)
 							.frame(width: 30, height: 30)
-							.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 						
 						Text("Skins", comment: "Weapon Reference: button")
 							.font(.body.weight(.semibold))
@@ -34,7 +34,7 @@ struct WeaponInfoView: View {
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 4)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 						
 						Image(systemName: "chevron.right")
 							.font(.caption.weight(.semibold))
@@ -104,7 +104,7 @@ struct WeaponInfoView: View {
 					.foregroundStyle(Color.accentColor)
 					.padding(.horizontal, 10)
 					.padding(.vertical, 5)
-					.background(Color.accentColor.opacity(0.14), in: Capsule())
+					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 		}
@@ -290,7 +290,7 @@ private struct SkinsList: View {
 							.overlay {
 								if let tierColor {
 									RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-										.strokeBorder(tierColor.opacity(colorScheme == .dark ? 0.30 : 0.22), lineWidth: 0.75)
+										.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.30) : Double(0.22)), lineWidth: 0.75)
 								}
 							}
 						}

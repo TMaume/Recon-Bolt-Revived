@@ -14,7 +14,7 @@ struct LoginForm: View {
 	var body: some View {
 		ZStack {
 			RiotLoginWebView(model: webViewModel)
-				.opacity(isSigningIn || webViewModel.loadError != nil ? 0.25 : 1)
+				.opacity(isSigningIn || webViewModel.loadError != nil ? Double(0.25) : 1)
 				.disabled(isSigningIn || webViewModel.loadError != nil)
 			
 			if let loadError = webViewModel.loadError, !isSigningIn {
@@ -72,12 +72,12 @@ struct LoginForm: View {
 			if webViewModel.isLoading && webViewModel.estimatedProgress > Double(0) && webViewModel.estimatedProgress < Double(1) {
 				ZStack(alignment: .leading) {
 					Rectangle()
-						.fill(Color.accentColor.opacity(0.15))
+						.fill(Color.accentColor.opacity(Double(0.15)))
 					HorizontalFillCapsuleShape(fraction: webViewModel.estimatedProgress, minWidth: 8)
 						.fill(Color.accentColor)
 				}
 				.frame(height: 2.5)
-				.animation(.easeOut(duration: 0.2), value: webViewModel.estimatedProgress)
+				.animation(.easeOut(duration: Double(0.2)), value: webViewModel.estimatedProgress)
 			}
 		}
 		.onAppear {

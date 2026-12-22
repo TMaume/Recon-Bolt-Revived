@@ -55,28 +55,28 @@ struct AgentInfoView: View {
 				.foregroundStyle(.white)
 				.padding(.horizontal, 10)
 				.padding(.vertical, 4)
-				.background(.black.opacity(0.45), in: Capsule())
+				.background(.black.opacity(Double(0.45)), in: Capsule())
 			}
 			
 			HStack(alignment: .firstTextBaseline) {
 				Text(agent.displayName)
 					.font(.system(size: 32, weight: .black))
 					.foregroundStyle(.white)
-					.shadow(color: .black.opacity(0.45), radius: 6, y: 2)
+					.shadow(color: .black.opacity(Double(0.45)), radius: 6, y: 2)
 				
 				Spacer()
 				
 				Image(systemName: "arrow.up.left.and.arrow.down.right")
 					.font(.caption.weight(.bold))
-					.foregroundStyle(.white.opacity(0.85))
+					.foregroundStyle(.white.opacity(Double(0.85)))
 					.padding(8)
-					.background(.black.opacity(0.4), in: Circle())
+					.background(.black.opacity(Double(0.4)), in: Circle())
 			}
 		}
 		.padding(18)
 		.background(
 			LinearGradient(
-				colors: [.clear, .black.opacity(0.62)],
+				colors: [.clear, .black.opacity(Double(0.62))],
 				startPoint: .top,
 				endPoint: .bottom
 			)
@@ -136,13 +136,13 @@ struct AgentInfoView: View {
 			.foregroundStyle(.white)
 			.padding(.horizontal, 12)
 			.padding(.vertical, 4)
-			.background(Color.black.opacity(0.32), in: Capsule())
+			.background(Color.black.opacity(Double(0.32)), in: Capsule())
 	}
 	
 	var textBackground: some View {
 		agent.background?.view(renderingMode: .template)
 			.foregroundColor(.black)
-			.opacity(0.15)
+			.opacity(Double(0.15))
 	}
 	
 	@ViewBuilder
@@ -174,7 +174,7 @@ struct AgentInfoView: View {
 						.frame(width: 16, height: 16)
 						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					Text(role.displayName)
 						.font(.subheadline.weight(.bold))
@@ -190,7 +190,7 @@ struct AgentInfoView: View {
 			}
 			
 			Divider()
-				.opacity(0.35)
+				.opacity(Double(0.35))
 		}
 	}
 	
@@ -222,7 +222,7 @@ struct AgentInfoView: View {
 												.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
 										}
 										.shadow(
-											color: colorScheme == .light ? .black.opacity(0.08) : .clear,
+											color: colorScheme == .light ? .black.opacity(Double(0.08)) : .clear,
 											radius: 4, x: 0, y: 2
 										)
 										.matchedGeometryEffect(id: 0, in: segmentNamespace)
@@ -253,7 +253,7 @@ struct AgentInfoView: View {
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 					}
 					
 					alignedMultilineText(ability.description)

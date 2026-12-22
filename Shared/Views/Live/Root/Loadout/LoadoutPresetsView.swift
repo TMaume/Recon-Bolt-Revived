@@ -72,7 +72,7 @@ struct LoadoutPresetsView: View {
 											.foregroundStyle(Color.accentColor)
 											.padding(.horizontal, 12)
 											.padding(.vertical, 6)
-											.background(Color.accentColor.opacity(0.14), in: Capsule())
+											.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 									}
 									.buttonStyle(.reconCardPress)
 									.padding(.trailing, 14)
@@ -118,7 +118,7 @@ struct LoadoutPresetsView: View {
 								
 								if index < items.count - 1 {
 									Divider()
-										.opacity(0.25)
+										.opacity(Double(0.25))
 										.padding(.leading, 74)
 								}
 							}
@@ -432,7 +432,7 @@ private struct NewLoadoutPresetSheet: View {
 										} label: {
 											HStack(spacing: 10) {
 												Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-													.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+													.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.5)))
 												
 												Text(weapon.displayName)
 													.font(.body.weight(.medium))
@@ -983,7 +983,7 @@ struct FavoritesPresetsView: View {
 											.foregroundStyle(Color.accentColor)
 											.padding(.horizontal, 12)
 											.padding(.vertical, 6)
-											.background(Color.accentColor.opacity(0.14), in: Capsule())
+											.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 									}
 									.buttonStyle(.reconCardPress)
 									.disabled(favoritesManager.isApplyingPreset)
@@ -1030,7 +1030,7 @@ struct FavoritesPresetsView: View {
 								
 								if index < items.count - 1 {
 									Divider()
-										.opacity(0.25)
+										.opacity(Double(0.25))
 										.padding(.leading, 74)
 								}
 							}
@@ -1683,7 +1683,7 @@ struct FavoritesPresetInspectorView: View {
 								} label: {
 									Image(systemName: "minus.circle.fill")
 										.font(.body)
-										.foregroundStyle(Color.valorantRed.opacity(0.88))
+										.foregroundStyle(Color.valorantRed.opacity(Double(0.88)))
 										.frame(width: 30, height: 30)
 										.contentShape(Circle())
 								}
@@ -1978,7 +1978,7 @@ private struct PresetInfoBannerCard: View {
 				.font(.system(size: 14, weight: .bold))
 				.foregroundStyle(Color.accentColor)
 				.frame(width: 28, height: 28)
-				.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 			
 			Text(text)
 				.font(.subheadline)

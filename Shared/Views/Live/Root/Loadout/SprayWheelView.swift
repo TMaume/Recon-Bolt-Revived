@@ -58,7 +58,7 @@ struct SprayWheelView: View {
 							sliceShape
 								.fill(Color.tertiaryGroupedBackground)
 							sliceShape
-								.stroke(Color.separator.opacity(0.4), lineWidth: 1)
+								.stroke(Color.separator.opacity(Double(0.4)), lineWidth: 1)
 							
 							ExpressionImageView(expression: expr)
 								.frame(width: iconSize, height: iconSize)
@@ -89,7 +89,7 @@ struct SprayWheelView: View {
 					.frame(width: innerRadius * 2, height: innerRadius * 2)
 					.overlay {
 						Circle()
-							.stroke(Color.separator.opacity(0.4), lineWidth: 1)
+							.stroke(Color.separator.opacity(Double(0.4)), lineWidth: 1)
 					}
 					.overlay {
 						Image(systemName: "sparkles")

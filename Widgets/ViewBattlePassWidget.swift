@@ -130,7 +130,7 @@ struct BattlePassEntryView: TimelineEntryView {
 					}
 					
 					Capsule()
-						.fill(Color.primary.opacity(0.10))
+						.fill(Color.primary.opacity(Double(0.10)))
 						.frame(height: 6)
 						.overlay(alignment: .leading) {
 							HorizontalFillCapsuleShape(fraction: levelFraction, minWidth: 6)
@@ -159,7 +159,7 @@ struct BattlePassEntryView: TimelineEntryView {
 				HStack(spacing: 10) {
 					ZStack {
 						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-							.fill(renderingMode == .accented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground)
+							.fill(renderingMode == .accented ? Color.white.opacity(Double(0.12)) : Color.tertiaryGroupedBackground)
 						if let icon {
 							icon
 								.resizable()
@@ -194,7 +194,7 @@ struct BattlePassEntryView: TimelineEntryView {
 						}
 						
 						Capsule()
-							.fill(Color.primary.opacity(0.10))
+							.fill(Color.primary.opacity(Double(0.10)))
 							.frame(height: 6)
 							.overlay(alignment: .leading) {
 								HorizontalFillCapsuleShape(fraction: levelFraction, minWidth: 6)

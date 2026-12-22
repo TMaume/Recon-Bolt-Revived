@@ -25,7 +25,7 @@ struct EventMap: View, Animatable {
 					.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 					.overlay(
 						RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-							.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+							.strokeBorder(Color.white.opacity(Double(0.12)), lineWidth: 1)
 					)
 					.environment(\.colorScheme, .dark)
 			} onMagnifyToggle: { isZoomedIn = $0 }
@@ -52,7 +52,7 @@ struct EventMap: View, Animatable {
 					}
 					.matchedGeometryEffect(id: location.id, in: markers)
 					.foregroundColor(location.relativeColor)
-					.shadow(color: .black.opacity(0.5), radius: 1, x: 0, y: 1)
+					.shadow(color: .black.opacity(Double(0.5)), radius: 1, x: 0, y: 1)
 					.font(.system(size: 12).bold())
 					.scaleEffect(isZoomedIn ? 1.5 / magnificationScale : 1)
 					.position(map.convert(location.position) * geometry.size)

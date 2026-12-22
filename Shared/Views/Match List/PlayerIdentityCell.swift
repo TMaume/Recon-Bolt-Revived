@@ -48,14 +48,14 @@ struct PlayerIdentityCell: View {
 					guard canCopy, let user, !shouldAnonymize(user.id) else { return }
 					UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
 					UIImpactFeedbackGenerator(style: .light).impactOccurred()
-					withAnimation(.easeInOut(duration: 0.15)) {
+					withAnimation(.easeInOut(duration: Double(0.15))) {
 						didCopyName = true
 					}
 					copyResetTask?.cancel()
 					copyResetTask = Task {
 						try? await Task.sleep(for: .seconds(1.4))
 						guard !Task.isCancelled else { return }
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							didCopyName = false
 						}
 					}

@@ -27,7 +27,7 @@ struct LeaderboardRankView: View {
 			}
 			.overlay {
 				Capsule()
-					.strokeBorder(.white.opacity(0.25), lineWidth: 0.75)
+					.strokeBorder(.white.opacity(Double(0.25)), lineWidth: 0.75)
 			}
 			.fixedSize()
 	}

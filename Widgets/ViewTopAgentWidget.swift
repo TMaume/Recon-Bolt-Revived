@@ -101,7 +101,7 @@ struct TopAgentEntryView: TimelineEntryView {
 				}
 				
 				Capsule()
-					.fill(Color.primary.opacity(0.10))
+					.fill(Color.primary.opacity(Double(0.10)))
 					.frame(height: 5)
 					.overlay(alignment: .leading) {
 						HorizontalFillCapsuleShape(fraction: agent.levelProgress, minWidth: 5)
@@ -174,7 +174,7 @@ struct TopAgentEntryView: TimelineEntryView {
 					}
 					
 					Capsule()
-						.fill(Color.primary.opacity(0.10))
+						.fill(Color.primary.opacity(Double(0.10)))
 						.frame(height: 5)
 						.overlay(alignment: .leading) {
 							HorizontalFillCapsuleShape(fraction: agent.levelProgress, minWidth: 5)
@@ -256,7 +256,7 @@ struct TopAgentEntryView: TimelineEntryView {
 		let isAccented = renderingMode == .accented
 		return ZStack {
 			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-				.fill(isAccented ? Color.white.opacity(0.12) : widgetAccent.opacity(0.15))
+				.fill(isAccented ? Color.white.opacity(Double(0.12)) : widgetAccent.opacity(Double(0.15)))
 			if let image {
 				image
 					.resizable()

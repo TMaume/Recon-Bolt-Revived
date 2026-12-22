@@ -63,14 +63,14 @@ private struct ZoomableLightboxImage: View {
 						state = value
 					}
 					.onEnded { value in
-						withAnimation(.easeOut(duration: 0.18)) {
+						withAnimation(.easeOut(duration: Double(0.18))) {
 							let next = scale * value
 							scale = next < 1.15 ? 1 : min(4, next)
 						}
 					}
 			)
 			.onTapGesture(count: 2) {
-				withAnimation(.easeInOut(duration: 0.2)) {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
 					scale = scale > 1.2 ? 1 : 2.2
 				}
 			}
@@ -119,9 +119,9 @@ struct SheetCloseButton: View {
 				.font(.subheadline.weight(.bold))
 				.foregroundStyle(.white)
 				.frame(width: 34, height: 34)
-				.background(Color.black.opacity(0.55), in: Circle())
+				.background(Color.black.opacity(Double(0.55)), in: Circle())
 				.overlay {
-					Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+					Circle().strokeBorder(.white.opacity(Double(0.22)), lineWidth: 0.75)
 				}
 				.frame(width: 44, height: 44)
 				.contentShape(Rectangle())

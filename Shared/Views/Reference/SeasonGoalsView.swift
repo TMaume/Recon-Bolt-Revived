@@ -243,7 +243,7 @@ struct SeasonGoalsView: View {
 				VStack(alignment: .leading, spacing: 6) {
 					Text("GOAL · \(actTitle)")
 						.font(.caption.weight(.bold))
-						.foregroundStyle(.white.opacity(0.75))
+						.foregroundStyle(.white.opacity(Double(0.75)))
 					
 					Text(trajectory.targetTierName.uppercased())
 						.font(.title.weight(.heavy))
@@ -261,7 +261,7 @@ struct SeasonGoalsView: View {
 					
 					Text("Act ends \(endText) · Goal set \(setText)")
 						.font(.caption)
-						.foregroundStyle(.white.opacity(0.75))
+						.foregroundStyle(.white.opacity(Double(0.75)))
 				}
 				
 				Spacer(minLength: 8)
@@ -280,8 +280,8 @@ struct SeasonGoalsView: View {
 		.background(
 			LinearGradient(
 				colors: [
-					rankColor.opacity(0.62),
-					rankColor.opacity(0.32),
+					rankColor.opacity(Double(0.62)),
+					rankColor.opacity(Double(0.32)),
 					Color(red: 0.10, green: 0.11, blue: 0.14),
 				],
 				startPoint: .topTrailing,
@@ -291,7 +291,7 @@ struct SeasonGoalsView: View {
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-				.strokeBorder(rankColor.opacity(0.38), lineWidth: 1)
+				.strokeBorder(rankColor.opacity(Double(0.38)), lineWidth: 1)
 		}
 		.environment(\.colorScheme, .dark)
 	}
@@ -333,7 +333,7 @@ struct SeasonGoalsView: View {
 			case .needsMoreData(let played, let needed):
 				return (
 					"chart.line.uptrend.xyaxis",
-					.white.opacity(0.75),
+					.white.opacity(Double(0.75)),
 					"Needs More Matches",
 					"Play \(max(1, needed - played)) more ranked \(needed - played == 1 ? "match" : "matches") this act to project a finish date."
 				)
@@ -352,13 +352,13 @@ struct SeasonGoalsView: View {
 					.foregroundStyle(info.color)
 				Text(info.subtitle)
 					.font(.caption)
-					.foregroundStyle(.white.opacity(0.85))
+					.foregroundStyle(.white.opacity(Double(0.85)))
 			}
 			Spacer()
 		}
 		.padding(.horizontal, 18)
 		.padding(.vertical, 12)
-		.background(Color.black.opacity(0.28))
+		.background(Color.black.opacity(Double(0.28)))
 	}
 	
 	private func statsSummaryCard(goal: SeasonGoal, trajectory: SeasonGoalTrajectory) -> some View {
@@ -368,9 +368,9 @@ struct SeasonGoalsView: View {
 		
 		return HStack(spacing: 0) {
 			statColumn(title: "To Go", value: "\(trajectory.rrToGo)", subtitle: "RR", valueColor: .primary)
-			Divider().frame(height: 46).opacity(0.35)
+			Divider().frame(height: 46).opacity(Double(0.35))
 			statColumn(title: "Progress", value: "\(pct)%", subtitle: "since \(setShort)", valueColor: .primary)
-			Divider().frame(height: 46).opacity(0.35)
+			Divider().frame(height: 46).opacity(Double(0.35))
 			statColumn(
 				title: "Since Set",
 				value: sinceText,
@@ -792,7 +792,7 @@ struct SeasonGoalRingIcon: View {
 		
 		ZStack {
 			Circle()
-				.stroke(ringColor.opacity(0.22), lineWidth: lineWidth)
+				.stroke(ringColor.opacity(Double(0.22)), lineWidth: lineWidth)
 			
 			Circle()
 				.trim(from: 0, to: clamped)
@@ -973,12 +973,12 @@ private struct SeasonGoalPickerContent: View {
 									
 									Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
 										.font(.title3)
-										.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.45))
+										.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.45)))
 								}
 								.padding(.horizontal, 14)
 								.padding(.vertical, 10)
 								.background(
-									isSelected ? Color.accentColor.opacity(0.14) : Color.secondaryGroupedBackground,
+									isSelected ? Color.accentColor.opacity(Double(0.14)) : Color.secondaryGroupedBackground,
 									in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
 								)
 								.overlay {
@@ -999,7 +999,7 @@ private struct SeasonGoalPickerContent: View {
 		.safeAreaInset(edge: .bottom) {
 			VStack(spacing: 0) {
 				Divider()
-					.opacity(0.45)
+					.opacity(Double(0.45))
 				Button {
 					goalStore.setGoal(
 						accountID: accountID,

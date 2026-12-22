@@ -86,16 +86,16 @@ private struct LiveMatchLockScreenBanner: View {
 						.tracking(0.8)
 						.foregroundStyle(accent)
 					Text("·")
-						.foregroundStyle(.white.opacity(0.45))
+						.foregroundStyle(.white.opacity(Double(0.45)))
 					Text(state.queueName)
 						.font(.system(size: 11, weight: .semibold))
-						.foregroundStyle(.white.opacity(0.75))
+						.foregroundStyle(.white.opacity(Double(0.75)))
 						.lineLimit(1)
 					Spacer(minLength: 4)
 					if !attributes.accountName.isEmpty, attributes.accountName != "VALORANT" {
 						Text(attributes.accountName)
 							.font(.system(size: 10, weight: .medium))
-							.foregroundStyle(.white.opacity(0.55))
+							.foregroundStyle(.white.opacity(Double(0.55)))
 							.lineLimit(1)
 					}
 				}
@@ -127,11 +127,11 @@ private struct LiveMatchLockScreenBanner: View {
 			if let size = state.partySize, let max = state.maxPartySize {
 				Text("Party \(size)/\(max)")
 					.font(.caption.weight(.medium))
-					.foregroundStyle(.white.opacity(0.75))
+					.foregroundStyle(.white.opacity(Double(0.75)))
 			} else {
 				Text("Matchmaking active")
 					.font(.caption.weight(.medium))
-					.foregroundStyle(.white.opacity(0.75))
+					.foregroundStyle(.white.opacity(Double(0.75)))
 			}
 		case .agentSelect:
 			HStack(spacing: 6) {
@@ -142,12 +142,12 @@ private struct LiveMatchLockScreenBanner: View {
 				} else {
 					Text("Pick your agent")
 						.font(.caption.weight(.medium))
-						.foregroundStyle(.white.opacity(0.75))
+						.foregroundStyle(.white.opacity(Double(0.75)))
 				}
 				if let side = state.teamSide {
 					Text("· \(side)")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.6))
+						.foregroundStyle(.white.opacity(Double(0.6)))
 				}
 			}
 		case .inGame:
@@ -155,12 +155,12 @@ private struct LiveMatchLockScreenBanner: View {
 				if let agent = state.agentName {
 					Text(agent)
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.85))
+						.foregroundStyle(.white.opacity(Double(0.85)))
 				}
 				if let side = state.teamSide {
 					Text("· \(side)")
 						.font(.caption2.weight(.medium))
-						.foregroundStyle(.white.opacity(0.6))
+						.foregroundStyle(.white.opacity(Double(0.6)))
 				}
 			}
 		}
@@ -200,7 +200,7 @@ private struct LiveMatchLockScreenBanner: View {
 					Text("\(ally)")
 						.foregroundStyle(Color.valorantBlue)
 					Text("–")
-						.foregroundStyle(.white.opacity(0.45))
+						.foregroundStyle(.white.opacity(Double(0.45)))
 					Text("\(enemy)")
 						.foregroundStyle(Color.valorantRed)
 				}
@@ -212,7 +212,7 @@ private struct LiveMatchLockScreenBanner: View {
 					.foregroundStyle(accent)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 4)
-					.background(accent.opacity(0.2), in: Capsule())
+					.background(accent.opacity(Double(0.2)), in: Capsule())
 			}
 		}
 	}
@@ -228,7 +228,7 @@ private struct LockDotsRow: View {
 		HStack(spacing: 3) {
 			ForEach(0..<min(5, max(1, total)), id: \.self) { idx in
 				Circle()
-					.fill(idx < locked ? color : Color.white.opacity(0.25))
+					.fill(idx < locked ? color : Color.white.opacity(Double(0.25)))
 					.frame(width: 6, height: 6)
 			}
 		}

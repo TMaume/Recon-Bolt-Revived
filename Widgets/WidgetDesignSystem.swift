@@ -158,7 +158,7 @@ struct WidgetInnerCard<Content: View>: View {
 		content()
 			.background {
 				if isAccented {
-					shape.fill(Color.white.opacity(isElevated ? 0.14 : 0.08))
+					shape.fill(Color.white.opacity(isElevated ? Double(0.14) : Double(0.08)))
 				} else {
 					shape
 						.fill(isElevated ? Color.tertiaryGroupedBackground : Color.secondaryGroupedBackground)
@@ -174,7 +174,7 @@ struct WidgetInnerCard<Content: View>: View {
 							}
 						}
 						.shadow(
-							color: colorScheme == .light ? .black.opacity(0.04) : .clear,
+							color: colorScheme == .light ? .black.opacity(Double(0.04)) : .clear,
 							radius: 6, x: 0, y: 2
 						)
 				}
@@ -187,7 +187,7 @@ struct WidgetInnerCard<Content: View>: View {
 								shape.strokeBorder(lineWidth: borderWidth)
 							}
 					} else {
-						shape.strokeBorder(Color.white.opacity(0.18), lineWidth: borderWidth)
+						shape.strokeBorder(Color.white.opacity(Double(0.18)), lineWidth: borderWidth)
 					}
 				} else if let borderTint {
 					shape.strokeBorder(borderTint, lineWidth: borderWidth)
@@ -195,8 +195,8 @@ struct WidgetInnerCard<Content: View>: View {
 					shape.strokeBorder(
 						LinearGradient(
 							colors: colorScheme == .dark
-								? [Color.white.opacity(0.14), Color.white.opacity(0.03)]
-								: [Color.black.opacity(0.08), Color.black.opacity(0.03)],
+								? [Color.white.opacity(Double(0.14)), Color.white.opacity(Double(0.03))]
+								: [Color.black.opacity(Double(0.08)), Color.black.opacity(Double(0.03))],
 							startPoint: .top,
 							endPoint: .bottom
 						),
@@ -240,7 +240,7 @@ struct WidgetHeaderBar<Trailing: View>: View {
 				.foregroundStyle(isAccented ? Color.primary : resolvedColor)
 				.reconAccentable(isAccented)
 				.frame(width: 18, height: 18)
-				.background((isAccented ? Color.white.opacity(0.14) : resolvedColor.opacity(0.16)), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+				.background((isAccented ? Color.white.opacity(Double(0.14)) : resolvedColor.opacity(Double(0.16))), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 			
 			Text(title)
 				.font(.system(size: 10, weight: .bold))
@@ -290,7 +290,7 @@ struct WidgetBadgePill: View {
 		.reconAccentable(isAccented && color != .secondary)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 2.5)
-		.background((isAccented ? Color.white.opacity(0.12) : color.opacity(0.15)), in: Capsule())
+		.background((isAccented ? Color.white.opacity(Double(0.12)) : color.opacity(Double(0.15))), in: Capsule())
 		.fixedSize(horizontal: true, vertical: false)
 	}
 }
@@ -373,7 +373,7 @@ struct WidgetErrorStateView: View {
 					.foregroundStyle(widgetAccent)
 					.reconAccentable()
 					.frame(width: 32, height: 32)
-					.background((isAccented ? Color.white.opacity(0.12) : widgetAccent.opacity(0.16)), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+					.background((isAccented ? Color.white.opacity(Double(0.12)) : widgetAccent.opacity(Double(0.16))), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 				
 				Text(message)
 					.font(.caption2.weight(.medium))
@@ -390,7 +390,7 @@ struct WidgetErrorStateView: View {
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 7)
 				.padding(.vertical, 3)
-				.background(isAccented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
+				.background(isAccented ? Color.white.opacity(Double(0.12)) : Color.tertiaryGroupedBackground, in: Capsule())
 			}
 			.frame(maxWidth: .infinity, maxHeight: .infinity)
 			.padding(12)

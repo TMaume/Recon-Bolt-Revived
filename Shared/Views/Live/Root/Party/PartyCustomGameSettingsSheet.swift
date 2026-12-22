@@ -212,7 +212,7 @@ struct PartyCustomGameSettingsSheet: View {
 				.clipped()
 				.overlay(
 					LinearGradient(
-						colors: [.black.opacity(0.15), .black.opacity(0.82)],
+						colors: [.black.opacity(Double(0.15)), .black.opacity(Double(0.82))],
 						startPoint: .top,
 						endPoint: .bottom
 					)
@@ -230,7 +230,7 @@ struct PartyCustomGameSettingsSheet: View {
 				
 				Text("\(modeDisplayName(settings.mode)) · \(serverDisplayName(settings.gamePod))")
 					.font(.caption)
-					.foregroundStyle(.white.opacity(0.8))
+					.foregroundStyle(.white.opacity(Double(0.8)))
 			}
 			.padding(14)
 		}
@@ -377,7 +377,7 @@ struct PartyCustomGameSettingsSheet: View {
 				ruleToggle(title: "Hide Match History", icon: "eye.slash", isOn: $rules.hideMatchHistory)
 			}
 			.disabled(!canEdit)
-			.opacity(canEdit ? 1 : 0.65)
+			.opacity(canEdit ? 1 : Double(0.65))
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}

@@ -20,7 +20,7 @@ public struct DailyTicketView: View {
 					Capsule()
 						.frame(height: 1)
 						.foregroundStyle(milestone.isComplete ? .accented : .faded)
-						.opacity(0.75)
+						.opacity(Double(0.75))
 				}
 			}
 		}
@@ -65,6 +65,6 @@ struct DailyTicketView_Previews: PreviewProvider {
 			DailyTicketView(milestones: [4, 1, 0, 0].map(milestone(progress:)))
 		}
 		.padding()
-		.foregroundStyle(.primary, .secondary, Color.primary.opacity(0.1))
+		.foregroundStyle(.primary, .secondary, Color.primary.opacity(Double(0.1)))
 	}
 }

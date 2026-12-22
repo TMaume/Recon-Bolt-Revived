@@ -88,7 +88,7 @@ struct MatchListFilterEditor: View {
 								.font(.system(size: 15, weight: .semibold))
 								.foregroundStyle(Color.accentColor)
 								.frame(width: 28, height: 28)
-								.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 							
 							Text(toggleLabel)
 								.font(.body.weight(.medium))
@@ -139,13 +139,13 @@ struct MatchListFilterEditor: View {
 									HStack(spacing: 12) {
 										Image(systemName: isAllowed ? "checkmark.circle.fill" : "circle")
 											.font(.body.weight(.semibold))
-											.foregroundStyle(isAllowed ? Color.accentColor : Color.secondary.opacity(0.6))
+											.foregroundStyle(isAllowed ? Color.accentColor : Color.secondary.opacity(Double(0.6)))
 											.frame(width: 22)
 										
 										id.label
 											.font(.subheadline.weight(isAllowed ? .semibold : .regular))
 											.foregroundStyle(.primary)
-											.opacity(isAllowed ? 1 : 0.6)
+											.opacity(isAllowed ? 1 : Double(0.6))
 										
 										Spacer()
 									}

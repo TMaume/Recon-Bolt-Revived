@@ -55,7 +55,7 @@ struct MagnifiableView<Content: View>: View {
 				?? .center
 		)
 		.coordinateSpace(name: coordSpaceName)
-		.animation(.easeOut(duration: 0.1), value: isMagnifying)
+		.animation(.easeOut(duration: Double(0.1)), value: isMagnifying)
 	}
 }
 

@@ -436,7 +436,7 @@ struct RankedAnalysisView: View {
 							.foregroundStyle(color)
 							.padding(.horizontal, 9)
 							.padding(.vertical, 4)
-							.background(color.opacity(0.14), in: Capsule())
+							.background(color.opacity(Double(0.14)), in: Capsule())
 					}
 					
 					Text("\(analysis.currentRR) RR")
@@ -496,7 +496,7 @@ struct RankedAnalysisView: View {
 							.foregroundStyle(mmrColor)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(mmrColor.opacity(0.14), in: Capsule())
+							.background(mmrColor.opacity(Double(0.14)), in: Capsule())
 					}
 					
 					Text(mmr.signal.headline)
@@ -514,7 +514,7 @@ struct RankedAnalysisView: View {
 									.foregroundStyle(Color.valorantGold)
 									.padding(.horizontal, 8)
 									.padding(.vertical, 3)
-									.background(Color.valorantGold.opacity(0.14), in: Capsule())
+									.background(Color.valorantGold.opacity(Double(0.14)), in: Capsule())
 							}
 							if let tierDelta = mmr.avgLobbyTierDelta, abs(tierDelta) >= Double(0.3) {
 								let sign = tierDelta > 0 ? "+" : ""
@@ -530,11 +530,11 @@ struct RankedAnalysisView: View {
 					
 					Text("Riot doesn't publish hidden MMR; this is an estimate based on your RR gains and losses.")
 						.font(.caption2)
-						.foregroundStyle(.secondary.opacity(0.85))
+						.foregroundStyle(.secondary.opacity(Double(0.85)))
 						.italic()
 				}
 				
-				Divider().opacity(0.25)
+				Divider().opacity(Double(0.25))
 				
 				// Rank Outlook
 				VStack(alignment: .leading, spacing: 4) {
@@ -661,7 +661,7 @@ struct RankedAnalysisView: View {
 							.foregroundStyle(pctColor)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(pctColor.opacity(0.14), in: Capsule())
+							.background(pctColor.opacity(Double(0.14)), in: Capsule())
 						
 						Text("Lobby avg \(Int(perf.lobbyAvgACS.rounded()))")
 							.font(.caption.monospacedDigit())
@@ -758,7 +758,7 @@ struct RankedAnalysisView: View {
 			
 			Chart {
 				RuleMark(y: .value("Zero", 0))
-					.foregroundStyle(.secondary.opacity(0.4))
+					.foregroundStyle(.secondary.opacity(Double(0.4)))
 					.lineStyle(.init(lineWidth: 1, dash: [3, 3]))
 				
 				ForEach(Array(chronological.enumerated()), id: \.element.id) { index, entry in
@@ -815,13 +815,13 @@ struct RankedAnalysisView: View {
 					.buttonStyle(.tactileRow)
 					
 					if index < displayedMatches.count - 1 || hasMore {
-						Divider().opacity(0.22).padding(.leading, 56)
+						Divider().opacity(Double(0.22)).padding(.leading, 56)
 					}
 				}
 				
 				if hasMore {
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							showAllMatches = true
 						}
 					} label: {
@@ -885,7 +885,7 @@ struct RankedAnalysisView: View {
 						.foregroundStyle(outcomeColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(outcomeColor.opacity(0.14), in: Capsule())
+						.background(outcomeColor.opacity(Double(0.14)), in: Capsule())
 					
 					if let own = entry.ownRounds, let enemy = entry.enemyRounds {
 						Text("\(own)–\(enemy)")
@@ -906,7 +906,7 @@ struct RankedAnalysisView: View {
 				.foregroundStyle(rrColor)
 				.padding(.horizontal, 8)
 				.padding(.vertical, 4)
-				.background(rrColor.opacity(0.14), in: Capsule())
+				.background(rrColor.opacity(Double(0.14)), in: Capsule())
 			
 			Image(systemName: "chevron.right")
 				.font(.caption2.weight(.semibold))
@@ -951,7 +951,7 @@ struct RankedAnalysisView: View {
 					.padding(14)
 					
 					if index < agents.count - 1 {
-						Divider().opacity(0.22).padding(.leading, 58)
+						Divider().opacity(Double(0.22)).padding(.leading, 58)
 					}
 				}
 			}
@@ -995,7 +995,7 @@ private struct RankedAnalysisShareSheet: View {
 				VStack(spacing: 18) {
 					shareCardCanvas(images: preloadedImages, clipCorners: true)
 						.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-						.shadow(color: .black.opacity(0.45), radius: 22, y: 10)
+						.shadow(color: .black.opacity(Double(0.45)), radius: 22, y: 10)
 					
 					ShareCardDefaultGlowToggle(useDefaultGlow: $useDefaultGlow)
 					
@@ -1033,7 +1033,7 @@ private struct RankedAnalysisShareSheet: View {
 		let mmr = analysis.hiddenMMR
 		let mmrColor: Color = mmr.signal.isPositive == true
 			? Color(red: 0.24, green: 0.85, blue: 0.50)
-			: (mmr.signal.isPositive == false ? Color(red: 0.96, green: 0.34, blue: 0.42) : .white.opacity(0.78))
+			: (mmr.signal.isPositive == false ? Color(red: 0.96, green: 0.34, blue: 0.42) : .white.opacity(Double(0.78)))
 		
 		return VStack(alignment: .leading, spacing: 16) {
 			HStack(alignment: .top) {
@@ -1041,7 +1041,7 @@ private struct RankedAnalysisShareSheet: View {
 					Text("RANKED & MMR ANALYSIS")
 						.font(.system(size: 11, weight: .semibold))
 						.tracking(1.1)
-						.foregroundStyle(.white.opacity(0.48))
+						.foregroundStyle(.white.opacity(Double(0.48)))
 					
 					HStack(spacing: 4) {
 						Text(user.gameName)
@@ -1049,7 +1049,7 @@ private struct RankedAnalysisShareSheet: View {
 							.foregroundStyle(.white)
 						Text("#\(user.tagLine)")
 							.font(.system(size: 16, weight: .medium))
-							.foregroundStyle(.white.opacity(0.48))
+							.foregroundStyle(.white.opacity(Double(0.48)))
 					}
 					.lineLimit(1)
 				}
@@ -1058,10 +1058,10 @@ private struct RankedAnalysisShareSheet: View {
 				
 				Text(analysis.window.rawValue)
 					.font(.system(size: 11, weight: .semibold))
-					.foregroundStyle(.white.opacity(0.7))
+					.foregroundStyle(.white.opacity(Double(0.7)))
 					.padding(.horizontal, 9)
 					.padding(.vertical, 4)
-					.background(Color.white.opacity(0.08), in: Capsule())
+					.background(Color.white.opacity(Double(0.08)), in: Capsule())
 			}
 			
 			HStack(spacing: 14) {
@@ -1084,11 +1084,11 @@ private struct RankedAnalysisShareSheet: View {
 					HStack(spacing: 6) {
 						Text("\(analysis.currentRR) RR")
 							.font(.system(size: 13, weight: .bold))
-							.foregroundStyle(.white.opacity(0.85))
+							.foregroundStyle(.white.opacity(Double(0.85)))
 						if analysis.currentTier >= 3 {
 							Text("• ELO \(analysis.currentELO)")
 								.font(.system(size: 12.5, weight: .medium))
-								.foregroundStyle(.white.opacity(0.55))
+								.foregroundStyle(.white.opacity(Double(0.55)))
 						}
 					}
 					.monospacedDigit()
@@ -1103,7 +1103,7 @@ private struct RankedAnalysisShareSheet: View {
 							}
 							Text("Peak: \(peakName)")
 								.font(.system(size: 11.5, weight: .medium))
-								.foregroundStyle(.white.opacity(0.58))
+								.foregroundStyle(.white.opacity(Double(0.58)))
 						}
 					}
 				}
@@ -1116,7 +1116,7 @@ private struct RankedAnalysisShareSheet: View {
 					Text("HIDDEN MMR ESTIMATE")
 						.font(.system(size: 10, weight: .semibold))
 						.tracking(0.8)
-						.foregroundStyle(.white.opacity(0.48))
+						.foregroundStyle(.white.opacity(Double(0.48)))
 					Spacer()
 					Text(mmr.signal.shortLabel.uppercased())
 						.font(.system(size: 10, weight: .heavy))
@@ -1129,14 +1129,14 @@ private struct RankedAnalysisShareSheet: View {
 				
 				Text(analysis.rankOutlook.summaryText)
 					.font(.system(size: 12, weight: .medium))
-					.foregroundStyle(.white.opacity(0.68))
+					.foregroundStyle(.white.opacity(Double(0.68)))
 			}
 			.padding(13)
 			.frame(maxWidth: .infinity, alignment: .leading)
-			.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+			.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: 14, style: .continuous)
-					.stroke(.white.opacity(0.08), lineWidth: 1)
+					.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 			}
 			
 			if let perf = analysis.lobbyPerformance {
@@ -1151,22 +1151,22 @@ private struct RankedAnalysisShareSheet: View {
 					shareMetric(value: "#\(String(format: "%.1f", perf.avgLobbyPlace))", label: "AVG PLACE")
 				}
 				.padding(.vertical, 12)
-				.background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+				.background(Color.white.opacity(Double(0.055)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 14, style: .continuous)
-						.stroke(.white.opacity(0.08), lineWidth: 1)
+						.stroke(.white.opacity(Double(0.08)), lineWidth: 1)
 				}
 			}
 			
 			HStack {
 				Text("Form: \(analysis.wins)W – \(analysis.losses)L\(analysis.draws > 0 ? " – \(analysis.draws)D" : "")")
 					.font(.system(size: 11.5, weight: .semibold))
-					.foregroundStyle(.white.opacity(0.7))
+					.foregroundStyle(.white.opacity(Double(0.7)))
 				if let best = analysis.bestMap {
 					let mapName = assets?.maps[best.mapID]?.displayName ?? best.mapID.rawValue
 					Text("• Best Map: \(mapName)")
 						.font(.system(size: 11.5, weight: .medium))
-						.foregroundStyle(.white.opacity(0.55))
+						.foregroundStyle(.white.opacity(Double(0.55)))
 				}
 			}
 			.monospacedDigit()
@@ -1183,7 +1183,7 @@ private struct RankedAnalysisShareSheet: View {
 	
 	private var shareDivider: some View {
 		Rectangle()
-			.fill(.white.opacity(0.09))
+			.fill(.white.opacity(Double(0.09)))
 			.frame(width: 1, height: 28)
 	}
 	
@@ -1196,7 +1196,7 @@ private struct RankedAnalysisShareSheet: View {
 			Text(label)
 				.font(.system(size: 8.5, weight: .semibold))
 				.tracking(0.4)
-				.foregroundStyle(.white.opacity(0.48))
+				.foregroundStyle(.white.opacity(Double(0.48)))
 		}
 		.frame(maxWidth: .infinity)
 	}

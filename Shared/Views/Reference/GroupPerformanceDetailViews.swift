@@ -124,7 +124,7 @@ struct PlayerSynergyDetailView: View {
 						.foregroundStyle(dColor)
 						.padding(.horizontal, 9)
 						.padding(.vertical, 5)
-						.background(dColor.opacity(0.14), in: Capsule())
+						.background(dColor.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 			
@@ -155,7 +155,7 @@ struct PlayerSynergyDetailView: View {
 			.foregroundStyle(color)
 			.padding(.horizontal, 7)
 			.padding(.vertical, 2)
-			.background(color.opacity(0.14), in: Capsule())
+			.background(color.opacity(Double(0.14)), in: Capsule())
 	}
 	
 	private func statsGridCard(title: String, stats: GroupCombatStats) -> some View {
@@ -327,13 +327,13 @@ struct PlayerSynergyDetailView: View {
 					.buttonStyle(.tactileRow)
 					
 					if index < visible.endIndex - 1 || matches.count > limit {
-						Divider().opacity(0.22).padding(.leading, 62)
+						Divider().opacity(Double(0.22)).padding(.leading, 62)
 					}
 				}
 				
 				if matches.count > limit {
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							showAllMatches = true
 						}
 					} label: {
@@ -404,7 +404,7 @@ struct SquadDetailView: View {
 							.foregroundStyle(Color.accentColor)
 							.padding(.horizontal, 7)
 							.padding(.vertical, 2)
-							.background(Color.accentColor.opacity(0.14), in: Capsule())
+							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
 						
 						if squad.isCustomSuperset {
 							Text("INCLUDES SELECTED")
@@ -441,7 +441,7 @@ struct SquadDetailView: View {
 						.foregroundStyle(dColor)
 						.padding(.horizontal, 9)
 						.padding(.vertical, 5)
-						.background(dColor.opacity(0.14), in: Capsule())
+						.background(dColor.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 		}
@@ -614,13 +614,13 @@ struct SquadDetailView: View {
 					.buttonStyle(.tactileRow)
 					
 					if index < visible.endIndex - 1 || squad.recentMatches.count > limit {
-						Divider().opacity(0.22).padding(.leading, 62)
+						Divider().opacity(Double(0.22)).padding(.leading, 62)
 					}
 				}
 				
 				if squad.recentMatches.count > limit {
 					Button {
-						withAnimation(.easeInOut(duration: 0.2)) {
+						withAnimation(.easeInOut(duration: Double(0.2))) {
 							showAllMatches = true
 						}
 					} label: {
@@ -754,7 +754,7 @@ struct CustomGroupBuilderSheet: View {
 									let isSelected = selectedIDs.contains(mate.id)
 									let canSelectMore = selectedIDs.count < 4 || isSelected
 									Button {
-										withAnimation(.easeInOut(duration: 0.14)) {
+										withAnimation(.easeInOut(duration: Double(0.14))) {
 											if isSelected {
 												selectedIDs.remove(mate.id)
 											} else if selectedIDs.count < 4 {
@@ -790,18 +790,18 @@ struct CustomGroupBuilderSheet: View {
 											
 											Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
 												.font(.title3)
-												.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.5))
+												.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.5)))
 										}
 										.padding(.horizontal, 14)
 										.padding(.vertical, 10)
-										.opacity(canSelectMore ? 1 : 0.45)
+										.opacity(canSelectMore ? 1 : Double(0.45))
 										.contentShape(Rectangle())
 									}
 									.buttonStyle(.plain)
 									.disabled(!canSelectMore)
 									
 									if index < filteredTeammates.count - 1 {
-										Divider().opacity(0.22).padding(.leading, 66)
+										Divider().opacity(Double(0.22)).padding(.leading, 66)
 									}
 								}
 							}
@@ -842,7 +842,7 @@ struct CustomGroupBuilderSheet: View {
 	
 	private var bottomPreviewBar: some View {
 		VStack(spacing: 10) {
-			Divider().opacity(0.25)
+			Divider().opacity(Double(0.25))
 			
 			HStack {
 				VStack(alignment: .leading, spacing: 2) {
@@ -877,7 +877,7 @@ struct CustomGroupBuilderSheet: View {
 						.padding(.horizontal, 16)
 						.padding(.vertical, 10)
 						.background(
-							computedSquad != nil ? Color.accentColor : Color.secondary.opacity(0.35),
+							computedSquad != nil ? Color.accentColor : Color.secondary.opacity(Double(0.35)),
 							in: Capsule()
 						)
 				}

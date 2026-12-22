@@ -146,13 +146,13 @@ struct MatchDuelsTabView: View {
 		let a = matchup.allyKills
 		let e = matchup.enemyKills
 		let bg: Color = {
-			if a > e { return Color.valorantPositive.opacity(0.22) }
-			if e > a { return Color.valorantRed.opacity(0.22) }
+			if a > e { return Color.valorantPositive.opacity(Double(0.22)) }
+			if e > a { return Color.valorantRed.opacity(Double(0.22)) }
 			return Color.tertiaryGroupedBackground
 		}()
 		let stroke: Color = {
-			if a > e { return Color.valorantPositive.opacity(0.38) }
-			if e > a { return Color.valorantRed.opacity(0.38) }
+			if a > e { return Color.valorantPositive.opacity(Double(0.38)) }
+			if e > a { return Color.valorantRed.opacity(Double(0.38)) }
 			return Color.cardBorder(for: colorScheme)
 		}()
 		let leftColor: Color = a > e ? .valorantPositive : .primary
@@ -437,7 +437,7 @@ private struct DuelHistoryView: View {
 								isTeamDeathmatch: data.isTeamDeathmatch,
 								isExpanded: expandedEventIDs.contains(event.id),
 								onToggle: {
-									withAnimation(.easeInOut(duration: 0.2)) {
+									withAnimation(.easeInOut(duration: Double(0.2))) {
 										if expandedEventIDs.contains(event.id) {
 											expandedEventIDs.remove(event.id)
 										} else {
@@ -533,7 +533,7 @@ private struct DuelHistoryView: View {
 			}
 			.padding(.bottom, 12)
 			
-			Divider().opacity(0.25)
+			Divider().opacity(Double(0.25))
 		}
 		.background(Color.secondaryGroupedBackground)
 	}
@@ -541,7 +541,7 @@ private struct DuelHistoryView: View {
 	private var kpiDivider: some View {
 		Divider()
 			.frame(height: 28)
-			.opacity(0.28)
+			.opacity(Double(0.28))
 	}
 	
 	private func kpiColumn(title: String, value: String, valueColor: Color) -> some View {
@@ -775,7 +775,7 @@ private struct DuelEventCard: View {
 	
 	private var rowDivider: some View {
 		Divider()
-			.opacity(0.2)
+			.opacity(Double(0.2))
 			.padding(.horizontal, 14)
 	}
 	
@@ -835,15 +835,15 @@ private struct HitBodySilhouetteView: View {
 			
 			VStack(spacing: 1.5) {
 				Circle()
-					.fill(headshots > 0 ? Color.primary : Color.secondary.opacity(0.28))
+					.fill(headshots > 0 ? Color.primary : Color.secondary.opacity(Double(0.28)))
 					.frame(width: 5.5, height: 5.5)
 				
 				BodyTorsoShape()
-					.fill(bodyshots > 0 ? Color.primary : Color.secondary.opacity(0.28))
+					.fill(bodyshots > 0 ? Color.primary : Color.secondary.opacity(Double(0.28)))
 					.frame(width: 14, height: 13)
 				
 				BodyLegsShape()
-					.fill(legshots > 0 ? Color.primary : Color.secondary.opacity(0.28))
+					.fill(legshots > 0 ? Color.primary : Color.secondary.opacity(Double(0.28)))
 					.frame(width: 10, height: 13)
 			}
 		}
@@ -852,7 +852,7 @@ private struct HitBodySilhouetteView: View {
 	private func zoneCount(_ count: Int) -> some View {
 		Text("\(count)")
 			.font(.system(size: 10, weight: .bold).monospacedDigit())
-			.foregroundStyle(count > 0 ? Color.primary : Color.secondary.opacity(0.4))
+			.foregroundStyle(count > 0 ? Color.primary : Color.secondary.opacity(Double(0.4)))
 	}
 }
 
@@ -942,9 +942,9 @@ struct ValorantShieldBadge: View {
 		case .light:
 			ZStack {
 				ValorantShieldShape()
-					.stroke(Color.primary.opacity(0.8), lineWidth: 1.4)
+					.stroke(Color.primary.opacity(Double(0.8)), lineWidth: 1.4)
 				ValorantShieldShape()
-					.fill(Color.primary.opacity(0.38))
+					.fill(Color.primary.opacity(Double(0.38)))
 					.scaleEffect(0.62)
 			}
 			.frame(width: 14, height: 16)

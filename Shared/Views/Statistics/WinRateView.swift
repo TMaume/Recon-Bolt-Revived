@@ -213,7 +213,7 @@ struct WinRateView: View {
 					.padding(14)
 					
 					if index < sortedAgents.endIndex - 1 {
-						Divider().opacity(0.22).padding(.leading, 52)
+						Divider().opacity(Double(0.22)).padding(.leading, 52)
 					}
 				}
 			}
@@ -249,7 +249,7 @@ struct WinRateView: View {
 					.padding(14)
 					
 					if index < topMates.endIndex - 1 {
-						Divider().opacity(0.22).padding(.leading, 14)
+						Divider().opacity(Double(0.22)).padding(.leading, 14)
 					}
 				}
 			}
@@ -264,7 +264,7 @@ struct WinRateView: View {
 			.chartYAxis { maybePercentageLabels() }
 			.frame(height: 180)
 		
-		Divider().opacity(0.25)
+		Divider().opacity(Double(0.25))
 		
 		HStack {
 			Text("Group by", comment: "Stats: date grouping size picker")
@@ -383,7 +383,7 @@ struct WinRateView: View {
 			)
 			
 			if !maps.isEmpty {
-				Divider().opacity(0.35)
+				Divider().opacity(Double(0.35))
 				
 				ForEach(maps.indexed(), id: \.element.key) { index, item in
 					roundsBySideRow(
@@ -393,7 +393,7 @@ struct WinRateView: View {
 					)
 					
 					if index < maps.endIndex - 1 {
-						Divider().opacity(0.22)
+						Divider().opacity(Double(0.22))
 					}
 				}
 			}
@@ -434,7 +434,7 @@ struct WinRateView: View {
 					
 					ZStack(alignment: .leading) {
 						Capsule()
-							.fill(Color.secondary.opacity(0.14))
+							.fill(Color.secondary.opacity(Double(0.14)))
 						
 						if tally.total > 0 {
 							HorizontalFillCapsuleShape(fraction: fillFraction, minWidth: 6)
@@ -657,8 +657,8 @@ private extension ChartProxy {
 				label()
 					.font(.caption2)
 					.monospacedDigit()
-					.opacity(0.75)
-					.shadow(color: Color(.systemBackground).opacity(0.5), radius: 1, y: 1)
+					.opacity(Double(0.75))
+					.shadow(color: Color(.systemBackground).opacity(Double(0.5)), radius: 1, y: 1)
 					.blendMode(.hardLight)
 					.frame(width: plotArea.width, height: yRange.upperBound - yRange.lowerBound, alignment: .leading)
 					.position(x: plotArea.midX, y: (yRange.lowerBound + yRange.upperBound) / 2)

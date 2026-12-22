@@ -63,7 +63,7 @@ struct MasteryAgentIcon: View {
 			.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-					.stroke(Color.white.opacity(0.10), lineWidth: 1)
+					.stroke(Color.white.opacity(Double(0.10)), lineWidth: 1)
 			}
 	}
 }
@@ -122,7 +122,7 @@ struct AgentMasterySectionView: View {
 			}
 			.padding(14)
 			.background(
-				Color.tertiaryGroupedBackground.opacity(0.65),
+				Color.tertiaryGroupedBackground.opacity(Double(0.65)),
 				in: RoundedRectangle(cornerRadius: 16, style: .continuous)
 			)
 			
@@ -203,7 +203,7 @@ struct AgentMasteryHeroCard: View {
 	
 	var body: some View {
 		let badgeLevel = showProgressBar ? summary.currentActLevel : max(summary.currentActLevel, summary.lastActLevel)
-		let tierColor = badgeLevel > 0 ? MasteryTierStyle.color(for: badgeLevel) : Color.white.opacity(0.18)
+		let tierColor = badgeLevel > 0 ? MasteryTierStyle.color(for: badgeLevel) : Color.white.opacity(Double(0.18))
 		
 		VStack(alignment: .leading, spacing: 0) {
 			Color.clear
@@ -229,7 +229,7 @@ struct AgentMasteryHeroCard: View {
 				.overlay(alignment: .leading) {
 					VStack(alignment: .leading, spacing: 6) {
 						if summary.lifetimeLevel > 0 {
-							LaurelBadge(level: summary.lifetimeLevel, tint: .white.opacity(0.92), fontSize: 13)
+							LaurelBadge(level: summary.lifetimeLevel, tint: .white.opacity(Double(0.92)), fontSize: 13)
 						}
 						Text(summary.displayName.uppercased())
 							.font(.system(size: 28, weight: .black))
@@ -239,11 +239,11 @@ struct AgentMasteryHeroCard: View {
 						Text("ACT LEVEL \(summary.currentActLevel)")
 							.font(.system(size: 13, weight: .bold))
 							.tracking(0.3)
-							.foregroundStyle(.white.opacity(0.92))
+							.foregroundStyle(.white.opacity(Double(0.92)))
 						if !showProgressBar, let role = summary.roleName, !role.isEmpty {
 							Text(role)
 								.font(.caption)
-								.foregroundStyle(.white.opacity(0.7))
+								.foregroundStyle(.white.opacity(Double(0.7)))
 						}
 					}
 					.padding(.horizontal, 14)
@@ -281,7 +281,7 @@ struct AgentMasteryHeroCard: View {
 						}
 					}
 					.font(.caption.weight(.medium).monospacedDigit())
-					.foregroundStyle(.white.opacity(0.92))
+					.foregroundStyle(.white.opacity(Double(0.92)))
 					
 					MasterySegmentedBar(
 						actLevel: summary.currentActLevel,
@@ -298,7 +298,7 @@ struct AgentMasteryHeroCard: View {
 		.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 		.overlay {
 			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-				.stroke(Color.white.opacity(0.14), lineWidth: 1)
+				.stroke(Color.white.opacity(Double(0.14)), lineWidth: 1)
 		}
 		.environment(\.colorScheme, .dark)
 	}
@@ -369,12 +369,12 @@ struct AgentMasteryDetailView: View {
 							AgentImage.icon(summary.agentID)
 								.frame(width: 68, height: 68)
 								.saturation(unlocked ? 1 : 0.45)
-								.opacity(unlocked ? 1 : 0.5)
+								.opacity(unlocked ? 1 : Double(0.5))
 								.background(Color.tertiaryGroupedBackground)
 								.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 								.overlay {
 									RoundedRectangle(cornerRadius: 10, style: .continuous)
-										.strokeBorder(tierAccentColor(for: milestone.level).opacity(unlocked ? 0.9 : 0.4), lineWidth: 1.5)
+										.strokeBorder(tierAccentColor(for: milestone.level).opacity(unlocked ? Double(0.9) : Double(0.4)), lineWidth: 1.5)
 								}
 								.overlay(alignment: .bottomTrailing) {
 									Text(String(format: "%02d", milestone.level))
@@ -382,7 +382,7 @@ struct AgentMasteryDetailView: View {
 										.foregroundStyle(.white)
 										.padding(.horizontal, 5)
 										.padding(.vertical, 2)
-										.background(tierAccentColor(for: milestone.level).opacity(0.85), in: RoundedRectangle(cornerRadius: 4))
+										.background(tierAccentColor(for: milestone.level).opacity(Double(0.85)), in: RoundedRectangle(cornerRadius: 4))
 										.padding(3)
 								}
 							
@@ -396,7 +396,7 @@ struct AgentMasteryDetailView: View {
 										.font(.system(size: 10, weight: .bold))
 										.foregroundStyle(.white)
 										.frame(width: 20, height: 20)
-										.background(Color.black.opacity(0.72), in: Circle())
+										.background(Color.black.opacity(Double(0.72)), in: Circle())
 								}
 							}
 							.offset(x: -5, y: -5)
@@ -560,7 +560,7 @@ struct MasterySegmentedBar: View {
 					let fill: Double = step < actLevel ? 1 : (step == actLevel ? inLevelProgress : 0)
 					ZStack(alignment: .leading) {
 						Capsule()
-							.fill(fillColor == .white ? Color.white.opacity(0.14) : Color.primary.opacity(0.12))
+							.fill(fillColor == .white ? Color.white.opacity(Double(0.14)) : Color.primary.opacity(Double(0.12)))
 						if fill > 0 {
 							HorizontalFillCapsuleShape(fraction: fill, minWidth: 3)
 								.fill(fillColor)
@@ -601,7 +601,7 @@ struct AgentMasterySummaryBox: View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack {
 				Button {
-					withAnimation(.easeInOut(duration: 0.2)) {
+					withAnimation(.easeInOut(duration: Double(0.2))) {
 						isExpanded.toggle()
 					}
 				} label: {

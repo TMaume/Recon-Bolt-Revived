@@ -61,14 +61,14 @@ struct UserLabel: View {
 		guard let user else { return }
 		UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
 		UIImpactFeedbackGenerator(style: .light).impactOccurred()
-		withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+		withAnimation(.spring(response: Double(0.25), dampingFraction: Double(0.8))) {
 			didCopy = true
 		}
 		copyResetTask?.cancel()
 		copyResetTask = Task {
 			try? await Task.sleep(for: .seconds(1.4))
 			guard !Task.isCancelled else { return }
-			withAnimation(.easeOut(duration: 0.2)) {
+			withAnimation(.easeOut(duration: Double(0.2))) {
 				didCopy = false
 			}
 		}

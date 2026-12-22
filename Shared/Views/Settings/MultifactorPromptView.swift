@@ -28,7 +28,7 @@ struct MultifactorPromptView: View {
 								.monospacedDigit()
 								.frame(width: size, height: size)
 								.padding(8)
-								.opacity(isFilled ? 1 : 0.45)
+								.opacity(isFilled ? 1 : Double(0.45))
 								.background(
 									Color.secondaryGroupedBackground,
 									in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)

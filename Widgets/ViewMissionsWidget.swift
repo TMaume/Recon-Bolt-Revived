@@ -97,7 +97,7 @@ struct MissionListView: TimelineEntryView {
 						ForEach(Array(snapshot.dailyMilestones.enumerated()), id: \.offset) { _, milestone in
 							let fraction = min(Double(1), max(Double(0), Double(milestone.progress) / Double(4)))
 							Capsule()
-								.fill(Color.primary.opacity(0.10))
+								.fill(Color.primary.opacity(Double(0.10)))
 								.frame(height: 6)
 								.overlay(alignment: .leading) {
 									if fraction > 0 {
@@ -149,7 +149,7 @@ struct MissionListView: TimelineEntryView {
 									? Double(1)
 									: Double(mission.progress ?? 0) / Double(max(1, mission.toComplete))
 								Capsule()
-									.fill(Color.primary.opacity(0.10))
+									.fill(Color.primary.opacity(Double(0.10)))
 									.frame(height: 6)
 									.overlay(alignment: .leading) {
 										if fraction > 0 {
@@ -267,7 +267,7 @@ struct MissionListView: TimelineEntryView {
 											.fixedSize(horizontal: true, vertical: false)
 									}
 									Capsule()
-										.fill(Color.primary.opacity(0.10))
+										.fill(Color.primary.opacity(Double(0.10)))
 										.frame(height: 4.5)
 										.overlay(alignment: .leading) {
 											if fraction > 0 {
@@ -378,7 +378,7 @@ private struct MissionProgressRing: View {
 					CircularProgressLayer(end: fraction, color: widgetAccent)
 				} base: {
 					Rectangle()
-						.foregroundStyle(Color.primary.opacity(0.12))
+						.foregroundStyle(Color.primary.opacity(Double(0.12)))
 				}
 			} else {
 				Circle()
@@ -406,7 +406,7 @@ private struct HourlyCountdownBadge: View {
 		.foregroundStyle(.secondary)
 		.padding(.horizontal, 6)
 		.padding(.vertical, 2.5)
-		.background(renderingMode == .accented ? Color.white.opacity(0.12) : Color.tertiaryGroupedBackground, in: Capsule())
+		.background(renderingMode == .accented ? Color.white.opacity(Double(0.12)) : Color.tertiaryGroupedBackground, in: Capsule())
 		.fixedSize(horizontal: true, vertical: false)
 	}
 }

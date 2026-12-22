@@ -29,7 +29,7 @@ struct PlaytimeView: View {
 						ChartOverTime(statistics: statistics, timeGrouping: timeGrouping)
 							.frame(height: 190)
 						
-						Divider().opacity(0.25)
+						Divider().opacity(Double(0.25))
 						
 						HStack {
 							Text("Group by", comment: "Stats: date grouping size picker")
@@ -77,7 +77,7 @@ struct PlaytimeView: View {
 							.padding(14)
 							
 							if index < byQueue.endIndex - 1 {
-								Divider().opacity(0.22).padding(.leading, 14)
+								Divider().opacity(Double(0.22)).padding(.leading, 14)
 							}
 						}
 					}
@@ -103,7 +103,7 @@ struct PlaytimeView: View {
 							.padding(14)
 							
 							if index < byMap.endIndex - 1 {
-								Divider().opacity(0.22).padding(.leading, 64)
+								Divider().opacity(Double(0.22)).padding(.leading, 64)
 							}
 						}
 					}
@@ -128,7 +128,7 @@ struct PlaytimeView: View {
 							.padding(14)
 							
 							if index < byAgent.endIndex - 1 {
-								Divider().opacity(0.22).padding(.leading, 52)
+								Divider().opacity(Double(0.22)).padding(.leading, 52)
 							}
 						}
 					}
@@ -249,7 +249,7 @@ struct PlaytimeView: View {
 			.buttonStyle(.plain)
 			
 			if isExpanded {
-				Divider().opacity(0.25)
+				Divider().opacity(Double(0.25))
 				content()
 			}
 		}
@@ -285,7 +285,7 @@ struct PlaytimeView: View {
 						ForEach(visible.indexed(), id: \.element.key) { index, item in
 							row(item.key, item.value)
 							if index < visible.endIndex - 1 || entries.count > maxCount {
-								Divider().opacity(0.22).padding(.leading, 14)
+								Divider().opacity(Double(0.22)).padding(.leading, 14)
 							}
 						}
 						if entries.count > maxCount {
@@ -295,7 +295,7 @@ struct PlaytimeView: View {
 										ForEach(entries.indexed(), id: \.element.key) { index, item in
 											row(item.key, item.value)
 											if index < entries.endIndex - 1 {
-												Divider().opacity(0.22).padding(.leading, 14)
+												Divider().opacity(Double(0.22)).padding(.leading, 14)
 											}
 										}
 									}
@@ -402,7 +402,7 @@ struct FilteredMatchListView: View {
 					HStack {
 						UserLabel(userID: otherID)
 						Capsule()
-							.opacity(0.2)
+							.opacity(Double(0.2))
 							.frame(height: 1)
 							.frame(minWidth: 20)
 							.layoutPriority(-1)

@@ -67,10 +67,10 @@ struct LoadoutPickerFilterMenu: View {
 							.strokeBorder(
 								LinearGradient(
 									colors: isFiltered
-										? [Color.accentColor.opacity(0.75), Color.accentColor.opacity(0.2)]
+										? [Color.accentColor.opacity(Double(0.75)), Color.accentColor.opacity(Double(0.2))]
 										: (colorScheme == .dark
-											? [Color.white.opacity(0.16), Color.white.opacity(0.04)]
-											: [Color.black.opacity(0.08), Color.black.opacity(0.02)]),
+											? [Color.white.opacity(Double(0.16)), Color.white.opacity(Double(0.04))]
+											: [Color.black.opacity(Double(0.08)), Color.black.opacity(Double(0.02))]),
 									startPoint: .top,
 									endPoint: .bottom
 								),
@@ -149,7 +149,7 @@ struct LoadoutPickerStatsPill: View {
 	
 	private var pillDivider: some View {
 		Rectangle()
-			.fill(Color.primary.opacity(0.08))
+			.fill(Color.primary.opacity(Double(0.08)))
 			.frame(width: 1, height: 22)
 	}
 	
@@ -184,11 +184,11 @@ struct LoadoutActionCircleButton: View {
 		Button(action: action) {
 			ZStack {
 				Circle()
-					.fill(isActive ? activeColor.opacity(0.16) : Color.tertiaryGroupedBackground)
+					.fill(isActive ? activeColor.opacity(Double(0.16)) : Color.tertiaryGroupedBackground)
 					.overlay {
 						Circle()
 							.strokeBorder(
-								isActive ? activeColor.opacity(0.45) : Color.cardBorder(for: colorScheme),
+								isActive ? activeColor.opacity(Double(0.45)) : Color.cardBorder(for: colorScheme),
 								lineWidth: isActive ? 1.0 : 0.75
 							)
 					}

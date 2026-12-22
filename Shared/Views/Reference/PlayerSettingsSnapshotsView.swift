@@ -435,7 +435,7 @@ private struct PlayerSettingsSnapshotDetailView: View {
 							.foregroundStyle(copiedRawData ? Color.valorantPositive : Color.accentColor)
 							.padding(.horizontal, 14)
 							.padding(.vertical, 8)
-							.background((copiedRawData ? Color.valorantPositive : Color.accentColor).opacity(0.14), in: Capsule())
+							.background((copiedRawData ? Color.valorantPositive : Color.accentColor).opacity(Double(0.14)), in: Capsule())
 						}
 						.buttonStyle(.reconCardPress)
 					}

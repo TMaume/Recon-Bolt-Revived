@@ -169,7 +169,7 @@ struct LoadoutDetailsView: View {
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(Color.accentColor)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 					
 					VStack(alignment: .leading, spacing: 1) {
 						Text("Weapon Loadout")
@@ -332,7 +332,7 @@ struct LoadoutDetailsView: View {
 					}
 				}
 				.frame(width: 30, height: 30)
-				.background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
 				
 				Spacer()
 				
@@ -370,7 +370,7 @@ struct LoadoutDetailsView: View {
 					.font(.system(size: 14, weight: .bold))
 					.foregroundStyle(.white)
 					.frame(width: 30, height: 30)
-					.background(Color.black.opacity(0.65), in: Circle())
+					.background(Color.black.opacity(Double(0.65)), in: Circle())
 					.padding(8)
 			}
 		}
@@ -427,7 +427,7 @@ struct LoadoutDetailsView: View {
 		
 		return VStack(spacing: 0) {
 			Button {
-				withAnimation(.easeInOut(duration: 0.2)) {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
 					privacyExpanded.toggle()
 				}
 			} label: {

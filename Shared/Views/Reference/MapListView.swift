@@ -44,7 +44,7 @@ struct MapListView: View {
 					.clipped()
 				
 				LinearGradient(
-					colors: [.black.opacity(0.08), .black.opacity(0.28), .black.opacity(0.84)],
+					colors: [.black.opacity(Double(0.08)), .black.opacity(Double(0.28)), .black.opacity(Double(0.84))],
 					startPoint: .top,
 					endPoint: .bottom
 				)
@@ -58,7 +58,7 @@ struct MapListView: View {
 						if let coordinates = map.coordinates, !coordinates.isEmpty {
 							Text(coordinates)
 								.font(.caption.monospacedDigit())
-								.foregroundStyle(.white.opacity(0.78))
+								.foregroundStyle(.white.opacity(Double(0.78)))
 								.lineLimit(1)
 						}
 					}
@@ -67,7 +67,7 @@ struct MapListView: View {
 					
 					Image(systemName: "chevron.right")
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(.white.opacity(0.8))
+						.foregroundStyle(.white.opacity(Double(0.8)))
 				}
 				.padding(.horizontal, 14)
 				.padding(.vertical, 12)
@@ -80,10 +80,10 @@ struct MapListView: View {
 						.monospacedDigit()
 						.padding(.horizontal, 10)
 						.padding(.vertical, 5)
-						.background(.black.opacity(0.48), in: Capsule())
+						.background(.black.opacity(Double(0.48)), in: Capsule())
 						.overlay {
 							Capsule()
-								.strokeBorder(.white.opacity(0.24), lineWidth: 0.75)
+								.strokeBorder(.white.opacity(Double(0.24)), lineWidth: 0.75)
 						}
 						.padding(12)
 				}

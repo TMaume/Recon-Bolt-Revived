@@ -155,7 +155,7 @@ struct BookmarkListView: View {
 						.font(.title3)
 						.foregroundStyle(.secondary)
 						.frame(width: 40, height: 40)
-						.background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+						.background(Color.primary.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 					
 					VStack(alignment: .leading, spacing: 2) {
 						Text("No Bookmarks Yet", comment: "Bookmark/Player List: empty bookmarks title")

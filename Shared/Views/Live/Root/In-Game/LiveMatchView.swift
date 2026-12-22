@@ -108,9 +108,9 @@ struct LiveMatchView: View {
 			.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 			.overlay(
 				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-					.strokeBorder(.primary.opacity(0.12), lineWidth: 0.75)
+					.strokeBorder(.primary.opacity(Double(0.12)), lineWidth: 0.75)
 			)
-			.shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+			.shadow(color: .black.opacity(Double(0.16)), radius: 10, y: 4)
 		}
 		.frame(minWidth: 0, maxWidth: .infinity)
 	}

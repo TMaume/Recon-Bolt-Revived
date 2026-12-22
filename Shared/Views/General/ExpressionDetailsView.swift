@@ -124,7 +124,7 @@ struct ExpressionDetailsView: View {
 						} label: {
 							ZStack {
 								Circle()
-									.fill(Color.accentColor.opacity(0.18))
+									.fill(Color.accentColor.opacity(Double(0.18)))
 									.frame(width: 34, height: 34)
 								Image(systemName: "arrow.up.left.and.arrow.down.right")
 									.font(.system(size: 13, weight: .semibold))

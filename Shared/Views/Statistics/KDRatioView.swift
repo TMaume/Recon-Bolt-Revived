@@ -138,7 +138,7 @@ struct KDRatioView: View {
 					let entries = kdStats.byMatch
 					Chart {
 						RuleMark(y: .value("Break-even", Double(1.0)))
-							.foregroundStyle(.secondary.opacity(0.45))
+							.foregroundStyle(.secondary.opacity(Double(0.45)))
 							.lineStyle(.init(lineWidth: 1, dash: [4, 3]))
 						
 						ForEach(entries.indexed(), id: \.element.id) { index, entry in
@@ -156,7 +156,7 @@ struct KDRatioView: View {
 							)
 							.foregroundStyle(
 								LinearGradient(
-									colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0.02)],
+									colors: [Color.accentColor.opacity(Double(0.28)), Color.accentColor.opacity(Double(0.02))],
 									startPoint: .top,
 									endPoint: .bottom
 								)
@@ -225,7 +225,7 @@ struct KDRatioView: View {
 						.padding(14)
 						
 						if index < rows.endIndex - 1 {
-							Divider().opacity(0.22).padding(.leading, 58)
+							Divider().opacity(Double(0.22)).padding(.leading, 58)
 						}
 					}
 				}
@@ -275,7 +275,7 @@ struct KDRatioView: View {
 						.padding(14)
 						
 						if index < rows.endIndex - 1 {
-							Divider().opacity(0.22).padding(.leading, 68)
+							Divider().opacity(Double(0.22)).padding(.leading, 68)
 						}
 					}
 				}
@@ -318,7 +318,7 @@ struct KDRatioView: View {
 					.padding(14)
 					
 					if index < rows.endIndex - 1 {
-						Divider().opacity(0.22).padding(.leading, 14)
+						Divider().opacity(Double(0.22)).padding(.leading, 14)
 					}
 				}
 			}
@@ -362,7 +362,7 @@ struct KDRatioView: View {
 						.padding(14)
 						
 						if index < rows.endIndex - 1 {
-							Divider().opacity(0.22).padding(.leading, 14)
+							Divider().opacity(Double(0.22)).padding(.leading, 14)
 						}
 					}
 				}
@@ -428,13 +428,13 @@ struct KDRatioView: View {
 						.buttonStyle(.tactileRow)
 						
 						if index < visible.endIndex - 1 || topMatches.count > limit {
-							Divider().opacity(0.22).padding(.leading, 56)
+							Divider().opacity(Double(0.22)).padding(.leading, 56)
 						}
 					}
 					
 					if topMatches.count > 8 {
 						Button {
-							withAnimation(.easeInOut(duration: 0.2)) {
+							withAnimation(.easeInOut(duration: Double(0.2))) {
 								showAllBestMatches.toggle()
 							}
 						} label: {
@@ -473,7 +473,7 @@ struct KDRatioView: View {
 				let plotted = entries.count == 1 ? [entries[0], entries[0]] : entries
 				Chart {
 					RuleMark(y: .value("Break-even", Double(1.0)))
-						.foregroundStyle(.secondary.opacity(0.4))
+						.foregroundStyle(.secondary.opacity(Double(0.4)))
 						.lineStyle(.init(lineWidth: 1, dash: [3, 3]))
 					
 					ForEach(plotted.indexed(), id: \.index) { index, entry in
@@ -490,7 +490,7 @@ struct KDRatioView: View {
 						)
 						.foregroundStyle(
 							LinearGradient(
-								colors: [Color.accentColor.opacity(0.26), Color.accentColor.opacity(0.02)],
+								colors: [Color.accentColor.opacity(Double(0.26)), Color.accentColor.opacity(Double(0.02))],
 								startPoint: .top,
 								endPoint: .bottom
 							)

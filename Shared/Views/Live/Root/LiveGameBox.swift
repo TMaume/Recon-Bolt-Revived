@@ -165,7 +165,7 @@ struct LiveGameBox: View {
 			RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
 				.fill(Color.secondaryGroupedBackground)
 				.shadow(
-					color: colorScheme == .light ? .black.opacity(0.06) : .clear,
+					color: colorScheme == .light ? .black.opacity(Double(0.06)) : .clear,
 					radius: 12, x: 0, y: 6
 				)
 		}

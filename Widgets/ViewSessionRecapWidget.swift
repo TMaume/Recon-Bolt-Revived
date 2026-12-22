@@ -146,7 +146,7 @@ struct SessionRecapEntryView: TimelineEntryView {
 				HStack(spacing: 10) {
 					ZStack {
 						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-							.fill(isAccented ? Color.white.opacity(0.12) : tint.opacity(0.16))
+							.fill(isAccented ? Color.white.opacity(Double(0.12)) : tint.opacity(Double(0.16)))
 						if let icon = info.topAgentIcon {
 							icon
 								.resizable()
@@ -238,11 +238,11 @@ struct SessionRecapEntryView: TimelineEntryView {
 							.frame(width: 7, height: 7)
 					} else if outcome < 0 {
 						Circle()
-							.strokeBorder(Color.primary.opacity(0.65), lineWidth: 1.3)
+							.strokeBorder(Color.primary.opacity(Double(0.65)), lineWidth: 1.3)
 							.frame(width: 7, height: 7)
 					} else {
 						Circle()
-							.fill(Color.primary.opacity(0.45))
+							.fill(Color.primary.opacity(Double(0.45)))
 							.frame(width: 7, height: 7)
 					}
 				} else {

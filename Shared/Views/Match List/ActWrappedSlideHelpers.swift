@@ -122,7 +122,7 @@ struct ActWrappedQuizCard<Content: View>: View {
 							.foregroundStyle(Color.valorantGold)
 						Spacer()
 						Button("Reveal") {
-							withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+							withAnimation(.spring(response: Double(0.35), dampingFraction: Double(0.85))) {
 								isRevealed = true
 							}
 						}
@@ -142,7 +142,7 @@ struct ActWrappedQuizCard<Content: View>: View {
 								let feedback = UINotificationFeedbackGenerator()
 								feedback.notificationOccurred(option.isCorrect ? .success : .warning)
 								DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-									withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+									withAnimation(.spring(response: Double(0.35), dampingFraction: Double(0.85))) {
 										isRevealed = true
 									}
 								}

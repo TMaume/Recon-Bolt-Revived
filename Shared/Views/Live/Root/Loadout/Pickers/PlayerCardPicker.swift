@@ -179,7 +179,7 @@ struct PlayerCardPicker: View {
 				card.smallArt.view(bucket: .icon)
 					.aspectRatio(1, contentMode: .fill)
 					.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-					.opacity(isOwned ? 1 : 0.45)
+					.opacity(isOwned ? 1 : Double(0.45))
 					.overlay {
 						RoundedRectangle(cornerRadius: 10, style: .continuous)
 							.strokeBorder(
@@ -204,7 +204,7 @@ struct PlayerCardPicker: View {
 							}
 							.font(.system(size: 10, weight: .bold))
 							.padding(4)
-							.background(Color.black.opacity(0.62), in: Capsule())
+							.background(Color.black.opacity(Double(0.62)), in: Capsule())
 							.padding(4)
 						}
 					}

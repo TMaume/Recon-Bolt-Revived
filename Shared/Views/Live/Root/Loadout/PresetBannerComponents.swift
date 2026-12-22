@@ -75,7 +75,7 @@ struct PresetThumbnailView: View {
 				}
 			} else {
 				ZStack {
-					Color.accentColor.opacity(0.18)
+					Color.accentColor.opacity(Double(0.18))
 					Image(systemName: fallbackIcon)
 						.font(.system(size: size * 0.44, weight: .semibold))
 						.foregroundStyle(Color.accentColor)
@@ -265,7 +265,7 @@ struct PresetBannerPickerSheet: View {
 															}
 															.font(.system(size: 10, weight: .bold))
 															.padding(4)
-															.background(.black.opacity(0.6), in: Capsule())
+															.background(.black.opacity(Double(0.6)), in: Capsule())
 															.padding(4)
 														}
 													}
@@ -401,7 +401,7 @@ struct PresetBannerPickerSheet: View {
 			}
 			.buttonStyle(.plain)
 			
-			Divider().padding(.leading, 48).opacity(0.25)
+			Divider().padding(.leading, 48).opacity(Double(0.25))
 			
 			PhotosPicker(selection: $pickedPhotoItem, matching: .images) {
 				HStack(spacing: 12) {
@@ -429,7 +429,7 @@ struct PresetBannerPickerSheet: View {
 			.buttonStyle(.plain)
 			
 			if let equippedCardID {
-				Divider().padding(.leading, 48).opacity(0.25)
+				Divider().padding(.leading, 48).opacity(Double(0.25))
 				
 				Button {
 					onSelect(.card(equippedCardID))

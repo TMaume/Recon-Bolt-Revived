@@ -74,7 +74,7 @@ struct HitDistributionView: View {
 				)
 				.frame(height: 190)
 				
-				Divider().opacity(0.25)
+				Divider().opacity(Double(0.25))
 				
 				HStack(spacing: 12) {
 					Text("Smoothing", comment: "Hit Distribution Stats: smoothing slider")
@@ -121,7 +121,7 @@ struct HitDistributionView: View {
 			distributionBar(Text("Body", comment: "Hit Distribution Stats: region"), count: tally.bodyshots, from: tally, color: .valorantBlue)
 			distributionBar(Text("Legs", comment: "Hit Distribution Stats: region"), count: tally.legshots, from: tally, color: .valorantRed)
 			
-			Divider().opacity(0.25)
+			Divider().opacity(Double(0.25))
 			
 			HStack {
 				Text("Total", comment: "Hit Distribution Stats: region")
@@ -162,7 +162,7 @@ struct HitDistributionView: View {
 			
 			ZStack(alignment: .leading) {
 				Capsule()
-					.fill(Color.secondary.opacity(0.18))
+					.fill(Color.secondary.opacity(Double(0.18)))
 				if count > 0 {
 					HorizontalFillCapsuleShape(fraction: fraction, minWidth: 4)
 						.fill(color)
@@ -263,7 +263,7 @@ struct HitDistributionView: View {
 			if isExpanded {
 				ForEach(group.weapons, id: \.key) { weapon, tally in
 					Divider()
-						.opacity(0.25)
+						.opacity(Double(0.25))
 						.padding(.horizontal, 14)
 					
 					weaponRow(for: weapon, tally: tally)

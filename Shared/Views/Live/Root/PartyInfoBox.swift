@@ -69,7 +69,7 @@ struct PartyInfoBox: View {
 			}
 			
 			Divider()
-				.opacity(0.45)
+				.opacity(Double(0.45))
 			
 			bottomControlsBar
 		}
@@ -101,7 +101,7 @@ struct PartyInfoBox: View {
 		}
 		.onChange(of: party.accessibility) { _ in
 			if !isTogglingAccessibility {
-				withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.78))) {
 					optimisticAccessibility = nil
 				}
 			}
@@ -162,7 +162,7 @@ struct PartyInfoBox: View {
 					title: "Attackers Coach",
 					team: .teamOneCoaches,
 					members: membership.teamOneCoaches.compactMap { membersByID[$0.subject] },
-					accentColor: .valorantRed.opacity(0.8),
+					accentColor: .valorantRed.opacity(Double(0.8)),
 					joinLabel: "Coach",
 					canJoin: membership.team(for: userID) != .teamOneCoaches
 				)
@@ -171,7 +171,7 @@ struct PartyInfoBox: View {
 					title: "Defenders Coach",
 					team: .teamTwoCoaches,
 					members: membership.teamTwoCoaches.compactMap { membersByID[$0.subject] },
-					accentColor: .valorantBlue.opacity(0.8),
+					accentColor: .valorantBlue.opacity(Double(0.8)),
 					joinLabel: "Coach",
 					canJoin: membership.team(for: userID) != .teamTwoCoaches
 				)
@@ -231,7 +231,7 @@ struct PartyInfoBox: View {
 				.clipped()
 				.overlay(
 					LinearGradient(
-						colors: [.black.opacity(0.2), .black.opacity(0.84)],
+						colors: [.black.opacity(Double(0.2)), .black.opacity(Double(0.84))],
 						startPoint: .top,
 						endPoint: .bottom
 					)
@@ -250,12 +250,12 @@ struct PartyInfoBox: View {
 					
 					Text("\(modeName) · \(serverName)")
 						.font(.caption)
-						.foregroundStyle(.white.opacity(0.8))
+						.foregroundStyle(.white.opacity(Double(0.8)))
 					
 					if !activeFlags.isEmpty {
 						Text(activeFlags.joined(separator: " · "))
 							.font(.system(size: 10, weight: .semibold))
-							.foregroundStyle(.white.opacity(0.75))
+							.foregroundStyle(.white.opacity(Double(0.75)))
 							.lineLimit(1)
 					}
 				}
@@ -330,7 +330,7 @@ struct PartyInfoBox: View {
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.padding(.horizontal, 12)
 					.padding(.vertical, 8)
-					.background(Color.tertiaryGroupedBackground.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+					.background(Color.tertiaryGroupedBackground.opacity(Double(0.5)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 			} else {
 				VStack(spacing: 8) {
 					ForEach(members) { partyMember in
@@ -453,7 +453,7 @@ struct PartyInfoBox: View {
 							.fill(Color.elevatedSegmentThumb)
 							.matchedGeometryEffect(id: "accessibilityThumb", in: accessibilityNamespace)
 							.shadow(
-								color: colorScheme == .light ? .black.opacity(0.10) : .clear,
+								color: colorScheme == .light ? .black.opacity(Double(0.10)) : .clear,
 								radius: 3, x: 0, y: 1
 							)
 					}
@@ -462,7 +462,7 @@ struct PartyInfoBox: View {
 		.buttonStyle(.plain)
 		.disabled(!canToggle)
 		.accessibilityLabel(target == .open ? "Open Party" : "Closed Party")
-		.animation(.spring(response: 0.28, dampingFraction: 0.78), value: displayedAccessibility)
+		.animation(.spring(response: Double(0.28), dampingFraction: Double(0.78)), value: displayedAccessibility)
 	}
 	
 	@ViewBuilder
@@ -496,8 +496,8 @@ struct PartyInfoBox: View {
 				.foregroundStyle(Color.accentColor)
 				.padding(.horizontal, 18)
 				.padding(.vertical, 11)
-				.background(Color.accentColor.opacity(0.16), in: Capsule())
-				.overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.4), lineWidth: 1))
+				.background(Color.accentColor.opacity(Double(0.16)), in: Capsule())
+				.overlay(Capsule().strokeBorder(Color.accentColor.opacity(Double(0.4)), lineWidth: 1))
 			}
 			.buttonStyle(.plain)
 		case .customGameStarting:
@@ -533,7 +533,7 @@ struct PartyInfoBox: View {
 			}
 			.buttonStyle(.plain)
 			.disabled(!canStartCustom)
-			.opacity(canStartCustom ? 1 : 0.45)
+			.opacity(canStartCustom ? 1 : Double(0.45))
 		case .default:
 			let canStart = isSelfOwner && party.members.allSatisfy(\.isReady)
 			AsyncButton {
@@ -554,7 +554,7 @@ struct PartyInfoBox: View {
 			}
 			.buttonStyle(.plain)
 			.disabled(!canStart)
-			.opacity(canStart ? 1 : 0.45)
+			.opacity(canStart ? 1 : Double(0.45))
 		default:
 			EmptyView()
 		}
@@ -643,12 +643,12 @@ struct PartyInfoBox: View {
 	private func setAccessibility(to accessibility: Party.Accessibility) {
 		Task {
 			isTogglingAccessibility = true
-			withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+			withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.78))) {
 				optimisticAccessibility = accessibility
 			}
 			defer {
 				isTogglingAccessibility = false
-				withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.78))) {
 					optimisticAccessibility = nil
 				}
 			}
@@ -879,13 +879,13 @@ struct PartyInfoBox: View {
 					.fill(Color.tertiaryGroupedBackground)
 					.overlay(
 						RoundedRectangle(cornerRadius: 14, style: .continuous)
-							.strokeBorder(.primary.opacity(0.05), lineWidth: 1)
+							.strokeBorder(.primary.opacity(Double(0.05)), lineWidth: 1)
 					)
 					.overlay {
 						if member.isOwner {
 							Image(systemName: "crown")
 								.font(.system(size: 52, weight: .light))
-								.foregroundStyle(.primary.opacity(0.08))
+								.foregroundStyle(.primary.opacity(Double(0.08)))
 								.offset(x: 6)
 								.allowsHitTesting(false)
 						}

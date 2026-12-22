@@ -68,7 +68,7 @@ public struct PeakRankIcon: View {
 				.alignmentGuide(.rankIcon) { $0[VerticalAlignment.center] }
 			if size > 48 {
 				triangle
-					.shadow(color: .black.opacity(0.2), radius: 4, x: 0, y: 4)
+					.shadow(color: .black.opacity(Double(0.2)), radius: 4, x: 0, y: 4)
 			} else {
 				triangle
 			}

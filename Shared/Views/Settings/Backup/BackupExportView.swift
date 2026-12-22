@@ -361,7 +361,7 @@ struct BackupExportView: View {
 								.foregroundStyle(.orange)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
-								.background(Color.orange.opacity(0.14), in: Capsule())
+								.background(Color.orange.opacity(Double(0.14)), in: Capsule())
 						}
 					}
 					
@@ -733,7 +733,7 @@ struct BackupExportView: View {
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 15)
 				.background(
-					canExport ? Color.accentColor : Color.secondary.opacity(0.35),
+					canExport ? Color.accentColor : Color.secondary.opacity(Double(0.35)),
 					in: RoundedRectangle(cornerRadius: 16, style: .continuous)
 				)
 			}

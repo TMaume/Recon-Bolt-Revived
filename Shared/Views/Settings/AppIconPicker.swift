@@ -254,7 +254,7 @@ struct AppIconPicker: View {
 		}
 		.buttonStyle(.reconCardPress)
 		.disabled(!isAllowed)
-		.opacity(isAllowed ? 1 : 0.6)
+		.opacity(isAllowed ? 1 : Double(0.6))
 	}
 }
 
@@ -276,7 +276,7 @@ extension AppIcon {
 					squircle
 						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 1)
 				}
-				.shadow(color: .black.opacity(0.1), radius: 2, x: 0, y: 2)
+				.shadow(color: .black.opacity(Double(0.1)), radius: 2, x: 0, y: 2)
 				.frame(width: size, height: size)
 		}
 	}
