@@ -10,7 +10,9 @@
 /* wrong account error */
 "It looks like this account has never played Valorant!
 
-You've probably signed into the wrong account; %@" = "¡Parece que esta cuenta nunca ha jugado a Valorant!";
+You've probably signed into the wrong account; %@" = "¡Parece que esta cuenta nunca ha jugado a Valorant!
+
+Probablemente hayas iniciado sesión en la cuenta equivocada; %@";
 
 /* No comment provided by engineer. */
 "Keychain error for key '%@': %@" = "Error de keychain para la clave '%@': %@";

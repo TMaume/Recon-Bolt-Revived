@@ -7,10 +7,9 @@ Could not load account!: Nie można załadować konta!";
 /* wrong account error */
 "It looks like this account has never played Valorant!
 
-You've probably signed into the wrong account; %@" = "It looks like this account has never played Valorant! Wygląda na to, że to konto nigdy nie grało w Valorant!
+You've probably signed into the wrong account; %@" = "Wygląda na to, że to konto nigdy nie grało w Valorant!
 
-You've probably signed into the wrong account.
-Prawdopodobnie zalogowałeś się na złe konto.";
+Prawdopodobnie zalogowałeś się na złe konto; %@";
 
 /* store widget error */
 "Malformed Offer" = "malformed offer
@@ -28,8 +27,7 @@ błąd przy ładowaniu konta.";
 brakujące aktywa";
 
 /* No comment provided by engineer. */
-"Missing game configuration data for %@ region!" = "missing game configuration data X region!
-brak danych konfiguracyjnych gry dla regionu X!";
+"Missing game configuration data for %@ region!" = "Brak danych konfiguracyjnych gry dla regionu %@!";
 
 /* Should not happen anymore, but you never know ¯\_(ツ)_/¯ */
 "Missing session for account!
@@ -59,8 +57,7 @@ API odrzuciło twoją autoryzację.";
 Zasób nie mógł zostać znaleziony.";
 
 /* Keychain error. */
-"Unexpected type found: %@" = "Unexpected type found: %@.
-Znaleziono nieoczekiwany typ: [%s]";
+"Unexpected type found: %@" = "Znaleziono nieoczekiwany typ: %@";
 
 /* store widget error */
 "Unknown Offer" = "Unknown offer
@@ -84,16 +81,14 @@ Widżety wymagają Recon Bolt Pro!";
 Wysyłasz zbyt wiele zapytań.";
 
 /* Riot API Error */
-"Your session could not be resumed. %@" = "Your session could not be resumed.
-Twoja sesja nie mogła zostać wznowiona.";
+"Your session could not be resumed. %@" = "Twoja sesja nie mogła zostać wznowiona. %@";
 
 /* Riot API Error */
 "Your session has expired! Please sign in again." = "Your session has expired! Please sign in again.
 Twoja sesja wygasła! Prosimy o ponowne zalogowanie się.";
 
 /* Riot API Error */
-"Your token has expired. %@" = "Your token has expired.
-Twój token logowania stracił ważność.";
+"Your token has expired. %@" = "Twój token logowania stracił ważność. %@";
 
 /* wrong account error */
 "this one has no Riot ID & Tagline." = "this one has no Riot ID & Tagline.

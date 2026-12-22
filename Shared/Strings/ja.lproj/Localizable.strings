@@ -12,10 +12,10 @@
 "%@%%" = "%@%%";
 
 /* Missions Box: always at least 3 */
-"%lld Future Weeklies" = "今後のウイークリー";
+"%lld Future Weeklies" = "今後のウィークリー %lld 件";
 
 /* Missions Box: always at least 3 */
-"%lld Queued-Up Weeklies" = "次のウィークリー";
+"%lld Queued-Up Weeklies" = "待機中のウィークリー %lld 件";
 
 /* No comment provided by engineer. */
 "%lld RR" = "%lld RR";

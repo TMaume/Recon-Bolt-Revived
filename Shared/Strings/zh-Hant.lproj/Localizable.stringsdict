@@ -231,7 +231,7 @@
         <key>NSStringFormatValueTypeKey</key>
         <string>lld</string>
         <key>other</key>
-        <string>剩下的對戰</string>
+        <string>剩下的 %lld 場對戰</string>
       </dict>
     </dict>
   </dict>

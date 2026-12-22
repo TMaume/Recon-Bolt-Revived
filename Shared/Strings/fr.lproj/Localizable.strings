@@ -479,7 +479,8 @@ Stats: error details */
 "Feedback Email Body" = "Qu'est-ce qui s'est mal passé ? Donne-moi des détails sur l'erreur que tu viens de rencontrer :
 
 TON MESSAGE D'ERREUR ICI
-";
+
+%@";
 
 /* Match List: accessibility label */
 "Fetch Details" = "Obtenir des détails";
@@ -1338,7 +1339,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Swap" = "Inverser";
 
 /* Added in Recon Bolt Revived */
-"Only Differences" = "Différences uniquement";
+"Diffs Only" = "Différences uniquement";
 
 /* Added in Recon Bolt Revived */
 "Copy Comparison Image" = "Copier l'image comparative";
@@ -1353,16 +1354,13 @@ Round Details: killed by unknown/unspecified weapon */
 "Paste" = "Coller";
 
 /* Added in Recon Bolt Revived */
-"Hold to solo B" = "Maintenir pour afficher B";
+"Hold stage for B" = "Maintenir pour afficher B";
 
 /* Added in Recon Bolt Revived */
 "Battle Pass Ending" = "Fin du Passe de combat";
 
 /* Added in Recon Bolt Revived */
 "Quiet Hours" = "Heures calmes";
-
-/* Added in Recon Bolt Revived */
-"Enable Quiet Hours" = "Activer les heures calmes";
 
 /* Added in Recon Bolt Revived */
 "Start" = "Début";
@@ -1440,7 +1438,7 @@ Round Details: killed by unknown/unspecified weapon */
 
 "No Purchased Skins Found" = "Aucun skin acheté trouvé";
 
-"Pull to refresh to sync your owned VALORANT skins." = "Tirez vers le bas pour synchroniser vos skins VALORANT.";
+"Pull to refresh to sync your VALORANT inventory." = "Tirez vers le bas pour synchroniser votre inventaire VALORANT.";
 
 "Est. Wishlist Total" = "Total estimé Wishlist";
 

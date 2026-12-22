@@ -8,10 +8,7 @@ Bir pencere öğesi için hesap yüklenirken hata oluştu
 Dosya: Errors. strings!";
 
 /* Riot API Error */
-"Invalid Headers: %@" = "Anahtar: Geçersiz Başlıklar: %@
-Geçersiz Başlıklar: %@
-Riot Api Hatasi
-Dosya: Errors. strings";
+"Invalid Headers: %@" = "Geçersiz Başlıklar: %@";
 
 /* wrong account error */
 "It looks like this account has never played Valorant!

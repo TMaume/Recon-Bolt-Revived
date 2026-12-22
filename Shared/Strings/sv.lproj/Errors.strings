@@ -1,5 +1,5 @@
 /* Pro Store: error restoring purchase */
-"A previous transaction was found, but it could not be verified! %@" = "Din transaktion hittades, men den verifierades inte!";
+"A previous transaction was found, but it could not be verified! %@" = "Din transaktion hittades, men den verifierades inte! %@";
 
 /* error loading the account for a widget */
 "Could not load active account!" = "Kunde inte ladda ditt konto!";
@@ -12,7 +12,7 @@
 
 You've probably signed into the wrong account; %@" = "Det ser ut som att detta kontot aldrig har spelat Valorant!
 
-Du har säkert loggat in på fel konto;";
+Du har säkert loggat in på fel konto; %@";
 
 /* No comment provided by engineer. */
 "Keychain error for key '%@': %@" = "Fel i nyckelringen för nyckeln '%@': %@";
