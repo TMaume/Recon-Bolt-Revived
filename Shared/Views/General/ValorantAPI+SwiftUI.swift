@@ -148,7 +148,9 @@ enum PlacementFormatter {
 	private static let formatter: NumberFormatter = {
 		let formatter = NumberFormatter()
 		formatter.numberStyle = .ordinal
-		let preferred = Bundle.main.preferredLocalizations.first ?? "en_US"
+		let preferred = Bundle.main.preferredLocalizations.first
+			?? Locale.preferredLanguages.first
+			?? "en_US"
 		formatter.locale = Locale(identifier: preferred)
 		return formatter
 	}()

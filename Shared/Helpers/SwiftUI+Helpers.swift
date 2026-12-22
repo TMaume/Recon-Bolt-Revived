@@ -154,7 +154,6 @@ private final class BundledAssetCache: @unchecked Sendable {
 enum BundledAssetsLocator {
 	static let baseURL: URL? = {
 		Bundle.main.url(forResource: "BundledAssets", withExtension: nil)
-			?? Bundle.module.url(forResource: "BundledAssets", withExtension: nil)
 	}()
 }
 

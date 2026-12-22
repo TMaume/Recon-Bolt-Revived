@@ -155,6 +155,19 @@ def package_variant(
             plugins_dir = staged_app / "PlugIns"
             if plugins_dir.exists():
                 shutil.rmtree(plugins_dir)
+        else:
+            # Merge Widgets/*.lproj/*.strings (Widgets.strings, InfoPlist.strings) into
+            # Recon_Bolt_Widgets.appex/<locale>.lproj alongside Shared/Strings tables.
+            appex_dir = staged_app / "PlugIns/Recon_Bolt_Widgets.appex"
+            widgets_src_dir = REPO_ROOT / "Widgets"
+            if appex_dir.is_dir() and widgets_src_dir.is_dir():
+                for lproj_dir in sorted(widgets_src_dir.glob("*.lproj")):
+                    if lproj_dir.name == "Base.lproj":
+                        continue
+                    dest_lproj = appex_dir / lproj_dir.name
+                    dest_lproj.mkdir(parents=True, exist_ok=True)
+                    for strings_file in lproj_dir.glob("*.strings"):
+                        shutil.copy2(strings_file, dest_lproj / strings_file.name)
 
         # Remove git-preserved assets that are unused at runtime.
         for rel in STAGING_EXCLUDED_RELPATHS:

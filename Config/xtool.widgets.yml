@@ -80,6 +80,30 @@ resources:
   - Shared/BundledIcons/AppIconRankRadiant60x60@3x.png
   - Shared/BundledIcons/AppIconRankRadiant76x76@2x~ipad.png
   - Shared/BundledAssets
+  - Shared/Strings/ar.lproj
+  - Shared/Strings/cs.lproj
+  - Shared/Strings/da.lproj
+  - Shared/Strings/de.lproj
+  - Shared/Strings/en.lproj
+  - Shared/Strings/es-419.lproj
+  - Shared/Strings/es.lproj
+  - Shared/Strings/fr.lproj
+  - Shared/Strings/hu.lproj
+  - Shared/Strings/id.lproj
+  - Shared/Strings/it.lproj
+  - Shared/Strings/ja.lproj
+  - Shared/Strings/ko.lproj
+  - Shared/Strings/pl.lproj
+  - Shared/Strings/pt-BR.lproj
+  - Shared/Strings/pt-PT.lproj
+  - Shared/Strings/ro.lproj
+  - Shared/Strings/ru.lproj
+  - Shared/Strings/sv.lproj
+  - Shared/Strings/th.lproj
+  - Shared/Strings/tr.lproj
+  - Shared/Strings/vi.lproj
+  - Shared/Strings/zh-Hans.lproj
+  - Shared/Strings/zh-Hant.lproj
 extensions:
   - product: Recon_Bolt_Widgets
     bundleID: com.dtl21.Recon-Bolt.Widgets
@@ -88,3 +112,27 @@ extensions:
     resources:
       - Widgets/Base.lproj
       - Widgets/Metadata.appintents
+      - Shared/Strings/ar.lproj
+      - Shared/Strings/cs.lproj
+      - Shared/Strings/da.lproj
+      - Shared/Strings/de.lproj
+      - Shared/Strings/en.lproj
+      - Shared/Strings/es-419.lproj
+      - Shared/Strings/es.lproj
+      - Shared/Strings/fr.lproj
+      - Shared/Strings/hu.lproj
+      - Shared/Strings/id.lproj
+      - Shared/Strings/it.lproj
+      - Shared/Strings/ja.lproj
+      - Shared/Strings/ko.lproj
+      - Shared/Strings/pl.lproj
+      - Shared/Strings/pt-BR.lproj
+      - Shared/Strings/pt-PT.lproj
+      - Shared/Strings/ro.lproj
+      - Shared/Strings/ru.lproj
+      - Shared/Strings/sv.lproj
+      - Shared/Strings/th.lproj
+      - Shared/Strings/tr.lproj
+      - Shared/Strings/vi.lproj
+      - Shared/Strings/zh-Hans.lproj
+      - Shared/Strings/zh-Hant.lproj
