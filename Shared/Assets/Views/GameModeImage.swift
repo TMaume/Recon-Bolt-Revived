@@ -28,7 +28,7 @@ struct GameModeImage_Previews: PreviewProvider {
 				.onboarding, .practice,
 			], id: \.self) { mode in
 				GameModeImage(id: mode)
-				Text(mode.rawValue)
+				Text(verbatim: mode.rawValue)
 				Divider()
 			}
 		}

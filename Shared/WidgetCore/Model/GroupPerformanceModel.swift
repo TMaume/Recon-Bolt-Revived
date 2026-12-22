@@ -17,15 +17,15 @@ public enum GroupPerformanceQueueScope: String, CaseIterable, Identifiable, Hash
 	
 	public var title: String {
 		switch self {
-		case .allTeamModes: return "All Team Modes"
-		case .competitive: return "Competitive"
-		case .unrated: return "Unrated"
-		case .swiftplay: return "Swiftplay"
-		case .premier: return "Premier"
-		case .spikeRush: return "Spike Rush"
-		case .teamDeathmatch: return "Team Deathmatch"
-		case .custom: return "Custom"
-		case .allQueues: return "All Modes"
+		case .allTeamModes: return String(localized: "All Team Modes")
+		case .competitive: return String(localized: "Competitive")
+		case .unrated: return String(localized: "Unrated")
+		case .swiftplay: return String(localized: "Swiftplay")
+		case .premier: return String(localized: "Premier")
+		case .spikeRush: return String(localized: "Spike Rush")
+		case .teamDeathmatch: return String(localized: "Team Deathmatch")
+		case .custom: return String(localized: "Custom")
+		case .allQueues: return String(localized: "All Modes")
 		}
 	}
 	
@@ -77,11 +77,11 @@ public enum GroupPerformanceSort: String, CaseIterable, Identifiable, Hashable, 
 	
 	public var title: String {
 		switch self {
-		case .matches: return "Most Played"
-		case .winRate: return "Win Rate"
-		case .kd: return "Best K/D"
-		case .acs: return "Highest ACS"
-		case .recent: return "Most Recent"
+		case .matches: return String(localized: "Most Played")
+		case .winRate: return String(localized: "Win Rate")
+		case .kd: return String(localized: "Best K/D")
+		case .acs: return String(localized: "Highest ACS")
+		case .recent: return String(localized: "Most Recent")
 		}
 	}
 	
@@ -105,9 +105,9 @@ public enum GroupViewMode: String, CaseIterable, Identifiable, Hashable, Sendabl
 	
 	public var title: String {
 		switch self {
-		case .players: return "Players"
-		case .groups: return "Groups"
-		case .prep: return "Comp & Veto"
+		case .players: return String(localized: "Players")
+		case .groups: return String(localized: "Groups")
+		case .prep: return String(localized: "Comp & Veto")
 		}
 	}
 }
@@ -123,11 +123,11 @@ public enum StackSizeFilter: Int, CaseIterable, Identifiable, Hashable, Sendable
 	
 	public var label: String {
 		switch self {
-		case .all: return "All"
-		case .duo: return "Duo"
-		case .trio: return "Trio"
-		case .fourStack: return "4-Stack"
-		case .fiveStack: return "5-Stack"
+		case .all: return String(localized: "All")
+		case .duo: return String(localized: "Duo")
+		case .trio: return String(localized: "Trio")
+		case .fourStack: return String(localized: "4-Stack")
+		case .fiveStack: return String(localized: "5-Stack")
 		}
 	}
 	
@@ -217,7 +217,9 @@ public struct GroupCombatStats: Equatable, Hashable {
 	}
 	
 	public var recordText: String {
-		draws > 0 ? "\(wins)W–\(losses)L–\(draws)D" : "\(wins)W–\(losses)L"
+		draws > 0
+			? String(localized: "\(wins)W–\(losses)L–\(draws)D")
+			: String(localized: "\(wins)W–\(losses)L")
 	}
 }
 
@@ -318,7 +320,7 @@ public struct PlayerSynergyReport: Identifiable, Equatable, Hashable {
 	}
 	
 	public var displayName: String {
-		guard !gameName.isEmpty else { return "Unknown Player" }
+		guard !gameName.isEmpty else { return String(localized: "Unknown Player") }
 		return tagLine.isEmpty ? gameName : "\(gameName) #\(tagLine)"
 	}
 }
@@ -344,7 +346,7 @@ public struct SquadMemberStat: Identifiable, Equatable, Hashable {
 	}
 	
 	public var displayName: String {
-		guard !gameName.isEmpty else { return "Unknown Player" }
+		guard !gameName.isEmpty else { return String(localized: "Unknown Player") }
 		return tagLine.isEmpty ? gameName : "\(gameName) #\(tagLine)"
 	}
 }
@@ -366,7 +368,7 @@ public struct SquadPerformanceReport: Identifiable, Equatable, Hashable {
 	}
 	
 	public var namesSummary: String {
-		members.map { $0.gameName.isEmpty ? "Unknown" : $0.gameName }.joined(separator: ", ")
+		members.map { $0.gameName.isEmpty ? String(localized: "Unknown") : $0.gameName }.joined(separator: ", ")
 	}
 }
 
@@ -396,12 +398,12 @@ public struct GroupPerformanceReport: Equatable {
 public enum GroupPerformanceCalculator {
 	public static func stackLabel(for stackSize: Int) -> String {
 		switch stackSize {
-		case 1: return "Solo"
-		case 2: return "Duo"
-		case 3: return "Trio"
-		case 4: return "4-Stack"
-		case 5: return "5-Stack"
-		default: return "\(stackSize)-Stack"
+		case 1: return String(localized: "Solo")
+		case 2: return String(localized: "Duo")
+		case 3: return String(localized: "Trio")
+		case 4: return String(localized: "4-Stack")
+		case 5: return String(localized: "5-Stack")
+		default: return String(localized: "\(stackSize)-Stack")
 		}
 	}
 	

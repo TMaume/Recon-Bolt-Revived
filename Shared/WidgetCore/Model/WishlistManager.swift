@@ -13,12 +13,12 @@ public enum WishlistItemKind: String, Codable, CaseIterable, Hashable, Identifia
 	
 	public var displayName: String {
 		switch self {
-		case .skin: return "Skins"
-		case .buddy: return "Buddies"
-		case .spray: return "Sprays"
-		case .card: return "Cards"
-		case .title: return "Titles"
-		case .flex: return "Flex"
+		case .skin: return String(localized: "Skins")
+		case .buddy: return String(localized: "Buddies")
+		case .spray: return String(localized: "Sprays")
+		case .card: return String(localized: "Cards")
+		case .title: return String(localized: "Titles")
+		case .flex: return String(localized: "Flex")
 		}
 	}
 }

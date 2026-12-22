@@ -159,7 +159,7 @@ public struct CrosshairProfile: Identifiable, Codable, Equatable, Hashable, Send
 	
 	public init(
 		id: UUID = UUID(),
-		name: String = "Crosshair",
+		name: String = String(localized: "Crosshair"),
 		primary: CrosshairLayerSettings = .default,
 		ads: CrosshairLayerSettings? = nil,
 		usePrimaryForADS: Bool = true,
@@ -185,14 +185,14 @@ public struct CrosshairProfile: Identifiable, Codable, Equatable, Hashable, Send
 public extension CrosshairProfile {
 	static let presets: [CrosshairProfile] = {
 		let specs: [(name: String, code: String)] = [
-			("TenZ Cyan", "0;s;1;P;c;5;h;0;m;1;0l;4;0o;2;0a;1;0f;0;1b;0"),
-			("Main Cross", "0;P;c;5;h;0;f;0;0l;4;0v;4;0o;2;0a;1;0f;0;1b;0"),
-			("Orange Dot", "0;P;c;8;u;FF8000FF;h;1;d;1;z;4;0b;0;1b;0"),
-			("Long Range", "0;P;c;0;h;1;0t;1;0l;3;0o;4;0a;1;0f;0;1b;0"),
-			("Classic 1-4-2-0", "0;P;c;1;h;0;f;0;0t;1;0l;4;0o;2;0a;1;0f;0;1b;0"),
-			("Scream 1-Tap", "0;P;c;5;o;1;d;1;z;3;0b;0;1b;0"),
-			("Yay Small Cross", "0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0"),
-			("Demon1 Dot", "0;P;c;8;u;000000FF;o;1;d;1;z;3;f;0;0b;0;1b;0"),
+			(String(localized: "TenZ Cyan"), "0;s;1;P;c;5;h;0;m;1;0l;4;0o;2;0a;1;0f;0;1b;0"),
+			(String(localized: "Main Cross"), "0;P;c;5;h;0;f;0;0l;4;0v;4;0o;2;0a;1;0f;0;1b;0"),
+			(String(localized: "Orange Dot"), "0;P;c;8;u;FF8000FF;h;1;d;1;z;4;0b;0;1b;0"),
+			(String(localized: "Long Range"), "0;P;c;0;h;1;0t;1;0l;3;0o;4;0a;1;0f;0;1b;0"),
+			(String(localized: "Classic 1-4-2-0"), "0;P;c;1;h;0;f;0;0t;1;0l;4;0o;2;0a;1;0f;0;1b;0"),
+			(String(localized: "Scream 1-Tap"), "0;P;c;5;o;1;d;1;z;3;0b;0;1b;0"),
+			(String(localized: "Yay Small Cross"), "0;P;h;0;f;0;0l;4;0o;0;0a;1;0f;0;1b;0"),
+			(String(localized: "Demon1 Dot"), "0;P;c;8;u;000000FF;o;1;d;1;z;3;f;0;0b;0;1b;0"),
 		]
 		return specs.compactMap { spec in
 			guard var parsed = CrosshairCodeCodec.parse(spec.code) else { return nil }
@@ -276,7 +276,7 @@ public enum CrosshairCodeCodec {
 		}
 		
 		return CrosshairProfile(
-			name: "Imported",
+			name: String(localized: "Imported"),
 			primary: primary,
 			ads: ads,
 			usePrimaryForADS: usePrimaryForADS,

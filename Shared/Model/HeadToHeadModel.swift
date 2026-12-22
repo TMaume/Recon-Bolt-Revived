@@ -11,8 +11,8 @@ enum HeadToHeadQueueScope: String, CaseIterable, Identifiable, Sendable {
 
 	var label: String {
 		switch self {
-		case .all: return "All Modes"
-		case .competitive: return "Competitive"
+		case .all: return String(localized: "All Modes")
+		case .competitive: return String(localized: "Competitive")
 		}
 	}
 }

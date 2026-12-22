@@ -151,7 +151,7 @@ struct LineupGuide: Identifiable, Codable, Equatable {
 		} else {
 			id = UUID().uuidString
 		}
-		title = try container.decodeIfPresent(String.self, forKey: .title) ?? "Untitled Line-Up"
+		title = try container.decodeIfPresent(String.self, forKey: .title) ?? String(localized: "Untitled Line-Up")
 		map = try container.decodeIfPresent(String.self, forKey: .map)
 		agent = try container.decodeIfPresent(String.self, forKey: .agent)
 		ability = try container.decodeIfPresent(String.self, forKey: .ability)
@@ -447,7 +447,7 @@ final class LineupsManager: ObservableObject {
 		}
 		
 		guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
-			errorMessage = "Invalid endpoint URL."
+			errorMessage = String(localized: "Invalid endpoint URL.")
 			return
 		}
 		
@@ -468,7 +468,7 @@ final class LineupsManager: ObservableObject {
 		components.queryItems = queryItems.isEmpty ? nil : queryItems
 		
 		guard let url = components.url else {
-			errorMessage = "Failed to build request URL."
+			errorMessage = String(localized: "Failed to build request URL.")
 			return
 		}
 		
@@ -485,11 +485,11 @@ final class LineupsManager: ObservableObject {
 			guard !Task.isCancelled, gen == fetchGeneration else { return }
 			if let http = response as? HTTPURLResponse {
 				if http.statusCode == 403 {
-					errorMessage = "Tricks.gg is blocking this network right now. You can still browse line-ups in Safari."
+					errorMessage = String(localized: "Tricks.gg is blocking this network right now. You can still browse line-ups in Safari.")
 					return
 				}
 				if !(200..<300).contains(http.statusCode) {
-					errorMessage = "Tricks.gg returned HTTP \(http.statusCode)."
+					errorMessage = String(localized: "Tricks.gg returned HTTP \(http.statusCode).")
 					return
 				}
 			}

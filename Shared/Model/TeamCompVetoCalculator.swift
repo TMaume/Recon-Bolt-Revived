@@ -303,8 +303,8 @@ enum TeamCompVetoCalculator {
 			friendHint: hint
 		)
 		let displayName: String = {
-			if uid == input.userID { return name.isEmpty ? "You" : name }
-			return name.isEmpty ? "Player" : (tag.isEmpty ? name : "\(name) #\(tag)")
+			if uid == input.userID { return name.isEmpty ? String(localized: "You") : name }
+			return name.isEmpty ? String(localized: "Player") : (tag.isEmpty ? name : "\(name) #\(tag)")
 		}()
 		
 		let pool = acc.agents.map { agentID, raw -> PlayerAgentPoolEntry in
@@ -593,11 +593,11 @@ private enum CompAssignmentOptimizer {
 	) -> String {
 		if sharedMatches >= 2 {
 			let pct = Int((Double(sharedWins) * Double(100) / Double(sharedMatches)).rounded())
-			return "\(sharedWins)W–\(sharedMatches - sharedWins)L together (\(pct)%) · \(compStatus.readinessLabel)"
+			return String(localized: "\(sharedWins)W–\(sharedMatches - sharedWins)L together (\(pct)%) · \(compStatus.readinessLabel)")
 		}
 		if let individualWR, individualMatches >= 3 {
 			let pct = Int((individualWR * Double(100)).rounded())
-			return "\(pct)% squad WR (\(individualMatches)G) · \(compStatus.readinessLabel)"
+			return String(localized: "\(pct)% squad WR (\(individualMatches)G) · \(compStatus.readinessLabel)")
 		}
 		return compStatus.readinessLabel
 	}

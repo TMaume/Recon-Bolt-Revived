@@ -26,11 +26,11 @@ enum BackupModuleGroup: String, CaseIterable, Identifiable, Sendable {
 	
 	var title: String {
 		switch self {
-		case .matches: return "Matches"
-		case .profiles: return "Player Profiles"
-		case .accountData: return "Account & Bookmarks"
-		case .social: return "Social"
-		case .appData: return "App & Preferences"
+		case .matches: return String(localized: "Matches")
+		case .profiles: return String(localized: "Player Profiles")
+		case .accountData: return String(localized: "Account & Bookmarks")
+		case .social: return String(localized: "Social")
+		case .appData: return String(localized: "App & Preferences")
 		}
 	}
 }
@@ -87,53 +87,53 @@ enum BackupModuleKind: String, CaseIterable, Codable, Identifiable, Hashable, Se
 	
 	var displayName: String {
 		switch self {
-		case .matchLists: return "Match History Lists"
-		case .matchDetails: return "Full Match Details"
-		case .careerSummaries: return "Career & Rank Summaries"
-		case .users: return "Player Names & Tags"
-		case .playerIdentities: return "Cards, Titles & Levels"
-		case .usernameHistory: return "Username History"
-		case .bookmarks: return "Bookmarked Players"
-		case .lookupHistory: return "Recent Player Searches"
-		case .shopHistory: return "Daily Shop & Night Market History"
-		case .seasonGoals: return "Season Rank Goals"
-		case .progressTimeline: return "Progress Timelines"
-		case .loadoutPresets: return "Loadout Presets"
-		case .favoritesPresets: return "Favorites Presets"
-		case .settingsSnapshots: return "Player Settings Snapshots"
-		case .socialFriends: return "Friends List & Activity"
-		case .socialMessages: return "Chat Messages"
-		case .wishlist: return "Skin Wishlist"
-		case .lineupFavorites: return "Favorite Line-Ups"
-		case .profileStudioDesigns: return "Profile Studio Cards"
-		case .savedCrosshairs: return "Saved Crosshairs"
-		case .appSettings: return "App Settings & Theme"
+		case .matchLists: return String(localized: "Match History Lists")
+		case .matchDetails: return String(localized: "Full Match Details")
+		case .careerSummaries: return String(localized: "Career & Rank Summaries")
+		case .users: return String(localized: "Player Names & Tags")
+		case .playerIdentities: return String(localized: "Cards, Titles & Levels")
+		case .usernameHistory: return String(localized: "Username History")
+		case .bookmarks: return String(localized: "Bookmarked Players")
+		case .lookupHistory: return String(localized: "Recent Player Searches")
+		case .shopHistory: return String(localized: "Daily Shop & Night Market History")
+		case .seasonGoals: return String(localized: "Season Rank Goals")
+		case .progressTimeline: return String(localized: "Progress Timelines")
+		case .loadoutPresets: return String(localized: "Loadout Presets")
+		case .favoritesPresets: return String(localized: "Favorites Presets")
+		case .settingsSnapshots: return String(localized: "Player Settings Snapshots")
+		case .socialFriends: return String(localized: "Friends List & Activity")
+		case .socialMessages: return String(localized: "Chat Messages")
+		case .wishlist: return String(localized: "Skin Wishlist")
+		case .lineupFavorites: return String(localized: "Favorite Line-Ups")
+		case .profileStudioDesigns: return String(localized: "Profile Studio Cards")
+		case .savedCrosshairs: return String(localized: "Saved Crosshairs")
+		case .appSettings: return String(localized: "App Settings & Theme")
 		}
 	}
 	
 	var subtitle: String {
 		switch self {
-		case .matchLists: return "Competitive updates, RR changes, and match index per player"
-		case .matchDetails: return "Scoreboards, rounds, economy, kills, and player stats"
-		case .careerSummaries: return "Seasonal ranks, act badges, and win counts"
-		case .users: return "Game names and taglines (includes incognito co-players in exported matches)"
-		case .playerIdentities: return "Player cards, titles, and account levels"
-		case .usernameHistory: return "Tracked Riot ID name changes over time"
-		case .bookmarks: return "Saved player bookmarks and regions"
-		case .lookupHistory: return "Recent career search history"
-		case .shopHistory: return "Recorded daily store and Night Market offers"
-		case .seasonGoals: return "Target ranks and climb baselines"
-		case .progressTimeline: return "Account level, leaderboard rank, and wallet history over time"
-		case .loadoutPresets: return "Saved weapon skin and expression loadouts"
-		case .favoritesPresets: return "Saved in-game VALORANT favorites collections"
-		case .settingsSnapshots: return "Backed-up in-game Valorant settings"
-		case .socialFriends: return "Cached friends, cards, and friend list events"
-		case .socialMessages: return "Private XMPP chat history (unchecked by default)"
-		case .wishlist: return "Wishlisted weapon skins"
-		case .lineupFavorites: return "Saved Tricks.gg line-up guides"
-		case .profileStudioDesigns: return "Custom Profile Studio card designs and layouts"
-		case .savedCrosshairs: return "Locally created and saved crosshair profiles"
-		case .appSettings: return "Theme, custom accent color, interface, and auto-delete rules"
+		case .matchLists: return String(localized: "Competitive updates, RR changes, and match index per player")
+		case .matchDetails: return String(localized: "Scoreboards, rounds, economy, kills, and player stats")
+		case .careerSummaries: return String(localized: "Seasonal ranks, act badges, and win counts")
+		case .users: return String(localized: "Game names and taglines (includes incognito co-players in exported matches)")
+		case .playerIdentities: return String(localized: "Player cards, titles, and account levels")
+		case .usernameHistory: return String(localized: "Tracked Riot ID name changes over time")
+		case .bookmarks: return String(localized: "Saved player bookmarks and regions")
+		case .lookupHistory: return String(localized: "Recent career search history")
+		case .shopHistory: return String(localized: "Recorded daily store and Night Market offers")
+		case .seasonGoals: return String(localized: "Target ranks and climb baselines")
+		case .progressTimeline: return String(localized: "Account level, leaderboard rank, and wallet history over time")
+		case .loadoutPresets: return String(localized: "Saved weapon skin and expression loadouts")
+		case .favoritesPresets: return String(localized: "Saved in-game VALORANT favorites collections")
+		case .settingsSnapshots: return String(localized: "Backed-up in-game Valorant settings")
+		case .socialFriends: return String(localized: "Cached friends, cards, and friend list events")
+		case .socialMessages: return String(localized: "Private XMPP chat history (unchecked by default)")
+		case .wishlist: return String(localized: "Wishlisted weapon skins")
+		case .lineupFavorites: return String(localized: "Saved Tricks.gg line-up guides")
+		case .profileStudioDesigns: return String(localized: "Custom Profile Studio card designs and layouts")
+		case .savedCrosshairs: return String(localized: "Locally created and saved crosshair profiles")
+		case .appSettings: return String(localized: "Theme, custom accent color, interface, and auto-delete rules")
 		}
 	}
 	
@@ -200,9 +200,9 @@ struct BackupPlayerSummary: Codable, Identifiable, Equatable, Hashable {
 		
 		var sectionTitle: String {
 			switch self {
-			case .account: return "My Accounts"
-			case .bookmark: return "Bookmarked Players"
-			case .cached: return "Other Cached Players"
+			case .account: return String(localized: "My Accounts")
+			case .bookmark: return String(localized: "Bookmarked Players")
+			case .cached: return String(localized: "Other Cached Players")
 			}
 		}
 		
@@ -276,15 +276,15 @@ enum BackupImportMode: String, CaseIterable, Identifiable, Sendable {
 	
 	var title: String {
 		switch self {
-		case .merge: return "Merge with Existing"
-		case .replace: return "Replace Selected"
+		case .merge: return String(localized: "Merge with Existing")
+		case .replace: return String(localized: "Replace Selected")
 		}
 	}
 	
 	var subtitle: String {
 		switch self {
-		case .merge: return "Keeps existing local data and adds or updates newer entries from the backup."
-		case .replace: return "Clears each selected category before restoring data from the backup."
+		case .merge: return String(localized: "Keeps existing local data and adds or updates newer entries from the backup.")
+		case .replace: return String(localized: "Clears each selected category before restoring data from the backup.")
 		}
 	}
 }
@@ -321,25 +321,25 @@ enum BackupError: Error, LocalizedError {
 	var errorDescription: String? {
 		switch self {
 		case .emptySelection:
-			return "Select at least one category with data to continue."
+			return String(localized: "Select at least one category with data to continue.")
 		case .invalidFormat(let reason):
-			return "Invalid backup file: \(reason)"
+			return String(localized: "Invalid backup file: \(reason)")
 		case .unsupportedVersion(let version):
-			return "Backup format version \(version) is not supported by this version of Recon Bolt."
+			return String(localized: "Backup format version \(version) is not supported by this version of Recon Bolt.")
 		case .integrityViolation(let reason):
-			return "Integrity verification failed — this backup has been modified or corrupted (\(reason)). Import has been blocked."
+			return String(localized: "Integrity verification failed — this backup has been modified or corrupted (\(reason)). Import has been blocked.")
 		case .passwordRequired:
-			return "This backup is password-encrypted. Enter the password to unlock it."
+			return String(localized: "This backup is password-encrypted. Enter the password to unlock it.")
 		case .wrongPassword:
-			return "Incorrect password. Unable to verify and decrypt this backup."
+			return String(localized: "Incorrect password. Unable to verify and decrypt this backup.")
 		case .decryptionFailed:
-			return "Decryption failed — the encrypted payload may have been tampered with."
+			return String(localized: "Decryption failed — the encrypted payload may have been tampered with.")
 		case .decompressionFailed(let reason):
-			return "Could not decompress backup payload: \(reason)"
+			return String(localized: "Could not decompress backup payload: \(reason)")
 		case .semanticValidationFailed(let reason):
-			return "Backup data failed validation checks and was rejected: \(reason)"
+			return String(localized: "Backup data failed validation checks and was rejected: \(reason)")
 		case .cryptoFailure(let reason):
-			return "Cryptographic operation failed: \(reason)"
+			return String(localized: "Cryptographic operation failed: \(reason)")
 		}
 	}
 }

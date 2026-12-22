@@ -10,6 +10,15 @@ enum ProgressTimeRange: String, CaseIterable, Identifiable, Hashable {
 	
 	var id: String { rawValue }
 	
+	var localizedName: String {
+		switch self {
+		case .days30: return String(localized: "30 Days")
+		case .days90: return String(localized: "90 Days")
+		case .year: return String(localized: "Year")
+		case .allTime: return String(localized: "All Time")
+		}
+	}
+	
 	var days: Int? {
 		switch self {
 		case .days30: return 30

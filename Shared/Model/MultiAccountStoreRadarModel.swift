@@ -200,7 +200,7 @@ final class MultiAccountStoreRadarModel: ObservableObject {
 		assets: AssetCollection?
 	) async -> AccountStoreRadarEntry.LoadState {
 		guard let client = accountManager.makeSessionUpdatingClient(for: accountID, cancellables: &sessionCancellables) else {
-			return .failed("Missing session — switch to this account to sign in.")
+			return .failed(String(localized: "Missing session — switch to this account to sign in."))
 		}
 		
 		do {
@@ -228,10 +228,10 @@ final class MultiAccountStoreRadarModel: ObservableObject {
 				return .idle
 			}
 			if let apiError = error as? APIError, apiError.recommendsReauthentication {
-				return .failed("Session expired — switch to this account to sign in.")
+				return .failed(String(localized: "Session expired — switch to this account to sign in."))
 			}
 			if error is URLError {
-				return .failed("Offline — could not reach Riot servers.")
+				return .failed(String(localized: "Offline — could not reach Riot servers."))
 			}
 			return .failed(error.localizedDescription)
 		}

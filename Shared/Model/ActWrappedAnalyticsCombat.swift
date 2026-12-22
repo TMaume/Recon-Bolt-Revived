@@ -377,16 +377,17 @@ extension ActWrappedAnalytics {
 			sAcc.deaths += myStats.deaths
 			acc.stacks[stackSize] = sAcc
 
+			let fallbackTeammate = String(localized: "Teammate")
 			for mate in partyMates where mate.id != me.id && !input.targetUserIDs.contains(mate.id) {
 				let resolvedName = !mate.gameName.isEmpty
 					? mate.gameName
-					: (input.resolvedPlayerNames[mate.id] ?? "Teammate")
+					: (input.resolvedPlayerNames[mate.id] ?? fallbackTeammate)
 				var fAcc = acc.friends[mate.id] ?? (resolvedName, 0, 0)
 				fAcc.matches += 1
 				if won { fAcc.wins += 1 }
 				if !mate.gameName.isEmpty {
 					fAcc.name = mate.gameName
-				} else if fAcc.name == "Teammate", let known = input.resolvedPlayerNames[mate.id] {
+				} else if fAcc.name == fallbackTeammate, let known = input.resolvedPlayerNames[mate.id] {
 					fAcc.name = known
 				}
 				acc.friends[mate.id] = fAcc
@@ -412,14 +413,14 @@ extension ActWrappedAnalytics {
 			if kill.killer == me.id && kill.victim != me.id {
 				for aID in kill.assistants where aID != me.id {
 					if let ally = playersByID[aID] {
-						var syn = acc.synergy[aID] ?? (playerName(ally, fallback: "Ally"), 0, 0)
+						var syn = acc.synergy[aID] ?? (playerName(ally, fallback: String(localized: "Ally")), 0, 0)
 						if !ally.gameName.isEmpty { syn.name = ally.gameName }
 						syn.givenToYou += 1
 						acc.synergy[aID] = syn
 					}
 				}
 				if let enemy = playersByID[kill.victim], enemy.teamID != me.teamID {
-					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: "Rival"), [], 0, 0)
+					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: String(localized: "Rival")), [], 0, 0)
 					if !enemy.gameName.isEmpty { rAcc.name = enemy.gameName }
 					rAcc.matches.insert(match.id)
 					rAcc.youKilled += 1
@@ -428,14 +429,14 @@ extension ActWrappedAnalytics {
 			} else if kill.victim == me.id {
 				if let killerID = kill.killer, let enemy = playersByID[killerID], enemy.teamID != me.teamID {
 					if let agentID = enemy.agentID { acc.enemyAgentDeaths[agentID, default: 0] += 1 }
-					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: "Rival"), [], 0, 0)
+					var rAcc = acc.rivals[enemy.id] ?? (playerName(enemy, fallback: String(localized: "Rival")), [], 0, 0)
 					if !enemy.gameName.isEmpty { rAcc.name = enemy.gameName }
 					rAcc.matches.insert(match.id)
 					rAcc.killedYou += 1
 					acc.rivals[enemy.id] = rAcc
 				}
 			} else if kill.assistants.contains(me.id), let killerID = kill.killer, let ally = playersByID[killerID], ally.teamID == me.teamID {
-				var syn = acc.synergy[ally.id] ?? (playerName(ally, fallback: "Ally"), 0, 0)
+				var syn = acc.synergy[ally.id] ?? (playerName(ally, fallback: String(localized: "Ally")), 0, 0)
 				if !ally.gameName.isEmpty { syn.name = ally.gameName }
 				syn.youGave += 1
 				acc.synergy[ally.id] = syn

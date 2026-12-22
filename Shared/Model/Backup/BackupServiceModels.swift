@@ -29,19 +29,23 @@ enum BackupPlayerDisplayGroup: Int, CaseIterable, Identifiable, Comparable, Hash
 	
 	var sectionTitle: String {
 		switch self {
-		case .account: return "My Accounts"
-		case .bookmark: return "Bookmarked Players"
-		case .friend: return "Friends"
-		case .cached: return "Other Cached Players"
+		case .account: return String(localized: "My Accounts")
+		case .bookmark: return String(localized: "Bookmarked Players")
+		case .friend: return String(localized: "Friends")
+		case .cached: return String(localized: "Other Cached Players")
 		}
 	}
 	
-	var collapsedNoun: String {
+	func showMoreLabel(count: Int) -> String {
 		switch self {
-		case .account: return "accounts"
-		case .bookmark: return "bookmarks"
-		case .friend: return "friends"
-		case .cached: return "other players"
+		case .account:
+			return count == 1 ? String(localized: "Show 1 account") : String(localized: "Show \(count) accounts")
+		case .bookmark:
+			return count == 1 ? String(localized: "Show 1 bookmark") : String(localized: "Show \(count) bookmarks")
+		case .friend:
+			return count == 1 ? String(localized: "Show 1 friend") : String(localized: "Show \(count) friends")
+		case .cached:
+			return count == 1 ? String(localized: "Show 1 other player") : String(localized: "Show \(count) other players")
 		}
 	}
 	
@@ -172,10 +176,13 @@ struct BackupSelectablePlayer: Identifiable, Hashable {
 		self.searchText = "\(resolvedDisplayName)\n\(id.description)"
 			.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
 		
-		let matchLabel = "\(matchCount) match\(matchCount == 1 ? "" : "es")"
+		let matchLabel = matchCount == 1
+			? String(localized: "1 match")
+			: String(localized: "\(matchCount) matches")
 		if let estimatedBytes, estimatedBytes > 0 {
 			let formatter = byteFormatter ?? Self.makeByteFormatter()
-			self.formattedSubtitle = "\(matchLabel) • \(formatter.string(fromByteCount: estimatedBytes))"
+			let formattedBytes = formatter.string(fromByteCount: estimatedBytes)
+			self.formattedSubtitle = String(localized: "\(matchLabel) • \(formattedBytes)")
 		} else {
 			self.formattedSubtitle = matchLabel
 		}
@@ -204,6 +211,14 @@ enum BackupMatchSplitMode: String, CaseIterable, Identifiable, Hashable, Sendabl
 	case weekly = "By Week"
 	
 	var id: String { rawValue }
+	
+	var localizedTitle: String {
+		switch self {
+		case .none: return String(localized: "Single File")
+		case .monthly: return String(localized: "By Month")
+		case .weekly: return String(localized: "By Week")
+		}
+	}
 }
 
 struct BackupMatchPeriodBucket: Identifiable, Hashable {
@@ -659,7 +674,7 @@ struct BackupInventory {
 			
 			if rawDate < validCutoff {
 				key = "undated"
-				title = "Undated Matches"
+				title = String(localized: "Undated Matches")
 				tag = "Undated"
 				sortDate = .distantPast
 			} else {
@@ -683,7 +698,10 @@ struct BackupInventory {
 					tag = key
 					let start = calendar.date(from: comps) ?? rawDate
 					let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
-					title = "W\(String(format: "%02d", week)) · \(shortDayFormatter.string(from: start)) – \(fullDayFormatter.string(from: end))"
+					let weekStr = String(format: "%02d", week)
+					let startStr = shortDayFormatter.string(from: start)
+					let endStr = fullDayFormatter.string(from: end)
+					title = String(localized: "W\(weekStr) · \(startStr) – \(endStr)")
 					sortDate = start
 				}
 			}
@@ -699,8 +717,10 @@ struct BackupInventory {
 			let estBytes = max(Int64(1024), Int64((Double(acc.rawBytes) * Double(0.22)).rounded()))
 			let estStr = byteFormatter.string(fromByteCount: estBytes)
 			let rawStr = byteFormatter.string(fromByteCount: acc.rawBytes)
-			let matchWord = acc.matchIDs.count == 1 ? "match" : "matches"
-			let subtitle = "\(acc.matchIDs.count) \(matchWord) • ~\(estStr) est. (\(rawStr) raw)"
+			let matchText = acc.matchIDs.count == 1
+				? String(localized: "1 match")
+				: String(localized: "\(acc.matchIDs.count) matches")
+			let subtitle = String(localized: "\(matchText) • ~\(estStr) est. (\(rawStr) raw)")
 			return BackupMatchPeriodBucket(
 				id: key,
 				displayTitle: acc.displayTitle,
@@ -729,18 +749,18 @@ struct BackupInventory {
 		let reason: String
 		if totalRawBytes <= singleFileSoftLimit {
 			recommended = .none
-			reason = "Your match history fits comfortably in a single archive."
+			reason = String(localized: "Your match history fits comfortably in a single archive.")
 		} else if monthly.count > 1 && largestMonthly <= monthlyComfortableLimit {
 			recommended = .monthly
-			reason = "Recommended: each month stays well below safety limits with fewer files than weekly."
+			reason = String(localized: "Recommended: each month stays well below safety limits with fewer files than weekly.")
 		} else if weekly.count > 1 {
 			recommended = .weekly
 			reason = monthly.count <= 1
-				? "Recommended: all matches are in one large month, so weekly archives keep each file fast and light."
-				: "Recommended: some months are very large, so weekly archives keep every file fast and light."
+				? String(localized: "Recommended: all matches are in one large month, so weekly archives keep each file fast and light.")
+				: String(localized: "Recommended: some months are very large, so weekly archives keep every file fast and light.")
 		} else {
 			recommended = .none
-			reason = "All matches fall within a single week and will export as one archive."
+			reason = String(localized: "All matches fall within a single week and will export as one archive.")
 		}
 		
 		return BackupSplitRecommendation(

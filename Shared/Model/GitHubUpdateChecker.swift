@@ -93,7 +93,7 @@ final class GitHubUpdateChecker: ObservableObject {
 		status = .checking
 		
 		guard let apiURL = URL(string: "https://api.github.com/repos/\(repoSlug)/releases/latest") else {
-			applyResult(.error(message: "Invalid repository URL", releaseURL: fallbackReleasesURL), checkedAt: now)
+			applyResult(.error(message: String(localized: "Invalid repository URL"), releaseURL: fallbackReleasesURL), checkedAt: now)
 			return
 		}
 		
@@ -107,7 +107,7 @@ final class GitHubUpdateChecker: ObservableObject {
 			if let httpResponse = response as? HTTPURLResponse,
 			   !(200...299).contains(httpResponse.statusCode) {
 				applyResult(
-					.error(message: "GitHub returned HTTP \(httpResponse.statusCode)", releaseURL: fallbackReleasesURL),
+					.error(message: String(localized: "GitHub returned HTTP \(httpResponse.statusCode)"), releaseURL: fallbackReleasesURL),
 					checkedAt: now
 				)
 				return
@@ -166,7 +166,7 @@ final class GitHubUpdateChecker: ObservableObject {
 			guard let version = defaults.string(forKey: CacheKey.lastLatestVersion) else { return nil }
 			return .updateAvailable(latestVersion: version, releaseURL: releaseURL)
 		case "error":
-			let message = defaults.string(forKey: CacheKey.lastErrorMessage) ?? "Unable to check for updates"
+			let message = defaults.string(forKey: CacheKey.lastErrorMessage) ?? String(localized: "Unable to check for updates")
 			return .error(message: message, releaseURL: releaseURL)
 		default:
 			return nil

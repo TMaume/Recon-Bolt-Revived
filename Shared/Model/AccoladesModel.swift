@@ -21,50 +21,50 @@ enum AccoladeType: String, CaseIterable, Identifiable, Codable, Hashable {
 	
 	var title: String {
 		switch self {
-		case .mvp: return "MVP"
-		case .topFrag: return "Top Frag"
-		case .masterful: return "Masterful"
-		case .kills: return "Kills"
-		case .damage: return "Damage"
-		case .headshots: return "Headshots"
-		case .firstBloods: return "First Bloods"
-		case .aces: return "Aces"
-		case .clutches: return "Clutches"
-		case .trades: return "Trades"
-		case .assists: return "Assists"
-		case .spikePlants: return "Spike Plants"
+		case .mvp: return String(localized: "MVP")
+		case .topFrag: return String(localized: "Top Frag")
+		case .masterful: return String(localized: "Masterful")
+		case .kills: return String(localized: "Kills")
+		case .damage: return String(localized: "Damage")
+		case .headshots: return String(localized: "Headshots")
+		case .firstBloods: return String(localized: "First Bloods")
+		case .aces: return String(localized: "Aces")
+		case .clutches: return String(localized: "Clutches")
+		case .trades: return String(localized: "Trades")
+		case .assists: return String(localized: "Assists")
+		case .spikePlants: return String(localized: "Spike Plants")
 		}
 	}
 	
 	var howToEarn: String {
 		switch self {
-		case .mvp: return "Get the highest Performance Score in a match"
-		case .topFrag: return "Get the most kills in a match"
-		case .masterful: return "Reach a Performance Score of 420 or higher in a match"
-		case .kills: return "Get 20 or more kills in a match"
-		case .damage: return "Deal the highest damage per round or 165+ ADR"
-		case .headshots: return "Achieve 35% or higher headshot accuracy (10+ hits)"
-		case .firstBloods: return "Get the most first bloods or 3+ opening picks"
-		case .aces: return "Eliminate all 5 opponents in a single round"
-		case .clutches: return "Win a round as the last player standing"
-		case .trades: return "Eliminate an enemy within 5s of them killing a teammate (3+ times)"
-		case .assists: return "Get 10+ assists or lead the lobby with 5+ assists"
-		case .spikePlants: return "Plant or defuse the Spike 3 or more times in a match"
+		case .mvp: return String(localized: "Get the highest Performance Score in a match")
+		case .topFrag: return String(localized: "Get the most kills in a match")
+		case .masterful: return String(localized: "Reach a Performance Score of 420 or higher in a match")
+		case .kills: return String(localized: "Get 20 or more kills in a match")
+		case .damage: return String(localized: "Deal the highest damage per round or 165+ ADR")
+		case .headshots: return String(localized: "Achieve 35% or higher headshot accuracy (10+ hits)")
+		case .firstBloods: return String(localized: "Get the most first bloods or 3+ opening picks")
+		case .aces: return String(localized: "Eliminate all 5 opponents in a single round")
+		case .clutches: return String(localized: "Win a round as the last player standing")
+		case .trades: return String(localized: "Eliminate an enemy within 5s of them killing a teammate (3+ times)")
+		case .assists: return String(localized: "Get 10+ assists or lead the lobby with 5+ assists")
+		case .spikePlants: return String(localized: "Plant or defuse the Spike 3 or more times in a match")
 		}
 	}
 	
 	var unitLabel: String {
 		switch self {
-		case .mvp, .masterful: return "Performance Score"
-		case .topFrag, .kills: return "Kills"
-		case .damage: return "ADR"
-		case .headshots: return "Headshot %"
-		case .firstBloods: return "First Bloods"
-		case .aces: return "Aces"
-		case .clutches: return "Clutches"
-		case .trades: return "Trades"
-		case .assists: return "Assists"
-		case .spikePlants: return "Plants & Defuses"
+		case .mvp, .masterful: return String(localized: "Performance Score")
+		case .topFrag, .kills: return String(localized: "Kills")
+		case .damage: return String(localized: "ADR")
+		case .headshots: return String(localized: "Headshot %")
+		case .firstBloods: return String(localized: "First Bloods")
+		case .aces: return String(localized: "Aces")
+		case .clutches: return String(localized: "Clutches")
+		case .trades: return String(localized: "Trades")
+		case .assists: return String(localized: "Assists")
+		case .spikePlants: return String(localized: "Plants & Defuses")
 		}
 	}
 	
@@ -86,7 +86,7 @@ enum AccoladeType: String, CaseIterable, Identifiable, Codable, Hashable {
 	}
 	
 	func formattedValue(_ value: Int) -> String {
-		self == .headshots ? "\(value)%" : "\(value)"
+		self == .headshots ? String(localized: "\(value)%") : "\(value)"
 	}
 }
 
@@ -348,7 +348,7 @@ enum AccoladesCalculator {
 		let grouped = Dictionary(grouping: raw, by: \.seasonID)
 		return grouped.map { seasonID, hits in
 			let resolvedAct = seasons?.act(seasonID)
-			let label = resolvedAct?.shortDisplayLabel ?? "Previous Act"
+			let label = resolvedAct?.shortDisplayLabel ?? String(localized: "Previous Act")
 			let best = hits.map(\.value).max() ?? 0
 			let sortDate = resolvedAct?.timeSpan.start ?? hits.map(\.gameStart).max() ?? Date.distantPast
 			return AccoladeActBreakdown(

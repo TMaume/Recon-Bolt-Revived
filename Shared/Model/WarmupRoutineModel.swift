@@ -13,19 +13,19 @@ enum WarmupCategory: String, Codable, CaseIterable, Identifiable, Hashable, Send
 
 	var shortLabel: String {
 		switch self {
-		case .range: return "RANGE"
-		case .deathmatch: return "DM"
-		case .teamDeathmatch: return "TDM"
-		case .custom: return "CUSTOM"
+		case .range: return String(localized: "RANGE")
+		case .deathmatch: return String(localized: "DM")
+		case .teamDeathmatch: return String(localized: "TDM")
+		case .custom: return String(localized: "CUSTOM")
 		}
 	}
 
 	var displayName: String {
 		switch self {
-		case .range: return "The Range"
-		case .deathmatch: return "Deathmatch"
-		case .teamDeathmatch: return "Team DM"
-		case .custom: return "Custom"
+		case .range: return String(localized: "The Range")
+		case .deathmatch: return String(localized: "Deathmatch")
+		case .teamDeathmatch: return String(localized: "Team DM")
+		case .custom: return String(localized: "Custom")
 		}
 	}
 
@@ -58,31 +58,31 @@ struct WarmupStep: Identifiable, Codable, Equatable, Hashable, Sendable {
 	static let defaultSteps: [WarmupStep] = [
 		WarmupStep(
 			id: "range-bots",
-			title: "Easy / Medium Bots",
+			title: String(localized: "Easy / Medium Bots"),
 			category: .range,
 			targetMinutes: 3,
-			note: "Focus on clean one-taps before speeding up."
+			note: String(localized: "Focus on clean one-taps before speeding up.")
 		),
 		WarmupStep(
 			id: "range-strafe",
-			title: "Strafe & Tracking",
+			title: String(localized: "Strafe & Tracking"),
 			category: .range,
 			targetMinutes: 3,
-			note: "Counter-strafe between bursts on moving bots."
+			note: String(localized: "Counter-strafe between bursts on moving bots.")
 		),
 		WarmupStep(
 			id: "dm-crosshair",
-			title: "Crosshair Placement DM",
+			title: String(localized: "Crosshair Placement DM"),
 			category: .deathmatch,
 			targetMinutes: 8,
-			note: "Hold head-level angles; avoid crouching early."
+			note: String(localized: "Hold head-level angles; avoid crouching early.")
 		),
 		WarmupStep(
 			id: "tdm-duels",
-			title: "Warmup Duels",
+			title: String(localized: "Warmup Duels"),
 			category: .teamDeathmatch,
 			targetMinutes: 6,
-			note: "Play your main rifle and warm up utility timing."
+			note: String(localized: "Play your main rifle and warm up utility timing.")
 		),
 	]
 }

@@ -188,11 +188,11 @@ public struct PassPlanner {
 	
 	public var breakdowns: [ModeBreakdown] {
 		let modes: [(name: String, avgXP: Int)] = [
-			("Competitive / Unrated", 4500),
-			("Swiftplay", 1600),
-			("Team Deathmatch", 1000),
-			("Spike Rush", 1000),
-			("Deathmatch", 900),
+			(String(localized: "Competitive / Unrated"), 4500),
+			(String(localized: "Swiftplay"), 1600),
+			(String(localized: "Team Deathmatch"), 1000),
+			(String(localized: "Spike Rush"), 1000),
+			(String(localized: "Deathmatch"), 900),
 		]
 		return modes.map { mode in
 			let total = Int(ceil(Double(remainingXP) / Double(mode.avgXP)))
@@ -292,20 +292,20 @@ public struct PassPlanner {
 	public static func rewardTitle(for reward: ContractInfo.Reward, assets: AssetCollection?) -> String {
 		switch reward.type {
 		case .currency:
-			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? "Radianite"
-			return reward.amount > 1 ? "\(reward.amount) \(name)" : name
+			let name = Currency.ID(reward.id).flatMap { assets?.currencies[$0]?.displayNamePlural } ?? String(localized: "Radianite")
+			return reward.amount > 1 ? String(localized: "\(reward.amount) \(name)") : name
 		case .skin:
-			return Weapon.Skin.Level.ID(reward.id).flatMap { assets?.resolveSkin($0)?.skin.displayName } ?? "Weapon Skin"
+			return Weapon.Skin.Level.ID(reward.id).flatMap { assets?.resolveSkin($0)?.skin.displayName } ?? String(localized: "Weapon Skin")
 		case .spray:
-			return Spray.ID(reward.id).flatMap { assets?.sprays[$0]?.displayName } ?? "Spray"
+			return Spray.ID(reward.id).flatMap { assets?.sprays[$0]?.displayName } ?? String(localized: "Spray")
 		case .flex:
-			return Totem.ID(reward.id).flatMap { assets?.flex[$0]?.displayName } ?? "Flex"
+			return Totem.ID(reward.id).flatMap { assets?.flex[$0]?.displayName } ?? String(localized: "Flex")
 		case .playerCard:
-			return PlayerCard.ID(reward.id).flatMap { assets?.playerCards[$0]?.displayName } ?? "Player Card"
+			return PlayerCard.ID(reward.id).flatMap { assets?.playerCards[$0]?.displayName } ?? String(localized: "Player Card")
 		case .gunBuddy:
-			return Weapon.Buddy.Level.ID(reward.id).flatMap { assets?.resolveBuddy($0)?.displayName } ?? "Gun Buddy"
+			return Weapon.Buddy.Level.ID(reward.id).flatMap { assets?.resolveBuddy($0)?.displayName } ?? String(localized: "Gun Buddy")
 		case .title:
-			return PlayerTitle.ID(reward.id).flatMap { assets?.playerTitles[$0]?.displayName } ?? "Player Title"
+			return PlayerTitle.ID(reward.id).flatMap { assets?.playerTitles[$0]?.displayName } ?? String(localized: "Player Title")
 		default:
 			return reward.type.rawValue
 		}

@@ -88,12 +88,12 @@ enum XMPPError: Error, LocalizedError {
 	
 	var errorDescription: String? {
 		switch self {
-		case .connectionFailed(let msg): return "XMPP connection failed: \(msg)"
-		case .connectionClosed: return "XMPP connection was closed."
-		case .authenticationFailed: return "XMPP authentication failed."
-		case .bufferOverflow: return "XMPP buffer exceeded maximum size."
-		case .notConnected: return "Not connected to Riot chat server."
-		case .timedOut(let step): return "Riot Chat did not respond (\(step)). Check your connection and retry."
+		case .connectionFailed(let msg): return String(localized: "XMPP connection failed: \(msg)")
+		case .connectionClosed: return String(localized: "XMPP connection was closed.")
+		case .authenticationFailed: return String(localized: "XMPP authentication failed.")
+		case .bufferOverflow: return String(localized: "XMPP buffer exceeded maximum size.")
+		case .notConnected: return String(localized: "Not connected to Riot chat server.")
+		case .timedOut(let step): return String(localized: "Riot Chat did not respond (\(step)). Check your connection and retry.")
 		}
 	}
 }
@@ -667,7 +667,7 @@ actor XMPPClient {
 		do {
 			_ = try await sendIQAndWait(id: id, xml: xml, timeoutStep: "sending friend request")
 		} catch let rejection as IQErrorRejection {
-			throw XMPPError.connectionFailed("Riot Chat rejected the friend request (\(rejection.summary)).")
+			throw XMPPError.connectionFailed(String(localized: "Riot Chat rejected the friend request (\(rejection.summary))."))
 		}
 	}
 	
@@ -764,9 +764,9 @@ actor XMPPClient {
 		}
 		
 		if let detail = firstRejection?.summary ?? lastRejection?.summary {
-			throw XMPPError.connectionFailed("Riot Chat rejected accepting the friend request (\(detail)). Try accepting it in Riot Client or Riot Mobile.")
+			throw XMPPError.connectionFailed(String(localized: "Riot Chat rejected accepting the friend request (\(detail)). Try accepting it in Riot Client or Riot Mobile."))
 		}
-		throw XMPPError.connectionFailed("Riot Chat did not confirm accepting the friend request. Try accepting it in Riot Client or Riot Mobile.")
+		throw XMPPError.connectionFailed(String(localized: "Riot Chat did not confirm accepting the friend request. Try accepting it in Riot Client or Riot Mobile."))
 	}
 	
 	func removeFriend(jid: String) async throws {
@@ -777,7 +777,7 @@ actor XMPPClient {
 		do {
 			_ = try await sendIQAndWait(id: id, xml: xml, timeoutStep: "removing friend")
 		} catch let rejection as IQErrorRejection {
-			throw XMPPError.connectionFailed("Riot Chat rejected removing friend (\(rejection.summary)).")
+			throw XMPPError.connectionFailed(String(localized: "Riot Chat rejected removing friend (\(rejection.summary))."))
 		}
 	}
 	
@@ -870,8 +870,8 @@ actor XMPPClient {
 			}
 		}
 		
-		let detail = firstRejection?.summary ?? lastRejection?.summary ?? "rejected"
-		throw XMPPError.connectionFailed("Riot Chat rejected the friend note update (\(detail)).")
+		let detail = firstRejection?.summary ?? lastRejection?.summary ?? String(localized: "rejected")
+		throw XMPPError.connectionFailed(String(localized: "Riot Chat rejected the friend note update (\(detail))."))
 	}
 	
 	private func sendIQAndWait(
@@ -1096,7 +1096,7 @@ actor XMPPClient {
 					if extractAttribute("type", from: stanza) == "error" {
 						throw id == "xmpp_entitlements_0"
 							? XMPPError.authenticationFailed
-							: XMPPError.connectionFailed("XMPP IQ error for \(id)")
+							: XMPPError.connectionFailed(String(localized: "XMPP IQ error for \(id)"))
 					}
 					return stanza
 				}

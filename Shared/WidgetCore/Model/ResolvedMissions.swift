@@ -101,7 +101,7 @@ public struct ResolvedMission {
 			.valorantLocalized(number: toComplete)
 		?? info.displayName
 		?? info.title
-		?? "Unnamed Mission"
+		?? String(localized: "Unnamed Mission")
 	}
 }
 

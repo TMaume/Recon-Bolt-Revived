@@ -14,7 +14,7 @@ public struct SessionHighlight: Identifiable, Hashable {
 	public var priority: Int
 	
 	public var pillText: String {
-		count > 1 ? "\(label) ×\(count)" : label
+		count > 1 ? String(localized: "\(label) ×\(count)") : label
 	}
 }
 
@@ -285,26 +285,26 @@ public enum SessionRecapBuilder {
 			
 			var highlights: [SessionHighlight] = []
 			if aces > 0 {
-				highlights.append(SessionHighlight(label: "ACE", count: aces, priority: 100))
+				highlights.append(SessionHighlight(label: String(localized: "ACE"), count: aces, priority: 100))
 			}
 			for (enemyCount, count) in clutchesByEnemies where count > 0 {
 				highlights.append(SessionHighlight(
-					label: "1V\(enemyCount) CLUTCH",
+					label: String(localized: "1V\(enemyCount) CLUTCH"),
 					count: count,
 					priority: 90 + enemyCount
 				))
 			}
 			if quadras > 0 {
-				highlights.append(SessionHighlight(label: "4K", count: quadras, priority: 80))
+				highlights.append(SessionHighlight(label: String(localized: "4K"), count: quadras, priority: 80))
 			}
 			if matchMVPs > 0 {
-				highlights.append(SessionHighlight(label: "MATCH MVP", count: matchMVPs, priority: 70))
+				highlights.append(SessionHighlight(label: String(localized: "MATCH MVP"), count: matchMVPs, priority: 70))
 			}
 			if triples > 0 {
-				highlights.append(SessionHighlight(label: "3K", count: triples, priority: 60))
+				highlights.append(SessionHighlight(label: String(localized: "3K"), count: triples, priority: 60))
 			}
 			if teamMVPs > 0 {
-				highlights.append(SessionHighlight(label: "TEAM MVP", count: teamMVPs, priority: 50))
+				highlights.append(SessionHighlight(label: String(localized: "TEAM MVP"), count: teamMVPs, priority: 50))
 			}
 			highlights.sort { $0.priority > $1.priority }
 			

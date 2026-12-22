@@ -142,6 +142,13 @@ struct ScheduledNotificationSummary: Identifiable, Equatable {
 enum StoreCheckSource: String {
 	case backgroundRefresh = "Background Refresh"
 	case manualDiagnostic = "Manual Check"
+	
+	var localizedTitle: String {
+		switch self {
+		case .backgroundRefresh: return String(localized: "Background Refresh")
+		case .manualDiagnostic: return String(localized: "Manual Check")
+		}
+	}
 }
 
 struct StoreCheckReport: Equatable {
@@ -171,13 +178,13 @@ enum TestNotificationKind: String, CaseIterable, Identifiable {
 	
 	var title: String {
 		switch self {
-		case .shopRefresh: return "Daily Shop Refresh"
-		case .wishlistSingle: return "Wishlist Match (1 Item)"
-		case .wishlistMultiple: return "Wishlist Match (Multiple)"
-		case .bundleLeavingSoon: return "Bundle Leaving Soon"
-		case .nightMarketLive: return "Night Market Live"
-		case .nightMarketLeavingSoon: return "Night Market Ending Soon"
-		case .battlePassEndingSoon: return "Battle Pass Ending Soon"
+		case .shopRefresh: return String(localized: "Daily Shop Refresh")
+		case .wishlistSingle: return String(localized: "Wishlist Match (1 Item)")
+		case .wishlistMultiple: return String(localized: "Wishlist Match (Multiple)")
+		case .bundleLeavingSoon: return String(localized: "Bundle Leaving Soon")
+		case .nightMarketLive: return String(localized: "Night Market Live")
+		case .nightMarketLeavingSoon: return String(localized: "Night Market Ending Soon")
+		case .battlePassEndingSoon: return String(localized: "Battle Pass Ending Soon")
 		}
 	}
 }
@@ -465,7 +472,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 		var errorDescription: String? {
 			switch self {
 			case .permissionDenied:
-				return "Notification permission is blocked for Recon Bolt Revived. Enable it in iOS Settings > Notifications."
+				return String(localized: "Notification permission is blocked for Recon Bolt Revived. Enable it in iOS Settings > Notifications.")
 			}
 		}
 	}
@@ -967,7 +974,8 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				clientVersion: clientVersion,
 				cancellables: &activeSessionCancellables
 			) else {
-				errors.append("Missing stored session for \(accountID.description.prefix(8))…")
+				let shortID = String(accountID.description.prefix(8))
+				errors.append(String(localized: "Missing stored session for \(shortID)…"))
 				continue
 			}
 			
@@ -993,7 +1001,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				
 				let accountBundles: [TrackedBundle] = storefront.featuredBundle.bundles.compactMap { bundle in
 					guard bundle.remainingDuration > 0 else { return nil }
-					let name = assets?.bundles[bundle.assetID]?.displayName ?? "Featured Bundle"
+					let name = assets?.bundles[bundle.assetID]?.displayName ?? String(localized: "Featured Bundle")
 					let totalVP = bundle.items.lazy.map(\.discountedPrice).reduce(0, +)
 					return TrackedBundle(
 						id: bundle.id.description,
@@ -1300,11 +1308,23 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 			historyStore.recordDailyCheck(accountCount: accountsSucceeded)
 		}
 		
-		let summaryParts = [
-			"\(accountsSucceeded)/\(targetAccountIDs.count) accounts",
-			dedupedMatches.isEmpty ? "no wishlist hits" : "\(dedupedMatches.count) wishlist match(es)",
-			notificationsPosted.isEmpty ? "0 notifications sent" : "sent: \(notificationsPosted.joined(separator: ", "))",
-		]
+		let accountsPart = String(localized: "\(accountsSucceeded)/\(targetAccountIDs.count) accounts")
+		let wishlistPart: String
+		if dedupedMatches.isEmpty {
+			wishlistPart = String(localized: "no wishlist hits")
+		} else if dedupedMatches.count == 1 {
+			wishlistPart = String(localized: "1 wishlist match")
+		} else {
+			wishlistPart = String(localized: "\(dedupedMatches.count) wishlist matches")
+		}
+		let postedPart: String
+		if notificationsPosted.isEmpty {
+			postedPart = String(localized: "0 notifications sent")
+		} else {
+			let joined = notificationsPosted.joined(separator: ", ")
+			postedPart = String(localized: "sent: \(joined)")
+		}
+		let summaryParts = [accountsPart, wishlistPart, postedPart]
 		state.lastBackgroundCheckAt = now
 		state.lastBackgroundCheckSource = source.rawValue
 		state.lastBackgroundCheckSummary = summaryParts.joined(separator: " · ")
@@ -1561,7 +1581,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 			isComplete: isComplete,
 			now: now
 		)
-		let passName = nextState.trackedBattlePassName ?? "Battle Pass"
+		let passName = nextState.trackedBattlePassName ?? String(localized: "Battle Pass")
 		for reminder in reminders {
 			let fireDate = adjustForQuietHours(reminder.fireDate, prefs: prefs)
 			guard fireDate > now else { continue }
@@ -1890,7 +1910,7 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 				}
 			case .title:
 				if let title = assets.playerTitles[PlayerTitle.ID(rawID: entry.itemID)] {
-					names.append(title.titleText ?? title.displayName ?? "Title")
+					names.append(title.titleText ?? title.displayName ?? String(localized: "Title"))
 				}
 			case .flex:
 				if let flex = assets.flex[Totem.ID(rawID: entry.itemID)] {
@@ -1956,16 +1976,16 @@ final class StoreNotificationManager: NSObject, ObservableObject, UNUserNotifica
 					matchedName = info.displayName
 				} else if let spray = reward.spray,
 						  wishlistedKeys.contains("\(WishlistItemKind.spray.rawValue)|\(spray.rawID)") {
-					matchedName = assets.sprays[spray]?.displayName ?? "Wishlisted Spray"
+					matchedName = assets.sprays[spray]?.displayName ?? String(localized: "Wishlisted Spray")
 				} else if let card = reward.card,
 						  wishlistedKeys.contains("\(WishlistItemKind.card.rawValue)|\(card.rawID)") {
-					matchedName = assets.playerCards[card]?.displayName ?? "Wishlisted Card"
+					matchedName = assets.playerCards[card]?.displayName ?? String(localized: "Wishlisted Card")
 				} else if let title = reward.title,
 						  wishlistedKeys.contains("\(WishlistItemKind.title.rawValue)|\(title.rawID)") {
-					matchedName = assets.playerTitles[title]?.titleText ?? assets.playerTitles[title]?.displayName ?? "Wishlisted Title"
+					matchedName = assets.playerTitles[title]?.titleText ?? assets.playerTitles[title]?.displayName ?? String(localized: "Wishlisted Title")
 				} else if let totem = reward.totem,
 						  wishlistedKeys.contains("\(WishlistItemKind.flex.rawValue)|\(totem.rawID)") {
-					matchedName = assets.flex[totem]?.displayName ?? "Wishlisted Flex"
+					matchedName = assets.flex[totem]?.displayName ?? String(localized: "Wishlisted Flex")
 				} else {
 					matchedName = nil
 				}

@@ -11,8 +11,8 @@ enum ActWrappedTone: String, CaseIterable, Identifiable {
 
 	var label: String {
 		switch self {
-		case .hype: return "Hype"
-		case .roast: return "Roast"
+		case .hype: return String(localized: "Hype")
+		case .roast: return String(localized: "Roast")
 		}
 	}
 
@@ -131,11 +131,11 @@ struct ActWrappedStackStat: Identifiable, Equatable {
 
 	var label: String {
 		switch partySize {
-		case 1: return "Solo"
-		case 2: return "Duo"
-		case 3: return "Trio"
-		case 4: return "4-Stack"
-		default: return "5-Stack"
+		case 1: return String(localized: "Solo")
+		case 2: return String(localized: "Duo")
+		case 3: return String(localized: "Trio")
+		case 4: return String(localized: "4-Stack")
+		default: return String(localized: "5-Stack")
 		}
 	}
 

@@ -264,7 +264,7 @@ public extension ValorantClient {
 	}
 	
 	func autoFetchMatchListDetails(for matchList: MatchList) {
-		if let autoDownload = UserDefaults.standard.object(forKey: "MatchList.autoDownload") as? Bool, !autoDownload {
+		guard AppSettings.shouldAutoDownloadMatches() else {
 			return
 		}
 		let targetUserID = matchList.userID
@@ -272,7 +272,7 @@ public extension ValorantClient {
 		let task = Task.detached(priority: .utility) { [self] in
 			defer { LocalDataProvider.shared.clearAutoFetchTask(for: targetUserID, token: taskToken) }
 			guard !Task.isCancelled else { return }
-			if let autoDownload = UserDefaults.standard.object(forKey: "MatchList.autoDownload") as? Bool, !autoDownload {
+			guard AppSettings.shouldAutoDownloadMatches() else {
 				return
 			}
 			guard let newestMatch = matchList.matches.first else { return }

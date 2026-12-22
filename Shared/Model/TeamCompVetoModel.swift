@@ -49,6 +49,8 @@ enum VetoTier: String, CaseIterable, Hashable {
 	case strongPick = "Strong Pick"
 	case neutral = "Playable"
 	case priorityBan = "Priority Ban"
+
+	var localizedTitle: LocalizedStringKey { LocalizedStringKey(rawValue) }
 	
 	var tint: Color {
 		switch self {
@@ -131,7 +133,7 @@ struct MapVetoPlan: Equatable {
 			usedForBan.insert(item.mapID)
 			steps.append(VetoStep(
 				id: "ban_\(index)_\(item.mapID.rawValue)",
-				stepLabel: "Ban #\(index + 1)",
+				stepLabel: String(localized: "Ban #\(index + 1)"),
 				mapID: item.mapID,
 				reason: item.vetoReason,
 				isBan: true
@@ -142,7 +144,7 @@ struct MapVetoPlan: Equatable {
 		if let primaryPick = pickCandidates.first {
 			steps.append(VetoStep(
 				id: "pick_primary_\(primaryPick.mapID.rawValue)",
-				stepLabel: "Target Pick",
+				stepLabel: String(localized: "Target Pick"),
 				mapID: primaryPick.mapID,
 				reason: primaryPick.vetoReason,
 				isBan: false
@@ -152,7 +154,7 @@ struct MapVetoPlan: Equatable {
 			let fallback = pickCandidates[1]
 			steps.append(VetoStep(
 				id: "pick_fallback_\(fallback.mapID.rawValue)",
-				stepLabel: "Backup Pick",
+				stepLabel: String(localized: "Backup Pick"),
 				mapID: fallback.mapID,
 				reason: fallback.vetoReason,
 				isBan: false

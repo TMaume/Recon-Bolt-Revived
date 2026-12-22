@@ -408,8 +408,9 @@ public final class SeasonGoalStore: ObservableObject {
 	) -> SeasonGoalTrajectory {
 		let tiers = seasons?.currentTiers()
 		let rank = currentRank(summary: summary, matchList: matchList, act: currentAct)
-		let currentTierName = tiers?.tier(rank.tier)?.name ?? (rank.tier == 0 ? "Unranked" : "Tier \(rank.tier)")
-		let targetTierName = tiers?.tier(goal.targetTier)?.name ?? "Tier \(goal.targetTier)"
+		let currentTierName = tiers?.tier(rank.tier)?.name
+			?? (rank.tier == 0 ? String(localized: "Unranked") : String(localized: "Tier \(rank.tier)"))
+		let targetTierName = tiers?.tier(goal.targetTier)?.name ?? String(localized: "Tier \(goal.targetTier)")
 		
 		let currentElo = elo(tier: rank.tier, rr: rank.rr, tiers: tiers)
 		let targetElo = targetThresholdElo(for: goal.targetTier, tiers: tiers)
@@ -591,7 +592,7 @@ public final class SeasonGoalStore: ObservableObject {
 				if currentElo <= bandStart { return Double(0) }
 				return Double(currentElo - bandStart) / Double(span)
 			}()
-			let stepName = tiers?.tier(nextTierNum)?.name ?? "Tier \(nextTierNum)"
+			let stepName = tiers?.tier(nextTierNum)?.name ?? String(localized: "Tier \(nextTierNum)")
 			return SeasonGoalDivisionStep(
 				tier: nextTierNum,
 				name: stepName,
@@ -605,7 +606,7 @@ public final class SeasonGoalStore: ObservableObject {
 			guard rrToGo > 0, rank.tier < goal.targetTier else { return nil }
 			if rank.tier < 3 {
 				let startRankNum = sortedTierNumbers.first ?? 3
-				let nextName = tiers?.tier(startRankNum)?.name ?? "Iron 1"
+				let nextName = tiers?.tier(startRankNum)?.name ?? String(localized: "Iron 1")
 				return (startRankNum, nextName, max(0, 100 - rank.rr))
 			}
 			if rank.tier >= lowestImm {
@@ -616,7 +617,7 @@ public final class SeasonGoalStore: ObservableObject {
 				return (nextT, nextName, max(0, stepTarget - currentElo))
 			}
 			let nextT = sortedTierNumbers.first(where: { $0 > rank.tier }) ?? min(goal.targetTier, rank.tier + 1)
-			let nextName = tiers?.tier(nextT)?.name ?? "Tier \(nextT)"
+			let nextName = tiers?.tier(nextT)?.name ?? String(localized: "Tier \(nextT)")
 			return (nextT, nextName, max(0, 100 - rank.rr))
 		}()
 		

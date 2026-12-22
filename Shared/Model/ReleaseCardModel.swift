@@ -283,9 +283,9 @@ enum ReleaseCardFormat: String, CaseIterable, Identifiable, Equatable, Hashable 
 	var displayTitle: String {
 		switch self {
 		case .card:
-			return "Card"
+			return String(localized: "Card")
 		case .instagramStory:
-			return "IG Story 9:16"
+			return String(localized: "IG Story 9:16")
 		}
 	}
 	
@@ -320,7 +320,7 @@ enum ReleaseCardFormat: String, CaseIterable, Identifiable, Equatable, Hashable 
 		3.0
 	}
 	
-	var shareButtonTitle: String {
+	var shareButtonTitle: LocalizedStringKey {
 		switch self {
 		case .card:
 			return "Share Release Card"
@@ -332,9 +332,9 @@ enum ReleaseCardFormat: String, CaseIterable, Identifiable, Equatable, Hashable 
 	var formatBadgeText: String {
 		switch self {
 		case .card:
-			return "Adaptive Card · 1110 px wide"
+			return String(localized: "Adaptive Card · 1110 px wide")
 		case .instagramStory:
-			return "Instagram Story · 1080 × 1920 px (9:16)"
+			return String(localized: "Instagram Story · 1080 × 1920 px (9:16)")
 		}
 	}
 	
@@ -404,7 +404,7 @@ enum AppReleaseCatalog {
 					id: "v2.6.1-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "sparkles",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "l10n", value: "FR + EN", label: "FULL PARITY", tone: .positive),
 						.init(id: "hub", value: "Rebuilt", label: "HUB LAYOUT", tone: .warning),
@@ -415,7 +415,7 @@ enum AppReleaseCatalog {
 					id: "v2.6.1-highlights",
 					title: "WHAT'S NEW",
 					icon: "bolt.fill",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "pregame-enemies",
@@ -458,7 +458,7 @@ enum AppReleaseCatalog {
 					id: "v2.6.1-extras",
 					title: "ALSO INCLUDED",
 					icon: "checkmark.seal.fill",
-					controlLabel: "Extra Improvements",
+					controlLabel: String(localized: "Extra Improvements"),
 					kind: .pills([
 						.init(id: "website", text: "Official Website", tone: .accent),
 						.init(id: "star-btn", text: "Star & Site Links", tone: .info),
@@ -482,7 +482,7 @@ enum AppReleaseCatalog {
 					id: "v2.6-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "sparkles",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "wrapped", value: "9 Slides", label: "ACT WRAPPED", tone: .warning),
 						.init(id: "heatmaps", value: "Per-Map", label: "HEAT MAPS", tone: .positive),
@@ -493,7 +493,7 @@ enum AppReleaseCatalog {
 					id: "v2.6-highlights",
 					title: "WHAT'S NEW",
 					icon: "bolt.fill",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "act-wrapped",
@@ -536,7 +536,7 @@ enum AppReleaseCatalog {
 					id: "v2.6-extras",
 					title: "ALSO INCLUDED",
 					icon: "checkmark.seal.fill",
-					controlLabel: "Extra Improvements",
+					controlLabel: String(localized: "Extra Improvements"),
 					kind: .pills([
 						.init(id: "merged-wrapped", text: "Multi-Account Wrapped", tone: .accent),
 						.init(id: "recon-archive", text: "Recon Bolt Archive", tone: .info),
@@ -560,7 +560,7 @@ enum AppReleaseCatalog {
 					id: "v2.5.2-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "sparkles",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "live", value: "Dynamic", label: "LIVE ISLAND", tone: .positive),
 						.init(id: "locker", value: "Locker", label: "SKIN VALUE", tone: .accent),
@@ -571,7 +571,7 @@ enum AppReleaseCatalog {
 					id: "v2.5.2-highlights",
 					title: "WHAT'S NEW",
 					icon: "bolt.fill",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "dynamic-island",
@@ -619,7 +619,7 @@ enum AppReleaseCatalog {
 					id: "v2.5.1-overview",
 					title: "PROFILE STUDIO",
 					icon: "person.text.rectangle.fill",
-					controlLabel: "Profile Studio Stats",
+					controlLabel: String(localized: "Profile Studio Stats"),
 					kind: .metrics([
 						.init(id: "layouts", value: "5 Modes", label: "CARD LAYOUTS", tone: .accent),
 						.init(id: "themes", value: "7 Styles", label: "BACKGROUNDS", tone: .info),
@@ -630,7 +630,7 @@ enum AppReleaseCatalog {
 					id: "v2.5.1-highlights",
 					title: "WHAT'S NEW",
 					icon: "sparkles",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "studio",
@@ -671,7 +671,7 @@ enum AppReleaseCatalog {
 					id: "v2.5-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "square.grid.2x2.fill",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "widgets", value: "6 New", label: "WIDGETS & LS", tone: .accent),
 						.init(id: "crosshair", value: "12k+", label: "VCRDB CROSSHAIRS", tone: .info),
@@ -682,7 +682,7 @@ enum AppReleaseCatalog {
 					id: "v2.5-icons",
 					title: "BLUEPRINT ICON DUO",
 					icon: "app.badge.fill",
-					controlLabel: "Blueprint Icon Duo",
+					controlLabel: String(localized: "Blueprint Icon Duo"),
 					kind: .imageShowcase(
 						.init(
 							layout: .iconStrip,
@@ -697,7 +697,7 @@ enum AppReleaseCatalog {
 					id: "v2.5-highlights",
 					title: "WHAT'S NEW",
 					icon: "sparkles",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "widgets",
@@ -745,7 +745,7 @@ enum AppReleaseCatalog {
 					id: "v2.4.1-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "square.grid.2x2.fill",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "abilities", value: "51", label: "GAUNTLET SKILLS", tone: .accent),
 						.init(id: "modes", value: "TDM + FFA", label: "MATCH DETAILS", tone: .info),
@@ -756,7 +756,7 @@ enum AppReleaseCatalog {
 					id: "v2.4.1-highlights",
 					title: "WHAT'S NEW",
 					icon: "sparkles",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "gauntlet",
@@ -792,7 +792,7 @@ enum AppReleaseCatalog {
 					id: "v2.4.1-fixes",
 					title: "KEY FIXES",
 					icon: "checkmark.seal.fill",
-					controlLabel: "Key Fixes",
+					controlLabel: String(localized: "Key Fixes"),
 					kind: .fixes([
 						"Lineup YouTube embeds, MP4 redirects & pinch-to-zoom images",
 						"Friend name change history tracking & scoped filtering",
@@ -815,7 +815,7 @@ enum AppReleaseCatalog {
 					id: "v2.4-overview",
 					title: "RELEASE OVERVIEW",
 					icon: "square.grid.2x2.fill",
-					controlLabel: "Release Overview Stats",
+					controlLabel: String(localized: "Release Overview Stats"),
 					kind: .metrics([
 						.init(id: "tabs", value: "5 Tabs", label: "REDESIGNED", tone: .accent),
 						.init(id: "icons", value: "4", label: "OVERHAUL ICONS", tone: .neutral),
@@ -826,7 +826,7 @@ enum AppReleaseCatalog {
 					id: "v2.4-icons",
 					title: "OVERHAUL ICON SUITE",
 					icon: "app.badge.fill",
-					controlLabel: "Overhaul Icon Suite",
+					controlLabel: String(localized: "Overhaul Icon Suite"),
 					kind: .imageShowcase(
 						.init(
 							layout: .iconStrip,
@@ -843,7 +843,7 @@ enum AppReleaseCatalog {
 					id: "v2.4-highlights",
 					title: "WHAT'S NEW",
 					icon: "sparkles",
-					controlLabel: "What's New Highlights",
+					controlLabel: String(localized: "What's New Highlights"),
 					kind: .highlights([
 						.init(
 							id: "ui",
@@ -891,7 +891,7 @@ enum AppReleaseCatalog {
 					id: "v2.3-perf",
 					title: "OPTIMIZATION STATS",
 					icon: "bolt.horizontal.fill",
-					controlLabel: "Optimization Stats",
+					controlLabel: String(localized: "Optimization Stats"),
 					kind: .beforeAfter([
 						.init(
 							id: "live-tab",
@@ -926,7 +926,7 @@ enum AppReleaseCatalog {
 					id: "v2.3-fixes",
 					title: "BUG FIXES",
 					icon: "wrench.and.screwdriver.fill",
-					controlLabel: "Bug Fixes",
+					controlLabel: String(localized: "Bug Fixes"),
 					kind: .fixes([
 						"Fixed Custom Game map selector & 404 map asset errors",
 						"Fixed direct queue switching & XMPP MUC join handling",
@@ -937,7 +937,7 @@ enum AppReleaseCatalog {
 					id: "v2.3-included",
 					title: "INCLUDED IN v2.3",
 					icon: "shippingbox.fill",
-					controlLabel: "Included Features",
+					controlLabel: String(localized: "Included Features"),
 					kind: .pills([
 						.init(id: "backup", text: "Encrypted .rbbackup", icon: "lock.doc.fill", tone: .positive),
 						.init(id: "group", text: "Group Performance", icon: "person.3.fill", tone: .info),

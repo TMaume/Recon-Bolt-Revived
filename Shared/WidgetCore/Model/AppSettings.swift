@@ -1,4 +1,7 @@
+import Network
 import SwiftUI
+import UIKit
+import ValorantAPI
 
 public final class AppSettings: ObservableObject {
 	public static let defaultAccentColor = Color(.displayP3, red: 0.940, green: 0.019, blue: 0.311)
@@ -33,6 +36,31 @@ public final class AppSettings: ObservableObject {
 	
 	@AppStorage("vibrateOnMatchFound")
 	public var vibrateOnMatchFound = true
+	
+	@AppStorage(InterfaceKeys.hapticsEnabled)
+	public var hapticsEnabled = true
+	
+	@AppStorage(InterfaceKeys.startupTab)
+	public var startupTab: StartupTab = .lastUsed
+	
+	@AppStorage(InterfaceKeys.liveRefreshInterval)
+	public var liveRefreshInterval: LiveRefreshInterval = .fast
+	
+	@AppStorage(InterfaceKeys.wifiOnlyAutoDownload)
+	public var wifiOnlyAutoDownload = false
+	
+	@AppStorage(InterfaceKeys.defaultCareerMode)
+	public var defaultCareerMode: DefaultCareerMode = .all
+	
+	@AppStorage(InterfaceKeys.excludeQuickModesFromStats)
+	public var excludeQuickModesFromStats = false
+	
+	// Privacy & Security settings
+	@AppStorage(PrivacyKeys.biometricLockEnabled)
+	public var biometricLockEnabled = false
+	
+	@AppStorage(PrivacyKeys.streamerMode)
+	public var streamerMode = false
 	
 	@AppStorage(LiveActivityKeys.enabled)
 	public var enableLiveActivities = true
@@ -121,6 +149,20 @@ public final class AppSettings: ObservableObject {
 	
 	@AppStorage(NameHistoryKeys.trackOthers)
 	public var trackOtherNameHistory = false
+	
+	public enum InterfaceKeys {
+		public static let hapticsEnabled = "Interface.hapticsEnabled"
+		public static let startupTab = "Interface.startupTab"
+		public static let liveRefreshInterval = "Interface.liveRefreshInterval"
+		public static let wifiOnlyAutoDownload = "Interface.wifiOnlyAutoDownload"
+		public static let defaultCareerMode = "Interface.defaultCareerMode"
+		public static let excludeQuickModesFromStats = "Interface.excludeQuickModesFromStats"
+	}
+	
+	public enum PrivacyKeys {
+		public static let biometricLockEnabled = "Privacy.biometricLockEnabled"
+		public static let streamerMode = "Privacy.streamerMode"
+	}
 	
 	public enum LiveActivityKeys {
 		public static let enabled = "LiveActivities.enabled"
@@ -287,7 +329,13 @@ public final class AppSettings: ObservableObject {
 	}
 	
 	public var matchRetentionLabel: String {
-		matchRetentionDays <= 0 ? "Off" : "\(matchRetentionDays) Days"
+		if matchRetentionDays <= 0 {
+			return String(localized: "Off")
+		}
+		if matchRetentionDays == 1 {
+			return String(localized: "1 Day")
+		}
+		return String(localized: "\(matchRetentionDays) Days")
 	}
 	
 	@MainActor
@@ -395,6 +443,14 @@ public final class AppSettings: ObservableObject {
 		if widgetCustomAccentColorComponents != "" { widgetCustomAccentColorComponents = "" }
 		if autoOpenMatchDetails != false { autoOpenMatchDetails = false }
 		if vibrateOnMatchFound != true { vibrateOnMatchFound = true }
+		if hapticsEnabled != true { hapticsEnabled = true }
+		if startupTab != .lastUsed { startupTab = .lastUsed }
+		if liveRefreshInterval != .fast { liveRefreshInterval = .fast }
+		if wifiOnlyAutoDownload != false { wifiOnlyAutoDownload = false }
+		if defaultCareerMode != .all { defaultCareerMode = .all }
+		if excludeQuickModesFromStats != false { excludeQuickModesFromStats = false }
+		if biometricLockEnabled != false { biometricLockEnabled = false }
+		if streamerMode != false { streamerMode = false }
 		if enableLiveActivities != true { enableLiveActivities = true }
 		if isCompactListStyle != false { isCompactListStyle = false }
 		if autoDownloadMatches != true { autoDownloadMatches = true }
@@ -459,6 +515,14 @@ public final class AppSettings: ObservableObject {
 		public var trackFriendNameHistory: Bool
 		public var trackPartyNameHistory: Bool
 		public var trackOtherNameHistory: Bool
+		public var hapticsEnabled: Bool
+		public var startupTab: StartupTab
+		public var liveRefreshInterval: LiveRefreshInterval
+		public var wifiOnlyAutoDownload: Bool
+		public var defaultCareerMode: DefaultCareerMode
+		public var excludeQuickModesFromStats: Bool
+		public var biometricLockEnabled: Bool
+		public var streamerMode: Bool
 		
 		public init(
 			theme: Theme,
@@ -494,7 +558,15 @@ public final class AppSettings: ObservableObject {
 			quietHoursEndHour: Int = 8,
 			trackFriendNameHistory: Bool = true,
 			trackPartyNameHistory: Bool = true,
-			trackOtherNameHistory: Bool = false
+			trackOtherNameHistory: Bool = false,
+			hapticsEnabled: Bool = true,
+			startupTab: StartupTab = .lastUsed,
+			liveRefreshInterval: LiveRefreshInterval = .fast,
+			wifiOnlyAutoDownload: Bool = false,
+			defaultCareerMode: DefaultCareerMode = .all,
+			excludeQuickModesFromStats: Bool = false,
+			biometricLockEnabled: Bool = false,
+			streamerMode: Bool = false
 		) {
 			self.theme = theme
 			self.customAccentColorComponents = customAccentColorComponents
@@ -530,6 +602,14 @@ public final class AppSettings: ObservableObject {
 			self.trackFriendNameHistory = trackFriendNameHistory
 			self.trackPartyNameHistory = trackPartyNameHistory
 			self.trackOtherNameHistory = trackOtherNameHistory
+			self.hapticsEnabled = hapticsEnabled
+			self.startupTab = startupTab
+			self.liveRefreshInterval = liveRefreshInterval
+			self.wifiOnlyAutoDownload = wifiOnlyAutoDownload
+			self.defaultCareerMode = defaultCareerMode
+			self.excludeQuickModesFromStats = excludeQuickModesFromStats
+			self.biometricLockEnabled = biometricLockEnabled
+			self.streamerMode = streamerMode
 		}
 		
 		public init(from decoder: Decoder) throws {
@@ -568,6 +648,14 @@ public final class AppSettings: ObservableObject {
 			trackFriendNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackFriendNameHistory) ?? true
 			trackPartyNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackPartyNameHistory) ?? true
 			trackOtherNameHistory = try container.decodeIfPresent(Bool.self, forKey: .trackOtherNameHistory) ?? false
+			hapticsEnabled = try container.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
+			startupTab = try container.decodeIfPresent(StartupTab.self, forKey: .startupTab) ?? .lastUsed
+			liveRefreshInterval = try container.decodeIfPresent(LiveRefreshInterval.self, forKey: .liveRefreshInterval) ?? .fast
+			wifiOnlyAutoDownload = try container.decodeIfPresent(Bool.self, forKey: .wifiOnlyAutoDownload) ?? false
+			defaultCareerMode = try container.decodeIfPresent(DefaultCareerMode.self, forKey: .defaultCareerMode) ?? .all
+			excludeQuickModesFromStats = try container.decodeIfPresent(Bool.self, forKey: .excludeQuickModesFromStats) ?? false
+			biometricLockEnabled = try container.decodeIfPresent(Bool.self, forKey: .biometricLockEnabled) ?? false
+			streamerMode = try container.decodeIfPresent(Bool.self, forKey: .streamerMode) ?? false
 		}
 	}
 	
@@ -606,7 +694,15 @@ public final class AppSettings: ObservableObject {
 			quietHoursEndHour: quietHoursEndHour,
 			trackFriendNameHistory: trackFriendNameHistory,
 			trackPartyNameHistory: trackPartyNameHistory,
-			trackOtherNameHistory: trackOtherNameHistory
+			trackOtherNameHistory: trackOtherNameHistory,
+			hapticsEnabled: hapticsEnabled,
+			startupTab: startupTab,
+			liveRefreshInterval: liveRefreshInterval,
+			wifiOnlyAutoDownload: wifiOnlyAutoDownload,
+			defaultCareerMode: defaultCareerMode,
+			excludeQuickModesFromStats: excludeQuickModesFromStats,
+			biometricLockEnabled: biometricLockEnabled,
+			streamerMode: streamerMode
 		)
 	}
 	
@@ -663,11 +759,84 @@ public final class AppSettings: ObservableObject {
 		if trackFriendNameHistory != snapshot.trackFriendNameHistory { trackFriendNameHistory = snapshot.trackFriendNameHistory }
 		if trackPartyNameHistory != snapshot.trackPartyNameHistory { trackPartyNameHistory = snapshot.trackPartyNameHistory }
 		if trackOtherNameHistory != snapshot.trackOtherNameHistory { trackOtherNameHistory = snapshot.trackOtherNameHistory }
+		if hapticsEnabled != snapshot.hapticsEnabled { hapticsEnabled = snapshot.hapticsEnabled }
+		if startupTab != snapshot.startupTab { startupTab = snapshot.startupTab }
+		if liveRefreshInterval != snapshot.liveRefreshInterval { liveRefreshInterval = snapshot.liveRefreshInterval }
+		if wifiOnlyAutoDownload != snapshot.wifiOnlyAutoDownload { wifiOnlyAutoDownload = snapshot.wifiOnlyAutoDownload }
+		if defaultCareerMode != snapshot.defaultCareerMode { defaultCareerMode = snapshot.defaultCareerMode }
+		if excludeQuickModesFromStats != snapshot.excludeQuickModesFromStats {
+			excludeQuickModesFromStats = snapshot.excludeQuickModesFromStats
+		}
+		if biometricLockEnabled != snapshot.biometricLockEnabled { biometricLockEnabled = snapshot.biometricLockEnabled }
+		if streamerMode != snapshot.streamerMode { streamerMode = snapshot.streamerMode }
 		if accentChanged {
 			reloadAppForAccentChange()
 		}
 		if widgetAccentChanged {
 			SharedAppGroup.reloadAllWidgets()
+		}
+	}
+	
+	public enum StartupTab: String, Hashable, Codable, CaseIterable, Identifiable, Sendable {
+		case lastUsed
+		case career
+		case live
+		case store
+		case reference
+		
+		public var id: String { rawValue }
+		
+		public var label: String {
+			switch self {
+			case .lastUsed: return String(localized: "Last Used")
+			case .career: return String(localized: "Career")
+			case .live: return String(localized: "Live")
+			case .store: return String(localized: "Store")
+			case .reference: return String(localized: "Hub")
+			}
+		}
+	}
+	
+	public enum LiveRefreshInterval: String, Hashable, Codable, CaseIterable, Identifiable, Sendable {
+		case fast
+		case normal
+		case batterySaver
+		case manual
+		
+		public var id: String { rawValue }
+		
+		public var seconds: TimeInterval? {
+			switch self {
+			case .fast: return 5
+			case .normal: return 10
+			case .batterySaver: return 25
+			case .manual: return nil
+			}
+		}
+		
+		public var label: String {
+			switch self {
+			case .fast: return String(localized: "5s (Fast)")
+			case .normal: return String(localized: "10s (Balanced)")
+			case .batterySaver: return String(localized: "25s (Saver)")
+			case .manual: return String(localized: "Manual Only")
+			}
+		}
+	}
+	
+	public enum DefaultCareerMode: String, Hashable, Codable, CaseIterable, Identifiable, Sendable {
+		case all
+		case competitive
+		case unrated
+		
+		public var id: String { rawValue }
+		
+		public var label: String {
+			switch self {
+			case .all: return String(localized: "All Modes")
+			case .competitive: return String(localized: "Competitive")
+			case .unrated: return String(localized: "Unrated")
+			}
 		}
 	}
 	
@@ -680,9 +849,9 @@ public final class AppSettings: ObservableObject {
 		
 		public var label: String {
 			switch self {
-			case .full: return "Full"
-			case .compact: return "Compact"
-			case .scorePriority: return "Score Priority"
+			case .full: return String(localized: "Full")
+			case .compact: return String(localized: "Compact")
+			case .scorePriority: return String(localized: "Score Priority")
 			}
 		}
 	}
@@ -697,23 +866,23 @@ public final class AppSettings: ObservableObject {
 		
 		public var title: String {
 			switch self {
-			case .defaultOrder: return "Default"
-			case .alphabeticalAsc: return "Name (A–Z)"
-			case .alphabeticalDesc: return "Name (Z–A)"
-			case .lastSeen: return "Last Seen"
-			case .rank: return "Rank (Highest)"
-			case .level: return "Account Level"
+			case .defaultOrder: return String(localized: "Default")
+			case .alphabeticalAsc: return String(localized: "Name (A–Z)")
+			case .alphabeticalDesc: return String(localized: "Name (Z–A)")
+			case .lastSeen: return String(localized: "Last Seen")
+			case .rank: return String(localized: "Rank (Highest)")
+			case .level: return String(localized: "Account Level")
 			}
 		}
 		
 		public var shortTitle: String {
 			switch self {
-			case .defaultOrder: return "Default"
-			case .alphabeticalAsc: return "A–Z"
-			case .alphabeticalDesc: return "Z–A"
-			case .lastSeen: return "Last Seen"
-			case .rank: return "Rank"
-			case .level: return "Level"
+			case .defaultOrder: return String(localized: "Default")
+			case .alphabeticalAsc: return String(localized: "A–Z")
+			case .alphabeticalDesc: return String(localized: "Z–A")
+			case .lastSeen: return String(localized: "Last Seen")
+			case .rank: return String(localized: "Rank")
+			case .level: return String(localized: "Level")
 			}
 		}
 		
@@ -746,5 +915,86 @@ public extension AppSettings.Theme {
 		case .dark:
 			return .dark
 		}
+	}
+}
+
+public extension AppSettings {
+	static var isHapticsEnabled: Bool {
+		UserDefaults.standard.object(forKey: InterfaceKeys.hapticsEnabled) as? Bool ?? true
+	}
+	
+	static var isStreamerModeEnabled: Bool {
+		UserDefaults.standard.bool(forKey: PrivacyKeys.streamerMode)
+	}
+	
+	static func shouldAutoDownloadMatches() -> Bool {
+		if let autoDownload = UserDefaults.standard.object(forKey: "MatchList.autoDownload") as? Bool, !autoDownload {
+			return false
+		}
+		if UserDefaults.standard.bool(forKey: InterfaceKeys.wifiOnlyAutoDownload) {
+			return NetworkPathState.shared.isOnWiFi
+		}
+		return true
+	}
+	
+	static let quickModeQueues: Set<QueueID> = [
+		.swiftplay,
+		.spikeRush,
+		.deathmatch,
+		.escalation,
+		.snowballFight,
+		.replication,
+		.teamDeathmatch,
+		.gauntlet,
+		.knockout,
+		.allRandomOneSite,
+		.retake,
+		.skirmish2v2,
+		.skirmishAscension1v1,
+		.skirmishAscension2v2,
+	]
+}
+
+@MainActor
+public enum AppHaptics {
+	public static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+		guard AppSettings.isHapticsEnabled else { return }
+		UIImpactFeedbackGenerator(style: style).impactOccurred()
+	}
+	
+	public static func notification(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+		guard AppSettings.isHapticsEnabled else { return }
+		UINotificationFeedbackGenerator().notificationOccurred(type)
+	}
+	
+	public static func selection() {
+		guard AppSettings.isHapticsEnabled else { return }
+		UISelectionFeedbackGenerator().selectionChanged()
+	}
+}
+
+public final class NetworkPathState: @unchecked Sendable {
+	public static let shared = NetworkPathState()
+	
+	private let monitor = NWPathMonitor()
+	private let queue = DispatchQueue(label: "com.dtl21.Recon-Bolt.network-path", qos: .utility)
+	private let lock = NSLock()
+	private var _isOnWiFi = true
+	
+	public var isOnWiFi: Bool {
+		lock.lock()
+		defer { lock.unlock() }
+		return _isOnWiFi
+	}
+	
+	private init() {
+		monitor.pathUpdateHandler = { [weak self] path in
+			let wifi = path.status == .satisfied && path.usesInterfaceType(.wifi) && !path.isExpensive
+			guard let self else { return }
+			self.lock.lock()
+			self._isOnWiFi = wifi
+			self.lock.unlock()
+		}
+		monitor.start(queue: queue)
 	}
 }

@@ -12,10 +12,10 @@ enum UnifiedQueueFilter: String, CaseIterable, Identifiable, Hashable, Sendable 
 	
 	var title: String {
 		switch self {
-		case .all: return "All"
-		case .competitive: return "Competitive"
-		case .unrated: return "Unrated"
-		case .swiftplay: return "Swiftplay"
+		case .all: return String(localized: "All")
+		case .competitive: return String(localized: "Competitive")
+		case .unrated: return String(localized: "Unrated")
+		case .swiftplay: return String(localized: "Swiftplay")
 		}
 	}
 	

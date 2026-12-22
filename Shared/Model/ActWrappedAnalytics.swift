@@ -152,7 +152,7 @@ enum ActWrappedAnalytics {
 		return playtimeByUser.map { uid, secs in
 			ActWrappedAccountShare(
 				userID: uid,
-				displayName: input.accountNames[uid] ?? "Account",
+				displayName: input.accountNames[uid] ?? String(localized: "Account"),
 				matches: matchesByUser[uid] ?? 0,
 				playtimeSeconds: secs,
 				sharePercent: secs * Double(100) / totalPlaytime

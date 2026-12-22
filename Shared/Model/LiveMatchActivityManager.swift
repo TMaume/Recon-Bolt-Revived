@@ -152,7 +152,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 			   let existingMatchID = lastMatchID {
 				var updated = existing
 				if !resolvedMap.isEmpty, existing.mapName == "VALORANT" { updated.mapName = resolvedMap }
-				if !resolvedQueue.isEmpty, existing.queueName == "Match" { updated.queueName = resolvedQueue }
+				if !resolvedQueue.isEmpty, existing.queueName == String(localized: "Match") { updated.queueName = resolvedQueue }
 				updated.allyScore = presence.allyScore ?? existing.allyScore
 				updated.enemyScore = presence.enemyScore ?? existing.enemyScore
 				updated.detailModeRaw = currentDetailModeRaw
@@ -215,7 +215,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 		)
 		let state = LiveMatchActivityAttributes.ContentState(
 			phase: .queue,
-			mapName: "Searching Match",
+			mapName: String(localized: "Searching Match"),
 			queueName: queue,
 			phaseEndDate: party.queueEntryTime,
 			partySize: party.members.count,
@@ -314,7 +314,7 @@ public final class LiveMatchActivityManager: ObservableObject {
 
 private extension LiveMatchActivityManager {
 	func mapName(for mapID: MapID, assets: AssetCollection?) -> String {
-		if mapID.isShootingRange { return "The Range" }
+		if mapID.isShootingRange { return String(localized: "The Range") }
 		if let name = assets?.maps[mapID]?.displayName, !name.isEmpty {
 			return name
 		}
@@ -336,16 +336,16 @@ private extension LiveMatchActivityManager {
 		provisioningFlow: ProvisioningFlow.ID?,
 		assets: AssetCollection?
 	) -> String {
-		if provisioningFlow == .customGame { return "Custom" }
-		if provisioningFlow == .shootingRange { return "Range" }
-		guard let queueID else { return "Match" }
+		if provisioningFlow == .customGame { return String(localized: "Custom") }
+		if provisioningFlow == .shootingRange { return String(localized: "Range") }
+		guard let queueID else { return String(localized: "Match") }
 		return assets?.queues[queueID]?.name
 			?? queueID.rawValue.replacingOccurrences(of: "_", with: " ").capitalized
 	}
 	
 	func queueName(forRaw queueRaw: String?, provisioningFlow: String?, assets: AssetCollection?) -> String {
-		if provisioningFlow == "CustomGame" { return "Custom" }
-		guard let queueRaw, !queueRaw.isEmpty else { return "Match" }
+		if provisioningFlow == "CustomGame" { return String(localized: "Custom") }
+		guard let queueRaw, !queueRaw.isEmpty else { return String(localized: "Match") }
 		return assets?.queues[QueueID(queueRaw)]?.name
 			?? queueRaw.replacingOccurrences(of: "_", with: " ").capitalized
 	}
@@ -355,8 +355,8 @@ private extension LiveMatchActivityManager {
 			return gauntlet
 		}
 		switch teamID.rawID.lowercased() {
-		case "blue": return "Defender"
-		case "red": return "Attacker"
+		case "blue": return String(localized: "Defender")
+		case "red": return String(localized: "Attacker")
 		default: return nil
 		}
 	}

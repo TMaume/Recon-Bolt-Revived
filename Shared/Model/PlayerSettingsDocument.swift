@@ -52,17 +52,17 @@ enum PlayerSettingsDocumentError: Error, LocalizedError {
 	var errorDescription: String? {
 		switch self {
 		case .invalidBase64:
-			return "Player settings payload is not valid Base64."
+			return String(localized: "Player settings payload is not valid Base64.")
 		case .decompressionFailed:
-			return "Could not decompress Riot cloud settings payload."
+			return String(localized: "Could not decompress Riot cloud settings payload.")
 		case .invalidJSON:
-			return "Could not parse Riot cloud settings JSON."
+			return String(localized: "Could not parse Riot cloud settings JSON.")
 		case .noFreeCrosshairSlots:
-			return "All 15 in-game crosshair slots are full. Choose an existing slot to replace."
+			return String(localized: "All 15 in-game crosshair slots are full. Choose an existing slot to replace.")
 		case .invalidSlotIndex:
-			return "Selected crosshair slot is out of range."
+			return String(localized: "Selected crosshair slot is out of range.")
 		case .cannotDeleteLastCrosshair:
-			return "VALORANT requires at least one in-game crosshair profile."
+			return String(localized: "VALORANT requires at least one in-game crosshair profile.")
 		}
 	}
 }
@@ -112,13 +112,13 @@ enum PlayerSettingsPayloadCodec {
 			activeCrosshairIndex = (parsedCrosshairs["currentProfile"] as? NSNumber)?.intValue ?? 0
 			if let rawProfiles = parsedCrosshairs["profiles"] as? [[String: Any]] {
 				crosshairProfiles = rawProfiles.enumerated().map { idx, dict in
-					parseRiotCrosshairProfile(dict, fallbackName: "Profile \(idx + 1)")
+					parseRiotCrosshairProfile(dict, fallbackName: String(localized: "Profile \(idx + 1)"))
 				}
 			}
 		}
 		
 		if crosshairProfiles.isEmpty {
-			crosshairProfiles = [CrosshairProfile(name: "Default")]
+			crosshairProfiles = [CrosshairProfile(name: String(localized: "Default"))]
 			activeCrosshairIndex = 0
 		} else {
 			activeCrosshairIndex = min(max(0, activeCrosshairIndex), crosshairProfiles.count - 1)
@@ -706,14 +706,14 @@ extension PlayerSettingsPayloadCodec {
 	
 	private static func formatKey(_ key: String, alt: Bool, cmd: Bool, ctrl: Bool, shift: Bool) -> String {
 		if key == "None" || key.isEmpty {
-			return "Unbound"
+			return String(localized: "Unbound")
 		}
 		let base = knownKeyNames[key] ?? humanizePascalCase(key)
 		var prefixes: [String] = []
-		if ctrl { prefixes.append("Ctrl") }
-		if shift { prefixes.append("Shift") }
-		if alt { prefixes.append("Alt") }
-		if cmd { prefixes.append("Cmd") }
+		if ctrl { prefixes.append(String(localized: "Ctrl")) }
+		if shift { prefixes.append(String(localized: "Shift")) }
+		if alt { prefixes.append(String(localized: "Alt")) }
+		if cmd { prefixes.append(String(localized: "Cmd")) }
 		if prefixes.isEmpty { return base }
 		return (prefixes + [base]).joined(separator: " + ")
 	}
@@ -741,68 +741,68 @@ extension PlayerSettingsPayloadCodec {
 	}
 	
 	private static let knownCategories: [CategorySpec] = [
-		CategorySpec(title: "Movement", actions: [
-			ActionSpec(id: "MoveForward", label: "Move Forward"),
-			ActionSpec(id: "MoveBackward", label: "Move Back"),
-			ActionSpec(id: "MoveLeft", label: "Strafe Left"),
-			ActionSpec(id: "MoveRight", label: "Strafe Right"),
-			ActionSpec(id: "Walk", label: "Walk"),
-			ActionSpec(id: "Jump", label: "Jump"),
-			ActionSpec(id: "Crouch", label: "Crouch"),
+		CategorySpec(title: String(localized: "Movement"), actions: [
+			ActionSpec(id: "MoveForward", label: String(localized: "Move Forward")),
+			ActionSpec(id: "MoveBackward", label: String(localized: "Move Back")),
+			ActionSpec(id: "MoveLeft", label: String(localized: "Strafe Left")),
+			ActionSpec(id: "MoveRight", label: String(localized: "Strafe Right")),
+			ActionSpec(id: "Walk", label: String(localized: "Walk")),
+			ActionSpec(id: "Jump", label: String(localized: "Jump")),
+			ActionSpec(id: "Crouch", label: String(localized: "Crouch")),
 		]),
-		CategorySpec(title: "Equipment", actions: [
-			ActionSpec(id: "Fire", label: "Fire"),
-			ActionSpec(id: "AltFire", label: "Alt Fire"),
-			ActionSpec(id: "Reload", label: "Reload"),
-			ActionSpec(id: "EquipPrimary", label: "Primary Weapon"),
-			ActionSpec(id: "EquipSecondary", label: "Secondary Weapon"),
-			ActionSpec(id: "EquipMelee", label: "Melee"),
-			ActionSpec(id: "EquipBomb", label: "Spike"),
-			ActionSpec(id: "UseObject", label: "Use / Defuse"),
-			ActionSpec(id: "DropEquipped", label: "Drop Weapon"),
-			ActionSpec(id: "UseAbility1", label: "Ability 1"),
-			ActionSpec(id: "UseAbility2", label: "Ability 2"),
-			ActionSpec(id: "UseSignatureAbility", label: "Signature Ability"),
-			ActionSpec(id: "UseUltimateAbility", label: "Ultimate"),
-			ActionSpec(id: "InspectWeapon", label: "Inspect Weapon"),
+		CategorySpec(title: String(localized: "Equipment"), actions: [
+			ActionSpec(id: "Fire", label: String(localized: "Fire")),
+			ActionSpec(id: "AltFire", label: String(localized: "Alt Fire")),
+			ActionSpec(id: "Reload", label: String(localized: "Reload")),
+			ActionSpec(id: "EquipPrimary", label: String(localized: "Primary Weapon")),
+			ActionSpec(id: "EquipSecondary", label: String(localized: "Secondary Weapon")),
+			ActionSpec(id: "EquipMelee", label: String(localized: "Melee")),
+			ActionSpec(id: "EquipBomb", label: String(localized: "Spike")),
+			ActionSpec(id: "UseObject", label: String(localized: "Use / Defuse")),
+			ActionSpec(id: "DropEquipped", label: String(localized: "Drop Weapon")),
+			ActionSpec(id: "UseAbility1", label: String(localized: "Ability 1")),
+			ActionSpec(id: "UseAbility2", label: String(localized: "Ability 2")),
+			ActionSpec(id: "UseSignatureAbility", label: String(localized: "Signature Ability")),
+			ActionSpec(id: "UseUltimateAbility", label: String(localized: "Ultimate")),
+			ActionSpec(id: "InspectWeapon", label: String(localized: "Inspect Weapon")),
 		]),
-		CategorySpec(title: "Communication", actions: [
-			ActionSpec(id: "Ping", label: "Ping"),
-			ActionSpec(id: "RadioWheel", label: "Radio Wheel"),
-			ActionSpec(id: "PushToTalk", label: "Team Voice"),
-			ActionSpec(id: "PartyPushToTalk", label: "Party Voice"),
-			ActionSpec(id: "TeamChat", label: "Team Chat"),
-			ActionSpec(id: "AllChat", label: "All Chat"),
+		CategorySpec(title: String(localized: "Communication"), actions: [
+			ActionSpec(id: "Ping", label: String(localized: "Ping")),
+			ActionSpec(id: "RadioWheel", label: String(localized: "Radio Wheel")),
+			ActionSpec(id: "PushToTalk", label: String(localized: "Team Voice")),
+			ActionSpec(id: "PartyPushToTalk", label: String(localized: "Party Voice")),
+			ActionSpec(id: "TeamChat", label: String(localized: "Team Chat")),
+			ActionSpec(id: "AllChat", label: String(localized: "All Chat")),
 		]),
-		CategorySpec(title: "Interface", actions: [
-			ActionSpec(id: "BuyMenu", label: "Buy Menu"),
-			ActionSpec(id: "Scoreboard", label: "Scoreboard"),
-			ActionSpec(id: "Minimap", label: "Map"),
-			ActionSpec(id: "Spray", label: "Spray"),
-			ActionSpec(id: "PauseMenu", label: "Menu"),
+		CategorySpec(title: String(localized: "Interface"), actions: [
+			ActionSpec(id: "BuyMenu", label: String(localized: "Buy Menu")),
+			ActionSpec(id: "Scoreboard", label: String(localized: "Scoreboard")),
+			ActionSpec(id: "Minimap", label: String(localized: "Map")),
+			ActionSpec(id: "Spray", label: String(localized: "Spray")),
+			ActionSpec(id: "PauseMenu", label: String(localized: "Menu")),
 		]),
 	]
 	
 	private static let knownKeyNames: [String: String] = [
-		"SpaceBar": "Space Bar",
-		"LeftControl": "Left Ctrl",
-		"RightControl": "Right Ctrl",
-		"LeftShift": "Left Shift",
-		"RightShift": "Right Shift",
-		"LeftAlt": "Left Alt",
-		"RightAlt": "Right Alt",
-		"Tab": "Tab",
-		"CapsLock": "Caps Lock",
-		"Escape": "Esc",
-		"Enter": "Enter",
-		"BackSpace": "Backspace",
-		"LeftMouseButton": "Left Mouse Button",
-		"RightMouseButton": "Right Mouse Button",
-		"MiddleMouseButton": "Middle Mouse Button",
-		"ThumbMouseButton": "Mouse 4",
-		"ThumbMouseButton2": "Mouse 5",
-		"MouseScrollUp": "Mouse Wheel Up",
-		"MouseScrollDown": "Mouse Wheel Down",
+		"SpaceBar": String(localized: "Space Bar"),
+		"LeftControl": String(localized: "Left Ctrl"),
+		"RightControl": String(localized: "Right Ctrl"),
+		"LeftShift": String(localized: "Left Shift"),
+		"RightShift": String(localized: "Right Shift"),
+		"LeftAlt": String(localized: "Left Alt"),
+		"RightAlt": String(localized: "Right Alt"),
+		"Tab": String(localized: "Tab"),
+		"CapsLock": String(localized: "Caps Lock"),
+		"Escape": String(localized: "Esc"),
+		"Enter": String(localized: "Enter"),
+		"BackSpace": String(localized: "Backspace"),
+		"LeftMouseButton": String(localized: "Left Mouse Button"),
+		"RightMouseButton": String(localized: "Right Mouse Button"),
+		"MiddleMouseButton": String(localized: "Middle Mouse Button"),
+		"ThumbMouseButton": String(localized: "Mouse 4"),
+		"ThumbMouseButton2": String(localized: "Mouse 5"),
+		"MouseScrollUp": String(localized: "Mouse Wheel Up"),
+		"MouseScrollDown": String(localized: "Mouse Wheel Down"),
 		"One": "1", "Two": "2", "Three": "3", "Four": "4", "Five": "5",
 		"Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Zero": "0",
 	]

@@ -96,7 +96,7 @@ enum ActWrappedBuilder {
 
 		return ActWrappedReport(
 			actID: input.act?.id,
-			actTitle: input.act?.shortDisplayLabel ?? "Current Act",
+			actTitle: input.act?.shortDisplayLabel ?? String(localized: "Current Act"),
 			episodeSubtitle: input.act?.episode?.name,
 			isMergedAccounts: input.isMergedAccounts,
 			totalMatches: max(actMatches.count, actUpdates.count),
@@ -693,37 +693,43 @@ private extension ActWrappedBuilder {
 		chronotype: ActWrappedChronotype
 	) -> ActWrappedPersona {
 		if highlights.clutches >= 4 {
+			let hype = highlights.clutches == 1
+				? String(localized: "1 round saved as the last player standing.")
+				: String(localized: "\(highlights.clutches) rounds saved as the last player standing.")
+			let roast = highlights.clutches == 1
+				? String(localized: "Your teammates love dying early just to watch you sweat 1 time.")
+				: String(localized: "Your teammates love dying early just to watch you sweat \(highlights.clutches) times.")
 			return ActWrappedPersona(
-				title: "The Clutch Minister",
-				hypeSubtitle: "\(highlights.clutches) rounds saved as the last player standing.",
-				roastSubtitle: "Your teammates love dying early just to watch you sweat \(highlights.clutches) times.",
+				title: String(localized: "The Clutch Minister"),
+				hypeSubtitle: hype,
+				roastSubtitle: roast,
 				icon: "shield.checkered",
 				tintName: "gold"
 			)
 		}
 		if combat.hsPercent >= Double(26) {
 			return ActWrappedPersona(
-				title: "Surgical Precision",
-				hypeSubtitle: "\(String(format: "%.1f", combat.hsPercent))% headshot accuracy this Act.",
-				roastSubtitle: "All aim, \(String(format: "%.1f", combat.hsPercent))% HS — body shots are beneath you apparently.",
+				title: String(localized: "Surgical Precision"),
+				hypeSubtitle: String(localized: "\(String(format: "%.1f", combat.hsPercent))% headshot accuracy this Act."),
+				roastSubtitle: String(localized: "All aim, \(String(format: "%.1f", combat.hsPercent))% HS — body shots are beneath you apparently."),
 				icon: "scope",
 				tintName: "red"
 			)
 		}
 		if combat.kd >= Double(1.25) || combat.avgACS >= 245 {
 			return ActWrappedPersona(
-				title: "Frontline Finisher",
-				hypeSubtitle: "\(String(format: "%.2f", combat.kd)) K/D · \(combat.avgACS) average ACS.",
-				roastSubtitle: "Your back must hurt from carrying \(combat.avgACS) ACS lobbies.",
+				title: String(localized: "Frontline Finisher"),
+				hypeSubtitle: String(localized: "\(String(format: "%.2f", combat.kd)) K/D · \(combat.avgACS) average ACS."),
+				roastSubtitle: String(localized: "Your back must hurt from carrying \(combat.avgACS) ACS lobbies."),
 				icon: "flame.fill",
 				tintName: "red"
 			)
 		}
 		if chronotype.nightMatches >= 6 && chronotype.nightWinRate > chronotype.dayWinRate + Double(6) {
 			return ActWrappedPersona(
-				title: "Night Owl Demon",
-				hypeSubtitle: "\(String(format: "%.0f", chronotype.nightWinRate))% WR after 22h — built for late-night queues.",
-				roastSubtitle: "Sleep schedule sacrificed for \(String(format: "%.0f", chronotype.nightWinRate))% night WR.",
+				title: String(localized: "Night Owl Demon"),
+				hypeSubtitle: String(localized: "\(String(format: "%.0f", chronotype.nightWinRate))% WR after 22h — built for late-night queues."),
+				roastSubtitle: String(localized: "Sleep schedule sacrificed for \(String(format: "%.0f", chronotype.nightWinRate))% night WR."),
 				icon: "moon.stars.fill",
 				tintName: "blue"
 			)
@@ -731,10 +737,11 @@ private extension ActWrappedBuilder {
 		if let top = topAgents.first, combat.wins + combat.losses >= 3 {
 			let pickShare = Double(top.matches) * Double(100) / Double(max(1, topAgents.reduce(0) { $0 + $1.matches }))
 			if pickShare >= Double(55) {
+				let pct = Int(pickShare.rounded())
 				return ActWrappedPersona(
-					title: "Specialist Main",
-					hypeSubtitle: "Locked your signature pick \(Int(pickShare.rounded()))% of games.",
-					roastSubtitle: "Instalocked the same agent \(Int(pickShare.rounded()))% of the time. No regrets?",
+					title: String(localized: "Specialist Main"),
+					hypeSubtitle: String(localized: "Locked your signature pick \(pct)% of games."),
+					roastSubtitle: String(localized: "Instalocked the same agent \(pct)% of the time. No regrets?"),
 					icon: "person.badge.shield.checkmark.fill",
 					tintName: "blue"
 				)
@@ -742,17 +749,21 @@ private extension ActWrappedBuilder {
 		}
 		if combat.winRate >= Double(54) {
 			return ActWrappedPersona(
-				title: "Impact Climber",
-				hypeSubtitle: "\(String(format: "%.1f", combat.winRate))% win rate across the Act.",
-				roastSubtitle: "\(String(format: "%.1f", combat.winRate))% WR — Riot's losers queue hasn't found you yet.",
+				title: String(localized: "Impact Climber"),
+				hypeSubtitle: String(localized: "\(String(format: "%.1f", combat.winRate))% win rate across the Act."),
+				roastSubtitle: String(localized: "\(String(format: "%.1f", combat.winRate))% WR — Riot's losers queue hasn't found you yet."),
 				icon: "arrow.up.right.circle.fill",
 				tintName: "green"
 			)
 		}
 		return ActWrappedPersona(
-			title: "Tactical Grinder",
-			hypeSubtitle: "\(combat.rounds) rounds battled across the Act.",
-			roastSubtitle: "\(combat.rounds) rounds deep and still queuing 'just one more'.",
+			title: String(localized: "Tactical Grinder"),
+			hypeSubtitle: combat.rounds == 1
+				? String(localized: "1 round battled across the Act.")
+				: String(localized: "\(combat.rounds) rounds battled across the Act."),
+			roastSubtitle: combat.rounds == 1
+				? String(localized: "1 round deep and still queuing 'just one more'.")
+				: String(localized: "\(combat.rounds) rounds deep and still queuing 'just one more'."),
 			icon: "bolt.shield.fill",
 			tintName: "blue"
 		)
@@ -772,9 +783,13 @@ private extension ActWrappedBuilder {
 		   solo.matches >= max(3, combat.wins + combat.losses - 2) {
 			list.append(ActWrappedBadge(
 				id: "soloq",
-				title: "SoloQ Hostage",
-				hypeDetail: "\(solo.matches) games braved solo",
-				roastDetail: "No duo? \(solo.matches) games in pure solo chaos",
+				title: String(localized: "SoloQ Hostage"),
+				hypeDetail: solo.matches == 1
+					? String(localized: "1 game braved solo")
+					: String(localized: "\(solo.matches) games braved solo"),
+				roastDetail: solo.matches == 1
+					? String(localized: "No duo? 1 game in pure solo chaos")
+					: String(localized: "No duo? \(solo.matches) games in pure solo chaos"),
 				icon: "person.fill",
 				tintName: "blue"
 			))
@@ -782,9 +797,11 @@ private extension ActWrappedBuilder {
 		if highlights.clutches >= 3 {
 			list.append(ActWrappedBadge(
 				id: "clutch",
-				title: "Clutch Minister",
-				hypeDetail: "\(highlights.clutches) rounds saved (1v\(highlights.biggestClutch) max)",
-				roastDetail: "Everyone died and left you to clean up \(highlights.clutches)x",
+				title: String(localized: "Clutch Minister"),
+				hypeDetail: highlights.clutches == 1
+					? String(localized: "1 round saved (1v\(highlights.biggestClutch) max)")
+					: String(localized: "\(highlights.clutches) rounds saved (1v\(highlights.biggestClutch) max)"),
+				roastDetail: String(localized: "Everyone died and left you to clean up \(highlights.clutches)x"),
 				icon: "shield.checkered",
 				tintName: "gold"
 			))
@@ -792,9 +809,9 @@ private extension ActWrappedBuilder {
 		if economy.defusesCount >= 4 || economy.plantsCount >= 8 {
 			list.append(ActWrappedBadge(
 				id: "spike",
-				title: "Spike Specialist",
-				hypeDetail: "\(economy.plantsCount) plants · \(economy.defusesCount) defuses",
-				roastDetail: "Spike carrier duties: \(economy.plantsCount) plants, \(economy.defusesCount) defuses",
+				title: String(localized: "Spike Specialist"),
+				hypeDetail: String(localized: "\(economy.plantsCount) plants · \(economy.defusesCount) defuses"),
+				roastDetail: String(localized: "Spike carrier duties: \(economy.plantsCount) plants, \(economy.defusesCount) defuses"),
 				icon: "bolt.circle.fill",
 				tintName: "green"
 			))
@@ -802,9 +819,9 @@ private extension ActWrappedBuilder {
 		if let longest = economy.longestMatch, longest.overtimeRounds >= 2 {
 			list.append(ActWrappedBadge(
 				id: "overtime",
-				title: "Overtime King",
-				hypeDetail: "\(longest.finalScore) marathon (\(longest.overtimeRounds) OT)",
-				roastDetail: "Refused to go home in a \(longest.finalScore) sweatfest",
+				title: String(localized: "Overtime King"),
+				hypeDetail: String(localized: "\(longest.finalScore) marathon (\(longest.overtimeRounds) OT)"),
+				roastDetail: String(localized: "Refused to go home in a \(longest.finalScore) sweatfest"),
 				icon: "clock.arrow.2.circlepath",
 				tintName: "gold"
 			))
@@ -812,9 +829,13 @@ private extension ActWrappedBuilder {
 		if narrative.stolenLosses >= 3 {
 			list.append(ActWrappedBadge(
 				id: "stolen",
-				title: "Elo Donor",
-				hypeDetail: "\(narrative.stolenLosses) losses despite MVP / 230+ ACS",
-				roastDetail: "Dropped 230+ ACS in \(narrative.stolenLosses) losses — tragic",
+				title: String(localized: "Elo Donor"),
+				hypeDetail: narrative.stolenLosses == 1
+					? String(localized: "1 loss despite MVP / 230+ ACS")
+					: String(localized: "\(narrative.stolenLosses) losses despite MVP / 230+ ACS"),
+				roastDetail: narrative.stolenLosses == 1
+					? String(localized: "Dropped 230+ ACS in 1 loss — tragic")
+					: String(localized: "Dropped 230+ ACS in \(narrative.stolenLosses) losses — tragic"),
 				icon: "heart.slash.fill",
 				tintName: "red"
 			))
@@ -822,19 +843,22 @@ private extension ActWrappedBuilder {
 		if mechanics.firstBloods >= 10 && mechanics.firstBloods > mechanics.firstDeaths {
 			list.append(ActWrappedBadge(
 				id: "entry",
-				title: "First Blood Phantom",
-				hypeDetail: "\(mechanics.firstBloods) opening picks vs \(mechanics.firstDeaths) FD",
-				roastDetail: "Dry-peeking paid off \(mechanics.firstBloods) times",
+				title: String(localized: "First Blood Phantom"),
+				hypeDetail: String(localized: "\(mechanics.firstBloods) opening picks vs \(mechanics.firstDeaths) FD"),
+				roastDetail: mechanics.firstBloods == 1
+					? String(localized: "Dry-peeking paid off 1 time")
+					: String(localized: "Dry-peeking paid off \(mechanics.firstBloods) times"),
 				icon: "bolt.fill",
 				tintName: "red"
 			))
 		}
 		if chronotype.nightMatches >= 5 {
+			let nightWR = Int(chronotype.nightWinRate.rounded())
 			list.append(ActWrappedBadge(
 				id: "night",
-				title: "Night Owl Demon",
-				hypeDetail: "\(chronotype.nightMatches) games after 22h (\(Int(chronotype.nightWinRate.rounded()))% WR)",
-				roastDetail: "Queued \(chronotype.nightMatches) times past 22h instead of sleeping",
+				title: String(localized: "Night Owl Demon"),
+				hypeDetail: String(localized: "\(chronotype.nightMatches) games after 22h (\(nightWR)% WR)"),
+				roastDetail: String(localized: "Queued \(chronotype.nightMatches) times past 22h instead of sleeping"),
 				icon: "moon.stars.fill",
 				tintName: "blue"
 			))
@@ -842,9 +866,9 @@ private extension ActWrappedBuilder {
 		if mechanics.tradesGotten >= 8 {
 			list.append(ActWrappedBadge(
 				id: "trader",
-				title: "Trade Avenger",
-				hypeDetail: "\(mechanics.tradesGotten) teammates avenged within 5s",
-				roastDetail: "Baiting or trading? \(mechanics.tradesGotten) fast revenges",
+				title: String(localized: "Trade Avenger"),
+				hypeDetail: String(localized: "\(mechanics.tradesGotten) teammates avenged within 5s"),
+				roastDetail: String(localized: "Baiting or trading? \(mechanics.tradesGotten) fast revenges"),
 				icon: "arrow.triangle.swap",
 				tintName: "green"
 			))
@@ -882,7 +906,7 @@ private extension ActWrappedBuilder {
 			  let winner = mechanics.topWeapons.first else { return nil }
 		let candidates = Array(mechanics.topWeapons.prefix(3))
 		let options = candidates.map { w in
-			let name = weaponNames[w.weaponID] ?? "Weapon"
+			let name = weaponNames[w.weaponID] ?? String(localized: "Weapon")
 			return ActWrappedQuizOption(
 				id: w.weaponID.description,
 				title: name,
@@ -890,12 +914,13 @@ private extension ActWrappedBuilder {
 				isCorrect: w.weaponID == winner.weaponID
 			)
 		}.sorted { $0.title < $1.title }
-		let winnerName = weaponNames[winner.weaponID] ?? "your #1 weapon"
+		let winnerName = weaponNames[winner.weaponID] ?? String(localized: "your #1 weapon")
+		let sharePct = Int(winner.sharePercent.rounded())
 		return ActWrappedQuizQuestion(
 			id: "weapon-quiz",
-			prompt: "Which weapon got you the most kills this Act?",
+			prompt: String(localized: "Which weapon got you the most kills this Act?"),
 			options: options,
-			revealNote: "\(winnerName) carried with \(winner.kills) kills (\(Int(winner.sharePercent.rounded()))%)."
+			revealNote: String(localized: "\(winnerName) carried with \(winner.kills) kills (\(sharePct)%).")
 		)
 	}
 
@@ -903,7 +928,7 @@ private extension ActWrappedBuilder {
 		guard topAgents.count >= 2, let winner = topAgents.first else { return nil }
 		let candidates = Array(topAgents.prefix(3))
 		let options = candidates.map { a in
-			let name = agentNames[a.agentID] ?? "Agent"
+			let name = agentNames[a.agentID] ?? String(localized: "Agent")
 			return ActWrappedQuizOption(
 				id: a.agentID.description,
 				title: name,
@@ -911,12 +936,13 @@ private extension ActWrappedBuilder {
 				isCorrect: a.agentID == winner.agentID
 			)
 		}.sorted { $0.title < $1.title }
-		let winnerName = agentNames[winner.agentID] ?? "your main"
+		let winnerName = agentNames[winner.agentID] ?? String(localized: "your main")
+		let wrPct = Int(winner.winRate.rounded())
 		return ActWrappedQuizQuestion(
 			id: "agent-quiz",
-			prompt: "Who was your most-played Agent this Act?",
+			prompt: String(localized: "Who was your most-played Agent this Act?"),
 			options: options,
-			revealNote: "\(winnerName) topped your picks with \(winner.matches) games (\(Int(winner.winRate.rounded()))% WR)."
+			revealNote: String(localized: "\(winnerName) topped your picks with \(winner.matches) games (\(wrPct)% WR).")
 		)
 	}
 
@@ -939,12 +965,13 @@ private extension ActWrappedBuilder {
 			)
 		}.sorted { $0.title < $1.title }
 		let worstName = mapNames[worstMap.mapID] ?? worstMap.mapID.rawValue
-		let cemeteryNote = spatial.cemeteryCallout.map { " · Cemetery: \($0)" } ?? ""
+		let cemeteryNote = spatial.cemeteryCallout.map { String(localized: " · Cemetery: \($0)") } ?? ""
+		let wrPct = Int(worstMap.winRate.rounded())
 		return ActWrappedQuizQuestion(
 			id: "map-quiz",
-			prompt: "Which map gave you the toughest win rate?",
+			prompt: String(localized: "Which map gave you the toughest win rate?"),
 			options: options,
-			revealNote: "\(worstName) sat at \(Int(worstMap.winRate.rounded()))% WR (\(worstMap.wins)W–\(worstMap.losses)L)\(cemeteryNote)."
+			revealNote: String(localized: "\(worstName) sat at \(wrPct)% WR (\(worstMap.wins)W–\(worstMap.losses)L)\(cemeteryNote).")
 		)
 	}
 }

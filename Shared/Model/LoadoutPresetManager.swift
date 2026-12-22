@@ -95,19 +95,19 @@ struct LoadoutPreset: Identifiable, Codable, Equatable {
 	var summaryLine: String {
 		var parts: [String] = []
 		if includeCard {
-			parts.append("Card")
+			parts.append(String(localized: "Card"))
 		}
 		if includeTitle {
-			parts.append("Title")
+			parts.append(String(localized: "Title"))
 		}
 		let weaponCount = activeWeaponIDs.count
 		if weaponCount > 0 {
-			parts.append(weaponCount == 1 ? "1 Weapon" : "\(weaponCount) Weapons")
+			parts.append(weaponCount == 1 ? String(localized: "1 Weapon") : String(localized: "\(weaponCount) Weapons"))
 		}
 		if includeExpressions {
-			parts.append("Expressions")
+			parts.append(String(localized: "Expressions"))
 		}
-		return parts.isEmpty ? "Empty Preset" : parts.joined(separator: ", ")
+		return parts.isEmpty ? String(localized: "Empty Preset") : parts.joined(separator: ", ")
 	}
 	
 	func applying(to current: UpdatableLoadout) -> UpdatableLoadout {
@@ -194,7 +194,7 @@ struct FavoritesPreset: Identifiable, Codable, Equatable {
 	
 	var subtitleLine: String {
 		let count = itemIDs.count
-		let countText = count == 1 ? "1 item" : "\(count) items"
+		let countText = count == 1 ? String(localized: "1 item") : String(localized: "\(count) items")
 		let dateText = updatedAt.formatted(.dateTime.day().month(.abbreviated).year())
 		return "\(countText) · \(dateText)"
 	}
@@ -301,7 +301,7 @@ final class LoadoutPresetManager: ObservableObject {
 	) {
 		let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
 		let preset = LoadoutPreset(
-			name: trimmed.isEmpty ? "Preset \(presets.count + 1)" : trimmed,
+			name: trimmed.isEmpty ? String(localized: "Preset \(presets.count + 1)") : trimmed,
 			accountID: accountID,
 			isFavoritePreset: isFavoritePreset,
 			isPinned: isPinned,
@@ -378,7 +378,7 @@ final class LoadoutPresetManager: ObservableObject {
 		var seen = Set<LowercaseUUID>()
 		let deduped = itemIDs.filter { seen.insert($0).inserted }
 		let preset = FavoritesPreset(
-			name: trimmed.isEmpty ? "Favorites \(favoritesPresets.count + 1)" : trimmed,
+			name: trimmed.isEmpty ? String(localized: "Favorites \(favoritesPresets.count + 1)") : trimmed,
 			accountID: accountID,
 			isPinned: isPinned,
 			bannerCardID: bannerCardID,
