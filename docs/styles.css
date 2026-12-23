@@ -2567,3 +2567,120 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* What's New Strip & Secret Icons Discord CTA */
+.whats-new-strip {
+  padding: 8px 0 28px;
+}
+
+.wn-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+}
+
+.wn-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.wn-head strong {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+}
+
+.wn-link {
+  margin-left: auto;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ff8690;
+  transition: opacity 0.15s ease;
+}
+
+.wn-link:hover {
+  opacity: 0.8;
+}
+
+.wn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wn-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(9, 12, 18, 0.45);
+  border: 1px solid var(--border);
+}
+
+.wn-item strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.wn-item span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.wn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.wn-dot.feat { background: #4ade80; }
+.wn-dot.l10n { background: #c084fc; }
+.wn-dot.perf { background: #60a5fa; }
+.wn-dot.ui { background: #ff8690; }
+
+.icons-secret-cta {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(9, 12, 18, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.icons-secret-cta span {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+a.pill.live:hover {
+  border-color: rgba(255, 70, 85, 0.65);
+}
+
+@media (max-width: 960px) {
+  .wn-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .wn-grid {
+    grid-template-columns: 1fr;
+  }
+  .wn-link {
+    margin-left: 0;
+  }
+}

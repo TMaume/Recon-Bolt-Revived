@@ -25,6 +25,19 @@ const i18n = {
     story_stat_langs: "Languages",
     story_stat_size: "Smaller IPAs",
     hero_live: "Latest Release:",
+    hero_size: "~20–24 MiB (10× Smaller)",
+    wn_title: "What's New in the Latest Release",
+    wn_more: "Full Changelog →",
+    wn1_t: "Head-to-Head & Warmup",
+    wn1_p: "Compare opponents & track warmup impact",
+    wn2_t: "Full FR & ES Support",
+    wn2_p: "Complete fr, es & es-419 with official terms",
+    wn3_t: "10× Smaller & Faster",
+    wn3_p: "24.1 MiB Widgets · 20.1 MiB NoWidgets",
+    wn4_t: "Rank & Secret Icons",
+    wn4_p: "Reveal, Damascus, peak Ranks & secret codes",
+    secret_cta_text: "Looking for hidden secret-code icons? Join the community Discord to find them.",
+    secret_cta_btn: "Join Discord →",
     hero_ios: "iOS 16.0+",
     hero_oss: "Open-Source",
     hero_title_1: "Your Valorant Companion,",
@@ -207,6 +220,19 @@ const i18n = {
     story_stat_langs: "Languages",
     story_stat_size: "Smaller IPAs",
     hero_live: "Dernière version :",
+    hero_size: "~20–24 MiB (10× plus léger)",
+    wn_title: "Nouveautés de la dernière version",
+    wn_more: "Changelog complet →",
+    wn1_t: "Head-to-Head & Warmup",
+    wn1_p: "Comparez vos adversaires et suivez l'échauffement",
+    wn2_t: "FR & ES complets",
+    wn2_p: "Traductions fr, es & es-419 avec termes officiels",
+    wn3_t: "10× plus léger & rapide",
+    wn3_p: "24,1 MiB Widgets · 20,1 MiB NoWidgets",
+    wn4_t: "Icônes Rang & secrètes",
+    wn4_p: "Reveal, Damascus, Rangs max & codes secrets",
+    secret_cta_text: "À la recherche des icônes cachées à code secret ? Rejoignez le Discord pour les trouver.",
+    secret_cta_btn: "Rejoindre Discord →",
     hero_ios: "iOS 16.0+",
     hero_oss: "Open-Source",
     hero_title_1: "Votre compagnon Valorant,",
@@ -409,7 +435,7 @@ document.querySelectorAll(".phone-tab").forEach(tab => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".phone-tab").forEach(t => t.classList.remove("active"));
     tab.classList.add("active");
-    phoneImg.src = `${RAW_BASE}/Resources/GitHub/Screenshots/v2.4/${tab.dataset.shot}.png`;
+    phoneImg.src = `./assets/shot-${tab.dataset.shot}.webp`;
     phoneImg.alt = tab.textContent;
   });
 });

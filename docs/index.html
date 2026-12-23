@@ -85,7 +85,8 @@
       <div class="container hero-grid">
         <div>
           <div class="badges-row">
-            <span class="pill live"><span class="dot"></span><span data-i18n="hero_live">Latest Release:</span> <strong id="version-badge">v2.7</strong></span>
+            <a class="pill live" href="./changelog.html#release-v2.7"><span class="dot"></span><span data-i18n="hero_live">Latest Release:</span> <strong id="version-badge">v2.7</strong></a>
+            <span class="pill" data-i18n="hero_size">~20–24 MiB (10× Smaller)</span>
             <span class="pill" data-i18n="hero_ios">iOS 16.0+</span>
             <span class="pill" data-i18n="hero_oss">Open-Source</span>
             <span class="pill" id="stats-pill" style="display:none;">&#11088; <span id="stars-badge"></span> · &#11015;&#65039; <span id="dl-badge"></span></span>
@@ -127,7 +128,7 @@
         <div class="hero-visual">
           <div class="phone-frame">
             <div class="phone-screen">
-              <img id="phone-preview-img" src="https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/Resources/GitHub/Screenshots/v2.4/store.png" alt="Daily Store" />
+              <img id="phone-preview-img" src="./assets/shot-store.webp" alt="Daily Store" />
             </div>
           </div>
           <div class="phone-switcher">
@@ -136,6 +137,49 @@
             <button class="phone-tab" data-shot="match-summary" type="button">Match</button>
             <button class="phone-tab" data-shot="hub" type="button">Hub</button>
             <button class="phone-tab" data-shot="loadout" type="button">Loadout</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- What's New in v2.7 Strip -->
+    <section class="whats-new-strip">
+      <div class="container">
+        <div class="wn-card">
+          <div class="wn-head">
+            <span class="cl-version-tag">v2.7</span>
+            <strong data-i18n="wn_title">What's New in the Latest Release</strong>
+            <a href="./changelog.html#release-v2.7" class="wn-link" data-i18n="wn_more">Full Changelog &rarr;</a>
+          </div>
+          <div class="wn-grid">
+            <div class="wn-item">
+              <span class="wn-dot feat"></span>
+              <div>
+                <strong data-i18n="wn1_t">Head-to-Head &amp; Warmup</strong>
+                <span data-i18n="wn1_p">Compare opponents &amp; track warmup impact</span>
+              </div>
+            </div>
+            <div class="wn-item">
+              <span class="wn-dot l10n"></span>
+              <div>
+                <strong data-i18n="wn2_t">Full FR &amp; ES Support</strong>
+                <span data-i18n="wn2_p">Complete fr, es &amp; es-419 with official terms</span>
+              </div>
+            </div>
+            <div class="wn-item">
+              <span class="wn-dot perf"></span>
+              <div>
+                <strong data-i18n="wn3_t">10× Smaller &amp; Faster</strong>
+                <span data-i18n="wn3_p">24.1 MiB Widgets · 20.1 MiB NoWidgets</span>
+              </div>
+            </div>
+            <div class="wn-item">
+              <span class="wn-dot ui"></span>
+              <div>
+                <strong data-i18n="wn4_t">Rank &amp; Secret Icons</strong>
+                <span data-i18n="wn4_p">Reveal, Damascus, peak Ranks &amp; secret codes</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -299,6 +343,10 @@
             </div>
           </div>
           <p class="icons-note" data-i18n="icons_note">v2.7 builds shrink IPA sizes to ~24 MiB (Widgets) and ~20 MiB (NoWidgets) — nearly 10× smaller.</p>
+          <div class="icons-secret-cta">
+            <span data-i18n="secret_cta_text">Looking for hidden secret-code icons? Join the community Discord to find them.</span>
+            <a class="btn btn-ghost btn-sm" href="https://discord.gg/fk5MG2gtyS" target="_blank" rel="noopener" data-i18n="secret_cta_btn">Join Discord &rarr;</a>
+          </div>
         </div>
       </div>
     </section>
