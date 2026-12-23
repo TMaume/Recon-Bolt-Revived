@@ -391,6 +391,99 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.7",
+			versionTag: "v2.7",
+			releaseTitle: "Head-to-Head, Warmup & 10× Smaller",
+			tagline: "Head-to-Head, Warmup Routine, full FR & ES, 10× smaller IPAs, new icons & major speed upgrades.",
+			dateLabel: "DEC 2026",
+			accent: .crimson,
+			valorantTags: ["Head-to-Head", "Warmup", "FR & ES", "10× Smaller"],
+			defaultAppIconAsset: "app icons/AppIconReveal",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.7-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "sparkles",
+					controlLabel: String(localized: "Release Overview Stats"),
+					kind: .metrics([
+						.init(id: "ipa", value: "10× Smaller", label: "IPA SIZE", tone: .positive),
+						.init(id: "l10n", value: "EN · FR · ES", label: "FULL PARITY", tone: .info),
+						.init(id: "icons", value: "Rank + New", label: "APP ICONS", tone: .warning),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.7-icons",
+					title: "NEW DEFAULT & FEATURED ICONS",
+					icon: "app.badge.fill",
+					controlLabel: String(localized: "Featured App Icons"),
+					kind: .imageShowcase(
+						.init(
+							layout: .iconStrip,
+							items: [
+								.init(id: "reveal", source: .bundledAsset("app icons/AppIconReveal"), caption: "Reveal (Default)", fitMode: .fit),
+								.init(id: "damascus", source: .bundledAsset("app icons/AppIconDamascus"), caption: "Damascus", fitMode: .fit),
+							]
+						)
+					)
+				),
+				ReleaseCardModule(
+					id: "v2.7-highlights",
+					title: "WHAT'S NEW",
+					icon: "bolt.fill",
+					controlLabel: String(localized: "What's New Highlights"),
+					kind: .highlights([
+						.init(
+							id: "h2h-warmup",
+							badge: .new,
+							icon: "person.2.wave.2.fill",
+							title: "Head-to-Head & Warmup Routine",
+							detail: "Compare any opponent with match counts & track pre-game warmup impact"
+						),
+						.init(
+							id: "l10n-fr-es",
+							badge: .new,
+							icon: "globe",
+							title: "Full French & Spanish Support",
+							detail: "Complete FR, ES & ES-419 translations with official Valorant terms"
+						),
+						.init(
+							id: "size-perf",
+							badge: .perf,
+							icon: "arrow.down.circle.fill",
+							title: "10× Smaller & Much Faster",
+							detail: "Slashed download size, faster cold start & smoother 120 Hz scrolling"
+						),
+						.init(
+							id: "icons-v27",
+							badge: .ui,
+							icon: "app.badge.fill",
+							title: "Reveal, Damascus & Rank Icons",
+							detail: "New Reveal default, Damascus, peak Rank icons & secret unlocks"
+						),
+						.init(
+							id: "stability-v27",
+							badge: .fix,
+							icon: "checkmark.shield.fill",
+							title: "Stability, Login & Notifications",
+							detail: "Safer multi-account sync, resilient offline mode & background notifications"
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.7-extras",
+					title: "ALSO INCLUDED",
+					icon: "checkmark.seal.fill",
+					controlLabel: String(localized: "Extra Improvements"),
+					kind: .pills([
+						.init(id: "themes", text: "Light & Dark Polish", tone: .accent),
+						.init(id: "text-size", text: "Text Scaling", tone: .info),
+						.init(id: "widget-mem", text: "Widget Memory Fix", tone: .positive),
+						.init(id: "web", text: "Updated Website", tone: .warning),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.6.1",
 			versionTag: "v2.6.1",
 			releaseTitle: "Hub Overhaul, Pregame & Stability",
