@@ -9,7 +9,7 @@
 &nbsp;
 <a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
 &nbsp;
-<a href="https://swift.org"><img src="Resources/GitHub/Badges/swift.png" alt="Swift 6 SwiftUI" height="32" /></a>
+<a href="https://swift.org"><img src="Resources/GitHub/Badges/swift.png" alt="Swift 5.9 SwiftUI" height="32" /></a>
 &nbsp;
 <a href="https://github.com/xtool-org/xtool"><img src="Resources/GitHub/Badges/build.png" alt="Build xtool / SwiftPM" height="32" /></a>
 
