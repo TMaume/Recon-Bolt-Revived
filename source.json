@@ -43,7 +43,7 @@
           "date": "2026-12-23",
           "size": 21111651,
           "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.7/Recon_Bolt-v2.7-NoWidgets.ipa",
-          "localizedDescription": "v2.7: A major update focused on new competitive tools, full multilingual support, drastically smaller downloads, new app icons (including secret unlockables), and across-the-board speed & stability improvements. (1 App ID build).",
+          "localizedDescription": "v2.7: Major feature, localization, optimization, and icon update introducing Head-to-Head, Warmup Routine, complete French & Spanish translations, nearly 10× smaller IPAs (`24.1 MiB` Widgets / `20.1 MiB` NoWidgets), the Reveal & Damascus icons, peak Rank icons, and Secret Codes. (1 App ID build).",
           "minOSVersion": "16.0"
         },
         {
@@ -110,7 +110,7 @@
           "date": "2026-12-23",
           "size": 25302477,
           "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.7/Recon_Bolt-v2.7-Widgets.ipa",
-          "localizedDescription": "v2.7: A major update focused on new competitive tools, full multilingual support, drastically smaller downloads, new app icons (including secret unlockables), and across-the-board speed & stability improvements. (2 App IDs build).",
+          "localizedDescription": "v2.7: Major feature, localization, optimization, and icon update introducing Head-to-Head, Warmup Routine, complete French & Spanish translations, nearly 10× smaller IPAs (`24.1 MiB` Widgets / `20.1 MiB` NoWidgets), the Reveal & Damascus icons, peak Rank icons, and Secret Codes. (2 App IDs build).",
           "minOSVersion": "16.0"
         },
         {
