@@ -5,7 +5,7 @@
 <br />
 <br />
 
-<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.6" height="32" /></a>
+<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.7" height="32" /></a>
 &nbsp;
 <a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
 &nbsp;
@@ -37,8 +37,8 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 > [!WARNING]
 > **Two `.ipa` Builds Available (`Widgets` vs `NoWidgets`):**
-> - **`Recon_Bolt-v2.6-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
-> - **`Recon_Bolt-v2.6-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you use **Sideloadly** on a free Apple ID (**Sideloadly cannot remap `ALTAppGroups`**, so widgets will not work with Sideloadly on free accounts).
+> - **`Recon_Bolt-v2.7-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
+> - **`Recon_Bolt-v2.7-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you use **Sideloadly** on a free Apple ID (**Sideloadly cannot remap `ALTAppGroups`**, so widgets will not work with Sideloadly on free accounts).
 
 ---
 
@@ -46,7 +46,7 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 Pre-built `.ipa` packages are published on the [**Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest) page.
 
-1. Download **`Recon_Bolt-v2.6-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.6-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.6`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
+1. Download **`Recon_Bolt-v2.7-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.7-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.7`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
 2. Sideload the `.ipa` onto your iPhone/iPad using your preferred tool:
    - **Windows / macOS:** AltStore / SideStore (supports Widgets via `ALTAppGroups`), or [Sideloadly](https://sideloadly.io/) (use **`NoWidgets`** on free Apple IDs — Sideloadly cannot remap App Groups)
    - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb <file>.ipa`
@@ -77,7 +77,7 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 <br />
 
 **Which `.ipa` should I pick on a free Apple ID?**
-> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.6-NoWidgets.ipa`** (**1 App ID**) to save App IDs or when sideloading with **Sideloadly**, or **`Recon_Bolt-v2.6-Widgets.ipa`** (**2 App IDs**: main app + widget extension) with AltStore / SideStore / iloader if you have enough App IDs and want Home &amp; Lock Screen Widgets.
+> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.7-NoWidgets.ipa`** (**1 App ID**) to save App IDs or when sideloading with **Sideloadly**, or **`Recon_Bolt-v2.7-Widgets.ipa`** (**2 App IDs**: main app + widget extension) with AltStore / SideStore / iloader if you have enough App IDs and want Home &amp; Lock Screen Widgets.
 
 **Do Home &amp; Lock Screen Widgets sync on a free Apple ID?**
 > Yes, when sideloading with **AltStore**, **SideStore**, or **iloader** — they remap App Groups via `ALTAppGroups`, which Recon Bolt Revived supports. **Sideloadly cannot remap `ALTAppGroups` on free Apple IDs**, so widgets will not function with Sideloadly unless you have a paid Apple Developer membership or TrollStore.
@@ -227,7 +227,7 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 
 **[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and modernize it from top to bottom:
 
-- **Upcoming (`main` / `v2.7`):** **Reveal** (new default) & **Damascus** app icons, stripped & DEFLATE-compressed `.ipa` builds (`~23 MiB` Widgets / `~19 MiB` NoWidgets via split `ReconBoltWidgetCore`), major cold-start/120 Hz & offline resilience hardening, and bundled root `.lproj` localization for `xtool` builds.
+- **`v2.7`:** **Head-to-Head** comparator & **Warmup Routine** checklist, complete **French (`fr`)** & **Spanish (`es` / `es-419`)** translations, **Reveal** (new default), **Damascus**, peak **Rank** & secret app icons, stripped & DEFLATE-compressed `.ipa` builds (`24.1 MiB` Widgets / `20.1 MiB` NoWidgets — ~10× smaller via split `ReconBoltWidgetCore`), major cold-start/120 Hz & offline resilience hardening, and bundled root `.lproj` localization for `xtool` builds.
 - **`v2.6`:** Rebuilt **Act Wrapped** (9 interactive chapters & 9:16 share cards), per-map **Heat Maps**, preloaded **Stats**, **Interactive Line-Ups Map**, **Landscape Desk Companion**, and the **Tactical** icon suite.
 - **`v2.5.2`:** Dynamic Island & Live Activities, **Collection** locker, **Crosshair Comparator**, smart **Notifications** (Quiet Hours, Battle Pass reminders), Siri & Shortcuts (`AppIntents`), and update checker.
 - **`v2.5.1`:** **Profile Studio** card builder, redesigned Loadout & Profile share cards, and upgraded `.rbbackup` (1.5 GiB limit, split export & batch import).
