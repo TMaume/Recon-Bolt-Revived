@@ -335,8 +335,15 @@ img {
 .cta-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 9px;
   margin-bottom: 16px;
+}
+
+.cta-group .btn {
+  padding: 10px 13px;
+  font-size: 0.85rem;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .source-copy-box {
