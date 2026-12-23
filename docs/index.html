@@ -185,7 +185,7 @@
     </section>
 
     <!-- Features -->
-    <section id="features">
+    <section id="features" class="surface-band">
       <div class="container">
         <div class="section-head">
           <span class="section-kicker" data-i18n="feat_kicker">Capabilities</span>
@@ -193,8 +193,8 @@
           <p data-i18n="feat_sub">Five focused tabs — Career, Live, Store, Hub, and Settings — engineered for speed and zero clutter.</p>
         </div>
 
-        <div class="bento-grid">
-          <article class="card">
+        <div class="bento-asym">
+          <article class="card bento-wide bento-red">
             <div class="card-icon red">&#128722;</div>
             <h3 data-i18n="f1_t">Daily Store &amp; Notifications</h3>
             <p data-i18n="f1_p">View your Daily Store &amp; Night Market, track Shop History, build a Wishlist with VP estimates, and get local refresh notifications with Quiet Hours.</p>
@@ -207,15 +207,15 @@
           </article>
 
           <article class="card">
-            <div class="card-icon gold">&#128241;</div>
-            <h3 data-i18n="f3_t">12 Interactive Widgets</h3>
-            <p data-i18n="f3_p">Home &amp; Lock Screen widgets with live Store reset countdowns, offline snapshots, Siri &amp; Shortcuts support, and custom widget accent theming.</p>
-          </article>
-
-          <article class="card">
             <div class="card-icon red">&#9876;&#65039;</div>
             <h3 data-i18n="f4_t">Live Match &amp; Agent Select</h3>
             <p data-i18n="f4_p">Real-time party &amp; pregame tracking, Landscape Desk Companion mode, server ping selector, Live Loadout Inspector, and remote Agent Pick/Lock.</p>
+          </article>
+
+          <article class="card bento-wide bento-blue">
+            <div class="card-icon gold">&#128241;</div>
+            <h3 data-i18n="f3_t">12 Interactive Widgets</h3>
+            <p data-i18n="f3_p">Home &amp; Lock Screen widgets with live Store reset countdowns, offline snapshots, Siri &amp; Shortcuts support, and custom widget accent theming.</p>
           </article>
 
           <article class="card">
@@ -229,22 +229,6 @@
             <h3 data-i18n="f6_t">Multi-Account &amp; Backups</h3>
             <p data-i18n="f6_p">Switch Riot accounts seamlessly, merge Wrapped &amp; Stats across accounts, and export encrypted .rbbackup archives (up to 1.5 GiB).</p>
           </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Install CTA Banner -->
-    <section id="install-cta" class="compact-band">
-      <div class="container">
-        <div class="install-cta-card">
-          <div class="install-cta-copy">
-            <span class="section-kicker" data-i18n="inst_kicker">Quick Setup</span>
-            <h2 data-i18n="inst_cta_title">Ready to install in under 2 minutes?</h2>
-            <p data-i18n="inst_cta_sub">Compare Widgets (2 App IDs) vs NoWidgets (1 App ID) and follow step-by-step guides for iloader, SideStore, AltStore, LiveContainer, TrollStore, and Sideloadly.</p>
-          </div>
-          <div class="install-cta-actions">
-            <a class="btn btn-primary" href="./install.html" data-i18n="inst_cta_btn">Open Installation Guide &rarr;</a>
-          </div>
         </div>
       </div>
     </section>
@@ -300,80 +284,84 @@
             <div class="shot-caption">Settings</div>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="icons-showcase">
+    <!-- App Icons Band (frameless open section) -->
+    <section id="icons" class="icons-band">
+      <div class="container">
+        <div class="icons-band-head">
           <h3 data-i18n="icons_t">Custom App Icon Suites</h3>
           <p data-i18n="icons_p">Switch between v2.7, v2.6, v2.5, and v2.4 app icons in Settings — plus unlockable Rank icons and hidden secret-code icons.</p>
-          <div class="icons-row">
-            <div class="icon-tile">
-              <div class="icon-img-wrap">
-                <img src="./assets/AppIconReveal.webp" alt="Reveal" loading="lazy" decoding="async" />
-                <span class="icon-badge" data-i18n="icon_default">Default</span>
-              </div>
-              <span>Reveal</span>
+        </div>
+        <div class="icons-row icons-row-open">
+          <div class="icon-tile">
+            <div class="icon-img-wrap">
+              <img src="./assets/AppIconReveal.webp" alt="Reveal" loading="lazy" decoding="async" />
+              <span class="icon-badge" data-i18n="icon_default">Default</span>
             </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconDamascus.webp" alt="Damascus" loading="lazy" decoding="async" />
-              <span>Damascus</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconTacticalHeatmap.webp" alt="Tactical Heatmap" loading="lazy" decoding="async" />
-              <span>Tactical Heatmap</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconWrappedGold.webp" alt="Wrapped Gold" loading="lazy" decoding="async" />
-              <span>Wrapped Gold</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconBlueprintDark.webp" alt="Blueprint Dark" loading="lazy" decoding="async" />
-              <span>Blueprint Dark</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconBlueprintBlue.webp" alt="Blueprint Blue" loading="lazy" decoding="async" />
-              <span>Blueprint Blue</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconStealthCrimson.webp" alt="Stealth Crimson" loading="lazy" decoding="async" />
-              <span>Stealth Crimson</span>
-            </div>
-            <div class="icon-tile">
-              <img src="./assets/AppIconObsidianCrimson.webp" alt="Obsidian Crimson" loading="lazy" decoding="async" />
-              <span>Obsidian Crimson</span>
-            </div>
+            <span>Reveal</span>
           </div>
-          <p class="icons-note" data-i18n="icons_note">v2.7 builds shrink IPA sizes to ~24 MiB (Widgets) and ~20 MiB (NoWidgets) — nearly 10× smaller.</p>
-          <div class="icons-secret-cta">
-            <span data-i18n="secret_cta_text">Looking for hidden secret-code icons? Join the community Discord to find them.</span>
-            <a class="btn btn-ghost btn-sm" href="https://discord.gg/fk5MG2gtyS" target="_blank" rel="noopener" data-i18n="secret_cta_btn">Join Discord &rarr;</a>
+          <div class="icon-tile">
+            <img src="./assets/AppIconDamascus.webp" alt="Damascus" loading="lazy" decoding="async" />
+            <span>Damascus</span>
           </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconTacticalHeatmap.webp" alt="Tactical Heatmap" loading="lazy" decoding="async" />
+            <span>Tactical Heatmap</span>
+          </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconWrappedGold.webp" alt="Wrapped Gold" loading="lazy" decoding="async" />
+            <span>Wrapped Gold</span>
+          </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconBlueprintDark.webp" alt="Blueprint Dark" loading="lazy" decoding="async" />
+            <span>Blueprint Dark</span>
+          </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconBlueprintBlue.webp" alt="Blueprint Blue" loading="lazy" decoding="async" />
+            <span>Blueprint Blue</span>
+          </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconStealthCrimson.webp" alt="Stealth Crimson" loading="lazy" decoding="async" />
+            <span>Stealth Crimson</span>
+          </div>
+          <div class="icon-tile">
+            <img src="./assets/AppIconObsidianCrimson.webp" alt="Obsidian Crimson" loading="lazy" decoding="async" />
+            <span>Obsidian Crimson</span>
+          </div>
+        </div>
+        <div class="icons-secret-line">
+          <span data-i18n="secret_cta_text">Looking for hidden secret-code icons? Join the community Discord to find them.</span>
+          <a class="wn-link" href="https://discord.gg/fk5MG2gtyS" target="_blank" rel="noopener" data-i18n="secret_cta_btn">Join Discord &rarr;</a>
         </div>
       </div>
     </section>
 
-    <!-- The Revival Story -->
-    <section id="story" class="compact-band">
+    <!-- The Revival Story (borderless full-width band) -->
+    <section id="story" class="story-band">
       <div class="container">
-        <div class="story-card">
+        <div class="story-open">
           <div class="story-copy">
             <span class="section-kicker" data-i18n="story_kicker">The Revival Story</span>
             <h2 data-i18n="story_title">Keeping an Open-Source Companion Alive</h2>
             <p data-i18n="story_p">When the original Recon Bolt stopped receiving updates, the project was revived in November 2026 to keep a fast, ad-free, open-source Valorant companion alive for modern iOS and sideloading. Since then, it has grown into a complete rewrite with 12 interactive widgets, Crosshair Studio, Act Wrapped, Head-to-Head, Warmup Routine, full EN/FR/ES translations, and lightweight native builds — built with respect for the original work by Julian and the ValorantClientAPI community.</p>
             <a class="btn btn-ghost btn-sm" href="./changelog.html" data-i18n="story_cta">Read Full Changelog &rarr;</a>
           </div>
-          <div class="story-stats">
-            <div class="story-stat">
+          <div class="story-stats-open">
+            <div class="story-stat-open">
               <strong>13</strong>
               <span data-i18n="cl_stat_releases">Releases</span>
             </div>
-            <div class="story-stat">
+            <div class="story-stat-open">
               <strong>406</strong>
               <span data-i18n="cl_stat_commits">Commits</span>
             </div>
-            <div class="story-stat">
+            <div class="story-stat-open">
               <strong>24</strong>
               <span data-i18n="story_stat_langs">Languages</span>
             </div>
-            <div class="story-stat">
+            <div class="story-stat-open">
               <strong>0</strong>
               <span data-i18n="story_stat_ads">Ads &amp; Trackers</span>
             </div>
@@ -382,39 +370,43 @@
       </div>
     </section>
 
-    <!-- Security + FAQ -->
-    <section id="faq">
+    <!-- Security + FAQ (2-column split) -->
+    <section id="faq" class="faq-split-section">
       <div class="container">
-        <div class="section-head">
-          <span class="section-kicker" data-i18n="sec_kicker">Trust &amp; Privacy</span>
-          <h2 data-i18n="sec_title">Zero Third-Party Servers</h2>
-          <p data-i18n="sec_sub">Your Riot account never touches external servers.</p>
-        </div>
+        <div class="faq-split">
+          <div class="faq-left">
+            <span class="section-kicker" data-i18n="sec_kicker">Trust &amp; Privacy</span>
+            <h2 data-i18n="sec_title">Zero Third-Party Servers</h2>
+            <p class="faq-left-sub" data-i18n="sec_sub">Your Riot account never touches external servers.</p>
 
-        <div class="trust-grid">
-          <article class="card">
-            <div class="card-icon">&#128272;</div>
-            <h3 data-i18n="s1_t">Isolated Riot Login</h3>
-            <p data-i18n="s1_p">Authentication runs directly on Riot's official web login page inside an isolated WKWebView, with full 2FA support.</p>
-          </article>
-          <article class="card">
-            <div class="card-icon gold">&#128273;</div>
-            <h3 data-i18n="s2_t">Local Keychain Storage</h3>
-            <p data-i18n="s2_p">Tokens stay encrypted in your iPhone's Keychain and refresh automatically without storing plaintext passwords.</p>
-          </article>
-          <article class="card">
-            <div class="card-icon red">&#128187;</div>
-            <h3 data-i18n="s3_t">100% Open-Source</h3>
-            <p data-i18n="s3_p">Every line of Swift code and every GitHub Release .ipa build is public and auditable on GitHub.</p>
-          </article>
-        </div>
+            <ul class="trust-list">
+              <li>
+                <span class="trust-emoji">&#128272;</span>
+                <div>
+                  <strong data-i18n="s1_t">Isolated Riot Login</strong>
+                  <span data-i18n="s1_p">Authentication runs directly on Riot's official web login page inside an isolated WKWebView, with full 2FA support.</span>
+                </div>
+              </li>
+              <li>
+                <span class="trust-emoji">&#128273;</span>
+                <div>
+                  <strong data-i18n="s2_t">Local Keychain Storage</strong>
+                  <span data-i18n="s2_p">Tokens stay encrypted in your iPhone's Keychain and refresh automatically without storing plaintext passwords.</span>
+                </div>
+              </li>
+              <li>
+                <span class="trust-emoji">&#128187;</span>
+                <div>
+                  <strong data-i18n="s3_t">100% Open-Source</strong>
+                  <span data-i18n="s3_p">Every line of Swift code and every GitHub Release .ipa build is public and auditable on GitHub.</span>
+                </div>
+              </li>
+            </ul>
+          </div>
 
-        <div class="section-head">
-          <span class="section-kicker" data-i18n="faq_kicker">FAQ</span>
-          <h2 data-i18n="faq_title">Frequently Asked Questions</h2>
-        </div>
-
-        <div class="faq-list">
+          <div class="faq-right">
+            <h3 class="faq-right-title" data-i18n="faq_title">Frequently Asked Questions</h3>
+            <div class="faq-list">
           <div class="faq-item open">
             <button class="faq-q" type="button">
               <span data-i18n="q1">Which .ipa should I pick on a free Apple ID?</span>
@@ -454,7 +446,21 @@
               Install the new .ipa using the same Bundle ID &amp; Apple ID without uninstalling the old app first, or refresh directly from SideStore/AltStore. You can also export an encrypted .rbbackup in Settings → Backups.
             </div>
           </div>
+          </div>
         </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing Install CTA Banner -->
+    <section id="install-cta" class="closing-cta-band">
+      <div class="container closing-cta-inner">
+        <div>
+          <span class="section-kicker" data-i18n="inst_kicker">Quick Setup</span>
+          <h2 data-i18n="inst_cta_title">Ready to install in under 2 minutes?</h2>
+          <p data-i18n="inst_cta_sub">Compare Widgets (2 App IDs) vs NoWidgets (1 App ID) and follow step-by-step guides for iloader, SideStore, AltStore, LiveContainer, TrollStore, and Sideloadly.</p>
+        </div>
+        <a class="btn btn-primary" href="./install.html" data-i18n="inst_cta_btn">Open Installation Guide &rarr;</a>
       </div>
     </section>
   </main>
