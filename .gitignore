@@ -11,3 +11,7 @@ xcuserdata/
 /.xtool-tmp/
 /xtool/
 /Package.resolved
+
+# Python
+__pycache__/
+*.py[cod]
