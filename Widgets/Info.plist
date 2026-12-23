@@ -35,9 +35,9 @@
 	<key>CFBundleDisplayName</key>
 	<string>Recon Bolt Widgets</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.6.1</string>
+	<string>2.7</string>
 	<key>CFBundleVersion</key>
-	<string>261</string>
+	<string>270</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
