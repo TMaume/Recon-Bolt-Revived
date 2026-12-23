@@ -9,6 +9,21 @@ const i18n = {
     nav_screenshots: "Screenshots",
     nav_faq: "FAQ",
     nav_changelog: "Changelog",
+    nav_home: "Home",
+    cl_back: "← Back to Home",
+    cl_stat_releases: "Releases",
+    cl_stat_commits: "Commits",
+    inst_page_title: "Installation Guide",
+    inst_page_sub: "Pick the right IPA for your Apple ID, add our official source, and install Recon Bolt Revived in under 2 minutes.",
+    inst_cta_title: "Ready to install in under 2 minutes?",
+    inst_cta_sub: "Compare Widgets (2 App IDs) vs NoWidgets (1 App ID) and follow step-by-step guides for iloader, SideStore, AltStore, LiveContainer, TrollStore, and Sideloadly.",
+    inst_cta_btn: "Open Installation Guide →",
+    story_kicker: "The Revival Story",
+    story_title: "Keeping an Open-Source Companion Alive",
+    story_p: "When the original Recon Bolt stopped receiving updates, the project was revived in November 2026 to keep a fast, ad-free, open-source Valorant companion alive for modern iOS and sideloading. Since then, it has grown into a complete rewrite with 12 interactive widgets, Crosshair Studio, Act Wrapped, Head-to-Head, Warmup Routine, full EN/FR/ES translations, and nearly 10× smaller downloads — built with respect for the original work by Julian and the ValorantClientAPI community.",
+    story_cta: "Read Full Changelog →",
+    story_stat_langs: "Languages",
+    story_stat_size: "Smaller IPAs",
     hero_live: "Latest Release:",
     hero_ios: "iOS 16.0+",
     hero_oss: "Open-Source",
@@ -176,6 +191,21 @@ const i18n = {
     nav_screenshots: "Captures",
     nav_faq: "FAQ",
     nav_changelog: "Changelog",
+    nav_home: "Home",
+    cl_back: "← Back to Home",
+    cl_stat_releases: "Releases",
+    cl_stat_commits: "Commits",
+    inst_page_title: "Installation Guide",
+    inst_page_sub: "Pick the right IPA for your Apple ID, add our official source, and install Recon Bolt Revived in under 2 minutes.",
+    inst_cta_title: "Ready to install in under 2 minutes?",
+    inst_cta_sub: "Compare Widgets (2 App IDs) vs NoWidgets (1 App ID) and follow step-by-step guides for iloader, SideStore, AltStore, LiveContainer, TrollStore, and Sideloadly.",
+    inst_cta_btn: "Open Installation Guide →",
+    story_kicker: "The Revival Story",
+    story_title: "Keeping an Open-Source Companion Alive",
+    story_p: "When the original Recon Bolt stopped receiving updates, the project was revived in November 2026 to keep a fast, ad-free, open-source Valorant companion alive for modern iOS and sideloading. Since then, it has grown into a complete rewrite with 12 interactive widgets, Crosshair Studio, Act Wrapped, Head-to-Head, Warmup Routine, full EN/FR/ES translations, and nearly 10× smaller downloads — built with respect for the original work by Julian and the ValorantClientAPI community.",
+    story_cta: "Read Full Changelog →",
+    story_stat_langs: "Languages",
+    story_stat_size: "Smaller IPAs",
     hero_live: "Dernière version :",
     hero_ios: "iOS 16.0+",
     hero_oss: "Open-Source",
@@ -335,6 +365,21 @@ const i18n = {
     legal_notice_body: "Projet open-source non commercial édité par TMaume (contact via GitHub Issues). Hébergé par GitHub Pages — GitHub, Inc., 88 Colin P Kelly Jr St, San Francisco, CA 94107, États-Unis.",
     legal_privacy_title: "Confidentialité & cookies :",
     legal_privacy_body: "Ce site n'utilise aucun cookie, aucun outil d'analyse et aucun traceur. Il charge uniquement les informations et ressources depuis GitHub (api.github.com, raw.githubusercontent.com) et les polices depuis Google Fonts (fonts.googleapis.com, susceptible de recevoir votre adresse IP). L'application iOS ne collecte aucune donnée sur des serveurs externes.",
+    nav_home: "Accueil",
+    cl_back: "← Retour à l'accueil",
+    cl_stat_releases: "Versions",
+    cl_stat_commits: "Commits",
+    inst_page_title: "Guide d'installation",
+    inst_page_sub: "Choisissez le bon IPA pour votre compte Apple, ajoutez notre source officielle et installez Recon Bolt Revived en moins de 2 minutes.",
+    inst_cta_title: "Prêt à installer en moins de 2 minutes ?",
+    inst_cta_sub: "Comparez Widgets (2 App IDs) vs NoWidgets (1 App ID) et suivez les guides étape par étape pour iloader, SideStore, AltStore, LiveContainer, TrollStore et Sideloadly.",
+    inst_cta_btn: "Ouvrir le guide d'installation →",
+    story_kicker: "L'histoire de la reprise",
+    story_title: "Faire vivre un compagnon open-source",
+    story_p: "Lorsque Recon Bolt a cessé d'être mis à jour, le projet a été repris en novembre 2026 pour offrir un compagnon Valorant rapide, sans pub et open-source adapté à iOS moderne et au sideloading. Depuis, l'app s'est transformée avec 12 widgets interactifs, Crosshair Studio, Act Wrapped, Head-to-Head, Warmup Routine, traductions complètes EN/FR/ES et des IPA près de 10× plus légers — dans le respect du travail original de Julian et de la communauté ValorantClientAPI.",
+    story_cta: "Voir le changelog complet →",
+    story_stat_langs: "Langues",
+    story_stat_size: "IPA plus légers",
   }
 };
 
@@ -381,22 +426,24 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 
 // Copy Source URL
 const copyBtn = document.getElementById("copy-source-btn");
-copyBtn.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(SOURCE_URL);
-  } catch {
-    const inp = document.createElement("input");
-    inp.value = SOURCE_URL;
-    document.body.appendChild(inp);
-    inp.select();
-    document.execCommand("copy");
-    inp.remove();
-  }
-  copyBtn.textContent = i18n[currentLang].copied_btn;
-  setTimeout(() => {
-    copyBtn.textContent = i18n[currentLang].copy_btn;
-  }, 1800);
-});
+if (copyBtn) {
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(SOURCE_URL);
+    } catch {
+      const inp = document.createElement("input");
+      inp.value = SOURCE_URL;
+      document.body.appendChild(inp);
+      inp.select();
+      document.execCommand("copy");
+      inp.remove();
+    }
+    copyBtn.textContent = i18n[currentLang].copied_btn;
+    setTimeout(() => {
+      copyBtn.textContent = i18n[currentLang].copy_btn;
+    }, 1800);
+  });
+}
 
 // FAQ Accordion
 document.querySelectorAll(".faq-q").forEach(q => {
@@ -408,16 +455,18 @@ document.querySelectorAll(".faq-q").forEach(q => {
 // Lightbox
 const lightbox = document.getElementById("lightbox");
 const lightboxImg = document.getElementById("lightbox-img");
-document.querySelectorAll(".shot-card").forEach(card => {
-  card.addEventListener("click", () => {
-    lightboxImg.src = card.querySelector("img").src;
-    lightbox.classList.add("open");
+if (lightbox && lightboxImg) {
+  document.querySelectorAll(".shot-card").forEach(card => {
+    card.addEventListener("click", () => {
+      lightboxImg.src = card.querySelector("img").src;
+      lightbox.classList.add("open");
+    });
   });
-});
-lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") lightbox.classList.remove("open");
-});
+  lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") lightbox.classList.remove("open");
+  });
+}
 
 // Fetch latest release tag, direct IPA links, sizes, and repo stars
 Promise.all([
@@ -426,23 +475,31 @@ Promise.all([
 ])
   .then(([rel, repo]) => {
     if (rel && rel.tag_name) {
-      document.getElementById("version-badge").textContent = rel.tag_name;
+      const vb = document.getElementById("version-badge");
+      if (vb) vb.textContent = rel.tag_name;
       const assets = rel.assets || [];
       const nw = assets.find(a => a.name.endsWith("-NoWidgets.ipa"));
       const w = assets.find(a => a.name.endsWith("-Widgets.ipa"));
-      if (nw) {
-        document.getElementById("btn-nowidgets").href = nw.browser_download_url;
-        document.getElementById("size-nowidgets").textContent = `(${(nw.size / 1048576).toFixed(0)} MB)`;
+      const btnNw = document.getElementById("btn-nowidgets");
+      const sizeNw = document.getElementById("size-nowidgets");
+      if (nw && btnNw && sizeNw) {
+        btnNw.href = nw.browser_download_url;
+        sizeNw.textContent = `(${(nw.size / 1048576).toFixed(0)} MB)`;
       }
-      if (w) {
-        document.getElementById("btn-widgets").href = w.browser_download_url;
-        document.getElementById("size-widgets").textContent = `(${(w.size / 1048576).toFixed(0)} MB)`;
+      const btnW = document.getElementById("btn-widgets");
+      const sizeW = document.getElementById("size-widgets");
+      if (w && btnW && sizeW) {
+        btnW.href = w.browser_download_url;
+        sizeW.textContent = `(${(w.size / 1048576).toFixed(0)} MB)`;
       }
       const totalDl = assets.reduce((sum, a) => sum + (a.download_count || 0), 0);
-      if (repo && typeof repo.stargazers_count === "number") {
-        document.getElementById("stars-badge").textContent = repo.stargazers_count;
-        document.getElementById("dl-badge").textContent = `${totalDl} (${rel.tag_name})`;
-        document.getElementById("stats-pill").style.display = "inline-flex";
+      const starsBadge = document.getElementById("stars-badge");
+      const dlBadge = document.getElementById("dl-badge");
+      const statsPill = document.getElementById("stats-pill");
+      if (repo && typeof repo.stargazers_count === "number" && starsBadge && dlBadge && statsPill) {
+        starsBadge.textContent = repo.stargazers_count;
+        dlBadge.textContent = `${totalDl} (${rel.tag_name})`;
+        statsPill.style.display = "inline-flex";
       }
     }
   })
@@ -536,7 +593,7 @@ if ((navigator.language || "").toLowerCase().startsWith("fr")) {
   setLang("fr");
 }
 updateWizard();
-setInstallOpen(false);
+if (installToggle) setInstallOpen(false);
 
 // Re-render wizard & toggle text on language change
 document.querySelectorAll(".lang-btn").forEach(btn => {
