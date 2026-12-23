@@ -2692,34 +2692,46 @@ a.pill.live:hover {
   border-bottom: 1px solid var(--border);
 }
 
-.bento-asym {
+/* Open 2x3 Features Grid (balanced, zero boxes, zero holes) */
+.features-open-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 44px;
+  row-gap: 0;
+  border-top: 1px solid var(--border);
 }
 
-.bento-asym .card {
+.feat-row {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 26px 4px;
+  border-bottom: 1px solid var(--border);
 }
 
-.bento-wide {
-  grid-column: span 2;
+.feat-row .card-icon {
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
-.bento-red {
-  background:
-    radial-gradient(ellipse 80% 90% at 100% 0%, rgba(255, 70, 85, 0.11), transparent 60%),
-    var(--bg-card);
-  border-color: rgba(255, 70, 85, 0.24);
+.feat-row h3 {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  letter-spacing: -0.015em;
+  margin-bottom: 6px;
+  color: var(--text);
 }
 
-.bento-blue {
-  background:
-    radial-gradient(ellipse 80% 90% at 0% 100%, rgba(29, 139, 255, 0.12), transparent 60%),
-    var(--bg-card);
-  border-color: rgba(29, 139, 255, 0.24);
+.feat-row p {
+  font-size: 0.92rem;
+  line-height: 1.58;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .features-open-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Open Icons Band */
