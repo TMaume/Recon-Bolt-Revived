@@ -144,16 +144,21 @@ jobs:
 
           docs = Path("docs")
           refs = set()
-          for name in ("index.html", "app.js", "styles.css"):
+          for name in ("index.html", "install.html", "changelog.html", "app.js", "install.js", "changelog.js", "styles.css"):
               text = (docs / name).read_text(encoding="utf-8")
-              refs.update(re.findall(r'(?:\./)?(assets/[A-Za-z0-9._-]+)', text))
+              refs.update(
+                  r for r in re.findall(r'(?:\./)?(assets/[A-Za-z0-9._-]+)', text)
+                  if not r.endswith("-")
+              )
           missing = sorted(r for r in refs if not (docs / r).is_file())
           assert not missing, f"Missing docs asset(s): {missing}"
           print(f"OK Docs assets: {len(refs)} local reference(s) resolved")
           PY
           if command -v node >/dev/null 2>&1; then
             node --check docs/app.js
-            echo "OK JS syntax: docs/app.js"
+            node --check docs/install.js
+            node --check docs/changelog.js
+            echo "OK JS syntax: docs/app.js, docs/install.js, docs/changelog.js"
           fi
 
       - name: Validate bundled crosshair SQLite database
