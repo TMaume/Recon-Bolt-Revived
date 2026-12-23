@@ -60,6 +60,8 @@ Pre-built `.ipa` packages are published on the [**Releases**](https://github.com
 Add Recon Bolt Revived directly as a source in **SideStore** or **AltStore** for one-tap installs and updates:
 
 <p>
+  <a href="https://altdirect.app/?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json"><img src="Resources/GitHub/Badges/altdirect.png" alt="Add Source via AltDirect" height="32" /></a>
+  &nbsp;
   <a href="sidestore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json"><img src="Resources/GitHub/Badges/sidestore.png" alt="Add Source to SideStore" height="32" /></a>
   &nbsp;
   <a href="altstore://source?url=https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json"><img src="Resources/GitHub/Badges/altstore.png" alt="Add Source to AltStore" height="32" /></a>
