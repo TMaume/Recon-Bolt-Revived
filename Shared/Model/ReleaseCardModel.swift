@@ -413,7 +413,7 @@ enum AppReleaseCatalog {
 				),
 				ReleaseCardModule(
 					id: "v2.7-icons",
-					title: "NEW DEFAULT & FEATURED ICONS",
+					title: "NEW APP ICONS",
 					icon: "app.badge.fill",
 					controlLabel: String(localized: "Featured App Icons"),
 					kind: .imageShowcase(
@@ -465,20 +465,8 @@ enum AppReleaseCatalog {
 							badge: .fix,
 							icon: "checkmark.shield.fill",
 							title: "Stability, Login & Notifications",
-							detail: "Safer multi-account sync, resilient offline mode & background notifications"
+							detail: "Light & Dark polish, text scaling, widget memory fix & safer notifications"
 						),
-					])
-				),
-				ReleaseCardModule(
-					id: "v2.7-extras",
-					title: "ALSO INCLUDED",
-					icon: "checkmark.seal.fill",
-					controlLabel: String(localized: "Extra Improvements"),
-					kind: .pills([
-						.init(id: "themes", text: "Light & Dark Polish", tone: .accent),
-						.init(id: "text-size", text: "Text Scaling", tone: .info),
-						.init(id: "widget-mem", text: "Widget Memory Fix", tone: .positive),
-						.init(id: "web", text: "Updated Website", tone: .warning),
 					])
 				),
 			]
