@@ -26,36 +26,49 @@ jobs:
 
       - name: Lint strict modern modules
         run: |
-          swiftlint lint --strict \
-            Shared/Helpers/AppLogger.swift \
-            Shared/Helpers/BackgroundTaskToken.swift \
-            Shared/Model/FolderLocations.swift \
-            Shared/Model/WidgetLink.swift \
-            Shared/Model/LoadManager.swift \
-            Shared/Model/ValorantLoadManager.swift \
-            Shared/Model/CrosshairDatabaseSQLite.swift \
-            Shared/Model/LiveMatchActivityAttributes.swift \
-            Shared/Model/LiveMatchActivityManager.swift \
-            Shared/Model/StoreNotificationHelpers.swift \
-            Shared/Views/Reference/CollectionView.swift \
-            Shared/Views/Reference/CrosshairCompareView.swift \
-            Widgets/LiveMatchLiveActivity.swift \
-            Widgets/WidgetInteractiveIntents.swift \
-            "Recon Bolt Tests/CoreLogicTests.swift" \
-            "Recon Bolt Tests/BackupAndStoreTests.swift" \
+          FILES=(
+            "Shared/WidgetCore/Helpers/AppLogger.swift"
+            "Shared/Helpers/BackgroundTaskToken.swift"
+            "Shared/WidgetCore/Model/FolderLocations.swift"
+            "Shared/WidgetCore/Model/WidgetLink.swift"
+            "Shared/Model/LoadManager.swift"
+            "Shared/Model/ValorantLoadManager.swift"
+            "Shared/Model/CrosshairDatabaseSQLite.swift"
+            "Shared/WidgetCore/Model/LiveMatchActivityAttributes.swift"
+            "Shared/Model/LiveMatchActivityManager.swift"
+            "Shared/Model/StoreNotificationHelpers.swift"
+            "Shared/Views/Reference/CollectionView.swift"
+            "Shared/Views/Reference/CrosshairCompareView.swift"
+            "Widgets/LiveMatchLiveActivity.swift"
+            "Widgets/WidgetInteractiveIntents.swift"
+            "Recon Bolt Tests/CoreLogicTests.swift"
+            "Recon Bolt Tests/BackupAndStoreTests.swift"
             "Recon Bolt Tests/AnalyticsAndVetoTests.swift"
+            "Recon Bolt Tests/OKLCHGradientTests.swift"
+            "Recon Bolt Tests/Tests.swift"
+          )
+          for file in "${FILES[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Missing SwiftLint target file: $file"
+              exit 1
+            fi
+          done
+          swiftlint lint --strict --force-exclude -- "${FILES[@]}"
 
       - name: Lint changed Swift files on PR
         if: github.event_name == 'pull_request'
         continue-on-error: true
         run: |
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          mapfile -t CHANGED_FILES < <(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- '*.swift')
+          CHANGED_FILES=()
+          while IFS= read -r file; do
+            [ -n "$file" ] && CHANGED_FILES+=("$file")
+          done < <(git diff --name-only --diff-filter=ACMR "${BASE_SHA}...HEAD" -- '*.swift')
           if [ "${#CHANGED_FILES[@]}" -eq 0 ]; then
             echo "No Swift files changed."
             exit 0
           fi
-          swiftlint lint --reporter github-actions-logging -- "${CHANGED_FILES[@]}"
+          swiftlint lint --force-exclude --reporter github-actions-logging -- "${CHANGED_FILES[@]}"
 
   validate-assets-and-scripts:
     name: Validate Scripts, Assets & Copy Hygiene
@@ -63,6 +76,26 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Validate SwiftLint config and strict target paths
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          cfg = Path(".swiftlint.yml").read_text(encoding="utf-8")
+          assert not re.search(r"^included:", cfg, re.M), (
+              ".swiftlint.yml must not define top-level 'included:' because it overrides CLI file arguments"
+          )
+
+          ci_text = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+          block = ci_text.split("FILES=(", 1)[1].split(")", 1)[0]
+          paths = re.findall(r'"([^"]+\.swift)"', block)
+          assert paths, "No SwiftLint target files found in ci.yml"
+          missing = [p for p in paths if not Path(p).is_file()]
+          assert not missing, f"Missing SwiftLint target file(s): {missing}"
+          print(f"OK SwiftLint config & {len(paths)} target paths verified")
+          PY
 
       - name: Compile-check Python scripts
         run: python3 -m py_compile scripts/*.py
@@ -78,24 +111,50 @@ jobs:
               "source.json",
               "Widgets/Metadata.appintents/version.json",
               "Widgets/Metadata.appintents/extract.actionsdata",
+              *sorted(str(p) for p in Path("Shared/Assets.xcassets").rglob("Contents.json")),
+              *sorted(str(p) for p in Path("Widgets/Assets.xcassets").rglob("Contents.json")),
           ]
           for path in json_files:
               with open(path, "r", encoding="utf-8") as f:
                   json.load(f)
-              print(f"OK JSON: {path}")
+          print(f"OK JSON: {len(json_files)} file(s) validated")
 
           plist_files = [
               "Config/xtool-Info.plist",
               "iOS/Info.plist",
+              "iOS/Settings.bundle/Root.plist",
+              "IntentsExtension/Info.plist",
+              "macOS/Info.plist",
+              "Recon Bolt Tests/Info.plist",
               "Widgets/Info.plist",
           ]
           for path in plist_files:
               with open(path, "rb") as f:
                   data = plistlib.load(f)
-              if path != "Widgets/Info.plist":
+              if path in ("Config/xtool-Info.plist", "iOS/Info.plist"):
                   assert data.get("NSSupportsLiveActivities") is True, f"Missing NSSupportsLiveActivities in {path}"
               print(f"OK Plist: {path}")
           PY
+
+      - name: Validate docs web assets and JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          docs = Path("docs")
+          refs = set()
+          for name in ("index.html", "app.js", "styles.css"):
+              text = (docs / name).read_text(encoding="utf-8")
+              refs.update(re.findall(r'(?:\./)?(assets/[A-Za-z0-9._-]+)', text))
+          missing = sorted(r for r in refs if not (docs / r).is_file())
+          assert not missing, f"Missing docs asset(s): {missing}"
+          print(f"OK Docs assets: {len(refs)} local reference(s) resolved")
+          PY
+          if command -v node >/dev/null 2>&1; then
+            node --check docs/app.js
+            echo "OK JS syntax: docs/app.js"
+          fi
 
       - name: Validate bundled crosshair SQLite database
         run: |

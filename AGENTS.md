@@ -32,3 +32,21 @@ Files: `Shared/Model/ReleaseCardModel.swift` and `Shared/Views/Settings/ReleaseS
 - **Minimum deployment target is iOS 16.0** (`Package.swift`): Use single-parameter `.onChange(of:) { newValue in }` and avoid iOS 17+ APIs.
 - **Synchronous `ImageRenderer` snapshots**: `ReleaseShareCardCanvas` must render synchronously using preloaded `UIImage` values only (never async image views) so live previews and `@3x` exports match.
 - **Verification**: Run `xtool dev build` after changes and verify zero errors and zero new warnings in modified files.
+
+## Release IPA Packaging
+- **Always use `scripts/package_release_ipa.py`** to produce release `.ipa` files — do not ship raw `xtool dev build` outputs directly:
+  ```bash
+  python3 scripts/package_release_ipa.py                    # builds both Widgets & NoWidgets
+  python3 scripts/package_release_ipa.py --variant widgets  # or --variant nowidgets
+  ```
+- **Useful flags**: `--version vX.Y` (defaults to `Config/xtool-Info.plist`), `--configuration release|debug` (default `release`), `--output-dir`, `--symbols-dir`, `--skip-build`, `--no-strip` (avoid for releases).
+- **What the script does automatically**:
+  1. Generates `xtool.yml` from `Config/xtool.widgets.yml` (stripping the `extensions:` block for `NoWidgets`), runs `xtool dev build --configuration release`, and restores `xtool.yml`.
+  2. Removes `PlugIns/` for `NoWidgets` and excludes unused runtime assets (`STAGING_EXCLUDED_RELPATHS`, e.g., `BundledAssets/app icons/AppIconRadarEmerald.png`).
+  3. Archives unstripped Mach-O binaries (`Recon_Bolt` and `Recon_Bolt_Widgets`) to `xtool/symbols/Recon_Bolt-<version>-{Widgets,NoWidgets}-symbols.tar.gz` for crash symbolication.
+  4. Strips local symbols with `llvm-strip -x` (fallback: `strip -x`).
+  5. Compresses `Payload/Recon_Bolt.app` with ZIP DEFLATE-9 into `xtool/Recon_Bolt-<version>-{Widgets,NoWidgets}.ipa`.
+- **Size-reduction guardrails already in place**:
+  - Keep `-Xlinker -dead_strip` on executable/extension linker settings in `Package.swift`.
+  - Keep `BundledAssets` deduplicated from the Widgets extension (`xtool.yml` / `Config/xtool.widgets.yml`).
+  - Optimize/resize any newly added bundled PNGs before committing.
