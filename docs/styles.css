@@ -2237,6 +2237,41 @@ footer {
 
 .ig-wizard {
   margin-bottom: 0;
+  padding: 24px 26px;
+}
+
+.ig-wizard .wizard-grid {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.ig-wizard .wizard-q {
+  display: grid;
+  grid-template-columns: 195px 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ig-wizard .wizard-q:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.ig-wizard .wizard-q label {
+  margin-bottom: 0;
+}
+
+.ig-wizard .wizard-result {
+  margin-top: 20px;
+}
+
+@media (max-width: 720px) {
+  .ig-wizard .wizard-q {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 
 .ig-tabs-shell {
