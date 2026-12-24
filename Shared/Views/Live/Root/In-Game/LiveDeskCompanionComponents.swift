@@ -73,7 +73,7 @@ struct DeskStatusBar: View {
 				.foregroundStyle(.white)
 				.padding(.horizontal, 10)
 				.frame(height: 30)
-				.background(Color.accentColor.opacity(Double(0.28)), in: Capsule())
+				.background { Capsule().fill(.tint).opacity(Double(0.28)) }
 			}
 			.buttonStyle(.plain)
 			.disabled(isScouting)
@@ -428,7 +428,7 @@ struct DeskQuickActionsBar: View {
 				.padding(.horizontal, 12)
 				.padding(.vertical, 10)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			}
 			.buttonStyle(.reconCardPress)
 
@@ -600,6 +600,7 @@ struct DeskCompactPlayerRow: View {
 	}
 
 	private var playerName: String {
+		if AppSettings.isStreamerModeEnabled { return "•••••" }
 		guard let playerUser else { return String(localized: "Player") }
 		return playerUser.gameName.isEmpty ? String(localized: "Hidden Player") : playerUser.gameName
 	}

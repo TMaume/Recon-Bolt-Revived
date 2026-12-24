@@ -106,7 +106,7 @@ struct ProfileStudioView: View {
 				VStack(spacing: 14) {
 					ZStack {
 						RoundedRectangle(cornerRadius: 22, style: .continuous)
-							.fill(Color.accentColor.opacity(Double(0.12)))
+							.fill(.tint).opacity(Double(0.12))
 							.frame(width: 78, height: 78)
 						Image(systemName: "rectangle.stack.badge.plus")
 							.font(.system(size: 32, weight: .semibold))
@@ -190,7 +190,7 @@ struct ProfileStudioView: View {
 							.font(.caption.weight(.bold))
 							.padding(.horizontal, 12)
 							.padding(.vertical, 6)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 							.foregroundStyle(.tint)
 					}
 					.disabled(!store.canAddMore)

@@ -14,7 +14,7 @@ struct RankedAnalysisPreviewCard: View {
 		VStack(alignment: .leading, spacing: 12) {
 			HStack(spacing: 8) {
 				Image(systemName: "gauge.with.dots.needle.67percent")
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Text("Ranked & MMR Analysis")
 					.font(.headline.weight(.bold))
 					.foregroundStyle(.primary)
@@ -309,7 +309,7 @@ struct RankedAnalysisView: View {
 						isShowingShareSheet = true
 					} label: {
 						Image(systemName: "square.and.arrow.up")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 			}
@@ -378,7 +378,7 @@ struct RankedAnalysisView: View {
 		HStack(spacing: 12) {
 			Image(systemName: "arrow.down.circle")
 				.font(.title3)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				if missingIDs.count == 1 {
@@ -854,7 +854,7 @@ struct RankedAnalysisView: View {
 					} label: {
 						Text("Show all \(analysis.matches.count) matches")
 							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(maxWidth: .infinity)
 							.padding(.vertical, 12)
 							.contentShape(Rectangle())
@@ -1085,12 +1085,21 @@ private struct RankedAnalysisShareSheet: View {
 						.foregroundStyle(.white.opacity(Double(0.48)))
 					
 					HStack(spacing: 4) {
-						Text(user.gameName)
-							.font(.system(size: 18, weight: .bold))
-							.foregroundStyle(.white)
-						Text("#\(user.tagLine)")
-							.font(.system(size: 16, weight: .medium))
-							.foregroundStyle(.white.opacity(Double(0.48)))
+						if AppSettings.isStreamerModeEnabled {
+							Text(verbatim: "•••••")
+								.font(.system(size: 18, weight: .bold))
+								.foregroundStyle(.white)
+							Text(verbatim: "#••••")
+								.font(.system(size: 16, weight: .medium))
+								.foregroundStyle(.white.opacity(Double(0.48)))
+						} else {
+							Text(user.gameName)
+								.font(.system(size: 18, weight: .bold))
+								.foregroundStyle(.white)
+							Text("#\(user.tagLine)")
+								.font(.system(size: 16, weight: .medium))
+								.foregroundStyle(.white.opacity(Double(0.48)))
+						}
 					}
 					.lineLimit(1)
 				}

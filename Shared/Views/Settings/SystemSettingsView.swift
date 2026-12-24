@@ -27,6 +27,8 @@ struct SystemSettingsView: View {
 				)
 				
 				VStack(alignment: .leading, spacing: 10) {
+					SettingsSectionHeader("Language")
+					
 					SettingsCard {
 						Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
 							HStack(spacing: 14) {
@@ -75,6 +77,8 @@ struct SystemSettingsView: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Services & Widgets")
+					
 					SettingsCard {
 						Button {
 							isRestartingSocial = true
@@ -131,82 +135,11 @@ struct SystemSettingsView: View {
 					}
 					
 					SettingsFooter("If your widgets appear to be malfunctioning, click this button to request an immediate refresh from iOS.")
-					
-					HStack(alignment: .top, spacing: 10) {
-						Image(systemName: "exclamationmark.triangle.fill")
-							.foregroundStyle(.orange)
-							.font(.subheadline)
-						Text("Widgets are not included in this build and could not be tested without a paid Apple Developer account. They will not work without one (App Groups and multiple extensions require a paid account).")
-							.font(.footnote)
-							.foregroundStyle(.secondary)
-					}
-					.padding(12)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.background(Color.orange.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
-					.overlay {
-						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-							.strokeBorder(Color.orange.opacity(Double(0.25)), lineWidth: 0.5)
-					}
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
-					SettingsCard {
-						NavigationLink {
-							NotificationDiagnosticsView(
-								accountManager: accountManager,
-								assetManager: assetManager,
-								settings: settings
-							)
-						} label: {
-							HStack(spacing: 14) {
-								Image(systemName: "bell.and.waves.left.and.right")
-									.font(.system(size: 18))
-									.foregroundStyle(.tint)
-									.frame(width: 24)
-								
-								Text("Notification Testing & Diagnostics")
-									.font(.body)
-									.foregroundStyle(.primary)
-								
-								Spacer()
-								
-								Image(systemName: "chevron.right")
-									.font(.caption.weight(.semibold))
-									.foregroundStyle(.secondary)
-							}
-							.padding(.horizontal, 16)
-							.padding(.vertical, 14)
-							.contentShape(Rectangle())
-						}
-						.buttonStyle(.tactileRow)
-					}
+					SettingsSectionHeader("Reset")
 					
-					SettingsFooter("Preview store notification banners, trigger timed test notifications, run a live store check, or inspect scheduled iOS notifications.")
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Privacy & Security")
-					
-					SettingsCard {
-						Toggle(isOn: $settings.biometricLockEnabled) {
-							SettingsIconLabel(icon: "faceid", title: "Face ID / Touch ID Lock")
-						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 12)
-						
-						SettingsRowDivider()
-						
-						Toggle(isOn: $settings.streamerMode) {
-							SettingsIconLabel(icon: "eye.slash", title: "Streamer Mode")
-						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 12)
-					}
-					
-					SettingsFooter("Require Face ID or Touch ID when reopening Recon Bolt. Streamer Mode masks sensitive identifiers for sharing or streaming.")
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
 					SettingsCard {
 						Button {
 							showResetSecretsConfirm = true

@@ -222,7 +222,7 @@ struct ProgressTimelinesView: View {
 			HStack(alignment: .firstTextBaseline) {
 				Text(latestLevel.map(String.init) ?? "—")
 					.font(.system(size: 36, weight: .heavy).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Spacer()
 				Text("Account Level")
 					.font(.caption.weight(.semibold))
@@ -239,7 +239,7 @@ struct ProgressTimelinesView: View {
 							.fill(Color.secondary.opacity(Double(0.2)))
 						if clamped > 0 {
 							HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-								.fill(Color.accentColor)
+								.fill(.tint)
 						}
 					}
 					.frame(height: 5)

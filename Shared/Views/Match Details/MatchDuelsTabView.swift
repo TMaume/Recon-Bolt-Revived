@@ -10,6 +10,7 @@ struct MatchDuelsTabView: View {
 	var resolvedUsers: [Player.ID: User] = [:]
 	
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.assets) private var assets
 	
 	private var effectivePlayerID: Player.ID? {
 		focusedPlayerID ?? data.myself?.id ?? data.details.players.first?.id
@@ -347,7 +348,9 @@ struct MatchDuelsTabView: View {
 									agentBadge(player: matchup.enemyPlayer, size: 32)
 									
 									VStack(alignment: .leading, spacing: 2) {
-										Text(matchup.enemyPlayer.resolvedDisplayName(using: resolvedUsers))
+										Text(AppSettings.isStreamerModeEnabled
+											? matchup.enemyPlayer.streamerDisplayName(in: data, assets: assets)
+											: matchup.enemyPlayer.resolvedDisplayName(using: resolvedUsers))
 											.font(.subheadline.weight(.semibold))
 											.foregroundStyle(.primary)
 											.lineLimit(1)
@@ -464,8 +467,12 @@ private struct DuelHistoryView: View {
 	}
 	
 	private var pinnedHeader: some View {
-		let allyName = matchup.allyPlayer.resolvedDisplayName(using: resolvedUsers)
-		let enemyName = matchup.enemyPlayer.resolvedDisplayName(using: resolvedUsers)
+		let allyName = AppSettings.isStreamerModeEnabled
+			? matchup.allyPlayer.streamerDisplayName(in: data, assets: assets)
+			: matchup.allyPlayer.resolvedDisplayName(using: resolvedUsers)
+		let enemyName = AppSettings.isStreamerModeEnabled
+			? matchup.enemyPlayer.streamerDisplayName(in: data, assets: assets)
+			: matchup.enemyPlayer.resolvedDisplayName(using: resolvedUsers)
 		let allyAgentName = matchup.allyPlayer.agentID.flatMap { assets?.agents[$0]?.displayName }
 		let enemyAgentName = matchup.enemyPlayer.agentID.flatMap { assets?.agents[$0]?.displayName }
 		let decided = matchup.allyKills + matchup.enemyKills

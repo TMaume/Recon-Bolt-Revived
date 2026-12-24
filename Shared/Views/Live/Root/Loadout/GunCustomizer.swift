@@ -239,7 +239,7 @@ struct GunCustomizer: View {
 	private func customizerRow(icon: String, title: Text) -> some View {
 		HStack(spacing: 12) {
 			Image(systemName: icon)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 24)
 			title
 				.font(.body.weight(.medium))
@@ -282,7 +282,7 @@ struct GunCustomizer: View {
 							.overlay {
 								if isSelected {
 									RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-										.strokeBorder(Color.accentColor, lineWidth: 2)
+										.strokeBorder(.tint, lineWidth: 2)
 								}
 							}
 							.overlay(alignment: .bottomTrailing) {

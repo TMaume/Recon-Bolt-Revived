@@ -28,7 +28,7 @@ struct AccoladesSummaryBox: View {
 					HStack(spacing: 8) {
 						Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
 							.font(.caption.bold())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text("Accolades")
 							.font(.headline)
 							.foregroundStyle(.primary)
@@ -61,10 +61,10 @@ struct AccoladesSummaryBox: View {
 							.foregroundStyle(.secondary)
 					}
 					Text("\(resolvedReport.earnedTypesCount)/\(resolvedReport.totalTypesCount)")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(Color.accentColor.opacity(Double(0.12)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.12)) }
 				}
 				.font(.caption.weight(.semibold).monospacedDigit())
 			}
@@ -103,7 +103,7 @@ struct AccoladesSummaryBox: View {
 			VStack(spacing: 6) {
 				ZStack {
 					Circle()
-						.fill(Color.accentColor)
+						.fill(.tint)
 						.frame(width: 44, height: 44)
 					AccoladeIcon(type: item.type, size: 22)
 						.foregroundStyle(.white)
@@ -423,7 +423,7 @@ struct AccoladeDetailView: View {
 			VStack(alignment: .leading, spacing: 10) {
 				ZStack {
 					Circle()
-						.fill(Color.accentColor)
+						.fill(.tint)
 						.frame(width: 48, height: 48)
 					AccoladeIcon(type: item.type, size: 22)
 						.foregroundStyle(.white)
@@ -519,7 +519,7 @@ struct AccoladeDetailView: View {
 						fraction: Double(actRow.count) / Double(maxCount),
 						minWidth: 8
 					)
-						.fill(Color.accentColor)
+						.fill(.tint)
 						.background(Color.secondary.opacity(Double(0.18)), in: Capsule())
 						.frame(height: 6)
 				}

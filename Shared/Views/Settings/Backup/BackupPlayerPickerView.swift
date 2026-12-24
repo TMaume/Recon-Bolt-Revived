@@ -335,7 +335,7 @@ struct BackupPlayerPickerView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 20)
 						.padding(.vertical, 10)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 			}
@@ -352,7 +352,7 @@ struct BackupPlayerPickerView: View {
 				.foregroundStyle(.tint)
 				.padding(.horizontal, 12)
 				.padding(.vertical, 7)
-				.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+				.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 		}
 		.buttonStyle(.borderless)
 	}

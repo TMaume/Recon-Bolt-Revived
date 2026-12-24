@@ -288,7 +288,7 @@ struct ContractArchiveView: View {
 						icon.view(bucket: .icon)
 					} else {
 						Image(systemName: "archivebox")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 				.frame(width: 40, height: 40)
@@ -305,7 +305,7 @@ struct ContractArchiveView: View {
 						if let progress {
 							Text("Tier \(progress.levelReached) / \(levelCount)")
 								.font(.caption.weight(.bold).monospacedDigit())
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						} else {
 							Text("\(levelCount) tiers")
 								.font(.caption.monospacedDigit())
@@ -320,7 +320,7 @@ struct ContractArchiveView: View {
 								.fill(Color.tertiaryGroupedBackground)
 							if fraction > 0 {
 								HorizontalFillCapsuleShape(fraction: fraction, minWidth: 6)
-									.fill(Color.accentColor)
+									.fill(.tint)
 							}
 						}
 						.frame(height: 5)

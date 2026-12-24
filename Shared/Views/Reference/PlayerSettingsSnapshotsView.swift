@@ -91,9 +91,9 @@ struct PlayerSettingsSnapshotsView: View {
 											HStack(spacing: 12) {
 												Image(systemName: "doc.text.fill")
 													.font(.system(size: 14, weight: .bold))
-													.foregroundStyle(Color.accentColor)
+													.foregroundStyle(.tint)
 													.frame(width: 34, height: 34)
-													.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+													.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 												
 												VStack(alignment: .leading, spacing: 3) {
 													Text(snapshot.title)
@@ -132,10 +132,10 @@ struct PlayerSettingsSnapshotsView: View {
 												Text("Inspect Snapshot Settings")
 													.font(.subheadline.weight(.semibold))
 											}
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 											.frame(maxWidth: .infinity)
 											.padding(.vertical, 10)
-											.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+											.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 										}
 										.buttonStyle(.reconCardPress)
 									}
@@ -228,7 +228,7 @@ struct PlayerSettingsSnapshotsView: View {
 								.foregroundStyle(.white)
 								.padding(.horizontal, 14)
 								.padding(.vertical, 8)
-								.background(Color.accentColor, in: Capsule())
+								.background(.tint, in: Capsule())
 						}
 						.buttonStyle(.reconCardPress)
 					}
@@ -249,9 +249,9 @@ struct PlayerSettingsSnapshotsView: View {
 		HStack(spacing: 12) {
 			Image(systemName: "checkmark.icloud.fill")
 				.font(.system(size: 18, weight: .bold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 40, height: 40)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			
 			VStack(alignment: .leading, spacing: 2) {
 				Text("Cloud Settings Ready")
@@ -279,10 +279,10 @@ struct PlayerSettingsSnapshotsView: View {
 				Text("Inspect Cloud Settings")
 					.font(.subheadline.weight(.semibold))
 			}
-			.foregroundStyle(Color.accentColor)
+			.foregroundStyle(.tint)
 			.frame(maxWidth: .infinity)
 			.padding(.vertical, 12)
-			.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 		}
 		.buttonStyle(.reconCardPress)
 		
@@ -298,7 +298,7 @@ struct PlayerSettingsSnapshotsView: View {
 			.foregroundStyle(.white)
 			.frame(maxWidth: .infinity)
 			.padding(.vertical, 12)
-			.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 		}
 		.buttonStyle(.reconCardPress)
 	}

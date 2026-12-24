@@ -286,7 +286,7 @@ struct AssetsInfoView: View {
 					Spacer()
 					if isSelected {
 						Image(systemName: "checkmark.circle.fill")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 				.padding(.horizontal, 16)

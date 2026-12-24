@@ -105,7 +105,7 @@ struct SessionRecapView: View {
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+								.background(.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 						}
 						.buttonStyle(.plain)
 						
@@ -126,7 +126,7 @@ struct SessionRecapView: View {
 						sharingSession = session
 					} label: {
 						Image(systemName: "square.and.arrow.up")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 			}
@@ -415,11 +415,16 @@ private struct SessionRecapCard: View {
 			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 1) {
-				Text(user?.gameName ?? String(localized: "Player"))
+				Text(AppSettings.isStreamerModeEnabled ? "•••••" : (user?.gameName ?? String(localized: "Player")))
 					.font(.headline.weight(.bold))
 					.foregroundStyle(.primary)
 					.lineLimit(1)
-				if let tag = user?.tagLine, !tag.isEmpty {
+				if AppSettings.isStreamerModeEnabled {
+					Text(verbatim: "#••••")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				} else if let tag = user?.tagLine, !tag.isEmpty {
 					Text("#\(tag)")
 						.font(.subheadline)
 						.foregroundStyle(.secondary)
@@ -509,7 +514,7 @@ private struct SessionRecapCard: View {
 					HStack(spacing: 8) {
 						Image(systemName: "map.fill")
 							.font(.subheadline)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
 						VStack(alignment: .leading, spacing: 1) {
@@ -619,7 +624,7 @@ private struct SessionRecapShareSheet: View {
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+								.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
 					} else if isRendering {
 						ProgressView("Rendering recap...")

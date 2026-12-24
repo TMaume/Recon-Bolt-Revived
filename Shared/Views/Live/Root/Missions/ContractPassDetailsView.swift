@@ -22,9 +22,9 @@ struct ContractPassDetailsView: View {
 						HStack(spacing: 10) {
 							Image(systemName: "star.circle.fill")
 								.font(.system(size: 16, weight: .bold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 32, height: 32)
-								.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+								.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 							
 							Text("Upgrade Cost")
 								.font(.body.weight(.semibold))

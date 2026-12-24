@@ -53,6 +53,7 @@ struct MatchDetailsView: View {
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@Environment(\.colorScheme) private var colorScheme
 	
 	// Sendable: NSCache is thread-safe and UIImage entries are immutable.
@@ -313,7 +314,7 @@ struct MatchDetailsView: View {
 					isShowingShareSheet = true
 				} label: {
 					Image(systemName: "square.and.arrow.up")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 		}
@@ -454,9 +455,9 @@ struct MatchDetailsView: View {
 					HStack(spacing: 14) {
 						Image(systemName: "map")
 							.font(.title3.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 34, height: 34)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 						
 						VStack(alignment: .leading, spacing: 3) {
 							Text("Details by Round", comment: "Match Details: button to view details by round")
@@ -578,9 +579,14 @@ struct MatchDetailsView: View {
 			
 			Menu {
 				ForEach(menuPlayers) { player in
-					let displayName = player.resolvedDisplayName(using: resolvedUsers)
-					let tag = player.resolvedTagLine(using: resolvedUsers)
-					let labelText = tag.isEmpty ? displayName : "\(displayName)#\(tag)"
+					let labelText: String = {
+						if streamerMode {
+							return player.streamerDisplayName(in: data, assets: assets)
+						}
+						let displayName = player.resolvedDisplayName(using: resolvedUsers)
+						let tag = player.resolvedTagLine(using: resolvedUsers)
+						return tag.isEmpty ? displayName : "\(displayName)#\(tag)"
+					}()
 					let isCurrent = player.id == focusedPlayer.id
 					
 					Toggle(isOn: Binding(
@@ -620,7 +626,7 @@ struct MatchDetailsView: View {
 				.clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
 				.overlay {
 					RoundedRectangle(cornerRadius: 7, style: .continuous)
-						.strokeBorder(Color.accentColor.opacity(Double(0.35)), lineWidth: 1)
+						.strokeBorder(.tint, lineWidth: 1).opacity(Double(0.35))
 				}
 				
 				VStack(alignment: .leading, spacing: 1) {
@@ -629,8 +635,10 @@ struct MatchDetailsView: View {
 						.tracking(0.8)
 						.foregroundStyle(.secondary)
 					
-					let focusName = focusedPlayer.resolvedDisplayName(using: resolvedUsers)
-					let focusTag = focusedPlayer.resolvedTagLine(using: resolvedUsers)
+					let focusName = streamerMode
+						? focusedPlayer.streamerDisplayName(in: data, assets: assets)
+						: focusedPlayer.resolvedDisplayName(using: resolvedUsers)
+					let focusTag = streamerMode ? "" : focusedPlayer.resolvedTagLine(using: resolvedUsers)
 					HStack(spacing: 0) {
 						Text(focusName)
 							.font(.subheadline.weight(.semibold))
@@ -1170,8 +1178,10 @@ private struct MatchShareSheet: View {
 				
 				VStack(alignment: .leading, spacing: 3) {
 					if showRiotID {
-						let name = focusedPlayer.resolvedDisplayName(using: resolvedUsers)
-						let tag = focusedPlayer.resolvedTagLine(using: resolvedUsers)
+						let name = AppSettings.isStreamerModeEnabled
+							? focusedPlayer.streamerDisplayName(in: data, assets: assets)
+							: focusedPlayer.resolvedDisplayName(using: resolvedUsers)
+						let tag = AppSettings.isStreamerModeEnabled ? "" : focusedPlayer.resolvedTagLine(using: resolvedUsers)
 						HStack(spacing: 4) {
 							Text(name)
 								.font(.system(size: 17, weight: .heavy))
@@ -1644,7 +1654,7 @@ private struct KeyRoundHighlightsBar: View {
 											.font(.caption.weight(.bold).monospacedDigit())
 										Text("· \(item.tag)")
 											.font(.caption.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 									}
 									.padding(.horizontal, 10)
 									.padding(.vertical, 6)

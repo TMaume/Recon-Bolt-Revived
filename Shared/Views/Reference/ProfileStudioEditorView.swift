@@ -688,7 +688,7 @@ struct ProfileStudioEditorView: View {
 											.overlay {
 												if isPicked {
 													RoundedRectangle(cornerRadius: 8, style: .continuous)
-														.strokeBorder(Color.accentColor, lineWidth: 1.5)
+														.strokeBorder(.tint, lineWidth: 1.5)
 												}
 											}
 									}

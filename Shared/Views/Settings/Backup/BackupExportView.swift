@@ -805,7 +805,7 @@ struct BackupExportView: View {
 							.font(.subheadline.weight(.semibold))
 							.foregroundStyle(.tint)
 							.padding(8)
-							.background(Color.accentColor.opacity(Double(0.12)), in: Circle())
+							.background { Circle().fill(.tint).opacity(Double(0.12)) }
 					}
 					.buttonStyle(.plain)
 					
@@ -903,7 +903,7 @@ struct BackupExportView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 14)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 					}
 					.buttonStyle(.plain)
 					

@@ -468,6 +468,9 @@ private struct AcrossAccountsSummaryCard: View {
 	}
 	
 	private func displayName(for id: User.ID) -> String {
+		if AppSettings.isStreamerModeEnabled {
+			return "•••••#••••"
+		}
 		if let user = snapshots[id]?.user ?? LocalDataProvider.shared.userManager.loadedObject(for: id),
 		   !user.gameName.isEmpty {
 			return "\(user.gameName)#\(user.tagLine)"
@@ -567,15 +570,15 @@ private struct AccountOverviewCard: View {
 					Text("Active")
 						.font(.subheadline.weight(.semibold))
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			} else {
 				Button(action: onSwitch) {
 					Text("Switch")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 6)
-						.background(Color.accentColor.opacity(Double(0.18)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.18)) }
 				}
 				.buttonStyle(.reconCardPress)
 			}

@@ -44,7 +44,7 @@ struct PlayerSynergyDetailView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle(player.hasResolvedName ? player.gameName : String(localized: "Player Stats"))
+		.navigationTitle(AppSettings.isStreamerModeEnabled ? "•••••" : (player.hasResolvedName ? player.gameName : String(localized: "Player Stats")))
 		.navigationBarTitleDisplayMode(.inline)
 	}
 	
@@ -56,10 +56,10 @@ struct PlayerSynergyDetailView: View {
 				
 				VStack(alignment: .leading, spacing: 4) {
 					if player.hasResolvedName {
-						(Text(player.gameName)
+						(Text(AppSettings.isStreamerModeEnabled ? "•••••" : player.gameName)
 							.font(.title3.weight(.bold))
 							.foregroundColor(.primary)
-						+ Text(player.tagLine.isEmpty ? "" : " #\(player.tagLine)")
+						+ Text(AppSettings.isStreamerModeEnabled ? " #••••" : (player.tagLine.isEmpty ? "" : " #\(player.tagLine)"))
 							.font(.subheadline)
 							.foregroundColor(.secondary))
 						.lineLimit(1)
@@ -96,7 +96,7 @@ struct PlayerSynergyDetailView: View {
 				HStack(spacing: 6) {
 					Image(systemName: "text.quote")
 						.font(.caption)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					Text(note)
 						.font(.caption)
 						.foregroundStyle(.secondary)
@@ -140,7 +140,7 @@ struct PlayerSynergyDetailView: View {
 						.font(.caption.weight(.semibold))
 						.foregroundStyle(.secondary)
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(12)
 				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 			}
@@ -341,7 +341,7 @@ struct PlayerSynergyDetailView: View {
 						HStack {
 							Text("Show All \(matches.count) Matches")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							Spacer()
 							Image(systemName: "chevron.down")
 								.font(.caption.weight(.semibold))
@@ -402,10 +402,10 @@ struct SquadDetailView: View {
 					HStack(spacing: 6) {
 						Text(squad.stackLabel.uppercased())
 							.font(.caption2.weight(.heavy))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 7)
 							.padding(.vertical, 2)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						
 						if squad.isCustomSuperset {
 							Text("INCLUDES SELECTED")
@@ -510,10 +510,10 @@ struct SquadDetailView: View {
 							
 							VStack(alignment: .leading, spacing: 2) {
 								if member.hasResolvedName {
-									(Text(member.gameName)
+									(Text(AppSettings.isStreamerModeEnabled ? "•••••" : member.gameName)
 										.font(.subheadline.weight(.semibold))
 										.foregroundColor(.primary)
-									+ Text(member.tagLine.isEmpty ? "" : " #\(member.tagLine)")
+									+ Text(AppSettings.isStreamerModeEnabled ? " #••••" : (member.tagLine.isEmpty ? "" : " #\(member.tagLine)"))
 										.font(.caption)
 										.foregroundColor(.secondary))
 									.lineLimit(1)
@@ -628,7 +628,7 @@ struct SquadDetailView: View {
 						HStack {
 							Text("Show All \(squad.recentMatches.count) Matches")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							Spacer()
 							Image(systemName: "chevron.down")
 								.font(.caption.weight(.semibold))
@@ -768,10 +768,10 @@ struct CustomGroupBuilderSheet: View {
 											
 											VStack(alignment: .leading, spacing: 2) {
 												if mate.hasResolvedName {
-													(Text(mate.gameName)
+													(Text(AppSettings.isStreamerModeEnabled ? "•••••" : mate.gameName)
 														.font(.subheadline.weight(.semibold))
 														.foregroundColor(.primary)
-													+ Text(mate.tagLine.isEmpty ? "" : " #\(mate.tagLine)")
+													+ Text(AppSettings.isStreamerModeEnabled ? " #••••" : (mate.tagLine.isEmpty ? "" : " #\(mate.tagLine)"))
 														.font(.caption)
 														.foregroundColor(.secondary))
 													.lineLimit(1)

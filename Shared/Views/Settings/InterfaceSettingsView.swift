@@ -51,6 +51,34 @@ struct InterfaceSettingsView: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("Streamer Mode")
+					
+					SettingsCard {
+						toggleRow(
+							icon: "eye.slash",
+							title: "Streamer Mode",
+							isOn: $settings.streamerMode
+						)
+					}
+					
+					SettingsFooter("Mask player names and Riot IDs across the app and disable copying names while sharing or streaming.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsSectionHeader("App Lock")
+					
+					SettingsCard {
+						toggleRow(
+							icon: "faceid",
+							title: "Face ID / Touch ID Lock",
+							isOn: $settings.biometricLockEnabled
+						)
+					}
+					
+					SettingsFooter("Require Face ID or Touch ID when reopening Recon Bolt, with your device passcode as fallback.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Matches")
 					
 					SettingsCard {
@@ -147,10 +175,20 @@ struct InterfaceSettingsView: View {
 							title: "Exclude Quick Modes from Stats",
 							isOn: $settings.excludeQuickModesFromStats
 						)
+					}
+					
+					SettingsFooter("""
+					Control whether match details open and download automatically, whether a subtle haptic \
+					plays when a match is found, and whether the lobby is auto-scouted once per player when \
+					entering a match.
+					""")
+				}
+				
+				if LiveMatchActivityManager.isFeatureEnabled {
+					VStack(alignment: .leading, spacing: 8) {
+						SettingsSectionHeader("Live & Dynamic Island")
 						
-						if LiveMatchActivityManager.isFeatureEnabled {
-							SettingsRowDivider()
-							
+						SettingsCard {
 							toggleRow(
 								icon: "platter.filled.top.iphone",
 								title: "Live Activity & Dynamic Island",
@@ -182,22 +220,18 @@ struct InterfaceSettingsView: View {
 								.padding(.vertical, 10)
 							}
 						}
-					}
-					.onChange(of: settings.enableLiveActivities) { enabled in
-						if !enabled {
-							LiveMatchActivityManager.shared.endAllActivities(immediately: true)
+						.onChange(of: settings.enableLiveActivities) { enabled in
+							if !enabled {
+								LiveMatchActivityManager.shared.endAllActivities(immediately: true)
+							}
 						}
+						
+						SettingsFooter("Show active match progress and score directly on the Lock Screen and in Dynamic Island.")
 					}
-					
-					SettingsFooter("""
-					Control whether match details open and download automatically, whether a subtle haptic \
-					plays when a match is found, whether the lobby is auto-scouted once per player when \
-					entering a match, and whether active matches appear in Dynamic Island.
-					""")
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
-					SettingsSectionHeader("Lists & Players")
+					SettingsSectionHeader("Display")
 					
 					SettingsCard {
 						toggleRow(

@@ -12,6 +12,7 @@ struct MatchListView: View {
 	@LocalData var matchList: MatchList?
 	@LocalData var summary: CareerSummary?
 	@LocalData var identity: Player.Identity?
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State var isEditingFilter = false
 	@State private var agentMastery: AgentMastery? = nil
 	@State private var showingProfileShare = false
@@ -144,10 +145,10 @@ struct MatchListView: View {
 										systemImage: "line.3.horizontal.decrease"
 									)
 									.font(.caption.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.padding(.horizontal, 8)
 									.padding(.vertical, 3)
-									.background(Color.accentColor.opacity(Double(0.12)), in: Capsule())
+									.background { Capsule().fill(.tint).opacity(Double(0.12)) }
 								}
 								.buttonStyle(.plain)
 							}
@@ -537,7 +538,9 @@ struct MatchListView: View {
 	}
 	
 	var title: Text {
-		if !shouldAnonymize(userID), let user {
+		if streamerMode {
+			return Text(verbatim: "•••••")
+		} else if !shouldAnonymize(userID), let user {
 			return Text(user.gameName)
 		} else {
 			return Text("Matches", comment: "Match List: title if name unknown/hidden")

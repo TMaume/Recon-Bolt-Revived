@@ -77,6 +77,7 @@ public struct ReconSectionHeader<Trailing: View>: View {
 	public var systemImage: String? = nil
 	public var tint: Color = .accentColor
 	@ViewBuilder public var trailing: () -> Trailing
+	@Environment(\.appAccent) private var appAccent
 	
 	public init(
 		_ title: LocalizedStringKey,
@@ -95,7 +96,7 @@ public struct ReconSectionHeader<Trailing: View>: View {
 			if let systemImage {
 				Image(systemName: systemImage)
 					.scaledFont(size: 11, weight: .bold, relativeTo: .caption2)
-					.foregroundStyle(tint)
+					.foregroundStyle(tint == .accentColor ? appAccent : tint)
 			}
 			Text(title)
 				.scaledFont(size: 11, weight: .bold, relativeTo: .caption2)
@@ -245,6 +246,7 @@ public struct ReconMetricTile: View {
 	public var ambientTint: Color? = nil
 	
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.appAccent) private var appAccent
 	
 	public init(
 		icon: String,
@@ -269,13 +271,14 @@ public struct ReconMetricTile: View {
 	}
 	
 	public var body: some View {
+		let resolvedIconColor = iconColor == .accentColor ? appAccent : iconColor
 		VStack(alignment: .leading, spacing: 8) {
 			HStack(spacing: 6) {
 				Image(systemName: icon)
 					.scaledFont(size: 11, weight: .bold, relativeTo: .caption2, maxSize: 15)
-					.foregroundStyle(iconColor)
+					.foregroundStyle(resolvedIconColor)
 					.frame(width: 22, height: 22)
-					.background(iconColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+					.background(resolvedIconColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 				
 				Text(title)
 					.scaledFont(size: 10.5, weight: .bold, relativeTo: .caption2, maxSize: 14)
@@ -339,18 +342,11 @@ public extension View {
 							radius: 6, x: 0, y: 2
 						)
 					if let accentTint {
-						shape
-							.fill(
-								LinearGradient(
-									colors: [
-										accentTint.opacity(colorScheme == .dark ? Double(0.18) : Double(0.09)),
-										.clear
-									],
-									startPoint: .topLeading,
-									endPoint: .bottomTrailing
-								)
-							)
-							.allowsHitTesting(false)
+						ReconSurfaceAccentOverlay(
+							shape: shape,
+							accentTint: accentTint,
+							colorScheme: colorScheme
+						)
 					}
 				}
 			}
@@ -376,6 +372,29 @@ public extension View {
 				monospaced: monospaced
 			)
 		)
+	}
+}
+
+private struct ReconSurfaceAccentOverlay: View {
+	let shape: RoundedRectangle
+	let accentTint: Color
+	let colorScheme: ColorScheme
+	@Environment(\.appAccent) private var appAccent
+	
+	var body: some View {
+		let resolved = accentTint == .accentColor ? appAccent : accentTint
+		shape
+			.fill(
+				LinearGradient(
+					colors: [
+						resolved.opacity(colorScheme == .dark ? Double(0.18) : Double(0.09)),
+						.clear
+					],
+					startPoint: .topLeading,
+					endPoint: .bottomTrailing
+				)
+			)
+			.allowsHitTesting(false)
 	}
 }
 

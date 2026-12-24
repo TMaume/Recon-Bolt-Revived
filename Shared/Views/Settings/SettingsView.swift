@@ -138,13 +138,19 @@ struct SettingsView: View {
 					hasCustom: settings.hasCustomAccentColor,
 					effectiveColor: settings.effectiveAccentColor,
 					selectedUIColor: settings.pickerSelectedUIColor,
-					onReset: { settings.resetAccentColor() },
-					onSelectPreset: { uiColor in
-						if let uiColor {
-							settings.setCustomAccentColor(uiColor)
-							settings.reloadAppForAccentChange()
-						} else {
+					onReset: {
+						withAnimation(.easeInOut(duration: Double(0.24))) {
 							settings.resetAccentColor()
+						}
+					},
+					onSelectPreset: { uiColor in
+						withAnimation(.easeInOut(duration: Double(0.24))) {
+							if let uiColor {
+								settings.setCustomAccentColor(uiColor)
+								settings.reloadAppForAccentChange()
+							} else {
+								settings.resetAccentColor()
+							}
 						}
 					},
 					onOpenWheel: { showingAccentColorPicker = true }
@@ -155,7 +161,11 @@ struct SettingsView: View {
 						title: String(localized: "Accent Color"),
 						selectedColor: settings.pickerSelectedUIColor,
 						currentComponents: { settings.customAccentColorComponents },
-						onSelectColor: { settings.setCustomAccentColor($0) },
+						onSelectColor: { color in
+							withAnimation(.easeInOut(duration: Double(0.24))) {
+								settings.setCustomAccentColor(color)
+							}
+						},
 						onCommit: { settings.reloadAppForAccentChange() }
 					)
 					.frame(width: 0, height: 0)
@@ -180,7 +190,7 @@ struct SettingsView: View {
 							.foregroundStyle(.secondary)
 					}
 				}
-				.tint(Color.accentColor)
+				.tint(settings.effectiveAccentColor)
 				.padding(.horizontal, 14)
 				.padding(.vertical, 12)
 				
@@ -262,7 +272,7 @@ struct SettingsView: View {
 					.overlay {
 						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
 							.strokeBorder(
-								isSelected ? Color.accentColor : Color.cardBorder(for: colorScheme),
+								isSelected ? settings.effectiveAccentColor : Color.cardBorder(for: colorScheme),
 								lineWidth: isSelected ? 2 : 0.75
 							)
 					}
@@ -270,7 +280,7 @@ struct SettingsView: View {
 				HStack(spacing: 4) {
 					Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
 						.font(.caption2.weight(.bold))
-						.foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+						.foregroundStyle(isSelected ? settings.effectiveAccentColor : Color.secondary)
 					
 					theme.shortName
 						.font(.caption.weight(isSelected ? .bold : .medium))
@@ -294,7 +304,7 @@ struct SettingsView: View {
 					.frame(height: 18)
 					.overlay(alignment: .leading) {
 						RoundedRectangle(cornerRadius: 2)
-							.fill(Color.accentColor)
+							.fill(.tint)
 							.frame(width: 24, height: 6)
 							.padding(.leading, 5)
 					}
@@ -315,7 +325,7 @@ struct SettingsView: View {
 					.frame(height: 18)
 					.overlay(alignment: .leading) {
 						RoundedRectangle(cornerRadius: 2)
-							.fill(Color.accentColor)
+							.fill(.tint)
 							.frame(width: 24, height: 6)
 							.padding(.leading, 5)
 					}
@@ -337,7 +347,7 @@ struct SettingsView: View {
 			.overlay {
 				VStack(spacing: 5) {
 					RoundedRectangle(cornerRadius: 4, style: .continuous)
-						.fill(Color.accentColor.opacity(Double(0.88)))
+						.fill(.tint).opacity(Double(0.88))
 						.frame(height: 14)
 					RoundedRectangle(cornerRadius: 4, style: .continuous)
 						.fill(Color.gray.opacity(Double(0.35)))
@@ -365,21 +375,22 @@ struct SettingsView: View {
 				
 				Spacer()
 				
-				if hasCustom {
-					Button(action: onReset) {
-						HStack(spacing: 4) {
-							Image(systemName: "arrow.counterclockwise")
-								.font(.caption2.weight(.bold))
-							Text("Reset")
-								.font(.caption.weight(.bold))
-						}
-						.foregroundStyle(Color.accentColor)
-						.padding(.horizontal, 10)
-						.padding(.vertical, 4)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+				Button(action: onReset) {
+					HStack(spacing: 4) {
+						Image(systemName: "arrow.counterclockwise")
+							.font(.caption2.weight(.bold))
+						Text("Reset")
+							.font(.caption.weight(.bold))
 					}
-					.buttonStyle(.reconCardPress)
+					.foregroundStyle(.tint)
+					.padding(.horizontal, 10)
+					.padding(.vertical, 3)
+					.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
+				.buttonStyle(.reconCardPress)
+				.opacity(hasCustom ? 1 : 0)
+				.allowsHitTesting(hasCustom)
+				.disabled(!hasCustom)
 			}
 			
 			ScrollView(.horizontal, showsIndicators: false) {
@@ -526,7 +537,7 @@ struct SettingsView: View {
 				NavigationLink {
 					AdvancedSettingsView(accountManager: accountManager, assetManager: assetManager, settings: settings)
 				} label: {
-					settingsRow(icon: "slider.horizontal.3", tint: .indigo, title: "Advanced Settings")
+					settingsRow(icon: "slider.horizontal.3", tint: .indigo, title: "Preferences")
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -624,7 +635,7 @@ struct SettingsView: View {
 							.background(
 								secretCodeInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || secretCodeManager.isRedeeming
 									? Color.secondary.opacity(Double(0.35))
-									: Color.accentColor,
+									: settings.effectiveAccentColor,
 								in: Capsule()
 							)
 						}
@@ -651,7 +662,7 @@ struct SettingsView: View {
 			Text("Join our [Discord server](https://discord.gg/fk5MG2gtyS) to find secret codes and unlock hidden app icons.")
 				.font(.footnote)
 				.foregroundStyle(.secondary)
-				.tint(Color.accentColor)
+				.tint(settings.effectiveAccentColor)
 				.padding(.horizontal, 10)
 		}
 	}
@@ -742,7 +753,7 @@ struct SettingsView: View {
 				VStack(spacing: 6) {
 					HStack(spacing: 6) {
 						Image(systemName: "sparkles")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						popup.title
 							.font(.title3.weight(.bold))
 					}
@@ -765,7 +776,7 @@ struct SettingsView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 11)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -796,9 +807,9 @@ struct SettingsView: View {
 					HStack(spacing: 12) {
 						Image(systemName: "sparkles.rectangle.stack.fill")
 							.font(.system(size: 14, weight: .semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 30, height: 30)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 						
 						VStack(alignment: .leading, spacing: 2) {
 							Text("Share Release Card")
@@ -814,10 +825,10 @@ struct SettingsView: View {
 						
 						Text(AppReleaseCatalog.latest.versionTag)
 							.font(.caption.weight(.bold).monospacedDigit())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						
 						Image(systemName: "chevron.right")
 							.font(.caption.weight(.semibold))
@@ -1167,6 +1178,7 @@ private struct AccentColorPickerPresenter: UIViewControllerRepresentable {
 			didSelect color: UIColor,
 			continuously: Bool
 		) {
+			guard !continuously else { return }
 			let onSelect = parent.onSelectColor
 			Task { @MainActor in
 				onSelect(color)

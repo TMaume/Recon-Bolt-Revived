@@ -240,7 +240,7 @@ struct UsernameHistoryView: View {
 			HStack(spacing: 8) {
 				Image(systemName: "line.3.horizontal.decrease.circle")
 					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				
 				Text("Scope:")
 					.font(.caption.weight(.semibold))

@@ -138,10 +138,10 @@ struct PlayerSynergyRow: View, Equatable {
 	@ViewBuilder
 	private var nameLine: some View {
 		if player.hasResolvedName {
-			(Text(player.gameName)
+			(Text(AppSettings.isStreamerModeEnabled ? "•••••" : player.gameName)
 				.font(.subheadline.weight(.bold))
 				.foregroundColor(.primary)
-			+ Text(player.tagLine.isEmpty ? "" : " #\(player.tagLine)")
+			+ Text(AppSettings.isStreamerModeEnabled ? " #••••" : (player.tagLine.isEmpty ? "" : " #\(player.tagLine)"))
 				.font(.caption)
 				.foregroundColor(.secondary))
 			.lineLimit(1)
@@ -203,10 +203,10 @@ struct SquadRow: View, Equatable {
 					
 					Text(squad.stackLabel.uppercased())
 						.font(.caption2.weight(.heavy))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						.fixedSize()
 					
 					Text("\(stats.matches)G · \(stats.recordText)")
@@ -313,10 +313,10 @@ struct SharedMatchEntryRow: View {
 					if entry.partySize >= 2 {
 						Text(GroupPerformanceCalculator.stackLabel(for: entry.partySize))
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 5)
 							.padding(.vertical, 1)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 				}
 				

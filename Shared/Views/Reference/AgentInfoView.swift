@@ -173,9 +173,9 @@ struct AgentInfoView: View {
 					role.displayIcon
 						.view(renderingMode: .template)
 						.frame(width: 16, height: 16)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					Text(role.displayName)
 						.font(.subheadline.weight(.bold))
@@ -251,10 +251,10 @@ struct AgentInfoView: View {
 						
 						Text(slotDisplayName(ability.slot))
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 3)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					
 					alignedMultilineText(ability.description)

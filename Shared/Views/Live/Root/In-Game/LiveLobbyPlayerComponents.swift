@@ -241,7 +241,7 @@ struct LiveLobbyPlayerDrawer: View {
 				HStack(spacing: 8) {
 					Image(systemName: "chart.bar.xaxis")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					
 					VStack(alignment: .leading, spacing: 1) {
 						Text("Load Stats Overview")
@@ -256,11 +256,11 @@ struct LiveLobbyPlayerDrawer: View {
 					
 					Image(systemName: "arrow.down.circle.fill")
 						.font(.subheadline)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.padding(.horizontal, 10)
 				.padding(.vertical, 8)
-				.background(Color.accentColor.opacity(Double(0.12)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.tint).opacity(Double(0.12)) }
 			}
 			.buttonStyle(.plain)
 			
@@ -290,7 +290,7 @@ struct LiveLobbyPlayerDrawer: View {
 				} label: {
 					Text("Retry")
 						.font(.caption.weight(.bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.buttonStyle(.plain)
 			}
@@ -327,7 +327,7 @@ struct LiveLobbyPlayerDrawer: View {
 				} label: {
 					Image(systemName: "arrow.clockwise")
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.buttonStyle(.plain)
 			}
@@ -413,6 +413,7 @@ private struct LiveLobbyTeammateChip: View {
 	
 	private var displayText: String {
 		if anonymized { return String(localized: "Player") }
+		if AppSettings.isStreamerModeEnabled { return "•••••#••••" }
 		if let user, !user.gameName.isEmpty {
 			return user.tagLine.isEmpty ? user.gameName : "\(user.gameName)#\(user.tagLine)"
 		}

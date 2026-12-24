@@ -181,7 +181,7 @@ struct SeasonGoalsView: View {
 		VStack(spacing: 12) {
 			Image(systemName: "person.crop.circle.badge.exclamationmark")
 				.font(.largeTitle)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("Not Signed In")
 				.font(.headline)
 			Text("Sign in to set a rank goal for the current act.")
@@ -222,7 +222,7 @@ struct SeasonGoalsView: View {
 	private func placementsNoticeCard(gamesNeeded: Int) -> some View {
 		HStack(spacing: 10) {
 			Image(systemName: "info.circle.fill")
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			(gamesNeeded == 1
 				? Text("Complete 1 more placement match to lock your starting rank for this act.")
 				: Text("Complete \(gamesNeeded) more placement matches to lock your starting rank for this act."))
@@ -766,7 +766,7 @@ private struct SeasonGoalClimbCard: View {
 					HStack(spacing: 8) {
 						Image(systemName: showAllDivisions ? "chevron.down" : "chevron.right")
 							.font(.caption.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text("All \(trajectory.divisions.count) divisions")
 							.font(.subheadline.weight(.medium))
 							.foregroundStyle(.primary)
@@ -863,7 +863,7 @@ struct SeasonGoalProgressModule: View {
 							.font(.subheadline.weight(.semibold))
 						Text("· \(trajectory.targetTierName)")
 							.font(.subheadline.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 					
 					Text(subtitleText)
@@ -929,7 +929,7 @@ private struct SeasonGoalPickerContent: View {
 						if let currentAct {
 							Text(currentAct.shortDisplayLabel)
 								.font(.caption.weight(.bold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 						Text("Set a Season Goal")
 							.font(.title2.bold())
@@ -1045,7 +1045,7 @@ private struct SeasonGoalPickerContent: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 14)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 				}
 				.buttonStyle(.tactileRow)
 				.disabled(displayTiers.isEmpty)

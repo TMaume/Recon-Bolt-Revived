@@ -206,10 +206,10 @@ struct PlayerSettingsInspectorView: View {
 							Text("Open in Creator")
 						}
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 8)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					.buttonStyle(.reconCardPress)
 				}

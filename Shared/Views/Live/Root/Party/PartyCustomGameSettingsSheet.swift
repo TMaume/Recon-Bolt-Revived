@@ -223,7 +223,7 @@ struct PartyCustomGameSettingsSheet: View {
 				Text("CUSTOM GAME")
 					.font(.caption2.weight(.bold))
 					.tracking(0.8)
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				
 				Text(mapDisplayName(settings.map))
 					.font(.title2.bold())
@@ -244,7 +244,7 @@ struct PartyCustomGameSettingsSheet: View {
 			HStack(spacing: 14) {
 				Image(systemName: "map")
 					.font(.body.weight(.medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 24)
 				
 				Text("Map")
@@ -272,7 +272,7 @@ struct PartyCustomGameSettingsSheet: View {
 						Image(systemName: "chevron.up.chevron.down")
 							.font(.caption.weight(.semibold))
 					}
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 				.disabled(!canEdit || cachedMapOptions.isEmpty)
 			}
@@ -284,7 +284,7 @@ struct PartyCustomGameSettingsSheet: View {
 			HStack(spacing: 14) {
 				Image(systemName: "flag.2.crossed")
 					.font(.body.weight(.medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 24)
 				
 				Text("Mode")
@@ -314,7 +314,7 @@ struct PartyCustomGameSettingsSheet: View {
 						Image(systemName: "chevron.up.chevron.down")
 							.font(.caption.weight(.semibold))
 					}
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 				.disabled(!canEdit)
 			}
@@ -327,7 +327,7 @@ struct PartyCustomGameSettingsSheet: View {
 				HStack(spacing: 14) {
 					Image(systemName: "server.rack")
 						.font(.body.weight(.medium))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 24)
 					
 					Text("Server")
@@ -351,7 +351,7 @@ struct PartyCustomGameSettingsSheet: View {
 							Image(systemName: "chevron.up.chevron.down")
 								.font(.caption.weight(.semibold))
 						}
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					}
 					.disabled(!canEdit)
 				}
@@ -388,7 +388,7 @@ struct PartyCustomGameSettingsSheet: View {
 			HStack(spacing: 14) {
 				Image(systemName: icon)
 					.font(.body.weight(.medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 24)
 				Text(title)
 			}
@@ -409,7 +409,7 @@ struct PartyCustomGameSettingsSheet: View {
 				} else {
 					Label("Switch to Standard Queue", systemImage: "arrow.uturn.backward")
 						.font(.body.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				Spacer()
 			}

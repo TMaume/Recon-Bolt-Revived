@@ -70,10 +70,10 @@ struct LoadoutPresetsView: View {
 									} label: {
 										Text("Equip")
 											.font(.caption.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 											.padding(.horizontal, 12)
 											.padding(.vertical, 6)
-											.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+											.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 									}
 									.buttonStyle(.reconCardPress)
 									.padding(.trailing, 14)
@@ -139,7 +139,7 @@ struct LoadoutPresetsView: View {
 				Button { dismiss() } label: {
 					Image(systemName: "xmark")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			ToolbarItem(placement: .navigationBarTrailing) {
@@ -324,7 +324,7 @@ private struct NewLoadoutPresetSheet: View {
 									
 									Text("Choose")
 										.font(.subheadline.weight(.semibold))
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 								}
 								.padding(.horizontal, 14)
 								.padding(.vertical, 11)
@@ -407,7 +407,7 @@ private struct NewLoadoutPresetSheet: View {
 									HStack {
 										Text(allSelected ? LocalizedStringKey("Clear Weapon Selection") : LocalizedStringKey("Select All Weapons"))
 											.font(.subheadline.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 										Spacer()
 										Text("\(selectedWeapons.count)/\(availableWeapons.count)")
 											.font(.caption.weight(.bold).monospacedDigit())
@@ -604,7 +604,7 @@ struct LoadoutPresetInspectorView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 12)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -981,10 +981,10 @@ struct FavoritesPresetsView: View {
 									} label: {
 										Text("Apply")
 											.font(.caption.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 											.padding(.horizontal, 12)
 											.padding(.vertical, 6)
-											.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+											.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 									}
 									.buttonStyle(.reconCardPress)
 									.disabled(favoritesManager.isApplyingPreset)
@@ -1051,7 +1051,7 @@ struct FavoritesPresetsView: View {
 				Button { dismiss() } label: {
 					Image(systemName: "xmark")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			ToolbarItem(placement: .navigationBarTrailing) {
@@ -1282,7 +1282,7 @@ private struct NewFavoritesPresetSheet: View {
 									
 									Text("Choose")
 										.font(.subheadline.weight(.semibold))
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 								}
 								.padding(.horizontal, 14)
 								.padding(.vertical, 11)
@@ -1353,7 +1353,7 @@ private struct NewFavoritesPresetSheet: View {
 								HStack {
 									Label("Refresh From VALORANT", systemImage: "arrow.clockwise")
 										.font(.body.weight(.medium))
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 									Spacer()
 								}
 								.padding(.horizontal, 14)
@@ -1527,7 +1527,7 @@ struct FavoritesPresetInspectorView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 12)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(favoritesManager.isApplyingPreset)
@@ -1977,9 +1977,9 @@ private struct PresetInfoBannerCard: View {
 		HStack(alignment: .top, spacing: 12) {
 			Image(systemName: "sparkles")
 				.font(.system(size: 14, weight: .bold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 28, height: 28)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			
 			Text(text)
 				.font(.subheadline)
@@ -2012,7 +2012,7 @@ private struct EmptyPresetsCard: View {
 					.foregroundStyle(.white)
 					.padding(.horizontal, 18)
 					.padding(.vertical, 10)
-					.background(Color.accentColor, in: Capsule())
+					.background(.tint, in: Capsule())
 			}
 			.buttonStyle(.reconCardPress)
 			.padding(.top, 2)

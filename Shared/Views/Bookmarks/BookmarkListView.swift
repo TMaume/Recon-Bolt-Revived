@@ -48,7 +48,7 @@ struct BookmarkListView: View {
 							} label: {
 								Label("Compare Head-to-Head", systemImage: "arrow.left.arrow.right")
 									.font(.caption.weight(.bold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.frame(maxWidth: .infinity)
 									.padding(.vertical, 9)
 									.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme, accentTint: .accentColor)

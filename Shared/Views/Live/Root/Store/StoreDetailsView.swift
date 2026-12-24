@@ -155,7 +155,7 @@ struct StoreTabView: View {
 					HStack(spacing: 6) {
 						info?.displayIcon.view(renderingMode: .template, bucket: .icon)
 							.frame(width: 16, height: 16)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						
 						Text(wallet[currencyID].formatted())
 							.font(.subheadline.weight(.bold).monospacedDigit())
@@ -180,7 +180,7 @@ struct StoreTabView: View {
 					.font(.system(size: 30, weight: .semibold))
 					.foregroundStyle(.tint)
 					.frame(width: 56, height: 56)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				Text("Store not loaded yet")
 					.font(.headline)
@@ -198,7 +198,7 @@ struct StoreTabView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 20)
 						.padding(.vertical, 10)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 			}
@@ -442,7 +442,7 @@ struct StoreDetailsView: View {
 						HStack(spacing: 10) {
 							Image(systemName: "moon.stars.fill")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							
 							Text("Night Market", comment: "Store")
 								.font(.headline)
@@ -477,7 +477,7 @@ struct StoreDetailsView: View {
 				if !cachedWishlistMatches.isEmpty {
 					HStack(spacing: 10) {
 						Image(systemName: "heart.fill")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						VStack(alignment: .leading, spacing: 2) {
 							Text("Wishlist Match in Today's Shop!")
 								.font(.subheadline.weight(.semibold))
@@ -637,7 +637,7 @@ struct StoreDetailsView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)
 						.padding(.vertical, 7)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 					}
 					.padding(16)
 				}
@@ -686,7 +686,7 @@ struct StoreDetailsView: View {
 				.foregroundStyle(.white)
 				.padding(.horizontal, 12)
 				.padding(.vertical, 7)
-				.background(Color.accentColor, in: Capsule())
+				.background(.tint, in: Capsule())
 			}
 			.padding(16)
 			.frame(maxWidth: .infinity, alignment: .leading)
@@ -849,7 +849,7 @@ private struct StoreFeatureRow: View {
 	var body: some View {
 		HStack(spacing: 12) {
 			Image(systemName: icon)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 22)
 			Text(title)
 				.font(.body.weight(.medium))
@@ -908,7 +908,7 @@ struct OfferCell: View {
 					if isWishlisted {
 						Image(systemName: "heart.fill")
 							.font(.caption.bold())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 					if resolved != nil {
 						Image(systemName: "chevron.forward")
@@ -942,7 +942,7 @@ struct OfferCell: View {
 								.foregroundStyle(.white)
 								.padding(.horizontal, 6)
 								.padding(.vertical, 2)
-								.background(Color.accentColor, in: Capsule())
+								.background(.tint, in: Capsule())
 							
 							Spacer(minLength: 2)
 							

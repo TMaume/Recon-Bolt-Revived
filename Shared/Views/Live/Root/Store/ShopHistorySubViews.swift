@@ -231,7 +231,7 @@ struct ShopHistoryBundleCard: View {
 							.foregroundStyle(.white)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 6)
-							.background(Color.accentColor, in: Capsule())
+							.background(.tint, in: Capsule())
 						}
 						.padding(12)
 					}
@@ -241,9 +241,9 @@ struct ShopHistoryBundleCard: View {
 				HStack(spacing: 12) {
 					Image(systemName: "bag.fill")
 						.font(.system(size: 18, weight: .semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 44, height: 44)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					VStack(alignment: .leading, spacing: 3) {
 						Text("Featured Bundle")
@@ -831,7 +831,7 @@ struct ShopHistoryDailyListView: View {
 						} label: {
 							Text("Load More (\(filteredSummaries.count - displayLimit) remaining)")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 12)
 								.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
@@ -920,7 +920,7 @@ struct ShopHistoryBundlesView: View {
 					VStack(spacing: 10) {
 						Image(systemName: "bag")
 							.font(.system(size: 34, weight: .light))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text(allModels.isEmpty ? LocalizedStringKey("No Bundle History Yet") : LocalizedStringKey("No Matching Bundles"))
 							.font(.headline)
 						Text(allModels.isEmpty
@@ -950,7 +950,7 @@ struct ShopHistoryBundlesView: View {
 						} label: {
 							Text("Show More (\(filteredModels.count - displayLimit) remaining)")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 12)
 								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
@@ -1188,7 +1188,7 @@ struct ShopHistorySkinsSeenView: View {
 						} label: {
 							Text("Show More (\(visibleModels.count - displayLimit) remaining)")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 12)
 								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
@@ -1410,7 +1410,7 @@ struct ShopHistoryAccessoriesSeenView: View {
 						} label: {
 							Text("Show More (\(visibleModels.count - displayLimit) remaining)")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 12)
 								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))

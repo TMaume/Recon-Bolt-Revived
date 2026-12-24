@@ -216,10 +216,10 @@ struct NotificationDiagnosticsView: View {
 			HStack(alignment: .top, spacing: 12) {
 				ZStack {
 					RoundedRectangle(cornerRadius: 10, style: .continuous)
-						.fill(Color.accentColor.opacity(Double(0.18)))
+						.fill(.tint).opacity(Double(0.18))
 					Image(systemName: "bell.badge.fill")
 						.font(.system(size: 18))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.frame(width: 38, height: 38)
 				

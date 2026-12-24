@@ -40,7 +40,7 @@ struct MissionView: View {
 						.overlay(alignment: .leading) {
 							if fractionComplete > 0 {
 								HorizontalFillCapsuleShape(fraction: fractionComplete, minWidth: 4)
-									.fill(Color.accentColor)
+									.fill(.tint)
 							}
 						}
 						.clipShape(Capsule())

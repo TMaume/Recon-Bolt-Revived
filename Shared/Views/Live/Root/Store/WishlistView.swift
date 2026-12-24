@@ -128,7 +128,7 @@ struct WishlistView: View {
 				if let checkFeedback {
 					HStack(spacing: 10) {
 						Image(systemName: "sparkles")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text(checkFeedback)
 							.font(.subheadline)
 							.foregroundStyle(.primary)
@@ -232,7 +232,7 @@ struct WishlistView: View {
 		HStack(spacing: 10) {
 			Image(systemName: "wallet.pass.fill")
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("Est. Wishlist Total")
 				.font(.subheadline.weight(.medium))
 				.foregroundStyle(.secondary)
@@ -301,10 +301,10 @@ struct WishlistView: View {
 							.font(.subheadline.weight(.semibold))
 					}
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.horizontal, 14)
 				.padding(.vertical, 8)
-				.background(Color.accentColor.opacity(Double(0.18)), in: Capsule())
+				.background { Capsule().fill(.tint).opacity(Double(0.18)) }
 			}
 			.buttonStyle(.reconCardPress)
 			.disabled(isCheckingShop || storedCount == 0)
@@ -343,7 +343,7 @@ struct WishlistView: View {
 		VStack(spacing: 12) {
 			Image(systemName: "heart.text.square")
 				.font(.system(size: 36, weight: .light))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("No Wishlisted Items")
 				.font(.headline.weight(.bold))
 			Text("Tap + to add weapon skins, buddies, sprays, cards, or titles to your wishlist and track when they appear in your shop.")
@@ -362,7 +362,7 @@ struct WishlistView: View {
 				.foregroundStyle(.white)
 				.padding(.horizontal, 16)
 				.padding(.vertical, 9)
-				.background(Color.accentColor, in: Capsule())
+				.background(.tint, in: Capsule())
 			}
 			.buttonStyle(.reconCardPress)
 			.padding(.top, 2)

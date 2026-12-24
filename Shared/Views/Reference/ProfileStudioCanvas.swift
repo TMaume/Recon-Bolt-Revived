@@ -187,12 +187,17 @@ struct ProfileStudioCanvas: View {
 				}
 				Spacer(minLength: 0)
 				if let gameName = data.gameName {
-					Text(gameName)
+					Text(AppSettings.isStreamerModeEnabled ? "•••••" : gameName)
 						.font(.system(size: 15.5, weight: .heavy, design: fontDesign))
 						.foregroundStyle(.white)
 						.lineLimit(1)
 						.minimumScaleFactor(0.7)
-					if let tag = data.tagLine, !tag.isEmpty {
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "#••••")
+							.font(.system(size: 10.5, weight: .semibold, design: fontDesign))
+							.foregroundStyle(.white.opacity(Double(0.65)))
+							.lineLimit(1)
+					} else if let tag = data.tagLine, !tag.isEmpty {
 						Text("#\(tag)")
 							.font(.system(size: 10.5, weight: .semibold, design: fontDesign))
 							.foregroundStyle(.white.opacity(Double(0.65)))
@@ -504,10 +509,14 @@ struct ProfileStudioCanvas: View {
 	private func playerNameRow(fontSize: CGFloat) -> some View {
 		if let gameName = data.gameName {
 			HStack(spacing: 4) {
-				Text(gameName)
+				Text(AppSettings.isStreamerModeEnabled ? "•••••" : gameName)
 					.font(.system(size: fontSize, weight: .heavy, design: fontDesign))
 					.foregroundStyle(.white)
-				if let tag = data.tagLine, !tag.isEmpty {
+				if AppSettings.isStreamerModeEnabled {
+					Text(verbatim: "#••••")
+						.font(.system(size: fontSize, weight: .medium, design: fontDesign))
+						.foregroundStyle(.white.opacity(Double(0.5)))
+				} else if let tag = data.tagLine, !tag.isEmpty {
 					Text("#\(tag)")
 						.font(.system(size: fontSize, weight: .medium, design: fontDesign))
 						.foregroundStyle(.white.opacity(Double(0.5)))

@@ -206,7 +206,7 @@ struct WinRateView: View {
 						Image(systemName: "chevron.up.chevron.down")
 					}
 					.font(.caption.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 			}
 			.padding(.horizontal, 4)

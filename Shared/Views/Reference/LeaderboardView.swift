@@ -8,6 +8,7 @@ struct LeaderboardView: View {
 	@Environment(\.seasons) private var seasons
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.colorScheme) private var colorScheme
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	
 	private let regions: [(id: String, name: String)] = [
 		("eu", String(localized: "Europe")),
@@ -134,7 +135,8 @@ struct LeaderboardView: View {
 									entry: entry,
 									titleText: titleText?.isEmpty == true ? nil : titleText,
 									tierInfo: tierInfo,
-									showChevron: entry.puuid != nil && !entry.isAnonymized
+									showChevron: entry.puuid != nil && !entry.isAnonymized,
+									streamerMode: streamerMode
 								)
 								.equatable()
 								
@@ -319,7 +321,7 @@ struct LeaderboardView: View {
 			}
 		} label: {
 			Image(systemName: "line.3.horizontal.decrease")
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 		}
 	}
 	
@@ -373,6 +375,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 	let titleText: String?
 	let tierInfo: CompetitiveTier?
 	let showChevron: Bool
+	let streamerMode: Bool
 	
 	static func == (lhs: Self, rhs: Self) -> Bool {
 		lhs.entry.id == rhs.entry.id
@@ -387,6 +390,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 			&& lhs.titleText == rhs.titleText
 			&& lhs.tierInfo?.number == rhs.tierInfo?.number
 			&& lhs.showChevron == rhs.showChevron
+			&& lhs.streamerMode == rhs.streamerMode
 	}
 	
 	var body: some View {
@@ -401,7 +405,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(alignment: .firstTextBaseline, spacing: 6) {
 					if let gameName = entry.gameName, !gameName.isEmpty, !entry.isAnonymized {
-						Text(gameName)
+						Text(streamerMode ? "•••••" : gameName)
 							.font(.subheadline.weight(.bold))
 							.foregroundStyle(.primary)
 							.lineLimit(1)
@@ -427,7 +431,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 				HStack(alignment: .center, spacing: 6) {
 					HStack(spacing: 4) {
 						if !entry.isAnonymized, let tagLine = entry.tagLine, !tagLine.isEmpty {
-							Text("#\(tagLine)")
+							Text(streamerMode ? "#••••" : "#\(tagLine)")
 								.font(.caption)
 								.foregroundStyle(.secondary)
 								.lineLimit(1)

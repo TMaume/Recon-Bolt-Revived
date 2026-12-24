@@ -208,7 +208,7 @@ struct LiveGameBox: View {
 						}
 					}
 					.font(.headline)
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 12)
 					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))

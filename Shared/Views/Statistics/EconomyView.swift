@@ -120,7 +120,7 @@ struct EconomyView: View {
 						if let modeID = statistics.modeByQueue[item.key] {
 							GameModeImage(id: modeID)
 								.frame(width: 24, height: 24)
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 						
 						QueueLabel(queue: item.key ?? .custom)
@@ -270,7 +270,7 @@ struct EconomyView: View {
 							x: .value("Buy Type", row.name),
 							y: .value("Win Rate", row.winRate)
 						)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.cornerRadius(4)
 					}
 				}

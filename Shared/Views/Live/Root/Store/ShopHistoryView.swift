@@ -191,7 +191,7 @@ struct ShopHistoryView: View {
 		VStack(spacing: 10) {
 			Image(systemName: "clock.arrow.circlepath")
 				.font(.system(size: 36, weight: .light))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("No Shop History Yet")
 				.font(.headline)
 			Text("Each time you check your Store in Recon Bolt, today's daily offers, featured bundles, accessories, and Night Market are archived here automatically.")
@@ -224,9 +224,9 @@ struct ShopHistoryView: View {
 			HStack(spacing: 14) {
 				Image(systemName: "clock.arrow.circlepath")
 					.font(.system(size: 18, weight: .bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 42, height: 42)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				VStack(alignment: .leading, spacing: 3) {
 					Group {
@@ -279,7 +279,7 @@ struct ShopHistoryView: View {
 			HStack(spacing: 4) {
 				Image(systemName: icon)
 					.font(.caption2)
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Text(title)
 					.font(.caption2)
 					.foregroundStyle(.secondary)
@@ -469,9 +469,9 @@ struct ShopHistoryView: View {
 		HStack(spacing: 12) {
 			Image(systemName: icon)
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 28, height: 28)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			
 			Text(title)
 				.font(.body.weight(.medium))

@@ -159,7 +159,7 @@ struct BuddyPicker: View {
 								sort = .ownedFirst
 							}
 							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						}
 						.padding(.horizontal, 14)
 						.padding(.vertical, 8)
@@ -181,7 +181,7 @@ struct BuddyPicker: View {
 							HStack(spacing: 12) {
 								Image(systemName: "xmark")
 									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.frame(width: 28, height: 28)
 									.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 								
@@ -193,7 +193,7 @@ struct BuddyPicker: View {
 								
 								if loadout.guns[weapon]?.buddy == nil {
 									Image(systemName: "checkmark.circle.fill")
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 								}
 							}
 							.padding(.horizontal, 14)
@@ -362,7 +362,7 @@ struct BuddyPicker: View {
 								}
 								if isSelected {
 									Image(systemName: "checkmark.circle.fill")
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 								} else if !isOwned {
 									Image(systemName: "lock.fill")
 										.foregroundStyle(.secondary)
@@ -724,7 +724,7 @@ struct BuddyInspectorSheet: View {
 												Spacer()
 												Text("Equipped")
 													.font(.caption.weight(.semibold))
-													.foregroundStyle(Color.accentColor)
+													.foregroundStyle(.tint)
 											}
 											.padding(.horizontal, 14)
 											.padding(.vertical, 11)
@@ -766,7 +766,7 @@ struct BuddyInspectorSheet: View {
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+								.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
 						.buttonStyle(.reconCardPress)
 					}

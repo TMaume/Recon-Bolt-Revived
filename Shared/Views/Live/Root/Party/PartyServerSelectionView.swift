@@ -63,7 +63,7 @@ struct PartyServerSelectionView: View {
 								HStack(spacing: 12) {
 									Image(systemName: "checkmark")
 										.font(.body.weight(.semibold))
-										.foregroundStyle(Color.accentColor)
+										.foregroundStyle(.tint)
 										.opacity(isSelected ? 1 : 0)
 										.frame(width: 22, alignment: .leading)
 									

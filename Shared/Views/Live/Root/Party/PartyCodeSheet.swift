@@ -44,7 +44,7 @@ struct PartyCodeSheet: View {
 				} label: {
 					Image(systemName: "xmark")
 						.font(.subheadline.weight(.bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 34, height: 34)
 						.background(Color.tertiaryGroupedBackground, in: Circle())
 				}
@@ -67,7 +67,7 @@ struct PartyCodeSheet: View {
 						HStack(spacing: 12) {
 							Image(systemName: "doc.on.doc")
 								.font(.body.weight(.medium))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 20)
 							
 							Text("Current Party Code")

@@ -275,7 +275,7 @@ struct BundleDetailsView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)
 						.padding(.vertical, 6)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.padding(14)
 			}

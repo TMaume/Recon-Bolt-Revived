@@ -266,7 +266,7 @@ struct MapRatingInfoSheet: View {
 					
 					HStack(alignment: .top, spacing: 10) {
 						Image(systemName: "info.circle.fill")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text("Riot keeps live Map Rating server values private to the in-game client. Recon Bolt computes these ratings from your cached Competitive & Premier match details using all four official pillars and recency decay.")
 							.font(.caption)
 							.foregroundStyle(.secondary)
@@ -333,7 +333,7 @@ struct MapRatingSummaryBox: View {
 					HStack(spacing: 8) {
 						Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
 							.font(.caption.bold())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text("Map Ranks")
 							.font(.headline)
 							.foregroundStyle(.primary)
@@ -377,7 +377,7 @@ struct MapRatingSummaryBox: View {
 							.foregroundStyle(.secondary)
 						Spacer()
 						Image(systemName: "arrow.right.circle.fill")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 				.buttonStyle(.plain)
@@ -676,7 +676,7 @@ struct MapRatingsView: View {
 		HStack(spacing: 12) {
 			Image(systemName: "arrow.down.circle.fill")
 				.font(.title3)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				if let syncedProgress {
@@ -712,7 +712,7 @@ struct MapRatingsView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)
 						.padding(.vertical, 6)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 			}
 			.disabled(isSyncingMatches)

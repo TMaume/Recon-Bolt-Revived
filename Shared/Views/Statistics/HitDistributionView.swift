@@ -28,7 +28,7 @@ struct HitDistributionView: View {
 				VStack(spacing: 10) {
 					Image(systemName: "scope")
 						.font(.largeTitle)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					Text("Not enough data!", comment: "Hit Distribution Stats: error")
 						.font(.title3.bold())
 					Text("Select more matches to see data on hit distribution. Deathmatch, Escalation, and other modes don't provide the necessary information.", comment: "Hit Distribution Stats: error")

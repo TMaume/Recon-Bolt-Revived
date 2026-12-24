@@ -97,6 +97,7 @@ struct ScoreboardView: View {
 	var onSelectFocus: ((Player.ID) -> Void)? = nil
 	
 	@Environment(\.valorantLoad) private var load
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State private var expandedPlayers: Set<Player.ID> = []
 	@State private var cachedLayoutKey: LayoutKey?
 	@State private var cachedOrderedTeams: [Team] = []
@@ -192,6 +193,7 @@ struct ScoreboardView: View {
 						isFocused: player.id == focusedPlayerID,
 						isCompact: isCompact,
 						isExpanded: expandedPlayers.contains(player.id),
+						streamerMode: streamerMode,
 						resolvedUsers: resolvedUsers,
 						highlight: $highlight,
 						onToggleExpand: { toggleExpand(player.id) },
@@ -216,6 +218,7 @@ struct ScoreboardView: View {
 					isFocused: player.id == focusedPlayerID,
 					isCompact: isCompact,
 					isExpanded: expandedPlayers.contains(player.id),
+					streamerMode: streamerMode,
 					resolvedUsers: resolvedUsers,
 					highlight: $highlight,
 					onToggleExpand: { toggleExpand(player.id) },
@@ -247,6 +250,7 @@ struct ScoreboardView: View {
 					isFocused: player.id == focusedPlayerID,
 					isCompact: isCompact,
 					isExpanded: expandedPlayers.contains(player.id),
+					streamerMode: streamerMode,
 					resolvedUsers: resolvedUsers,
 					highlight: $highlight,
 					onToggleExpand: { toggleExpand(player.id) },
@@ -310,6 +314,7 @@ struct ScoreboardView: View {
 							isFocused: player.id == focusedPlayerID,
 							isCompact: isCompact,
 							isExpanded: expandedPlayers.contains(player.id),
+							streamerMode: streamerMode,
 							resolvedUsers: resolvedUsers,
 							highlight: $highlight,
 							onToggleExpand: { toggleExpand(player.id) },
@@ -414,6 +419,7 @@ struct ScoreboardRowView: View {
 	var isFocused: Bool = false
 	var isCompact: Bool = false
 	var isExpanded: Bool = false
+	var streamerMode: Bool = false
 	var resolvedUsers: [Player.ID: User] = [:]
 	@Binding var highlight: PlayerHighlightInfo
 	var onToggleExpand: () -> Void = {}
@@ -446,6 +452,7 @@ struct ScoreboardRowView: View {
 		isFocused: Bool = false,
 		isCompact: Bool = false,
 		isExpanded: Bool = false,
+		streamerMode: Bool = false,
 		resolvedUsers: [Player.ID: User] = [:],
 		highlight: Binding<PlayerHighlightInfo>,
 		onToggleExpand: @escaping () -> Void = {},
@@ -458,6 +465,7 @@ struct ScoreboardRowView: View {
 		self.isFocused = isFocused
 		self.isCompact = isCompact
 		self.isExpanded = isExpanded
+		self.streamerMode = streamerMode
 		self.resolvedUsers = resolvedUsers
 		self._highlight = highlight
 		self.onToggleExpand = onToggleExpand
@@ -543,6 +551,7 @@ struct ScoreboardRowView: View {
 	
 	private var resolvedName: String {
 		if shouldAnonymize(player.id) { return String(localized: "Player") }
+		if streamerMode { return player.streamerDisplayName(in: data, assets: assets) }
 		if !player.gameName.isEmpty { return player.gameName }
 		if let u = resolvedUsers[player.id], !u.gameName.isEmpty { return u.gameName }
 		if let u = playerUser, !u.gameName.isEmpty { return u.gameName }
@@ -551,6 +560,7 @@ struct ScoreboardRowView: View {
 	
 	private var resolvedTag: String {
 		if shouldAnonymize(player.id) { return "" }
+		if streamerMode { return "" }
 		if !player.tagLine.isEmpty { return player.tagLine }
 		if let u = resolvedUsers[player.id], !u.tagLine.isEmpty { return u.tagLine }
 		if let u = playerUser, !u.tagLine.isEmpty { return u.tagLine }
@@ -777,7 +787,7 @@ struct ScoreboardRowView: View {
 		} label: {
 			ZStack {
 				Circle()
-					.fill(Color.accentColor)
+					.fill(.tint)
 					.frame(width: 24, height: 24)
 				Image(systemName: "person.fill")
 					.scaledFont(size: 12, weight: .bold, relativeTo: .caption2, maxSize: 16)
@@ -959,7 +969,7 @@ struct ScoreboardRowView: View {
 					HStack {
 						Label("Focus Player", systemImage: "scope")
 							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Spacer()
 					}
 					.padding(.top, 2)
@@ -1184,6 +1194,7 @@ struct GauntletPlayerRowView: View {
 	
 	@LocalData var playerUser: User?
 	@Environment(\.shouldAnonymize) private var shouldAnonymize
+	@Environment(\.assets) private var assets
 	
 	init(
 		player: Player,
@@ -1212,6 +1223,7 @@ struct GauntletPlayerRowView: View {
 	
 	private var displayName: String {
 		if shouldAnonymize(player.id) { return String(localized: "Player") }
+		if AppSettings.isStreamerModeEnabled { return player.streamerDisplayName(in: data, assets: assets) }
 		if !player.gameName.isEmpty { return player.gameName }
 		if let u = resolvedUsers[player.id], !u.gameName.isEmpty { return u.gameName }
 		if let u = playerUser, !u.gameName.isEmpty { return u.gameName }
@@ -1220,6 +1232,7 @@ struct GauntletPlayerRowView: View {
 	
 	private var displayTag: String {
 		if shouldAnonymize(player.id) { return "" }
+		if AppSettings.isStreamerModeEnabled { return "" }
 		if !player.tagLine.isEmpty { return player.tagLine }
 		if let u = resolvedUsers[player.id], !u.tagLine.isEmpty { return u.tagLine }
 		if let u = playerUser, !u.tagLine.isEmpty { return u.tagLine }
@@ -1309,10 +1322,10 @@ struct GauntletPlayerRowView: View {
 							} label: {
 								Label("Focus Player", systemImage: "scope")
 									.font(.caption.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.padding(.horizontal, 10)
 									.padding(.vertical, 6)
-									.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+									.background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 							}
 							.buttonStyle(.plain)
 						}

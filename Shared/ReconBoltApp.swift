@@ -123,9 +123,9 @@ public struct ReconBoltApp: App {
 					.environment(\.socialManagerRef, services.socialManager)
 					.environment(\.accountManagerRef, accountManager)
 					.preferredColorScheme(settings.theme.colorScheme)
+					.environment(\.appAccent, settings.effectiveAccentColor)
 					.tint(settings.effectiveAccentColor)
 					.accentColor(settings.effectiveAccentColor)
-					.id(settings.accentReloadToken)
 				}
 				.onAppear {
 					guard !hasLaunched else { return }

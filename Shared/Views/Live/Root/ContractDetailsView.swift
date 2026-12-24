@@ -242,7 +242,7 @@ struct ContractDetailsView: View {
 					
 					let ratio = Double(stats.levelXP) / Double(max(1, stats.levelTotalXP))
 					HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-						.fill(Color.accentColor)
+						.fill(.tint)
 						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
 						.frame(height: 6)
 					
@@ -332,7 +332,7 @@ struct ContractDetailsView: View {
 					}
 					
 					HorizontalFillCapsuleShape(fraction: pct, minWidth: 6)
-						.fill(Color.accentColor)
+						.fill(.tint)
 						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
 						.frame(height: 6)
 					

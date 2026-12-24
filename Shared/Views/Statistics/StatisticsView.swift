@@ -231,9 +231,9 @@ struct StatisticsView: View {
 						HStack(spacing: 12) {
 							Image(systemName: "map.fill")
 								.font(.title3.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 36, height: 36)
-								.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+								.background { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 
 							VStack(alignment: .leading, spacing: 2) {
 								Text("Heat Maps")
@@ -280,14 +280,14 @@ struct StatisticsView: View {
 					showingFilters = true
 				} label: {
 					Image(systemName: hasActiveFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				
 				Button {
 					showingMatchLoader = true
 				} label: {
 					Image(systemName: "arrow.down.circle")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 		}
@@ -505,9 +505,9 @@ struct StatisticsView: View {
 				HStack(spacing: 8) {
 					Image(systemName: "chart.bar.fill")
 						.font(.system(size: 13, weight: .bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					Text("Overview")
 						.font(.headline.weight(.bold))
@@ -607,9 +607,9 @@ struct StatisticsView: View {
 				HStack(spacing: 8) {
 					Image(systemName: systemImage)
 						.font(.system(size: 13, weight: .bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					Text(title)
 						.font(.headline.weight(.bold))
@@ -653,7 +653,7 @@ struct StatisticsView: View {
 		VStack(spacing: 12) {
 			Image(systemName: "chart.bar.xaxis")
 				.font(.system(size: 38, weight: .light))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text(title)
 				.font(.headline.weight(.bold))
 			Text(subtitle)
@@ -668,7 +668,7 @@ struct StatisticsView: View {
 					.foregroundStyle(.white)
 					.padding(.horizontal, 18)
 					.padding(.vertical, 10)
-					.background(Color.accentColor, in: Capsule())
+					.background(.tint, in: Capsule())
 			}
 			.buttonStyle(.reconCardPress)
 		}
@@ -703,7 +703,7 @@ struct StatisticsView: View {
 			Button("Manage Matches") {
 				showingMatchLoader = true
 			}
-			.foregroundStyle(Color.accentColor)
+			.foregroundStyle(.tint)
 		}
 		.font(.caption.monospacedDigit())
 		.foregroundStyle(.secondary)
@@ -773,9 +773,9 @@ struct StatisticsView: View {
 									HStack(spacing: 12) {
 										Image(systemName: "calendar.badge.clock")
 											.font(.system(size: 15, weight: .semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 											.frame(width: 28, height: 28)
-											.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+											.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 										
 										Text("Season")
 											.font(.body.weight(.medium))
@@ -946,9 +946,9 @@ struct StatisticsView: View {
 				HStack(spacing: 12) {
 					Image(systemName: systemImage)
 						.font(.system(size: 14, weight: .semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					Text(title)
 						.font(.body.weight(.medium))

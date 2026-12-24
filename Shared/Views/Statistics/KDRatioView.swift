@@ -165,7 +165,7 @@ struct KDRatioView: View {
 								x: .value("Match", index + 1),
 								y: .value(timelineMetric.localizedName, val)
 							)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.interpolationMethod(.monotone)
 							
 							AreaMark(
@@ -465,7 +465,7 @@ struct KDRatioView: View {
 							HStack {
 								Text(showAllBestMatches ? String(localized: "Show Top 8") : String(localized: "Show All \(min(topMatches.count, 30))"))
 									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 								Spacer()
 								Image(systemName: showAllBestMatches ? "chevron.up" : "chevron.down")
 									.font(.caption.weight(.semibold))
@@ -505,7 +505,7 @@ struct KDRatioView: View {
 							x: .value("Match", index),
 							y: .value("K/D", entry.kd)
 						)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.interpolationMethod(.monotone)
 						
 						AreaMark(

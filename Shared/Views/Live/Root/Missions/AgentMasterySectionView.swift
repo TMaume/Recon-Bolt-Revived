@@ -354,7 +354,7 @@ struct AgentMasteryDetailView: View {
 				Spacer()
 				Text("\(summary.xpInCurrentLevel.formatted()) / \(summary.nextLevelMPNeeded.formatted()) MP")
 					.font(.subheadline.weight(.semibold).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			
 			MasterySegmentedBar(
@@ -609,7 +609,7 @@ struct AgentMasterySummaryBox: View {
 					HStack(spacing: 8) {
 						Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
 							.font(.caption.bold())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text("Agent Mastery")
 							.font(.headline)
 							.foregroundStyle(.primary)

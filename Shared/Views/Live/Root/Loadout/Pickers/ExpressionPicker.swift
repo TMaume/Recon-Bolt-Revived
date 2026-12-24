@@ -309,11 +309,11 @@ struct ExpressionPicker: View {
 							}
 							if isWishlisted {
 								Image(systemName: "heart.fill")
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 							}
 							if isSelected {
 								Image(systemName: "checkmark.circle.fill")
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 							}
 						}
 						.font(.system(size: 11, weight: .bold))
@@ -398,12 +398,12 @@ struct ExpressionPicker: View {
 				if isWishlisted {
 					Image(systemName: "heart.fill")
 						.font(.caption)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				if isSelected {
 					Image(systemName: "checkmark.circle.fill")
 						.font(.system(size: 19))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			.padding(.horizontal, 16)
@@ -529,12 +529,12 @@ struct ExpressionPicker: View {
 				if isWishlisted {
 					Image(systemName: "heart.fill")
 						.font(.caption)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				if isSelected {
 					Image(systemName: "checkmark.circle.fill")
 						.font(.system(size: 19))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			.padding(.horizontal, 16)
@@ -570,7 +570,7 @@ struct ExpressionPicker: View {
 			HStack(spacing: 14) {
 				Image(systemName: "xmark")
 					.font(.system(size: 18, weight: .medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 44, height: 32)
 				
 				Text("No Expression")
@@ -582,7 +582,7 @@ struct ExpressionPicker: View {
 				if selection.isEmpty {
 					Image(systemName: "checkmark.circle.fill")
 						.font(.system(size: 19))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			.padding(.horizontal, 16)

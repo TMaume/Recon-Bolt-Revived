@@ -2274,7 +2274,30 @@ final class MatchAnalytics {
 
 extension Player {
 	@MainActor
+	func streamerDisplayName(in data: MatchViewData, assets: AssetCollection?) -> String {
+		let baseName: String
+		if let agentID, let name = assets?.agents[agentID]?.displayName, !name.isEmpty {
+			baseName = name
+		} else {
+			baseName = String(localized: "Player")
+		}
+		guard let agentID else { return baseName }
+		let duplicateCount = data.details.players.filter { $0.agentID == agentID && $0.teamID != .neutral }.count
+		guard duplicateCount > 1 else { return baseName }
+		if let ownTeamID = data.myself?.teamID {
+			let sideLabel = teamID == ownTeamID
+				? String(localized: "Ally")
+				: String(localized: "Enemy")
+			return "\(baseName) (\(sideLabel))"
+		}
+		return baseName
+	}
+	
+	@MainActor
 	func resolvedDisplayName(using resolvedUsers: [Player.ID: User]) -> String {
+		if AppSettings.isStreamerModeEnabled {
+			return String(localized: "Player")
+		}
 		if !gameName.isEmpty { return gameName }
 		if let u = resolvedUsers[id], !u.gameName.isEmpty { return u.gameName }
 		if let cached = LocalDataProvider.shared.userManager.loadedObject(for: id), !cached.gameName.isEmpty {
@@ -2285,6 +2308,9 @@ extension Player {
 	
 	@MainActor
 	func resolvedTagLine(using resolvedUsers: [Player.ID: User]) -> String {
+		if AppSettings.isStreamerModeEnabled {
+			return ""
+		}
 		if !tagLine.isEmpty { return tagLine }
 		if let u = resolvedUsers[id], !u.tagLine.isEmpty { return u.tagLine }
 		if let cached = LocalDataProvider.shared.userManager.loadedObject(for: id), !cached.tagLine.isEmpty {

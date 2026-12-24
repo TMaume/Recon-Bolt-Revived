@@ -290,9 +290,9 @@ struct CrosshairStudioView: View {
 				ShareLink(item: code, subject: Text(selectedCrosshair.name)) {
 					Image(systemName: "square.and.arrow.up")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 32, height: 32)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Circle())
+						.background { Circle().fill(.tint).opacity(Double(0.14)) }
 				}
 				.accessibilityLabel("Share Crosshair Code")
 			}
@@ -326,11 +326,11 @@ struct CrosshairStudioView: View {
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 						.minimumScaleFactor(0.9)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(maxWidth: .infinity)
 						.padding(.horizontal, 10)
 						.padding(.vertical, 10)
-						.background(Color.accentColor.opacity(Double(0.15)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.15)) }
 				}
 				.buttonStyle(.reconCardPress)
 				
@@ -346,7 +346,7 @@ struct CrosshairStudioView: View {
 							.frame(maxWidth: .infinity)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 10)
-							.background(Color.accentColor, in: Capsule())
+							.background(.tint, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -395,7 +395,7 @@ struct CrosshairStudioView: View {
 				.foregroundStyle(.white)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 12)
-				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			}
 			.buttonStyle(.reconCardPress)
 			
@@ -409,10 +409,10 @@ struct CrosshairStudioView: View {
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 12)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			}
 			.buttonStyle(.reconCardPress)
 			
@@ -426,10 +426,10 @@ struct CrosshairStudioView: View {
 						.font(.subheadline.weight(.semibold))
 						.lineLimit(1)
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 12)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			}
 			.buttonStyle(.reconCardPress)
 		}
@@ -707,10 +707,10 @@ struct CrosshairStudioView: View {
 					} label: {
 						Text("Load More (\(totalMatchingCount - loadedDatabaseEntries.count) remaining)")
 							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(maxWidth: .infinity)
 							.padding(.vertical, 11)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					}
 					.buttonStyle(.reconCardPress)
 					.disabled(isLoadingMoreEntries)

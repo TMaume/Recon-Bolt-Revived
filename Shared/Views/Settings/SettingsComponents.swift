@@ -13,7 +13,7 @@ struct SettingsHeroCard: View {
 				.font(.system(size: 20, weight: .semibold))
 				.foregroundStyle(.tint)
 				.frame(width: 44, height: 44)
-				.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				.background { RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 			
 			Text(title)
 				.font(.title3.bold())

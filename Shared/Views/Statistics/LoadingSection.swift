@@ -56,7 +56,7 @@ struct LoadingSection: View {
 									.fill(Color.tertiaryGroupedBackground)
 								if progressFraction > 0 {
 									HorizontalFillCapsuleShape(fraction: Double(progressFraction), minWidth: 8)
-										.fill(Color.accentColor)
+										.fill(.tint)
 								}
 							}
 						}
@@ -96,7 +96,7 @@ struct LoadingSection: View {
 							.foregroundStyle(.white)
 							.frame(maxWidth: .infinity)
 							.padding(.vertical, 12)
-							.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
 						.buttonStyle(.reconCardPress)
 					}

@@ -117,11 +117,16 @@ struct HeadToHeadPickerSheet: View {
 				.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
 				VStack(alignment: .leading, spacing: 2) {
-					Text(friend.displayName)
+					Text(AppSettings.isStreamerModeEnabled ? "•••••" : friend.displayName)
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.primary)
 						.lineLimit(1)
-					if !friend.tagLine.isEmpty {
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "#••••")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					} else if !friend.tagLine.isEmpty {
 						Text(verbatim: "#\(friend.tagLine)")
 							.font(.caption)
 							.foregroundStyle(.secondary)
@@ -133,7 +138,7 @@ struct HeadToHeadPickerSheet: View {
 
 				Image(systemName: "arrow.left.arrow.right")
 					.font(.caption.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			.padding(10)
 			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
@@ -153,7 +158,7 @@ struct HeadToHeadPickerSheet: View {
 
 				Image(systemName: "arrow.left.arrow.right")
 					.font(.caption.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			.padding(.horizontal, 14)
 			.padding(.vertical, 12)

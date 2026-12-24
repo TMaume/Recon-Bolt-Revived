@@ -6,8 +6,6 @@ import ValorantAPI
 public final class AppSettings: ObservableObject {
 	public static let defaultAccentColor = Color(.displayP3, red: 0.940, green: 0.019, blue: 0.311)
 	
-	@Published public var accentReloadToken = UUID()
-	
 	@AppStorage("AppSettings.theme")
 	public var theme = Theme.system
 	
@@ -63,7 +61,9 @@ public final class AppSettings: ObservableObject {
 	public var biometricLockEnabled = false
 	
 	@AppStorage(PrivacyKeys.streamerMode)
-	public var streamerMode = false
+	public var streamerMode = false {
+		didSet { Self._cachedStreamerMode = streamerMode }
+	}
 	
 	@AppStorage(LiveActivityKeys.enabled)
 	public var enableLiveActivities = true
@@ -349,10 +349,12 @@ public final class AppSettings: ObservableObject {
 		UIView.appearance().tintColor = uiColor
 		UITabBar.appearance().tintColor = uiColor
 		UINavigationBar.appearance().tintColor = uiColor
+		
 		for scene in UIApplication.shared.connectedScenes {
 			guard let windowScene = scene as? UIWindowScene else { continue }
 			for window in windowScene.windows {
 				window.tintColor = uiColor
+				window.tintColorDidChange()
 				if let root = window.rootViewController {
 					applyTintRecursively(uiColor, to: root)
 				}
@@ -361,21 +363,108 @@ public final class AppSettings: ObservableObject {
 	}
 	
 	@MainActor
+	private static let originalTabBarSelectedImages = NSMapTable<UITabBarItem, UIImage>.weakToStrongObjects()
+	
+	@MainActor
+	private static func applyTabBarTint(_ uiColor: UIColor, to tabBar: UITabBar) {
+		tabBar.tintColor = uiColor
+		
+		let updateAppearance: (UITabBarAppearance) -> UITabBarAppearance = { base in
+			let copy = base.copy()
+			for itemAppearance in [
+				copy.stackedLayoutAppearance,
+				copy.inlineLayoutAppearance,
+				copy.compactInlineLayoutAppearance,
+			] {
+				itemAppearance.selected.iconColor = uiColor
+				var attrs = itemAppearance.selected.titleTextAttributes
+				attrs[.foregroundColor] = uiColor
+				itemAppearance.selected.titleTextAttributes = attrs
+			}
+			return copy
+		}
+		
+		tabBar.standardAppearance = updateAppearance(tabBar.standardAppearance)
+		if let scrollEdge = tabBar.scrollEdgeAppearance {
+			tabBar.scrollEdgeAppearance = updateAppearance(scrollEdge)
+		}
+		
+		// iOS 26 Liquid Glass caches the selected tab's rendered icon texture and ignores
+		// tintColor / appearance updates until selectedImage is replaced with a new UIImage.
+		if let items = tabBar.items {
+			for item in items {
+				let baseImage: UIImage?
+				if let cached = originalTabBarSelectedImages.object(forKey: item) {
+					baseImage = cached
+				} else if let current = item.selectedImage ?? item.image {
+					originalTabBarSelectedImages.setObject(current, forKey: item)
+					baseImage = current
+				} else {
+					baseImage = nil
+				}
+				if let baseImage {
+					let tinted = baseImage
+						.withRenderingMode(.alwaysTemplate)
+						.withTintColor(uiColor, renderingMode: .alwaysOriginal)
+					item.selectedImage = tinted
+				}
+			}
+		}
+		
+		UIView.performWithoutAnimation {
+			tabBar.tintAdjustmentMode = .dimmed
+			tabBar.tintAdjustmentMode = .normal
+			tabBar.tintColorDidChange()
+			tabBar.setNeedsLayout()
+			tabBar.layoutIfNeeded()
+		}
+	}
+	
+	@MainActor
 	private static func applyTintRecursively(_ uiColor: UIColor, to vc: UIViewController) {
 		vc.viewIfLoaded?.tintColor = uiColor
 		if let tabBarController = vc as? UITabBarController {
-			tabBarController.tabBar.tintColor = uiColor
-			tabBarController.tabBar.setNeedsLayout()
+			applyTabBarTint(uiColor, to: tabBarController.tabBar)
 		}
 		if let navController = vc as? UINavigationController {
 			navController.navigationBar.tintColor = uiColor
-			navController.navigationBar.setNeedsLayout()
+			UIView.performWithoutAnimation {
+				navController.navigationBar.tintAdjustmentMode = .dimmed
+				navController.navigationBar.tintAdjustmentMode = .normal
+				navController.navigationBar.tintColorDidChange()
+				navController.navigationBar.setNeedsLayout()
+				navController.navigationBar.layoutIfNeeded()
+			}
+		}
+		if let view = vc.viewIfLoaded {
+			applyTabBarTintInSubviews(uiColor, in: view)
 		}
 		for child in vc.children {
 			applyTintRecursively(uiColor, to: child)
 		}
 		if let presented = vc.presentedViewController {
 			applyTintRecursively(uiColor, to: presented)
+		}
+	}
+	
+	@MainActor
+	private static func applyTabBarTintInSubviews(_ uiColor: UIColor, in view: UIView) {
+		if let tabBar = view as? UITabBar {
+			applyTabBarTint(uiColor, to: tabBar)
+			return
+		}
+		if let navBar = view as? UINavigationBar {
+			navBar.tintColor = uiColor
+			UIView.performWithoutAnimation {
+				navBar.tintAdjustmentMode = .dimmed
+				navBar.tintAdjustmentMode = .normal
+				navBar.tintColorDidChange()
+				navBar.setNeedsLayout()
+			}
+			return
+		}
+		for subview in view.subviews {
+			applyTabBarTintInSubviews(uiColor, in: subview)
 		}
 	}
 	
@@ -398,8 +487,11 @@ public final class AppSettings: ObservableObject {
 	@MainActor
 	public func reloadAppForAccentChange() {
 		syncAppAccentToSharedDefaults()
-		Self.applyGlobalTint(effectiveAccentColor)
-		accentReloadToken = UUID()
+		let targetColor = effectiveAccentColor
+		Self.applyGlobalTint(targetColor)
+		DispatchQueue.main.async {
+			Self.applyGlobalTint(targetColor)
+		}
 		if syncWidgetAccentWithApp {
 			SharedAppGroup.reloadAllWidgets()
 		}
@@ -455,7 +547,10 @@ public final class AppSettings: ObservableObject {
 		if excludeQuickModesFromStats != false { excludeQuickModesFromStats = false }
 		if autoScoutLobby != false { autoScoutLobby = false }
 		if biometricLockEnabled != false { biometricLockEnabled = false }
-		if streamerMode != false { streamerMode = false }
+		if streamerMode != false {
+			streamerMode = false
+		}
+		Self._cachedStreamerMode = false
 		if enableLiveActivities != true { enableLiveActivities = true }
 		if isCompactListStyle != false { isCompactListStyle = false }
 		if autoDownloadMatches != true { autoDownloadMatches = true }
@@ -779,7 +874,10 @@ public final class AppSettings: ObservableObject {
 		}
 		if autoScoutLobby != snapshot.autoScoutLobby { autoScoutLobby = snapshot.autoScoutLobby }
 		if biometricLockEnabled != snapshot.biometricLockEnabled { biometricLockEnabled = snapshot.biometricLockEnabled }
-		if streamerMode != snapshot.streamerMode { streamerMode = snapshot.streamerMode }
+		if streamerMode != snapshot.streamerMode {
+			streamerMode = snapshot.streamerMode
+		}
+		Self._cachedStreamerMode = snapshot.streamerMode
 		if accentChanged {
 			reloadAppForAccentChange()
 		}
@@ -934,8 +1032,10 @@ public extension AppSettings {
 		UserDefaults.standard.object(forKey: InterfaceKeys.hapticsEnabled) as? Bool ?? true
 	}
 	
+	private static var _cachedStreamerMode: Bool = UserDefaults.standard.bool(forKey: PrivacyKeys.streamerMode)
+	
 	static var isStreamerModeEnabled: Bool {
-		UserDefaults.standard.bool(forKey: PrivacyKeys.streamerMode)
+		_cachedStreamerMode
 	}
 	
 	static func shouldAutoDownloadMatches() -> Bool {

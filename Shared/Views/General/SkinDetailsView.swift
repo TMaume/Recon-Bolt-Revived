@@ -231,7 +231,7 @@ struct SkinDetailsView: View {
 										.overlay {
 											if isSelected {
 												RoundedRectangle(cornerRadius: 8, style: .continuous)
-													.strokeBorder(Color.accentColor, lineWidth: 2)
+													.strokeBorder(.tint, lineWidth: 2)
 											}
 										}
 										.frame(minWidth: 44, minHeight: 44)
@@ -319,7 +319,7 @@ struct SkinDetailsView: View {
 		} label: {
 			Image(systemName: "play.circle.fill")
 				.font(.title3)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 44, height: 44)
 				.contentShape(Rectangle())
 		}

@@ -396,6 +396,7 @@ struct LiveLoadoutInspectorSheet: View {
 		@Environment(\.assets) private var assets
 		@Environment(\.shouldAnonymize) private var shouldAnonymize
 		@Environment(\.colorScheme) private var colorScheme
+		@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 		
 		init(player: InspectorPlayer, onInspectCard: @escaping (PlayerCardInfo) -> Void) {
 			self.player = player
@@ -441,14 +442,25 @@ struct LiveLoadoutInspectorSheet: View {
 							MatchListView(userID: player.id)
 						} label: {
 							HStack(spacing: 4) {
-								Text(playerUser.gameName)
-									.font(.headline)
-									.foregroundStyle(.primary)
-									.lineLimit(1)
-								Text("#\(playerUser.tagLine)")
-									.font(.subheadline)
-									.foregroundStyle(.secondary)
-									.lineLimit(1)
+								if streamerMode {
+									Text(verbatim: "•••••")
+										.font(.headline)
+										.foregroundStyle(.primary)
+										.lineLimit(1)
+									Text(verbatim: "#••••")
+										.font(.subheadline)
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								} else {
+									Text(playerUser.gameName)
+										.font(.headline)
+										.foregroundStyle(.primary)
+										.lineLimit(1)
+									Text("#\(playerUser.tagLine)")
+										.font(.subheadline)
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								}
 								Image(systemName: "chevron.right")
 									.font(.caption2.weight(.semibold))
 									.foregroundStyle(.tertiary)

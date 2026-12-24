@@ -402,9 +402,9 @@ struct ReferenceView: View {
 			HStack {
 				Image(systemName: "scope")
 					.font(.system(size: 12, weight: .bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 24, height: 24)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				Spacer()
 				

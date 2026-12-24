@@ -212,7 +212,7 @@ struct MultiAccountStoreRadarView: View {
 								Text("NM")
 							}
 							.font(.system(size: 9, weight: .bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						}
 					}
 					.padding(.horizontal, 4)
@@ -293,10 +293,10 @@ private struct RadarAccountCardView: View, Equatable {
 				if entry.isActive {
 					Text("ACTIVE")
 						.font(.system(size: 8.5, weight: .black))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 				
 				Spacer()
@@ -304,10 +304,10 @@ private struct RadarAccountCardView: View, Equatable {
 				if !entry.isActive {
 					Button("Switch", action: onSwitchAccount)
 						.font(.caption2.weight(.bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 9)
 						.padding(.vertical, 4)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						.buttonStyle(.plain)
 				}
 			}
@@ -406,7 +406,7 @@ private struct RadarAccountCardView: View, Equatable {
 			Button(action: onToggleNightMarket) {
 				HStack(spacing: 6) {
 					Image(systemName: "moon.stars.fill")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					Text("Night Market (\(nightMarket.offers.count) offers)")
 						.font(.caption.weight(.bold))
 					Spacer()
@@ -475,7 +475,7 @@ private struct RadarWishlistBannerView: View {
 				ReconSectionHeader("Wishlist Radar Hits", systemImage: "heart.fill", tint: .accentColor) {
 					Text("\(hits.count) FOUND")
 						.font(.caption2.weight(.bold).monospacedDigit())
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				
 				VStack(spacing: 8) {
@@ -486,7 +486,7 @@ private struct RadarWishlistBannerView: View {
 							HStack(spacing: 10) {
 								Image(systemName: hit.isNightMarket ? "moon.stars.fill" : "sparkles")
 									.font(.subheadline.weight(.bold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.frame(width: 28, height: 28)
 									.background(
 										Color.accentColor.opacity(Double(0.14)),
@@ -501,7 +501,7 @@ private struct RadarWishlistBannerView: View {
 									HStack(spacing: 5) {
 										Text(hit.accountName)
 											.font(.caption2.weight(.semibold))
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 										if let discount = hit.discountPercent {
 											Text("Night Market -\(discount)%")
 												.font(.caption2.weight(.bold))

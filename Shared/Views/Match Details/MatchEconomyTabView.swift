@@ -229,7 +229,7 @@ struct MatchEconomyTabView: View {
 									.overlay {
 										if !won {
 											RoundedRectangle(cornerRadius: 3, style: .continuous)
-												.strokeBorder(Color.accentColor, lineWidth: 1.4)
+												.strokeBorder(.tint, lineWidth: 1.4)
 										}
 									}
 									.frame(width: 11, height: 11)
@@ -296,7 +296,7 @@ struct MatchEconomyTabView: View {
 							ZStack(alignment: .leading) {
 								if playerFrac > Double(0) {
 									RoundedRectangle(cornerRadius: 4, style: .continuous)
-										.fill(Color.accentColor)
+										.fill(.tint)
 										.frame(width: max(6, w * CGFloat(playerFrac)), height: 14)
 								}
 								
@@ -323,7 +323,7 @@ struct MatchEconomyTabView: View {
 				HStack(spacing: 14) {
 					HStack(spacing: 5) {
 						RoundedRectangle(cornerRadius: 2, style: .continuous)
-							.fill(Color.accentColor)
+							.fill(.tint)
 							.frame(width: 10, height: 10)
 						Text("You")
 					}

@@ -317,7 +317,7 @@ struct PlaytimeView: View {
 								HStack(spacing: 8) {
 									Row(entry: missingPlaytime) {
 										Text("\(entries.count - maxCount) more", comment: "Shown at the bottom of the expandable playtime list when there are more entries available.")
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 									}
 									Image(systemName: "chevron.right")
 										.font(.caption2.weight(.semibold))

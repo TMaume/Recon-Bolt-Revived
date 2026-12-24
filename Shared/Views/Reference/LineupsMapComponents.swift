@@ -48,17 +48,17 @@ struct LineupsErrorStateCard: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 8)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.reconCardPress)
 
 				Link(destination: LineupGuide.siteURL) {
 					Text("Open on Tricks.gg")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 8)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -92,7 +92,7 @@ struct LineupsMapHUD: View {
 					} else {
 						Image(systemName: "mappin.and.ellipse")
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 					Text("\(clusterCount) spots · \(mappableCount) line-ups")
 						.font(.caption2.weight(.semibold).monospacedDigit())
@@ -232,7 +232,7 @@ struct LineupsClusterSheet: View {
 		HStack(spacing: 8) {
 			Image(systemName: "scope")
 				.font(.subheadline.weight(.bold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			VStack(alignment: .leading, spacing: 2) {
 				Text("\(mapName) Target")
 					.font(.subheadline.weight(.bold))
@@ -337,7 +337,7 @@ struct LineupGuideRowCard: View {
 				if isFavorite {
 					Image(systemName: "heart.fill")
 						.font(.caption)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				Image(systemName: "chevron.right")
 					.font(.caption2.weight(.semibold))

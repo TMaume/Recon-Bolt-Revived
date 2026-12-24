@@ -243,7 +243,7 @@ struct PartyInfoBox: View {
 					Text("CUSTOM GAME")
 						.font(.system(size: 10, weight: .bold))
 						.tracking(0.8)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					
 					Text(mapName)
 						.font(.headline.weight(.bold))
@@ -385,7 +385,7 @@ struct PartyInfoBox: View {
 					.padding(.vertical, 9)
 					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 					.contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 				.buttonStyle(.plain)
 				.disabled(isRunningCustomAction)
@@ -412,7 +412,7 @@ struct PartyInfoBox: View {
 			} label: {
 				Image(systemName: "ellipsis")
 					.font(.body.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 42, height: 42)
 					.background(Color.tertiaryGroupedBackground, in: Circle())
 			}
@@ -494,11 +494,11 @@ struct PartyInfoBox: View {
 					queueTimer(entryTime: party.queueEntryTime)
 				}
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.horizontal, 18)
 				.padding(.vertical, 11)
-				.background(Color.accentColor.opacity(Double(0.16)), in: Capsule())
-				.overlay(Capsule().strokeBorder(Color.accentColor.opacity(Double(0.4)), lineWidth: 1))
+				.background { Capsule().fill(.tint).opacity(Double(0.16)) }
+				.overlay(Capsule().strokeBorder(.tint, lineWidth: 1).opacity(Double(0.4)))
 			}
 			.buttonStyle(.plain)
 		case .customGameStarting:
@@ -508,7 +508,7 @@ struct PartyInfoBox: View {
 				Text("Starting")
 					.font(.subheadline.weight(.semibold))
 			}
-			.foregroundStyle(Color.accentColor)
+			.foregroundStyle(.tint)
 			.padding(.horizontal, 18)
 			.padding(.vertical, 11)
 			.background(Color.tertiaryGroupedBackground, in: Capsule())
@@ -527,7 +527,7 @@ struct PartyInfoBox: View {
 					Image(systemName: "play.fill")
 						.font(.caption.weight(.bold))
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.horizontal, 20)
 				.padding(.vertical, 11)
 				.background(Color.tertiaryGroupedBackground, in: Capsule())
@@ -548,7 +548,7 @@ struct PartyInfoBox: View {
 					Image(systemName: "play.fill")
 						.font(.caption.weight(.bold))
 				}
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.horizontal, 20)
 				.padding(.vertical, 11)
 				.background(Color.tertiaryGroupedBackground, in: Capsule())
@@ -580,7 +580,7 @@ struct PartyInfoBox: View {
 				} else {
 					Image(systemName: "scope")
 						.font(.body.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 			.frame(width: 42, height: 42)
@@ -781,11 +781,19 @@ struct PartyInfoBox: View {
 				VStack(alignment: .leading, spacing: 2) {
 					if let memberUser {
 						HStack(spacing: 0) {
-							Text(memberUser.gameName)
-								.font(.headline.weight(.semibold))
-							Text("#\(memberUser.tagLine)")
-								.font(.subheadline)
-								.foregroundStyle(.secondary)
+							if AppSettings.isStreamerModeEnabled {
+								Text(verbatim: "•••••")
+									.font(.headline.weight(.semibold))
+								Text(verbatim: "#••••")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+							} else {
+								Text(memberUser.gameName)
+									.font(.headline.weight(.semibold))
+								Text("#\(memberUser.tagLine)")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+							}
 						}
 						.lineLimit(1)
 						.minimumScaleFactor(0.8)
@@ -942,7 +950,7 @@ struct PartyInfoBox: View {
 			} label: {
 				Image(systemName: "arrow.left.arrow.right.circle.fill")
 					.font(.title3)
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 		}
 		
@@ -1018,7 +1026,7 @@ struct PartyInfoBox: View {
 		var body: some View {
 			HStack(spacing: 10) {
 				Image(systemName: "person.badge.clock")
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				
 				VStack(alignment: .leading, spacing: 1) {
 					Text(requesterUser?.name ?? String(localized: "Player"))
@@ -1077,7 +1085,7 @@ struct PartyInfoBox: View {
 		var body: some View {
 			HStack(spacing: 10) {
 				Image(systemName: "envelope.open.fill")
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				
 				VStack(alignment: .leading, spacing: 1) {
 					Text(inviterUser?.name ?? String(localized: "Party Invite"))
@@ -1112,7 +1120,7 @@ struct PartyInfoBox: View {
 								.font(.caption.weight(.bold))
 								.foregroundStyle(.white)
 								.frame(width: 28, height: 28)
-								.background(Color.accentColor, in: Circle())
+								.background(.tint, in: Circle())
 						}
 						.buttonStyle(.plain)
 					}

@@ -272,10 +272,10 @@ struct GauntletRoundsView: View {
 				   !round.ceremony.localizedCaseInsensitiveContains("default") {
 					Text(round.ceremony.replacingOccurrences(of: "Ceremony", with: ""))
 						.font(.caption2.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 7)
 						.padding(.vertical, 2)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 				
 				if let fbID = round.firstBloodPlayer, let fbPlayer = playersByID[fbID] {
@@ -326,10 +326,10 @@ struct GauntletRoundsView: View {
 						} label: {
 							Text("Show All Arenas in R\(round.roundNumber + 1)")
 								.font(.caption.weight(.semibold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.padding(.horizontal, 12)
 								.padding(.vertical, 7)
-								.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+								.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						}
 						.buttonStyle(.plain)
 					}

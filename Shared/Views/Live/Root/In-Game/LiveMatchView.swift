@@ -356,7 +356,18 @@ struct LiveMatchView: View {
 		@ViewBuilder
 		private var playerIdentityLabel: some View {
 			if !shouldAnonymize(player.id), let playerUser {
-				if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
+				if AppSettings.isStreamerModeEnabled {
+					HStack(spacing: 4) {
+						Text(verbatim: "•••••")
+							.font(.subheadline.weight(.semibold))
+							.lineLimit(1)
+						Text(verbatim: "#••••")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+							.fixedSize(horizontal: true, vertical: false)
+					}
+				} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
 					Text("Hidden Player")
 						.font(.subheadline.weight(.medium))
 						.foregroundStyle(.secondary)

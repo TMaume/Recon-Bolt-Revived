@@ -20,9 +20,9 @@ struct WeaponInfoView: View {
 					HStack(spacing: 12) {
 						Image(systemName: "sparkles")
 							.font(.system(size: 14, weight: .bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 30, height: 30)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 						
 						Text("Skins", comment: "Weapon Reference: button")
 							.font(.body.weight(.semibold))
@@ -32,10 +32,10 @@ struct WeaponInfoView: View {
 						
 						Text(max(0, weapon.skins.count - 2) /* standard, random */, format: .number)
 							.font(.subheadline.weight(.bold).monospacedDigit())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 4)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						
 						Image(systemName: "chevron.right")
 							.font(.caption.weight(.semibold))
@@ -102,10 +102,10 @@ struct WeaponInfoView: View {
 						: String(localized: "\(data.price) credits", comment: "Weapon Reference: price, always at least 150")
 					)
 					.font(.caption.weight(.bold).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.padding(.horizontal, 10)
 					.padding(.vertical, 5)
-					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+					.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 			}
 		}

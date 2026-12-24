@@ -113,7 +113,9 @@ struct MatchPerformanceTabView: View {
 									.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 									.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 									
-									Text(row.opponent.resolvedDisplayName(using: resolvedUsers))
+									Text(AppSettings.isStreamerModeEnabled
+										? row.opponent.streamerDisplayName(in: data, assets: assets)
+										: row.opponent.resolvedDisplayName(using: resolvedUsers))
 										.font(.subheadline.weight(.semibold))
 										.foregroundStyle(.primary)
 										.lineLimit(1)
@@ -528,7 +530,7 @@ struct MatchPerformanceTabView: View {
 									.fill(Color.valorantBlue)
 									.frame(width: max(0, geo.size.width * CGFloat(closeFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
-									.fill(Color.accentColor.opacity(Double(0.75)))
+									.fill(.tint).opacity(Double(0.75))
 									.frame(width: max(0, geo.size.width * CGFloat(midFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
 									.fill(Color.valorantGold)
@@ -742,9 +744,9 @@ struct MatchPerformanceTabView: View {
 					HStack(spacing: 10) {
 						Text("S\(stage.stageNumber)")
 							.font(.caption.weight(.black).monospacedDigit())
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 28, height: 28)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 						
 						VStack(alignment: .leading, spacing: 2) {
 							Text("Stage \(stage.stageNumber) · \(stage.timeRangeLabel)")
@@ -803,7 +805,7 @@ struct MatchPerformanceTabView: View {
 									.fill(Color.valorantBlue)
 									.frame(width: max(0, geo.size.width * CGFloat(stats.headshots) / CGFloat(totalHits)))
 								RoundedRectangle(cornerRadius: 4, style: .continuous)
-									.fill(Color.accentColor.opacity(Double(0.75)))
+									.fill(.tint).opacity(Double(0.75))
 									.frame(width: max(0, geo.size.width * CGFloat(stats.bodyshots) / CGFloat(totalHits)))
 								RoundedRectangle(cornerRadius: 4, style: .continuous)
 									.fill(Color.secondary.opacity(Double(0.45)))
@@ -1060,7 +1062,7 @@ private struct RoundByRoundSection: View {
 							.font(.caption2.weight(.bold))
 					}
 					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 			}
 		}
@@ -1566,7 +1568,9 @@ private struct SelectedRoundDetailCard: View {
 			VStack(spacing: 10) {
 				ForEach(entry.opponentDamages) { row in
 					let opponent = playersByID[row.opponentID]
-					let oppName = resolvedUsers[row.opponentID]?.name ?? opponent?.gameName ?? String(localized: "Opponent")
+					let oppName = AppSettings.isStreamerModeEnabled
+						? (opponent?.streamerDisplayName(in: data, assets: assets) ?? String(localized: "Opponent"))
+						: (resolvedUsers[row.opponentID]?.name ?? opponent?.gameName ?? String(localized: "Opponent"))
 					let statusText: String? = row.iKilledThem
 						? String(localized: "You killed them")
 						: (row.theyKilledMe ? String(localized: "Killed you") : (row.iAssisted ? String(localized: "Assisted") : nil))
@@ -1679,7 +1683,7 @@ private struct SelectedRoundDetailCard: View {
 						.font(.caption2.weight(.bold))
 				}
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			}
 			.buttonStyle(.plain)
 			.padding(.top, 2)

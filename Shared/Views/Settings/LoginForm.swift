@@ -73,9 +73,9 @@ struct LoginForm: View {
 			if webViewModel.isLoading && webViewModel.estimatedProgress > Double(0) && webViewModel.estimatedProgress < Double(1) {
 				ZStack(alignment: .leading) {
 					Rectangle()
-						.fill(Color.accentColor.opacity(Double(0.15)))
+						.fill(.tint).opacity(Double(0.15))
 					HorizontalFillCapsuleShape(fraction: webViewModel.estimatedProgress, minWidth: 8)
-						.fill(Color.accentColor)
+						.fill(.tint)
 				}
 				.frame(height: 2.5)
 				.animation(.easeOut(duration: Double(0.2)), value: webViewModel.estimatedProgress)

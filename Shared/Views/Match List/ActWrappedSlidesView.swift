@@ -9,6 +9,7 @@ struct ActWrappedOverviewSlide: View {
 	let user: User?
 	let identity: Player.Identity?
 	let tone: ActWrappedTone
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 
 	var body: some View {
 		ScrollView(showsIndicators: false) {
@@ -86,7 +87,7 @@ struct ActWrappedOverviewSlide: View {
 					Text(report.actTitle.uppercased())
 						.font(.system(size: 11, weight: .black))
 						.tracking(1.3)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					if report.isMergedAccounts {
 						Text("MERGED")
 							.font(.system(size: 9, weight: .black))
@@ -97,7 +98,7 @@ struct ActWrappedOverviewSlide: View {
 					}
 				}
 				if let user {
-					Text("\(user.gameName)#\(user.tagLine)")
+					Text(streamerMode ? "•••••#••••" : "\(user.gameName)#\(user.tagLine)")
 						.font(.title3.weight(.black))
 						.foregroundStyle(.white)
 				}
@@ -333,7 +334,7 @@ struct ActWrappedChronotypeSlide: View {
 							Spacer()
 							Image(systemName: "figure.run")
 								.font(.title2.weight(.bold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 					}
 				}
@@ -562,7 +563,7 @@ struct ActWrappedAgentSlide: View {
 							Text("#1 MOST PLAYED")
 								.font(.system(size: 10, weight: .black))
 								.tracking(1.0)
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							if report.allTimeRecords.isBestACSRecord {
 								Text("ALL-TIME PEAK")
 									.font(.system(size: 9, weight: .black))

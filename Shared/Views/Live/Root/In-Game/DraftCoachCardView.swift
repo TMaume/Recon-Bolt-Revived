@@ -47,9 +47,9 @@ struct LobbyScoutHeaderCard: View {
 			HStack(spacing: 10) {
 				Image(systemName: "binoculars.fill")
 					.font(.system(size: 13, weight: .bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 28, height: 28)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				VStack(alignment: .leading, spacing: 1) {
 					Text("Lobby Intelligence")
@@ -87,7 +87,7 @@ struct LobbyScoutHeaderCard: View {
 					.foregroundStyle(.white)
 					.padding(.horizontal, 11)
 					.padding(.vertical, 6)
-					.background(Color.accentColor, in: Capsule())
+					.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 				.disabled(lobbyIntel.isScoutingLobby || playerIDs.isEmpty)

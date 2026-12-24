@@ -238,7 +238,7 @@ struct GroupPerformanceView: View {
 					showingCustomGroupBuilder = true
 				} label: {
 					Image(systemName: "person.3.sequence.fill")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.accessibilityLabel("Inspect Custom Group")
 				
@@ -328,7 +328,7 @@ struct GroupPerformanceView: View {
 		HStack(spacing: 8) {
 			Image(systemName: "person.crop.circle.fill")
 				.font(.subheadline)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			
 			let label = (subjectDisplayName?.isEmpty == false) ? subjectDisplayName! : String(localized: "Inspected Player")
 			Text("Viewing group stats for \(label)")
@@ -498,7 +498,7 @@ struct GroupPerformanceView: View {
 		HStack(spacing: 12) {
 			Image(systemName: "arrow.down.circle.fill")
 				.font(.title3)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			
 			VStack(alignment: .leading, spacing: 2) {
 				if let syncedProgress {
@@ -529,7 +529,7 @@ struct GroupPerformanceView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 12)
 						.padding(.vertical, 6)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 			}
 			.disabled(isSyncingMatches)
@@ -790,7 +790,7 @@ struct GroupPerformanceView: View {
 									? LocalizedStringKey("Show All \(friends.count) Friends")
 									: LocalizedStringKey("Show All \(friends.count) Party Mates"))
 									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 								Spacer()
 								Image(systemName: "chevron.down")
 									.font(.caption.weight(.semibold))
@@ -858,7 +858,7 @@ struct GroupPerformanceView: View {
 							HStack {
 								Text("Show All \(randoms.count) Random Players")
 									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 								Spacer()
 								Image(systemName: "chevron.down")
 									.font(.caption.weight(.semibold))
@@ -918,7 +918,7 @@ struct GroupPerformanceView: View {
 					} label: {
 						Text(onlyMultiMatchSquads ? LocalizedStringKey("2+ Games") : LocalizedStringKey("All Stacks"))
 							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 4)
 							.background(Color.secondaryGroupedBackground, in: Capsule())
@@ -962,7 +962,7 @@ struct GroupPerformanceView: View {
 							HStack {
 								Text("Show All \(filteredSquads.count) Squads")
 									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 								Spacer()
 								Image(systemName: "chevron.down")
 									.font(.caption.weight(.semibold))
@@ -986,11 +986,11 @@ struct GroupPerformanceView: View {
 			HStack(spacing: 12) {
 				ZStack {
 					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						.fill(Color.accentColor.opacity(Double(0.16)))
+						.fill(.tint).opacity(Double(0.16))
 						.frame(width: 44, height: 44)
 					Image(systemName: "person.3.sequence.fill")
 						.font(.title3.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				
 				VStack(alignment: .leading, spacing: 2) {
@@ -1014,7 +1014,7 @@ struct GroupPerformanceView: View {
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 			.overlay {
 				RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
-					.strokeBorder(Color.accentColor.opacity(Double(0.28)), lineWidth: 1)
+					.strokeBorder(.tint, lineWidth: 1).opacity(Double(0.28))
 			}
 			.contentShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 		}
@@ -1130,7 +1130,7 @@ struct GroupPerformanceView: View {
 					queueScope = .allTeamModes
 				}
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.top, 4)
 			}
 		}

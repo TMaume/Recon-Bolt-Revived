@@ -116,7 +116,7 @@ struct ActWrappedView: View {
 						isShowingShareSheet = true
 					} label: {
 						Image(systemName: "square.and.arrow.up")
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 			}
@@ -289,7 +289,7 @@ struct ActWrappedView: View {
 		VStack(spacing: 10) {
 			Image(systemName: "sparkles")
 				.font(.largeTitle)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("No Act Data Yet")
 				.font(.headline.weight(.bold))
 				.foregroundStyle(.white)
@@ -597,7 +597,7 @@ private struct ActWrappedSyncBanner: View {
 		HStack(spacing: 8) {
 			Image(systemName: "arrow.down.circle.fill")
 				.font(.caption.weight(.bold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 			Text("\(uncachedCount) matches uncached for full stats")
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(.white.opacity(Double(0.85)))
@@ -613,7 +613,7 @@ private struct ActWrappedSyncBanner: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 9)
 						.padding(.vertical, 4)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 			}
 			.buttonStyle(.plain)
@@ -670,7 +670,7 @@ private struct ActWrappedFooterControls: View {
 					.foregroundStyle(.white)
 					.padding(.horizontal, 14)
 					.padding(.vertical, 7)
-					.background(Color.accentColor, in: Capsule())
+					.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 			} else {
@@ -680,7 +680,7 @@ private struct ActWrappedFooterControls: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 14)
 						.padding(.vertical, 7)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 			}

@@ -94,7 +94,7 @@ struct CollectionSummaryHeroCard: View {
 			HStack(spacing: 14) {
 				Image(systemName: category.symbol)
 					.font(.system(size: 18, weight: .bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 42, height: 42)
 					.background(
 						Color.accentColor.opacity(Double(0.14)),
@@ -245,7 +245,7 @@ struct CollectionBuddyCard: View, Equatable {
 							.foregroundStyle(.white)
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
-							.background(Color.accentColor, in: Capsule())
+							.background(.tint, in: Capsule())
 					}
 				}
 				

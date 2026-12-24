@@ -11,7 +11,7 @@ struct AdvancedSettingsView: View {
 			VStack(spacing: 16) {
 				SettingsHeroCard(
 					icon: "slider.horizontal.3",
-					title: "Advanced Settings",
+					title: "Preferences",
 					subtitle: "Customize interface behavior, sign-in preferences, and system integration."
 				)
 				
@@ -43,7 +43,7 @@ struct AdvancedSettingsView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("Advanced Settings")
+		.navigationTitle("Preferences")
 		.navigationBarTitleDisplayMode(.inline)
 	}
 	

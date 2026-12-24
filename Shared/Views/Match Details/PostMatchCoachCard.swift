@@ -12,10 +12,10 @@ struct PostMatchCoachCard: View {
 			ReconSectionHeader("Tactical Coach", systemImage: "brain.head.profile", tint: .accentColor) {
 				Text(debrief.summaryHeadline)
 					.font(.caption2.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 3)
-					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+					.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 			}
 			
 			VStack(alignment: .leading, spacing: 10) {

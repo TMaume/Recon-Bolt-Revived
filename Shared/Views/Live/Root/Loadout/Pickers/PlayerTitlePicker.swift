@@ -49,7 +49,7 @@ struct PlayerTitlePicker: View {
 									Spacer()
 									if selection == .noTitle {
 										Image(systemName: "checkmark.circle.fill")
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 									}
 								}
 								.padding(.horizontal, 16)
@@ -96,7 +96,7 @@ struct PlayerTitlePicker: View {
 											if isSelected {
 												Image(systemName: "checkmark.circle.fill")
 													.font(.system(size: 19))
-													.foregroundStyle(Color.accentColor)
+													.foregroundStyle(.tint)
 											}
 										}
 										.padding(.horizontal, 16)

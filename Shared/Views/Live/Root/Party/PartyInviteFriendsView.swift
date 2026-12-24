@@ -161,12 +161,20 @@ struct PartyInviteFriendsView: View {
 			
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 0) {
-					Text(friend.gameName)
-						.font(.body.weight(.medium))
-					if !friend.tagLine.isEmpty {
-						Text("#\(friend.tagLine)")
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "•••••")
+							.font(.body.weight(.medium))
+						Text(verbatim: "#••••")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
+					} else {
+						Text(friend.gameName)
+							.font(.body.weight(.medium))
+						if !friend.tagLine.isEmpty {
+							Text("#\(friend.tagLine)")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+						}
 					}
 				}
 				.lineLimit(1)
@@ -194,7 +202,7 @@ struct PartyInviteFriendsView: View {
 					invite(friend)
 				}
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.horizontal, 14)
 				.padding(.vertical, 7)
 				.background(Color.tertiaryGroupedBackground, in: Capsule())

@@ -145,7 +145,8 @@ struct ActWrappedStoryCanvas: View {
 					.font(.system(size: 10, weight: .black))
 					.tracking(1.2)
 					.foregroundStyle(theme.accent)
-				Text(hideUsername ? String(localized: "Anonymous Agent") : (user.map { "\($0.gameName)#\($0.tagLine)" } ?? String(localized: "Recon Bolt Player")))
+				let shouldHide = hideUsername || AppSettings.isStreamerModeEnabled
+				Text(shouldHide ? String(localized: "Anonymous Agent") : (user.map { "\($0.gameName)#\($0.tagLine)" } ?? String(localized: "Recon Bolt Player")))
 					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
 					.lineLimit(1)
@@ -431,7 +432,7 @@ struct ActWrappedShareSheet: View {
 								.foregroundStyle(.white)
 								.frame(maxWidth: .infinity)
 								.padding(.vertical, 14)
-								.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+								.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 						}
 					} else {
 						ProgressView("Rendering Story card...")

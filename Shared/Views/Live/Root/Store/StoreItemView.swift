@@ -280,10 +280,10 @@ struct PlayerTitlePreviewSheet: View {
 						Image.bundledAsset("Player Title", renderingMode: .template)
 							.resizable()
 							.scaledToFit()
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 44, height: 44)
 							.padding(14)
-							.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 						
 						VStack(spacing: 6) {
 							Text("IN-GAME TITLE")

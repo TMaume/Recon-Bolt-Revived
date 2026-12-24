@@ -143,7 +143,7 @@ struct MapVetoPlanCard: View {
 						}
 					}
 					.font(.caption2.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.buttonStyle(.plain)
 				}
 			}
@@ -238,10 +238,10 @@ struct MapVetoPlanCard: View {
 				if isSelected {
 					Text("VIEWING")
 						.font(.system(size: 9, weight: .bold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 			}
 			.padding(8)
@@ -276,7 +276,7 @@ struct MapCompDetailCard: View {
 			ReconSectionHeader("Optimal Comp by Map", systemImage: "shield.checkered", tint: .accentColor) {
 				Text("Comp \(recommendation.compScore)/100")
 					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			
 			LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], alignment: .leading, spacing: 6) {
@@ -419,10 +419,10 @@ struct MapCompDetailCard: View {
 					if slot.isSelf {
 						Text("YOU")
 							.font(.system(size: 8.5, weight: .black))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 5)
 							.padding(.vertical, 1)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					if slot.isMapProven {
 						Image(systemName: "star.fill")

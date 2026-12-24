@@ -70,7 +70,7 @@ struct SprayWheelView: View {
 											.font(.system(size: 10, weight: .bold))
 											.foregroundStyle(.white)
 											.padding(3)
-											.background(Color.accentColor, in: Circle())
+											.background(.tint, in: Circle())
 											.offset(x: 4, y: 4)
 									}
 								}

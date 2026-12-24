@@ -459,7 +459,7 @@ extension UnifiedCareerView {
 							} label: {
 								Text("Show More (\(report.recentMatches.count - visibleMatchLimit) remaining)")
 									.font(.caption.weight(.bold))
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.frame(maxWidth: .infinity)
 									.padding(.vertical, 10)
 									.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))

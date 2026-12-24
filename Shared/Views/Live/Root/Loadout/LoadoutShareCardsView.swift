@@ -308,11 +308,15 @@ private struct LoadoutShareCardCanvas: View {
 					
 					if let gameName {
 						HStack(spacing: 3) {
-							Text(gameName)
+							Text(AppSettings.isStreamerModeEnabled ? "•••••" : gameName)
 								.font(.system(size: 17, weight: .bold))
 								.foregroundStyle(.white)
 							
-							if let tagLine, !tagLine.isEmpty {
+							if AppSettings.isStreamerModeEnabled {
+								Text(verbatim: "#••••")
+									.font(.system(size: 17, weight: .medium))
+									.foregroundStyle(.white.opacity(Double(0.45)))
+							} else if let tagLine, !tagLine.isEmpty {
 								Text("#\(tagLine)")
 									.font(.system(size: 17, weight: .medium))
 									.foregroundStyle(.white.opacity(Double(0.45)))
@@ -2020,13 +2024,18 @@ private struct ProfileShareCardCanvas: View {
 				Spacer(minLength: 0)
 				
 				if let gameName = data.gameName {
-					Text(gameName)
+					Text(AppSettings.isStreamerModeEnabled ? "•••••" : gameName)
 						.font(.system(size: 16, weight: .heavy))
 						.foregroundStyle(.white)
 						.lineLimit(1)
 						.minimumScaleFactor(0.7)
 					
-					if let tagLine = data.tagLine, !tagLine.isEmpty {
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "#••••")
+							.font(.system(size: 11, weight: .semibold))
+							.foregroundStyle(.white.opacity(Double(0.65)))
+							.lineLimit(1)
+					} else if let tagLine = data.tagLine, !tagLine.isEmpty {
 						Text("#\(tagLine)")
 							.font(.system(size: 11, weight: .semibold))
 							.foregroundStyle(.white.opacity(Double(0.65)))
@@ -2663,11 +2672,15 @@ private struct ProfileShareCardCanvas: View {
 	private func playerNameRow(fontSize: CGFloat) -> some View {
 		if let gameName = data.gameName {
 			HStack(spacing: 4) {
-				Text(gameName)
+				Text(AppSettings.isStreamerModeEnabled ? "•••••" : gameName)
 					.font(.system(size: fontSize, weight: .heavy))
 					.foregroundStyle(.white)
 				
-				if let tagLine = data.tagLine, !tagLine.isEmpty {
+				if AppSettings.isStreamerModeEnabled {
+					Text(verbatim: "#••••")
+						.font(.system(size: fontSize, weight: .medium))
+						.foregroundStyle(.white.opacity(Double(0.50)))
+				} else if let tagLine = data.tagLine, !tagLine.isEmpty {
 					Text("#\(tagLine)")
 						.font(.system(size: fontSize, weight: .medium))
 						.foregroundStyle(.white.opacity(Double(0.50)))

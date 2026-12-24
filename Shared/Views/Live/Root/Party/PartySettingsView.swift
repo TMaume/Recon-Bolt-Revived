@@ -121,7 +121,7 @@ struct PartySettingsView: View {
 					} label: {
 						Image(systemName: "xmark")
 							.fontWeight(.semibold)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 					.accessibilityLabel("Close")
 				}
@@ -177,7 +177,7 @@ struct PartySettingsView: View {
 			HStack(spacing: 14) {
 				Image(systemName: "list.bullet")
 					.font(.body.weight(.medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 24)
 				
 				Text("Queue")
@@ -222,7 +222,7 @@ struct PartySettingsView: View {
 							Image(systemName: "chevron.up.chevron.down")
 								.font(.caption.weight(.semibold))
 						}
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					}
 					.disabled(!canEditMatchmakingSettings || isChangingQueue || isTogglingCustomMode)
 					.opacity(canEditMatchmakingSettings ? 1 : Double(0.6))
@@ -239,7 +239,7 @@ struct PartySettingsView: View {
 				HStack(spacing: 14) {
 					Image(systemName: "rectangle.and.pencil.and.ellipsis")
 						.font(.body.weight(.medium))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 24)
 					
 					Text("Party Code")
@@ -270,7 +270,7 @@ struct PartySettingsView: View {
 				HStack(spacing: 14) {
 					Image(systemName: "server.rack")
 						.font(.body.weight(.medium))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 24)
 					
 					Text("Servers")
@@ -308,7 +308,7 @@ struct PartySettingsView: View {
 					HStack(spacing: 14) {
 						Image(systemName: "person.2")
 							.font(.body.weight(.medium))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
 						Text("Invite Friends")
@@ -337,12 +337,12 @@ struct PartySettingsView: View {
 					HStack(spacing: 14) {
 						Image(systemName: "person.badge.plus")
 							.font(.body.weight(.medium))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
 						Text("Invite by Name & Tag")
 							.font(.body)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						
 						Spacer()
 					}
@@ -370,7 +370,7 @@ struct PartySettingsView: View {
 						HStack(spacing: 14) {
 							Image(systemName: "slider.horizontal.3")
 								.font(.body.weight(.medium))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 24)
 							
 							Text("Custom Game Settings")
@@ -397,12 +397,12 @@ struct PartySettingsView: View {
 						HStack(spacing: 14) {
 							Image(systemName: "arrow.uturn.backward")
 								.font(.body.weight(.medium))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 24)
 							
 							Text("Return to Standard Queue")
 								.font(.body)
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							
 							Spacer()
 							
@@ -424,7 +424,7 @@ struct PartySettingsView: View {
 						HStack(spacing: 14) {
 							Image(systemName: "wrench.and.screwdriver")
 								.font(.body.weight(.medium))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.frame(width: 24)
 							
 							Text("Custom Game")
@@ -461,7 +461,7 @@ struct PartySettingsView: View {
 					HStack(spacing: 14) {
 						Image(systemName: "scope")
 							.font(.body.weight(.medium))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
 						Text("Practice Range")
@@ -494,7 +494,7 @@ struct PartySettingsView: View {
 					HStack(spacing: 14) {
 						Image(systemName: "bolt.circle")
 							.font(.body.weight(.medium))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.frame(width: 24)
 						
 						Text("Auto-open Live Match")

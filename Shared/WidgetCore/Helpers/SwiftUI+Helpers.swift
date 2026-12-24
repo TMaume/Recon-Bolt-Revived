@@ -247,6 +247,17 @@ public extension Image {
 	}
 }
 
+public struct AppAccentKey: EnvironmentKey {
+	public static let defaultValue = Color(.displayP3, red: 0.940, green: 0.019, blue: 0.311)
+}
+
+public extension EnvironmentValues {
+	var appAccent: Color {
+		get { self[AppAccentKey.self] }
+		set { self[AppAccentKey.self] = newValue }
+	}
+}
+
 public extension ShapeStyle where Self == Color {
 	// not sure why apple missed this tbh
 	static var accentColor: Self { Color.accentColor }

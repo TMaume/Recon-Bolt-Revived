@@ -428,8 +428,10 @@ struct MatchSummaryTabView: View {
 			.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 			
 			VStack(alignment: .leading, spacing: 3) {
-				let name = focusedPlayer.resolvedDisplayName(using: resolvedUsers)
-				let tag = focusedPlayer.resolvedTagLine(using: resolvedUsers)
+				let name = AppSettings.isStreamerModeEnabled
+					? focusedPlayer.streamerDisplayName(in: data, assets: assets)
+					: focusedPlayer.resolvedDisplayName(using: resolvedUsers)
+				let tag = AppSettings.isStreamerModeEnabled ? "" : focusedPlayer.resolvedTagLine(using: resolvedUsers)
 				HStack(spacing: 0) {
 					Text(name)
 						.font(.headline)
@@ -706,7 +708,7 @@ struct MatchSummaryTabView: View {
 				} label: {
 					Image(systemName: "info.circle")
 						.font(.subheadline)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 				.buttonStyle(.plain)
 			}
@@ -1401,7 +1403,7 @@ struct MatchSummaryTabView: View {
 									.fill(Color.valorantBlue)
 									.frame(width: max(0, geo.size.width * CGFloat(closeFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
-									.fill(Color.accentColor.opacity(Double(0.75)))
+									.fill(.tint).opacity(Double(0.75))
 									.frame(width: max(0, geo.size.width * CGFloat(midFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
 									.fill(Color.valorantGold)
@@ -1466,7 +1468,7 @@ struct MatchSummaryTabView: View {
 									.fill(Color.valorantBlue)
 									.frame(width: max(0, geo.size.width * CGFloat(hsFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
-									.fill(Color.accentColor.opacity(Double(0.75)))
+									.fill(.tint).opacity(Double(0.75))
 									.frame(width: max(0, geo.size.width * CGFloat(bodyFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
 									.fill(Color.secondary.opacity(Double(0.45)))
@@ -1521,7 +1523,7 @@ struct MatchSummaryTabView: View {
 									.fill(Color.valorantBlue)
 									.frame(width: max(0, geo.size.width * CGFloat(hsFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
-									.fill(Color.accentColor.opacity(Double(0.75)))
+									.fill(.tint).opacity(Double(0.75))
 									.frame(width: max(0, geo.size.width * CGFloat(bodyFraction)))
 								RoundedRectangle(cornerRadius: 3, style: .continuous)
 									.fill(Color.secondary.opacity(Double(0.45)))

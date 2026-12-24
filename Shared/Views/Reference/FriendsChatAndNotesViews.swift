@@ -141,7 +141,7 @@ struct ChatView: View {
 					HStack(spacing: 8) {
 						Image(systemName: "text.quote")
 							.font(.caption)
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						Text(note)
 							.font(.caption)
 							.foregroundStyle(.primary)
@@ -210,11 +210,16 @@ struct ChatView: View {
 				
 				VStack(alignment: .leading, spacing: 1) {
 					HStack(spacing: 2) {
-						Text(liveFriend.gameName.isEmpty ? liveFriend.jid : liveFriend.gameName)
+						Text(AppSettings.isStreamerModeEnabled ? "•••••" : (liveFriend.gameName.isEmpty ? liveFriend.jid : liveFriend.gameName))
 							.font(.subheadline.weight(.bold))
 							.foregroundStyle(.primary)
 							.lineLimit(1)
-						if !liveFriend.tagLine.isEmpty {
+						if AppSettings.isStreamerModeEnabled {
+							Text(verbatim: "#••••")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						} else if !liveFriend.tagLine.isEmpty {
 							Text("#\(liveFriend.tagLine)")
 								.font(.subheadline)
 								.foregroundStyle(.secondary)
@@ -510,10 +515,15 @@ struct FriendNoteEditorSheet: View {
 			
 			VStack(alignment: .leading, spacing: 2) {
 				HStack(spacing: 0) {
-					Text(liveFriend.gameName.isEmpty ? liveFriend.jid : liveFriend.gameName)
+					Text(AppSettings.isStreamerModeEnabled ? "•••••" : (liveFriend.gameName.isEmpty ? liveFriend.jid : liveFriend.gameName))
 						.font(.headline.weight(.semibold))
 						.lineLimit(1)
-					if !liveFriend.tagLine.isEmpty {
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "#••••")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					} else if !liveFriend.tagLine.isEmpty {
 						Text("#\(liveFriend.tagLine)")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
@@ -679,11 +689,16 @@ struct FriendNotesManagerSheet: View {
 							
 							VStack(alignment: .leading, spacing: 3) {
 								HStack(spacing: 0) {
-									Text(friend.gameName.isEmpty ? friend.jid : friend.gameName)
+									Text(AppSettings.isStreamerModeEnabled ? "•••••" : (friend.gameName.isEmpty ? friend.jid : friend.gameName))
 										.font(.subheadline.weight(.semibold))
 										.foregroundStyle(.primary)
 										.lineLimit(1)
-									if !friend.tagLine.isEmpty {
+									if AppSettings.isStreamerModeEnabled {
+										Text(verbatim: "#••••")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+											.lineLimit(1)
+									} else if !friend.tagLine.isEmpty {
 										Text("#\(friend.tagLine)")
 											.font(.caption)
 											.foregroundStyle(.secondary)
@@ -695,7 +710,7 @@ struct FriendNotesManagerSheet: View {
 									HStack(spacing: 4) {
 										Image(systemName: "text.quote")
 											.font(.caption2)
-											.foregroundStyle(Color.accentColor)
+											.foregroundStyle(.tint)
 										Text(note)
 											.font(.caption)
 											.foregroundStyle(.secondary)
@@ -712,7 +727,7 @@ struct FriendNotesManagerSheet: View {
 							
 							Image(systemName: friend.note?.isEmpty == false ? "pencil" : "plus.circle")
 								.font(.subheadline)
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 						.padding(.horizontal, 14)
 						.padding(.vertical, 11)

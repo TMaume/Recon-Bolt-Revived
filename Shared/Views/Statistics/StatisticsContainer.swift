@@ -20,7 +20,7 @@ struct StatisticsContainer: View {
 				VStack(spacing: 14) {
 					Image(systemName: "chart.bar.xaxis")
 						.font(.largeTitle)
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					
 					Text("Statistics not available!", comment: "Statistics Pro purchase prompt")
 						.multilineTextAlignment(.center)

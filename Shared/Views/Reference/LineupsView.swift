@@ -452,7 +452,7 @@ struct LineupPlayerView: View {
 			HStack {
 				Label("Open on Tricks.gg", systemImage: "safari")
 					.font(.body.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Spacer()
 				Image(systemName: "arrow.up.right")
 					.font(.caption.weight(.semibold))
@@ -521,7 +521,7 @@ struct LineupPlayerView: View {
 									.foregroundStyle(.white)
 									.padding(.horizontal, 12)
 									.padding(.vertical, 6)
-									.background(Color.accentColor, in: Capsule())
+									.background(.tint, in: Capsule())
 							}
 							.buttonStyle(.reconCardPress)
 						}
@@ -586,7 +586,7 @@ private struct LineupYouTubePlayerView: View {
 							.foregroundStyle(.white)
 							.padding(.horizontal, 12)
 							.padding(.vertical, 6)
-							.background(Color.accentColor, in: Capsule())
+							.background(.tint, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -795,7 +795,7 @@ private struct LineupMP4PlayerView: View {
 							.foregroundStyle(.white)
 							.padding(.horizontal, 12)
 							.padding(.vertical, 6)
-							.background(Color.accentColor, in: Capsule())
+							.background(.tint, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -1009,7 +1009,7 @@ private struct ZoomableLineupImageSheet: View {
 									.foregroundStyle(.white)
 									.padding(.horizontal, 14)
 									.padding(.vertical, 8)
-									.background(Color.accentColor, in: Capsule())
+									.background(.tint, in: Capsule())
 							}
 						}
 					@unknown default:

@@ -16,7 +16,7 @@ struct PassPlannerCard: View {
 			} label: {
 				HStack(spacing: 10) {
 					Image(systemName: "calendar.badge.clock")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					Text("Pass Planner")
 						.font(.subheadline.weight(.semibold))
 					Spacer()
@@ -98,7 +98,7 @@ struct PassPlannerCard: View {
 			HStack {
 				Text("\(pct)%")
 					.font(.caption.weight(.bold).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Spacer()
 				Text("\(planner.remainingXP.formatted()) XP to go")
 					.font(.caption.weight(.semibold).monospacedDigit())
@@ -109,7 +109,7 @@ struct PassPlannerCard: View {
 					.fill(Color.secondary.opacity(Double(0.22)))
 				if planner.progressFraction > Double(0) {
 					HorizontalFillCapsuleShape(fraction: planner.progressFraction, minWidth: 6)
-						.fill(Color.accentColor)
+						.fill(.tint)
 				}
 			}
 			.frame(height: 5)

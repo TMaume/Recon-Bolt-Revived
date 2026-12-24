@@ -9,20 +9,51 @@ import WidgetKit
 struct ContentView: View {
 	@ObservedObject var accountManager: AccountManager
 	let assetManager: AssetManager
-	let settings: AppSettings
+	@ObservedObject var settings: AppSettings
 	let store: InAppStore
 	
 	@Environment(\.backupStores) private var backupStores
 	@Environment(\.scenePhase) private var scenePhase
+	@Environment(\.appAccent) private var appAccent
 	
-	@SceneStorage("tab")
-	var tab = Tab.career
+	private static let lastUsedTabKey = "ContentView.lastUsedTab"
+	
+	@State var tab: Tab
 	
 	@State private var deepLinkBox = DeepLinkHandlerBox()
 	@State private var incomingBackupFile: IncomingBackupFile?
-	@State private var didApplyStartupTab = false
 	@State private var isUnlocked = false
 	@State private var isAuthenticating = false
+	@State private var didAttemptUnlockSinceLock = false
+	
+	init(
+		accountManager: AccountManager,
+		assetManager: AssetManager,
+		settings: AppSettings,
+		store: InAppStore,
+		tab explicitTab: Tab? = nil
+	) {
+		self._accountManager = ObservedObject(wrappedValue: accountManager)
+		self.assetManager = assetManager
+		self._settings = ObservedObject(wrappedValue: settings)
+		self.store = store
+		
+		let initialTab: Tab
+		if let explicitTab {
+			initialTab = explicitTab
+		} else {
+			switch settings.startupTab {
+			case .lastUsed:
+				initialTab = UserDefaults.standard.string(forKey: Self.lastUsedTabKey)
+					.flatMap(Tab.init(rawValue:)) ?? .career
+			case .career: initialTab = .career
+			case .live: initialTab = .live
+			case .store: initialTab = .store
+			case .reference: initialTab = .reference
+			}
+		}
+		_tab = State(initialValue: initialTab)
+	}
 	
 	private final class DeepLinkHandlerBox {
 		var handler: DeepLink.Handler?
@@ -75,6 +106,7 @@ struct ContentView: View {
 				) }
 				.tag(Tab.settings)
 		}
+		.tint(settings.effectiveAccentColor)
 		.modifier(LiquidGlassTabBarModifier())
 		.task(id: accountManager.requiresAction) {
 			if accountManager.requiresAction {
@@ -101,19 +133,12 @@ struct ContentView: View {
 				}
 			}
 		}
+		.onChange(of: tab) { newTab in
+			UserDefaults.standard.set(newTab.rawValue, forKey: Self.lastUsedTabKey)
+		}
 		.onAppear {
-			if !didApplyStartupTab {
-				didApplyStartupTab = true
-				switch settings.startupTab {
-				case .lastUsed: break
-				case .career: tab = .career
-				case .live: tab = .live
-				case .store: tab = .store
-				case .reference: tab = .reference
-				}
-			}
 			consumeNotificationRouteIfNeeded()
-			if settings.biometricLockEnabled && !isUnlocked {
+			if settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
 				authenticateWithBiometrics()
 			}
 		}
@@ -123,7 +148,8 @@ struct ContentView: View {
 		.onChange(of: scenePhase) { newPhase in
 			if newPhase == .background && settings.biometricLockEnabled {
 				isUnlocked = false
-			} else if newPhase == .active && settings.biometricLockEnabled && !isUnlocked {
+				didAttemptUnlockSinceLock = false
+			} else if newPhase == .active && settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
 				authenticateWithBiometrics()
 			}
 		}
@@ -131,31 +157,100 @@ struct ContentView: View {
 			if settings.biometricLockEnabled && !isUnlocked {
 				ZStack {
 					Color.groupedBackground.ignoresSafeArea()
-					VStack(spacing: 20) {
-						Image(systemName: "lock.shield.fill")
-							.font(.system(size: 52))
-							.foregroundStyle(.tint)
-						Text("Recon Bolt is Locked")
-							.font(.title2.weight(.semibold))
+					
+					RadialGradient(
+						colors: [appAccent.opacity(Double(0.18)), .clear],
+						center: .center,
+						startRadius: 20,
+						endRadius: 260
+					)
+					.ignoresSafeArea()
+					
+					VStack(spacing: 28) {
+						Spacer()
+						
+						ZStack {
+							Circle()
+								.fill(appAccent.opacity(Double(0.12)))
+								.frame(width: 112, height: 112)
+							
+							Circle()
+								.strokeBorder(appAccent.opacity(Double(0.28)), lineWidth: 1)
+								.frame(width: 112, height: 112)
+							
+							Image(systemName: "lock.shield.fill")
+								.font(.system(size: 46, weight: .semibold))
+								.foregroundStyle(.tint)
+						}
+						
+						VStack(spacing: 8) {
+							Text("RECON BOLT")
+								.font(.caption.weight(.bold))
+								.tracking(2.2)
+								.foregroundStyle(.secondary)
+							
+							Text("Recon Bolt is Locked")
+								.font(.title2.weight(.bold))
+								.foregroundStyle(.primary)
+							
+							Text("Authenticate to access your Valorant stats and accounts.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.multilineTextAlignment(.center)
+								.padding(.horizontal, 12)
+						}
+						
+						Spacer()
+						
 						Button {
 							authenticateWithBiometrics()
 						} label: {
-							Label("Unlock", systemImage: "faceid")
-								.font(.headline)
-								.padding(.horizontal, 24)
-								.padding(.vertical, 12)
+							HStack(spacing: 10) {
+								if isAuthenticating {
+									ProgressView()
+										.tint(.white)
+								} else {
+									Image(systemName: biometricIconName)
+										.font(.headline)
+								}
+								Text("Unlock")
+									.font(.headline.weight(.semibold))
+							}
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 14)
 						}
 						.buttonStyle(.borderedProminent)
+						.clipShape(Capsule())
 						.disabled(isAuthenticating)
+						.padding(.horizontal, 32)
+						.padding(.bottom, 32)
 					}
 					.padding()
 				}
+				.transition(.opacity)
 			}
+		}
+	}
+	
+	private var biometricIconName: String {
+		let context = LAContext()
+		var error: NSError?
+		guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+			return "lock.fill"
+		}
+		switch context.biometryType {
+		case .touchID:
+			return "touchid"
+		case .faceID:
+			return "faceid"
+		default:
+			return "lock.fill"
 		}
 	}
 	
 	private func authenticateWithBiometrics() {
 		guard !isAuthenticating else { return }
+		didAttemptUnlockSinceLock = true
 		let context = LAContext()
 		var error: NSError?
 		guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {

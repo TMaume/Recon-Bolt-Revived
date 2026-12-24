@@ -45,6 +45,7 @@ private struct CareerHeroBannerView: View {
 	let isAnonymized: Bool
 
 	@Environment(\.assets) private var assets
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State private var didCopyName = false
 	@State private var copyResetTask: Task<Void, Never>?
 
@@ -96,14 +97,25 @@ private struct CareerHeroBannerView: View {
 			HStack(spacing: 6) {
 				if let user, !isAnonymized {
 					HStack(alignment: .firstTextBaseline, spacing: 4) {
-						Text(user.gameName)
-							.font(.title2.weight(.bold))
-							.foregroundStyle(.white)
-							.lineLimit(1)
-						Text("#\(user.tagLine)")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.white.opacity(Double(0.74)))
-							.lineLimit(1)
+						if streamerMode {
+							Text(verbatim: "•••••")
+								.font(.title2.weight(.bold))
+								.foregroundStyle(.white)
+								.lineLimit(1)
+							Text(verbatim: "#••••")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(Color.white.opacity(Double(0.74)))
+								.lineLimit(1)
+						} else {
+							Text(user.gameName)
+								.font(.title2.weight(.bold))
+								.foregroundStyle(.white)
+								.lineLimit(1)
+							Text("#\(user.tagLine)")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(Color.white.opacity(Double(0.74)))
+								.lineLimit(1)
+						}
 					}
 				} else {
 					Text("Player")
@@ -135,7 +147,7 @@ private struct CareerHeroBannerView: View {
 		.padding(.vertical, 12)
 		.contentShape(Rectangle())
 		.onTapGesture {
-			guard canCopyName, let user, !isAnonymized else { return }
+			guard canCopyName, !streamerMode, let user, !isAnonymized else { return }
 			UIPasteboard.general.string = "\(user.gameName)#\(user.tagLine)"
 			AppHaptics.impact(.light)
 			withAnimation(.easeInOut(duration: Double(0.15))) {

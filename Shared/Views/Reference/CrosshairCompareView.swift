@@ -288,7 +288,7 @@ struct CrosshairCompareView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 10)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 			}
 		}
@@ -307,10 +307,10 @@ struct CrosshairCompareView: View {
 			} label: {
 				Label("Copy Comparison Image", systemImage: "photo.on.rectangle")
 					.font(.caption.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 10)
-					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+					.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 			}
 			.buttonStyle(.reconCardPress)
 			
@@ -324,10 +324,10 @@ struct CrosshairCompareView: View {
 				) {
 					Label("Share Image", systemImage: "square.and.arrow.up")
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 10)
-						.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 				}
 				.buttonStyle(.reconCardPress)
 			}
@@ -450,7 +450,7 @@ private struct CrosshairCompareDiffSection: View {
 							HStack(spacing: 5) {
 								if row.differs {
 									Circle()
-										.fill(Color.accentColor)
+										.fill(.tint)
 										.frame(width: 6, height: 6)
 								}
 								Text(row.label)

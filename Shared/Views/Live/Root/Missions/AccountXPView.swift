@@ -40,7 +40,7 @@ struct AccountXPView: View {
 				Spacer()
 				Text("\(xp.progress.level)")
 					.font(.title2.bold().monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			
 			Capsule()
@@ -48,7 +48,7 @@ struct AccountXPView: View {
 				.overlay(alignment: .leading) {
 					if ratio > 0 {
 						HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-							.fill(Color.accentColor)
+							.fill(.tint)
 					}
 				}
 				.clipShape(Capsule())

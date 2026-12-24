@@ -79,7 +79,7 @@ struct PresetThumbnailView: View {
 					Color.accentColor.opacity(Double(0.18))
 					Image(systemName: fallbackIcon)
 						.font(.system(size: size * 0.44, weight: .semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 				}
 			}
 		}
@@ -199,7 +199,7 @@ struct PresetBannerPickerSheet: View {
 								sort = .ownedFirst
 							}
 							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 						}
 						.padding(.horizontal, 14)
 						.padding(.vertical, 8)
@@ -416,7 +416,7 @@ struct PresetBannerPickerSheet: View {
 				HStack(spacing: 12) {
 					Image(systemName: "photo.on.rectangle")
 						.font(.body.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 24)
 					Text("Choose Custom Photo")
 						.font(.body)
@@ -428,7 +428,7 @@ struct PresetBannerPickerSheet: View {
 					} else if isImageSelected {
 						Image(systemName: "checkmark")
 							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					}
 				}
 				.padding(.horizontal, 14)
@@ -476,7 +476,7 @@ struct PresetBannerPickerSheet: View {
 			if isSelected {
 				Image(systemName: "checkmark")
 					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 		}
 		.padding(.horizontal, 14)

@@ -106,10 +106,10 @@ struct ShopHistoryCalendarSheet: View {
 					} label: {
 						Text("Latest")
 							.font(.caption2.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 8)
 							.padding(.vertical, 4)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -177,7 +177,7 @@ struct ShopHistoryCalendarSheet: View {
 								.frame(width: 30, height: 26)
 								.background {
 									if isSelected {
-										Circle().fill(Color.accentColor)
+										Circle().fill(.tint)
 									} else if isRecorded {
 										Circle().fill(Color.tertiaryGroupedBackground)
 									}
@@ -186,7 +186,7 @@ struct ShopHistoryCalendarSheet: View {
 							HStack(spacing: 2.5) {
 								if hasShop {
 									Circle()
-										.fill(Color.accentColor)
+										.fill(.tint)
 										.frame(width: 4, height: 4)
 								}
 								if hasBundle {
@@ -330,7 +330,7 @@ struct ShopHistoryCalendarSheet: View {
 								.foregroundStyle(.white)
 								.padding(.horizontal, 16)
 								.padding(.vertical, 8)
-								.background(Color.accentColor, in: Capsule())
+								.background(.tint, in: Capsule())
 						}
 						.buttonStyle(.reconCardPress)
 						.padding(.top, 4)

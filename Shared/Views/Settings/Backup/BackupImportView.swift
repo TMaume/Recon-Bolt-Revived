@@ -210,7 +210,7 @@ struct BackupImportView: View {
 					.foregroundStyle(.white)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 14)
-					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+					.background(.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			}
 			.buttonStyle(.plain)
 			
@@ -261,7 +261,7 @@ struct BackupImportView: View {
 								.font(.caption.bold().monospacedDigit())
 								.foregroundStyle(.tint)
 								.frame(width: 22, height: 22)
-								.background(Color.accentColor.opacity(Double(0.14)), in: Circle())
+								.background { Circle().fill(.tint).opacity(Double(0.14)) }
 							
 							Text(item.filename)
 								.font(.subheadline)
@@ -449,7 +449,7 @@ struct BackupImportView: View {
 							.foregroundStyle(.white)
 							.frame(maxWidth: .infinity)
 							.padding(.vertical, 14)
-							.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+							.background(.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 					}
 					.buttonStyle(.plain)
 				}
@@ -589,7 +589,7 @@ struct BackupImportView: View {
 						.foregroundStyle(.white)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 14)
-						.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+						.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 				}
 				.buttonStyle(.plain)
 				
@@ -1038,7 +1038,7 @@ struct BackupImportView: View {
 					.foregroundStyle(.white)
 					.frame(maxWidth: .infinity)
 					.padding(.vertical, 14)
-					.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+					.background(.tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 			}
 			.buttonStyle(.plain)
 		}

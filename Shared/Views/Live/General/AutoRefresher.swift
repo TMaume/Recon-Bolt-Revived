@@ -30,7 +30,7 @@ struct AutoRefresher: View {
 			.trim(from: 0, to: isFilledUp ? 1 : 1e-3)
 			.scale(x: -1)
 			.rotation(.degrees(90))
-			.stroke(Color.accentColor, style: strokeStyle)
+			.stroke(.tint, style: strokeStyle)
 			.background(Circle().stroke(.quaternary, style: strokeStyle))
 			.frame(width: 20, height: 20)
 			.task(id: "\(isActive)-\(interval)") {

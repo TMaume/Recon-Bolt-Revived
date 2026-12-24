@@ -168,9 +168,9 @@ struct LoadoutDetailsView: View {
 				HStack(spacing: 10) {
 					Image(systemName: "scope")
 						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 28, height: 28)
-						.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+						.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 					
 					VStack(alignment: .leading, spacing: 1) {
 						Text("Weapon Loadout")
@@ -185,7 +185,7 @@ struct LoadoutDetailsView: View {
 					
 					Text("Customize")
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					
 					Image(systemName: "chevron.right")
 						.font(.caption.weight(.semibold))
@@ -439,7 +439,7 @@ struct LoadoutDetailsView: View {
 			} label: {
 				HStack(spacing: 12) {
 					Image(systemName: "hand.raised.fill")
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.frame(width: 24)
 					Text("Privacy Settings")
 						.font(.body.weight(.medium))
@@ -666,7 +666,7 @@ private struct LoadoutActionRow<Trailing: View>: View {
 	var body: some View {
 		HStack(spacing: 12) {
 			Image(systemName: icon)
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.frame(width: 24)
 			Text(title)
 				.font(.body.weight(.medium))

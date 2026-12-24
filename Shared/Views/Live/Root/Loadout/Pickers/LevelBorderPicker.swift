@@ -46,7 +46,7 @@ struct LevelBorderPicker: View {
 							HStack(spacing: 12) {
 								Image(systemName: "wand.and.stars")
 									.font(.title3)
-									.foregroundStyle(Color.accentColor)
+									.foregroundStyle(.tint)
 									.frame(width: 44, height: 44)
 									.background(
 										Color.tertiaryGroupedBackground,
@@ -194,10 +194,10 @@ struct LevelBorderPicker: View {
 				if accountLevel > 0 {
 					Text("Account Level \(accountLevel)")
 						.font(.caption2.weight(.semibold).monospacedDigit())
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 						.padding(.horizontal, 8)
 						.padding(.vertical, 3)
-						.background(Color.accentColor.opacity(Double(0.12)), in: Capsule())
+						.background { Capsule().fill(.tint).opacity(Double(0.12)) }
 				}
 			}
 		}

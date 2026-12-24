@@ -74,7 +74,7 @@ struct SkinPicker: View {
 							filter = .favoritesAndOwned
 						}
 						.font(.caption.weight(.semibold))
-						.foregroundStyle(Color.accentColor)
+						.foregroundStyle(.tint)
 					}
 					.padding(.horizontal, 14)
 					.padding(.vertical, 8)
@@ -213,12 +213,12 @@ struct SkinPicker: View {
 						if wishlisted {
 							Image(systemName: "heart.fill")
 								.font(.caption.bold())
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 						if isSelected {
 							Image(systemName: "checkmark.circle.fill")
 								.font(.system(size: 18))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 					}
 				}

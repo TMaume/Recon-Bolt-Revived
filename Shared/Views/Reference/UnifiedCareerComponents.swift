@@ -18,10 +18,10 @@ struct UnifiedCareerHeroCard: View {
 							.foregroundStyle(.secondary)
 						Text("\(report.breakdown.count) ACCOUNTS")
 							.font(.system(size: 9, weight: .black))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 6)
 							.padding(.vertical, 2)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					
 					HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -148,10 +148,10 @@ struct UnifiedAccountBreakdownRowView: View {
 						if row.isActive {
 							Text("ACTIVE")
 								.font(.system(size: 8.5, weight: .black))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 								.padding(.horizontal, 5)
 								.padding(.vertical, 1)
-								.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+								.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 						}
 					}
 					
@@ -167,10 +167,10 @@ struct UnifiedAccountBreakdownRowView: View {
 						onSwitchActive()
 					}
 					.font(.caption2.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.padding(.horizontal, 8)
 					.padding(.vertical, 4)
-					.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+					.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					.buttonStyle(.plain)
 				}
 				

@@ -299,7 +299,7 @@ struct PurchaseHistoryView: View {
 								.foregroundStyle(.white)
 								.padding(.horizontal, 16)
 								.padding(.vertical, 8)
-								.background(Color.accentColor, in: Capsule())
+								.background(.tint, in: Capsule())
 						}
 						.buttonStyle(.reconCardPress)
 					}
@@ -582,9 +582,9 @@ private struct PaymentRowView: View, Equatable {
 			HStack(spacing: 12) {
 				Image(systemName: "creditcard.fill")
 					.font(.system(size: 13, weight: .bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.frame(width: 30, height: 30)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				VStack(alignment: .leading, spacing: 3) {
 					Text(entry.title)

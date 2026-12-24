@@ -42,7 +42,7 @@ public struct DailyTicketView: View {
 			if milestone.progress > 0 {
 				Circle()
 					.frame(size: size(for: milestone.progress))
-					.foregroundStyle(.accentColor)
+					.foregroundStyle(.tint)
 			}
 			
 			if milestone.isComplete {

@@ -363,10 +363,10 @@ struct LiveView: View {
 					} label: {
 						Text("Party")
 							.font(.caption.weight(.semibold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 5)
-							.background(Color.accentColor.opacity(Double(0.14)), in: Capsule())
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
 					}
 					.buttonStyle(.plain)
 				}
@@ -484,7 +484,7 @@ struct LiveView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 18)
 						.padding(.vertical, 10)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 					}
 					.buttonStyle(.reconCardPress)
 				}
@@ -552,7 +552,7 @@ struct LiveView: View {
 					.font(.system(size: 26, weight: .semibold))
 					.foregroundStyle(.tint)
 					.frame(width: 52, height: 52)
-					.background(Color.accentColor.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+					.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				
 				Text(title)
 					.font(.headline)
@@ -568,7 +568,7 @@ struct LiveView: View {
 						.foregroundStyle(.white)
 						.padding(.horizontal, 18)
 						.padding(.vertical, 9)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 				}
 				.buttonStyle(.plain)
 			}

@@ -66,7 +66,7 @@ struct AccountSettingsView: View {
 				.foregroundStyle(.white)
 				.frame(maxWidth: .infinity)
 				.padding(.vertical, 13)
-				.background(Color.accentColor, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.background(.tint, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 			}
 			.buttonStyle(.reconCardPress)
 		}
@@ -276,7 +276,7 @@ struct AccountSettingsView: View {
 										.foregroundStyle(.white)
 										.padding(.horizontal, 8)
 										.padding(.vertical, 3)
-										.background(Color.accentColor.opacity(Double(0.88)), in: Capsule())
+										.background { Capsule().fill(.tint).opacity(Double(0.88)) }
 								}
 							}
 							
@@ -298,7 +298,7 @@ struct AccountSettingsView: View {
 						HStack(spacing: 5) {
 							Image(systemName: "person.text.rectangle")
 								.font(.caption.weight(.bold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							Text("Account Overview")
 								.font(.footnote.weight(.semibold))
 								.foregroundStyle(.primary)
@@ -318,7 +318,7 @@ struct AccountSettingsView: View {
 						HStack(spacing: 5) {
 							Image(systemName: "plus")
 								.font(.caption.weight(.bold))
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 							Text("Add Account", comment: "Account Settings")
 								.font(.footnote.weight(.semibold))
 								.foregroundStyle(.primary)
@@ -435,7 +435,7 @@ struct AccountSettingsView: View {
 					if isActive {
 						Image(systemName: "checkmark.circle.fill")
 							.font(.caption.weight(.bold))
-							.foregroundStyle(Color.accentColor)
+							.foregroundStyle(.tint)
 					} else if let tierInfo = ActiveAccountHeroCard.resolveTierInfo(summary: summary, assets: assets, seasons: seasons) {
 						CompetitiveTierImage(tierInfo: tierInfo)
 							.frame(width: 24, height: 24)
@@ -451,7 +451,7 @@ struct AccountSettingsView: View {
 				.overlay {
 					if isActive {
 						RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-							.strokeBorder(Color.accentColor, lineWidth: 1.5)
+							.strokeBorder(.tint, lineWidth: 1.5)
 					}
 				}
 			}
@@ -485,7 +485,7 @@ struct ProExclusiveBadge: View {
 			.foregroundStyle(.white)
 			.padding(.horizontal, 6)
 			.padding(.vertical, 2)
-			.background(Color.accentColor, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+			.background(.tint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
 	}
 }
 

@@ -563,7 +563,19 @@ struct AgentSelectView: View {
 		@ViewBuilder
 		private var playerIdentityLabel: some View {
 			if !shouldAnonymize(player.id), let playerUser {
-				if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
+				if AppSettings.isStreamerModeEnabled {
+					HStack(spacing: 4) {
+						Text(verbatim: "•••••")
+							.font(.subheadline.weight(.semibold))
+							.lineLimit(1)
+						Text(verbatim: "#••••")
+							.font(.caption)
+							.fontWeight(.light)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+							.fixedSize(horizontal: true, vertical: false)
+					}
+				} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
 					Text("Hidden Player")
 						.font(.subheadline.weight(.medium))
 						.foregroundStyle(.secondary)
@@ -683,14 +695,14 @@ struct AgentSelectView: View {
 				.mask(Circle())
 				.background {
 					Circle()
-						.fill(.accentColor)
+						.fill(.tint)
 						.opacity(isLockedIn ? Double(0.5) : Double(0.25))
 						.padding(1)
 				}
 				.padding(3)
 				.background {
 					Circle()
-						.strokeBorder(.accentColor, lineWidth: isLockedIn ? 2 : 1)
+						.strokeBorder(.tint, lineWidth: isLockedIn ? 2 : 1)
 						.opacity(isLockedIn ? 1 : Double(0.75))
 						.padding(isLockedIn ? 0 : 1)
 				}
@@ -781,7 +793,19 @@ struct AgentSelectView: View {
 						
 						VStack(alignment: .leading, spacing: 3) {
 							if !shouldAnonymize(playerID), let playerUser {
-								if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
+								if AppSettings.isStreamerModeEnabled {
+									HStack(spacing: 4) {
+										Text(verbatim: "•••••")
+											.font(.subheadline.weight(.semibold))
+											.lineLimit(1)
+										Text(verbatim: "#••••")
+											.font(.caption)
+											.fontWeight(.light)
+											.foregroundStyle(.secondary)
+											.lineLimit(1)
+											.fixedSize(horizontal: true, vertical: false)
+									}
+								} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
 									Text("Hidden Player")
 										.font(.subheadline.weight(.medium))
 										.foregroundStyle(.secondary)

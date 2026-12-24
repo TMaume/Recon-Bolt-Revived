@@ -495,7 +495,7 @@ struct ActWrappedSocialSlide: View {
 							Spacer()
 							Image(systemName: "hands.sparkles.fill")
 								.font(.title2)
-								.foregroundStyle(Color.accentColor)
+								.foregroundStyle(.tint)
 						}
 					}
 				}
@@ -613,7 +613,7 @@ struct ActWrappedLegacySlide: View {
 			HStack(spacing: 8) {
 				Image(systemName: icon)
 					.font(.subheadline.weight(.bold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				Text(title)
 					.font(.subheadline.weight(.bold))
 					.foregroundStyle(.white)
