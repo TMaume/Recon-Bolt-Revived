@@ -5198,3 +5198,16 @@ Round Details: killed by unknown/unspecified weapon */
 "−%@ RR per loss" = "−%@ RR par défaite";
 "≈ %lld matches to go · %@" = "≈ %lld parties restantes · %@";
 "≈ 1 match to go · %@" = "≈ 1 partie restante · %@";
+
+"App Lock" = "Verrouillage de l’app";
+"Mask player names and Riot IDs across the app and disable copying names while sharing or streaming." = "Masque les pseudos et identifiants Riot dans toute l’application et désactive leur copie pendant un partage ou un stream.";
+"Require Face ID or Touch ID when reopening Recon Bolt, with your device passcode as fallback." = "Exige Face ID ou Touch ID à la réouverture de Recon Bolt, avec le code de l’appareil en secours.";
+
+"Enemy" = "Ennemi";
+"Authenticate to access your Valorant stats and accounts." = "Authentifiez-vous pour accéder à vos stats et comptes Valorant.";
+
+"Preferences" = "Préférences";
+"Live & Dynamic Island" = "Direct et Dynamic Island";
+"Show active match progress and score directly on the Lock Screen and in Dynamic Island." = "Affiche la progression et le score du match en cours directement sur l’écran verrouillé et dans la Dynamic Island.";
+"Display" = "Affichage";
+"Services & Widgets" = "Services et widgets";
