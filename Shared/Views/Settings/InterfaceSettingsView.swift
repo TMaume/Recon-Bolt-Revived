@@ -71,6 +71,14 @@ struct InterfaceSettingsView: View {
 						SettingsRowDivider()
 						
 						toggleRow(
+							icon: "binoculars.fill",
+							title: "Auto Scout",
+							isOn: $settings.autoScoutLobby
+						)
+						
+						SettingsRowDivider()
+						
+						toggleRow(
 							icon: "arrow.down.circle",
 							title: "Auto-Download Matches",
 							isOn: $settings.autoDownloadMatches
@@ -183,7 +191,8 @@ struct InterfaceSettingsView: View {
 					
 					SettingsFooter("""
 					Control whether match details open and download automatically, whether a subtle haptic \
-					plays when a match is found, and whether active matches appear in Dynamic Island.
+					plays when a match is found, whether the lobby is auto-scouted once per player when \
+					entering a match, and whether active matches appear in Dynamic Island.
 					""")
 				}
 				

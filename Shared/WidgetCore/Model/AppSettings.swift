@@ -55,6 +55,9 @@ public final class AppSettings: ObservableObject {
 	@AppStorage(InterfaceKeys.excludeQuickModesFromStats)
 	public var excludeQuickModesFromStats = false
 	
+	@AppStorage(InterfaceKeys.autoScoutLobby)
+	public var autoScoutLobby = false
+	
 	// Privacy & Security settings
 	@AppStorage(PrivacyKeys.biometricLockEnabled)
 	public var biometricLockEnabled = false
@@ -157,6 +160,7 @@ public final class AppSettings: ObservableObject {
 		public static let wifiOnlyAutoDownload = "Interface.wifiOnlyAutoDownload"
 		public static let defaultCareerMode = "Interface.defaultCareerMode"
 		public static let excludeQuickModesFromStats = "Interface.excludeQuickModesFromStats"
+		public static let autoScoutLobby = "Interface.autoScoutLobby"
 	}
 	
 	public enum PrivacyKeys {
@@ -449,6 +453,7 @@ public final class AppSettings: ObservableObject {
 		if wifiOnlyAutoDownload != false { wifiOnlyAutoDownload = false }
 		if defaultCareerMode != .all { defaultCareerMode = .all }
 		if excludeQuickModesFromStats != false { excludeQuickModesFromStats = false }
+		if autoScoutLobby != false { autoScoutLobby = false }
 		if biometricLockEnabled != false { biometricLockEnabled = false }
 		if streamerMode != false { streamerMode = false }
 		if enableLiveActivities != true { enableLiveActivities = true }
@@ -521,6 +526,7 @@ public final class AppSettings: ObservableObject {
 		public var wifiOnlyAutoDownload: Bool
 		public var defaultCareerMode: DefaultCareerMode
 		public var excludeQuickModesFromStats: Bool
+		public var autoScoutLobby: Bool
 		public var biometricLockEnabled: Bool
 		public var streamerMode: Bool
 		
@@ -565,6 +571,7 @@ public final class AppSettings: ObservableObject {
 			wifiOnlyAutoDownload: Bool = false,
 			defaultCareerMode: DefaultCareerMode = .all,
 			excludeQuickModesFromStats: Bool = false,
+			autoScoutLobby: Bool = false,
 			biometricLockEnabled: Bool = false,
 			streamerMode: Bool = false
 		) {
@@ -608,6 +615,7 @@ public final class AppSettings: ObservableObject {
 			self.wifiOnlyAutoDownload = wifiOnlyAutoDownload
 			self.defaultCareerMode = defaultCareerMode
 			self.excludeQuickModesFromStats = excludeQuickModesFromStats
+			self.autoScoutLobby = autoScoutLobby
 			self.biometricLockEnabled = biometricLockEnabled
 			self.streamerMode = streamerMode
 		}
@@ -654,6 +662,7 @@ public final class AppSettings: ObservableObject {
 			wifiOnlyAutoDownload = try container.decodeIfPresent(Bool.self, forKey: .wifiOnlyAutoDownload) ?? false
 			defaultCareerMode = try container.decodeIfPresent(DefaultCareerMode.self, forKey: .defaultCareerMode) ?? .all
 			excludeQuickModesFromStats = try container.decodeIfPresent(Bool.self, forKey: .excludeQuickModesFromStats) ?? false
+			autoScoutLobby = try container.decodeIfPresent(Bool.self, forKey: .autoScoutLobby) ?? false
 			biometricLockEnabled = try container.decodeIfPresent(Bool.self, forKey: .biometricLockEnabled) ?? false
 			streamerMode = try container.decodeIfPresent(Bool.self, forKey: .streamerMode) ?? false
 		}
@@ -701,6 +710,7 @@ public final class AppSettings: ObservableObject {
 			wifiOnlyAutoDownload: wifiOnlyAutoDownload,
 			defaultCareerMode: defaultCareerMode,
 			excludeQuickModesFromStats: excludeQuickModesFromStats,
+			autoScoutLobby: autoScoutLobby,
 			biometricLockEnabled: biometricLockEnabled,
 			streamerMode: streamerMode
 		)
@@ -767,6 +777,7 @@ public final class AppSettings: ObservableObject {
 		if excludeQuickModesFromStats != snapshot.excludeQuickModesFromStats {
 			excludeQuickModesFromStats = snapshot.excludeQuickModesFromStats
 		}
+		if autoScoutLobby != snapshot.autoScoutLobby { autoScoutLobby = snapshot.autoScoutLobby }
 		if biometricLockEnabled != snapshot.biometricLockEnabled { biometricLockEnabled = snapshot.biometricLockEnabled }
 		if streamerMode != snapshot.streamerMode { streamerMode = snapshot.streamerMode }
 		if accentChanged {

@@ -20,8 +20,10 @@ struct LiveGameContainer: View {
 	@State private var isShowingDeskCompanion = false
 	@StateObject private var lobbyIntel = LiveLobbyIntelligence()
 	
+	@AppStorage(AppSettings.InterfaceKeys.autoScoutLobby) private var autoScoutLobby = false
 	@Environment(\.socialManagerRef) private var socialManager
 	@Environment(\.valorantLoad) private var load
+	@Environment(\.assets) private var assets
 	@Environment(\.scenePhase) private var scenePhase
 	@Environment(\.dismiss) private var dismiss
 	
@@ -60,6 +62,20 @@ struct LiveGameContainer: View {
 				if !emptyIDs.isEmpty {
 					try? await client.fetchUsers(for: emptyIDs, forceFetch: true)
 				}
+			}
+			.task(id: details?.matchID) {
+				guard let matchID = details?.matchID else { return }
+				lobbyIntel.hydrateSessionCacheIfNeeded(for: matchID)
+			}
+			.valorantLoadTask(id: autoScoutTaskKey) { client in
+				guard autoScoutLobby, let details else { return }
+				await lobbyIntel.autoScoutIfNeeded(
+					matchID: details.matchID,
+					playerIDs: currentPlayerIDs,
+					accountLevels: currentAccountLevels,
+					assets: assets,
+					using: client
+				)
 			}
 			.valorantLoadTask(id: currentPartyDetectionKey) { client in
 				guard let details else { return }
@@ -273,6 +289,22 @@ struct LiveGameContainer: View {
 		case .liveGame(let info):
 			return info.players.map { ($0.id, $0.teamID) }
 		}
+	}
+	
+	private var currentAccountLevels: [Player.ID: Int] {
+		guard let details else { return [:] }
+		switch details {
+		case .pregame(let info, _):
+			return Dictionary(uniqueKeysWithValues: info.team.players.map { ($0.id, $0.identity.accountLevel) })
+		case .liveGame(let info):
+			return Dictionary(uniqueKeysWithValues: info.players.map { ($0.id, $0.identity.accountLevel) })
+		}
+	}
+	
+	private var autoScoutTaskKey: String? {
+		guard autoScoutLobby, let details else { return nil }
+		let ids = currentPlayerIDs.map(\.description).sorted().joined(separator: ",")
+		return "\(details.matchID.description)|\(ids)"
 	}
 	
 	private var currentPartyDetectionKey: String? {

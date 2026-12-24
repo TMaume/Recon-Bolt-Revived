@@ -3,12 +3,58 @@ import Foundation
 import ValorantAPI
 
 extension LiveLobbyIntelligence {
+	func autoScoutIfNeeded(
+		matchID: Match.ID,
+		playerIDs: [Player.ID],
+		accountLevels: [Player.ID: Int],
+		assets: AssetCollection?,
+		using client: ValorantClient
+	) async {
+		hydrateSessionCacheIfNeeded(for: matchID)
+		guard !isScoutingLobby else { return }
+		
+		var seen: Set<Player.ID> = []
+		let uniqueIDs = playerIDs.filter { seen.insert($0).inserted }
+		let attempted = autoScoutAttemptedIDs(for: matchID)
+		
+		let missingIDs = uniqueIDs.filter { id in
+			if attempted.contains(id) { return false }
+			if case .loaded(let existing) = overviewState(for: id),
+			   existing.fetchedAt.timeIntervalSinceNow > Double(-600) {
+				return false
+			}
+			return true
+		}
+		
+		guard !missingIDs.isEmpty else {
+			recomputeTagsBatch(for: uniqueIDs, accountLevels: accountLevels, assets: assets)
+			persistSessionCache(for: matchID)
+			return
+		}
+		
+		await scoutLobby(
+			playerIDs: missingIDs,
+			accountLevels: accountLevels,
+			assets: assets,
+			using: client,
+			force: false,
+			onBatchCompleted: { [weak self] batch in
+				self?.markAutoScoutAttempted(batch, for: matchID)
+				self?.persistSessionCache(for: matchID)
+			}
+		)
+		guard !Task.isCancelled else { return }
+		recomputeTagsBatch(for: uniqueIDs, accountLevels: accountLevels, assets: assets)
+		persistSessionCache(for: matchID)
+	}
+	
 	func scoutLobby(
 		playerIDs: [Player.ID],
 		accountLevels: [Player.ID: Int],
 		assets: AssetCollection?,
 		using client: ValorantClient,
-		force: Bool = false
+		force: Bool = false,
+		onBatchCompleted: (([Player.ID]) -> Void)? = nil
 	) async {
 		guard !isScoutingLobby else { return }
 		
@@ -25,6 +71,7 @@ extension LiveLobbyIntelligence {
 		
 		if targets.isEmpty {
 			recomputeTagsBatch(for: uniqueIDs, accountLevels: accountLevels, assets: assets)
+			persistSessionCache()
 			return
 		}
 		
@@ -42,9 +89,12 @@ extension LiveLobbyIntelligence {
 					}
 				}
 			}
+			guard !Task.isCancelled else { return }
 			completed += batch.count
 			setScoutingState(active: true, progress: (completed, targets.count))
 			recomputeTagsBatch(for: uniqueIDs, accountLevels: accountLevels, assets: assets)
+			onBatchCompleted?(batch)
+			persistSessionCache()
 		}
 	}
 	

@@ -84,6 +84,16 @@ final class LiveLobbyIntelligence: ObservableObject {
 	@Published private(set) var cachedThreatByPlayer: [Player.ID: LobbyThreatLevel] = [:]
 	@Published private(set) var pregameEnemyIDs: [Player.ID] = []
 	
+	private struct ScoutSessionCache {
+		var matchID: Match.ID
+		var overviewStates: [Player.ID: OverviewLoadState]
+		var cachedTagsByPlayer: [Player.ID: [LobbyPlayerTag]]
+		var cachedThreatByPlayer: [Player.ID: LobbyThreatLevel]
+		var autoScoutAttemptedIDs: Set<Player.ID>
+	}
+	
+	private static var scoutSessionCache: ScoutSessionCache?
+	private var activeMatchIDForCache: Match.ID?
 	private var detectedMatchID: Match.ID?
 	private var detectedMatchKey: String?
 	private var inFlightOverviewPlayers: Set<Player.ID> = []
@@ -115,6 +125,79 @@ final class LiveLobbyIntelligence: ObservableObject {
 	func storeCachedIntel(tags: [Player.ID: [LobbyPlayerTag]], threats: [Player.ID: LobbyThreatLevel]) {
 		cachedTagsByPlayer = tags
 		cachedThreatByPlayer = threats
+	}
+	
+	func hydrateSessionCacheIfNeeded(for matchID: Match.ID) {
+		activeMatchIDForCache = matchID
+		guard let cache = Self.scoutSessionCache else { return }
+		guard cache.matchID == matchID else {
+			Self.scoutSessionCache = nil
+			return
+		}
+		
+		var restoredAny = false
+		for (playerID, state) in cache.overviewStates {
+			guard case .loaded(let stats) = state,
+				  stats.fetchedAt.timeIntervalSinceNow > Double(-600) else {
+				continue
+			}
+			if overviewStates[playerID] == nil {
+				overviewStates[playerID] = state
+				restoredAny = true
+			}
+		}
+		if restoredAny {
+			var nextTags = cachedTagsByPlayer
+			var nextThreats = cachedThreatByPlayer
+			for (playerID, tags) in cache.cachedTagsByPlayer where nextTags[playerID] == nil {
+				nextTags[playerID] = tags
+			}
+			for (playerID, threat) in cache.cachedThreatByPlayer where nextThreats[playerID] == nil {
+				nextThreats[playerID] = threat
+			}
+			cachedTagsByPlayer = nextTags
+			cachedThreatByPlayer = nextThreats
+		}
+	}
+	
+	func autoScoutAttemptedIDs(for matchID: Match.ID) -> Set<Player.ID> {
+		guard let cache = Self.scoutSessionCache, cache.matchID == matchID else { return [] }
+		return cache.autoScoutAttemptedIDs
+	}
+	
+	func markAutoScoutAttempted(_ playerIDs: [Player.ID], for matchID: Match.ID) {
+		var cache = (Self.scoutSessionCache?.matchID == matchID ? Self.scoutSessionCache : nil)
+			?? ScoutSessionCache(
+				matchID: matchID,
+				overviewStates: [:],
+				cachedTagsByPlayer: [:],
+				cachedThreatByPlayer: [:],
+				autoScoutAttemptedIDs: []
+			)
+		cache.autoScoutAttemptedIDs.formUnion(playerIDs)
+		Self.scoutSessionCache = cache
+	}
+	
+	func persistSessionCache(for matchID: Match.ID? = nil) {
+		guard let targetMatchID = matchID ?? activeMatchIDForCache else { return }
+		activeMatchIDForCache = targetMatchID
+		let existingAttempted = (Self.scoutSessionCache?.matchID == targetMatchID)
+			? (Self.scoutSessionCache?.autoScoutAttemptedIDs ?? [])
+			: []
+		var freshOverviews: [Player.ID: OverviewLoadState] = [:]
+		for (playerID, state) in overviewStates {
+			if case .loaded(let stats) = state,
+			   stats.fetchedAt.timeIntervalSinceNow > Double(-600) {
+				freshOverviews[playerID] = state
+			}
+		}
+		Self.scoutSessionCache = ScoutSessionCache(
+			matchID: targetMatchID,
+			overviewStates: freshOverviews,
+			cachedTagsByPlayer: cachedTagsByPlayer,
+			cachedThreatByPlayer: cachedThreatByPlayer,
+			autoScoutAttemptedIDs: existingAttempted
+		)
 	}
 	
 	func loadout(for playerID: Player.ID) -> LivePlayerLoadout? {
