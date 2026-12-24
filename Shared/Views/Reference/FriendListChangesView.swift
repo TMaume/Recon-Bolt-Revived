@@ -11,11 +11,11 @@ struct FriendListChangesEntryCard: View {
 		HStack(spacing: 12) {
 			ZStack {
 				Circle()
-					.fill(Color.accentColor.opacity(Double(0.16)))
+					.fill(.tint).opacity(Double(0.16))
 					.frame(width: 34, height: 34)
 				Image(systemName: "person.badge.clock")
 					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			
 			VStack(alignment: .leading, spacing: 2) {
@@ -35,10 +35,10 @@ struct FriendListChangesEntryCard: View {
 			if feed.total30d > 0 {
 				Text("\(feed.total30d)")
 					.font(.caption2.weight(.bold).monospacedDigit())
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.padding(.horizontal, 7)
 					.padding(.vertical, 3)
-					.background(Color.accentColor.opacity(Double(0.16)), in: Capsule())
+					.background { Capsule().fill(.tint).opacity(Double(0.16)) }
 			}
 			
 			Image(systemName: "chevron.right")
@@ -49,10 +49,10 @@ struct FriendListChangesEntryCard: View {
 		.padding(.vertical, 12)
 		.background(
 			Color.secondaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+			in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
 		)
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-		.contentShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.contentShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
 	}
 	
 	private var subtitleText: String {
@@ -264,7 +264,7 @@ struct FriendListChangesView: View {
 						}
 					}
 					.font(.caption.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 					.buttonStyle(.plain)
 				}
 			}
@@ -310,7 +310,7 @@ struct FriendListChangesView: View {
 			.overlay {
 				if isSelected {
 					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-						.strokeBorder(Color.accentColor.opacity(Double(0.4)), lineWidth: 1)
+						.strokeBorder(.tint, lineWidth: 1).opacity(Double(0.4))
 				}
 			}
 			.contentShape(Rectangle())
@@ -336,7 +336,7 @@ struct FriendListChangesView: View {
 					}
 				}
 				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(Color.accentColor)
+				.foregroundStyle(.tint)
 				.padding(.top, 2)
 			}
 		}
@@ -445,15 +445,26 @@ private struct FriendChangeEventRow: View {
 			
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 0) {
-					Text(event.gameName.isEmpty ? event.jid : event.gameName)
-						.font(.subheadline.weight(.bold))
-						.foregroundStyle(.primary)
-						.lineLimit(1)
-					if !event.tagLine.isEmpty {
-						Text("#\(event.tagLine)")
+					if AppSettings.isStreamerModeEnabled {
+						Text(verbatim: "•••••")
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+						Text(verbatim: "#••••")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
+					} else {
+						Text(event.gameName.isEmpty ? event.jid : event.gameName)
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+						if !event.tagLine.isEmpty {
+							Text("#\(event.tagLine)")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
 					}
 				}
 				

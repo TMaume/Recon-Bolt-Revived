@@ -19,6 +19,7 @@ struct FriendsView: View {
 		static let offline = "offline"
 		static let incomingRequests = "requests:incoming"
 		static let outgoingRequests = "requests:outgoing"
+		static func party(_ id: String) -> String { "party:\(id)" }
 		static func otherGame(_ game: String) -> String { "game:\(game)" }
 	}
 	
@@ -95,58 +96,71 @@ struct FriendsView: View {
 	var body: some View {
 		let currentTiers = seasons?.currentTiers()
 		let isSearching = !trimmedSearch.isEmpty
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
-				searchBar
-				
-				connectionBanner
-				
-				if !isSearching && client != nil, let changesFeed = socialManager?.changesFeed {
-					NavigationLink {
-						makeFriendListChangesView()
-					} label: {
-						FriendListChangesEntryCard(feed: changesFeed)
-					}
-					.buttonStyle(.reconCardPress)
+		List {
+			searchBar
+				.listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 8, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			connectionBanner
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			if !isSearching && client != nil, let changesFeed = socialManager?.changesFeed {
+				Button {
+					showingChanges = true
+				} label: {
+					FriendListChangesEntryCard(feed: changesFeed)
 				}
-				
-				if let ownUserID = accountManager.activeAccount?.id, !isSearching {
-					ownPartySection(userID: ownUserID, currentTiers: currentTiers)
+				.buttonStyle(.reconCardPress)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			}
+			
+			if let ownUserID = accountManager.activeAccount?.id, !isSearching {
+				ownPartySection(userID: ownUserID, currentTiers: currentTiers)
+			}
+			
+			pinnedFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
+			
+			valorantPartiesSection(currentTiers: currentTiers, isSearching: isSearching)
+			
+			otherGamesSection(currentTiers: currentTiers, isSearching: isSearching)
+			
+			offlineFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
+			
+			friendRequestsSection(isSearching: isSearching)
+			
+			if isSearching && cachedSections.isEmpty {
+				VStack(spacing: 6) {
+					Text("No Matching Friends")
+						.font(.subheadline.weight(.semibold))
+					Text("No friends matched \"\(trimmedSearch)\".")
+						.font(.caption)
+						.foregroundStyle(.secondary)
 				}
-				
-				pinnedFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
-				
-				valorantPartiesSection(currentTiers: currentTiers)
-				
-				otherGamesSection(currentTiers: currentTiers, isSearching: isSearching)
-				
-				offlineFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
-				
-				friendRequestsSection(isSearching: isSearching)
-				
-				if isSearching && cachedSections.isEmpty {
-					VStack(spacing: 6) {
-						Text("No Matching Friends")
-							.font(.subheadline.weight(.semibold))
-						Text("No friends matched \"\(trimmedSearch)\".")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
+				.frame(maxWidth: .infinity)
+				.padding(20)
+				.modifier(FriendCardRowChrome(position: .single, colorScheme: colorScheme))
+				.listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connected {
+				Text("No friends returned on your Riot roster yet.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
 					.frame(maxWidth: .infinity)
 					.padding(20)
-					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-				} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connected {
-					Text("No friends returned on your Riot roster yet.")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.frame(maxWidth: .infinity)
-						.padding(20)
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-				}
+					.modifier(FriendCardRowChrome(position: .single, colorScheme: colorScheme))
+					.listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
 			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 10)
 		}
+		.listStyle(.plain)
+		.scrollContentBackground(.hidden)
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Friends")
 		.navigationBarTitleDisplayMode(.inline)
@@ -262,7 +276,7 @@ struct FriendsView: View {
 				showingAddFriend = true
 			} label: {
 				Image(systemName: "person.badge.plus")
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 			}
 			.disabled(connectionModel.connectionState != .connected)
 			
@@ -379,7 +393,7 @@ struct FriendsView: View {
 						Task { await socialManager?.reconnect(using: client, clearExisting: false) }
 					}
 					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.tint)
 				}
 			}
 			.padding(14)
@@ -471,7 +485,11 @@ struct FriendsView: View {
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		let collapsed = isSectionCollapsed(key, isSearching: isSearching)
-		VStack(alignment: .leading, spacing: collapsed ? 0 : 8) {
+		Section {
+			if !collapsed {
+				content()
+			}
+		} header: {
 			CollapsibleSectionHeader(
 				title: title,
 				isCollapsed: collapsed,
@@ -479,40 +497,67 @@ struct FriendsView: View {
 				onToggle: { toggleSection(key) }
 			)
 			.equatable()
-			
-			if !collapsed {
-				LazyVStack(spacing: 0) {
-					content()
-				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			}
+			.textCase(nil)
+			.padding(.horizontal, 16)
+			.padding(.top, 4)
+			.padding(.bottom, collapsed ? 4 : 6)
+			.background(Color.groupedBackground)
+			.listRowInsets(EdgeInsets())
 		}
+	}
+	
+	private func cardRowPosition(index: Int, count: Int) -> CardRowPosition {
+		if count <= 1 { return .single }
+		if index == 0 { return .top }
+		if index == count - 1 { return .bottom }
+		return .middle
 	}
 	
 	@ViewBuilder
 	private func friendCardRows(
 		_ list: [XMPPFriend],
-		currentTiers: CompetitiveTier.Collection?
+		currentTiers: CompetitiveTier.Collection?,
+		hasTrailingRow: Bool = false
 	) -> some View {
-		let lastID = list.last?.id
-		ForEach(list) { friend in
+		let totalCount = list.count + (hasTrailingRow ? 1 : 0)
+		ForEach(Array(list.enumerated()), id: \.element.id) { index, friend in
+			let position = cardRowPosition(index: index, count: totalCount)
 			friendPartyRow(friend, isOfflineStyle: friend.status == .offline, currentTiers: currentTiers)
-			if friend.id != lastID {
-				Divider()
-					.opacity(Double(0.22))
-					.padding(.leading, friend.playerCardID == nil ? 14 : 72)
-			}
+				.modifier(FriendCardRowChrome(
+					position: position,
+					colorScheme: colorScheme,
+					dividerLeadingInset: friend.playerCardID == nil ? 14 : 72
+				))
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: (position == .bottom || position == .single) ? 14 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 		}
 	}
 	
 	@ViewBuilder
 	private func friendRequestRows(_ list: [XMPPFriend], isIncoming: Bool) -> some View {
-		let lastID = list.last?.id
-		ForEach(list) { friend in
+		let totalCount = list.count
+		ForEach(Array(list.enumerated()), id: \.element.id) { index, friend in
+			let position = cardRowPosition(index: index, count: totalCount)
 			friendRequestRow(friend, isIncoming: isIncoming)
-			if friend.id != lastID {
-				Divider().opacity(Double(0.22)).padding(.leading, 70)
-			}
+				.modifier(FriendCardRowChrome(
+					position: position,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 70
+				))
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: (position == .bottom || position == .single) ? 14 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 		}
 	}
 	
@@ -687,23 +732,48 @@ struct FriendsView: View {
 		let size = rosterModel.myPresence?.partySize ?? (1 + partyFriends.count)
 		let maxSize = rosterModel.myPresence?.maxPartySize ?? 5
 		
-		VStack(alignment: .leading, spacing: 8) {
+		let totalCount = 1 + partyFriends.count
+		Section {
+			let ownPosition = cardRowPosition(index: 0, count: totalCount)
+			OwnPartyMemberRow(userID: userID, presence: rosterModel.myPresence, assets: assets, streamerMode: settings.streamerMode)
+				.modifier(FriendCardRowChrome(position: ownPosition, colorScheme: colorScheme, dividerLeadingInset: 72))
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: (ownPosition == .bottom || ownPosition == .single) ? 14 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			ForEach(Array(partyFriends.enumerated()), id: \.element.id) { index, member in
+				let position = cardRowPosition(index: index + 1, count: totalCount)
+				friendPartyRow(member, isOfflineStyle: false, currentTiers: currentTiers)
+					.modifier(FriendCardRowChrome(
+						position: position,
+						colorScheme: colorScheme,
+						dividerLeadingInset: member.playerCardID == nil ? 14 : 72
+					))
+					.listRowInsets(EdgeInsets(
+						top: 0,
+						leading: 16,
+						bottom: (position == .bottom || position == .single) ? 14 : 0,
+						trailing: 16
+					))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+		} header: {
 			Text("Your Party — \(size)/\(maxSize)")
 				.font(.subheadline.weight(.medium))
 				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
-			
-			LazyVStack(spacing: 0) {
-				OwnPartyMemberRow(userID: userID, presence: rosterModel.myPresence, assets: assets)
-				
-				ForEach(partyFriends) { member in
-					Divider()
-						.opacity(Double(0.22))
-						.padding(.leading, 72)
-					friendPartyRow(member, isOfflineStyle: false, currentTiers: currentTiers)
-				}
-			}
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.textCase(nil)
+				.padding(.horizontal, 20)
+				.padding(.top, 4)
+				.padding(.bottom, 6)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.background(Color.groupedBackground)
+				.listRowInsets(EdgeInsets())
 		}
 	}
 	
@@ -736,33 +806,31 @@ struct FriendsView: View {
 	}
 	
 	@ViewBuilder
-	private func valorantPartiesSection(currentTiers: CompetitiveTier.Collection?) -> some View {
+	private func valorantPartiesSection(currentTiers: CompetitiveTier.Collection?, isSearching: Bool) -> some View {
 		ForEach(cachedSections.valorantPartyGroups) { group in
-			VStack(alignment: .leading, spacing: 8) {
-				Text(group.headerTitle)
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+			let hiddenCount = group.totalSize - group.members.count
+			collapsibleFriendSection(
+				key: SectionKey.party(group.id),
+				title: group.headerTitle,
+				isSearching: isSearching
+			) {
+				friendCardRows(group.members, currentTiers: currentTiers, hasTrailingRow: hiddenCount > 0)
 				
-				LazyVStack(spacing: 0) {
-					friendCardRows(group.members, currentTiers: currentTiers)
-					
-					let hiddenCount = group.totalSize - group.members.count
-					if hiddenCount > 0 {
-						Divider()
-							.opacity(Double(0.22))
-						
-						HStack {
-							Text("+ \(hiddenCount) more")
-								.font(.subheadline)
-								.foregroundStyle(.secondary)
-							Spacer()
-						}
-						.padding(.horizontal, 14)
-						.padding(.vertical, 12)
+				if hiddenCount > 0 {
+					let position: CardRowPosition = group.members.isEmpty ? .single : .bottom
+					HStack {
+						Text("+ \(hiddenCount) more")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+						Spacer()
 					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 12)
+					.modifier(FriendCardRowChrome(position: position, colorScheme: colorScheme))
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -809,7 +877,7 @@ struct FriendsView: View {
 					
 					VStack(alignment: .leading, spacing: 3) {
 						HStack(spacing: 4) {
-							FriendNameTitleView(friend: friend, isPinned: false)
+							FriendNameTitleView(friend: friend, isPinned: false, streamerMode: settings.streamerMode)
 							if profileID != nil {
 								Image(systemName: "chevron.right")
 									.font(.caption2.weight(.semibold))
@@ -1055,6 +1123,7 @@ struct FriendsView: View {
 			isPinned: isPinned,
 			unreadCount: unreadCount,
 			openProfileDirectly: openProfileDirectly,
+			streamerMode: settings.streamerMode,
 			matchDetail: matchDetail,
 			tierIcon: tierIcon,
 			onPrimaryTap: {
@@ -1151,6 +1220,118 @@ struct FriendsView: View {
 
 // MARK: - Section Header & Friend Row Subviews
 
+private enum CardRowPosition {
+	case single
+	case top
+	case middle
+	case bottom
+	
+	var roundTop: Bool { self == .single || self == .top }
+	var roundBottom: Bool { self == .single || self == .bottom }
+}
+
+private struct GroupedCardRowShape: Shape {
+	let position: CardRowPosition
+	let radius: CGFloat
+	
+	func path(in rect: CGRect) -> Path {
+		let r = min(radius, min(rect.width, rect.height) / 2)
+		let tl: CGFloat = position.roundTop ? r : 0
+		let tr: CGFloat = position.roundTop ? r : 0
+		let br: CGFloat = position.roundBottom ? r : 0
+		let bl: CGFloat = position.roundBottom ? r : 0
+		
+		var path = Path()
+		path.move(to: CGPoint(x: rect.minX + tl, y: rect.minY))
+		path.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY))
+		if tr > 0 {
+			path.addArc(center: CGPoint(x: rect.maxX - tr, y: rect.minY + tr), radius: tr, startAngle: .degrees(Double(-90)), endAngle: .degrees(Double(0)), clockwise: false)
+		}
+		path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - br))
+		if br > 0 {
+			path.addArc(center: CGPoint(x: rect.maxX - br, y: rect.maxY - br), radius: br, startAngle: .degrees(Double(0)), endAngle: .degrees(Double(90)), clockwise: false)
+		}
+		path.addLine(to: CGPoint(x: rect.minX + bl, y: rect.maxY))
+		if bl > 0 {
+			path.addArc(center: CGPoint(x: rect.minX + bl, y: rect.maxY - bl), radius: bl, startAngle: .degrees(Double(90)), endAngle: .degrees(Double(180)), clockwise: false)
+		}
+		path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + tl))
+		if tl > 0 {
+			path.addArc(center: CGPoint(x: rect.minX + tl, y: rect.minY + tl), radius: tl, startAngle: .degrees(Double(180)), endAngle: .degrees(Double(270)), clockwise: false)
+		}
+		path.closeSubpath()
+		return path
+	}
+}
+
+private struct GroupedCardRowBorderShape: Shape {
+	let position: CardRowPosition
+	let radius: CGFloat
+	
+	func path(in rect: CGRect) -> Path {
+		let inset: CGFloat = 0.375
+		let rRect = rect.insetBy(dx: inset, dy: inset)
+		let r = min(radius, min(rRect.width, rRect.height) / 2)
+		var path = Path()
+		
+		switch position {
+		case .single:
+			return RoundedRectangle(cornerRadius: r, style: .continuous).path(in: rRect)
+		case .top:
+			path.move(to: CGPoint(x: rRect.minX, y: rRect.maxY))
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.minY + r))
+			path.addArc(center: CGPoint(x: rRect.minX + r, y: rRect.minY + r), radius: r, startAngle: .degrees(Double(180)), endAngle: .degrees(Double(270)), clockwise: false)
+			path.addLine(to: CGPoint(x: rRect.maxX - r, y: rRect.minY))
+			path.addArc(center: CGPoint(x: rRect.maxX - r, y: rRect.minY + r), radius: r, startAngle: .degrees(Double(270)), endAngle: .degrees(Double(0)), clockwise: false)
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY))
+		case .middle:
+			path.move(to: CGPoint(x: rRect.minX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.maxY))
+			path.move(to: CGPoint(x: rRect.maxX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY))
+		case .bottom:
+			path.move(to: CGPoint(x: rRect.maxX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY - r))
+			path.addArc(center: CGPoint(x: rRect.maxX - r, y: rRect.maxY - r), radius: r, startAngle: .degrees(Double(0)), endAngle: .degrees(Double(90)), clockwise: false)
+			path.addLine(to: CGPoint(x: rRect.minX + r, y: rRect.maxY))
+			path.addArc(center: CGPoint(x: rRect.minX + r, y: rRect.maxY - r), radius: r, startAngle: .degrees(Double(90)), endAngle: .degrees(Double(180)), clockwise: false)
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.minY))
+		}
+		return path
+	}
+}
+
+private struct FriendCardRowChrome: ViewModifier {
+	let position: CardRowPosition
+	let colorScheme: ColorScheme
+	var dividerLeadingInset: CGFloat = 14
+	
+	private var borderColor: Color {
+		colorScheme == .dark
+			? Color.white.opacity(Double(0.11))
+			: Color.black.opacity(Double(0.07))
+	}
+	
+	func body(content: Content) -> some View {
+		content
+			.background(
+				Color.secondaryGroupedBackground,
+				in: GroupedCardRowShape(position: position, radius: AppRadius.largeCard)
+			)
+			.overlay {
+				GroupedCardRowBorderShape(position: position, radius: AppRadius.largeCard)
+					.stroke(borderColor, lineWidth: 0.75)
+			}
+			.overlay(alignment: .bottom) {
+				if !position.roundBottom {
+					Divider()
+						.opacity(Double(0.22))
+						.padding(.leading, dividerLeadingInset)
+				}
+			}
+	}
+}
+
 private struct CollapsibleSectionHeader: View, Equatable {
 	let title: String
 	let isCollapsed: Bool
@@ -1192,18 +1373,30 @@ private struct CollapsibleSectionHeader: View, Equatable {
 private struct FriendNameTitleView: View {
 	let friend: XMPPFriend
 	let isPinned: Bool
+	let streamerMode: Bool
 	
 	var body: some View {
 		HStack(spacing: 0) {
-			Text(friend.gameName.isEmpty ? friend.jid : friend.gameName)
-				.font(.headline.weight(.semibold))
-				.foregroundStyle(.primary)
-				.lineLimit(1)
-			if !friend.tagLine.isEmpty {
-				Text("#\(friend.tagLine)")
+			if streamerMode {
+				Text(verbatim: "•••••")
+					.font(.headline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Text(verbatim: "#••••")
 					.font(.subheadline)
 					.foregroundStyle(.secondary)
 					.lineLimit(1)
+			} else {
+				Text(friend.gameName.isEmpty ? friend.jid : friend.gameName)
+					.font(.headline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				if !friend.tagLine.isEmpty {
+					Text("#\(friend.tagLine)")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				}
 			}
 			if isPinned {
 				Image(systemName: "pin.fill")
@@ -1221,6 +1414,7 @@ private struct FriendCardRowView: View, Equatable {
 	let isPinned: Bool
 	let unreadCount: Int
 	let openProfileDirectly: Bool
+	let streamerMode: Bool
 	let matchDetail: String?
 	let tierIcon: AssetImage?
 	let onPrimaryTap: () -> Void
@@ -1237,6 +1431,7 @@ private struct FriendCardRowView: View, Equatable {
 			&& lhs.isPinned == rhs.isPinned
 			&& lhs.unreadCount == rhs.unreadCount
 			&& lhs.openProfileDirectly == rhs.openProfileDirectly
+			&& lhs.streamerMode == rhs.streamerMode
 			&& lhs.matchDetail == rhs.matchDetail
 			&& lhs.tierIcon == rhs.tierIcon
 	}
@@ -1258,7 +1453,7 @@ private struct FriendCardRowView: View, Equatable {
 				}
 				
 				VStack(alignment: .leading, spacing: 3) {
-					FriendNameTitleView(friend: friend, isPinned: isPinned)
+					FriendNameTitleView(friend: friend, isPinned: isPinned, streamerMode: streamerMode)
 					
 					Text(Self.statusHeadline(for: friend))
 						.font(.subheadline)
@@ -1291,7 +1486,7 @@ private struct FriendCardRowView: View, Equatable {
 						.font(.caption2.bold().monospacedDigit())
 						.padding(.horizontal, 7)
 						.padding(.vertical, 3)
-						.background(Color.accentColor, in: Capsule())
+						.background(.tint, in: Capsule())
 						.foregroundStyle(.white)
 				}
 				
@@ -1419,14 +1614,16 @@ private struct OwnPartyMemberRow: View {
 	let userID: User.ID
 	let presence: XMPPPresenceUpdate?
 	let assets: AssetCollection?
+	let streamerMode: Bool
 	
 	@LocalData var user: User?
 	@LocalData var identity: Player.Identity?
 	
-	init(userID: User.ID, presence: XMPPPresenceUpdate?, assets: AssetCollection?) {
+	init(userID: User.ID, presence: XMPPPresenceUpdate?, assets: AssetCollection?, streamerMode: Bool) {
 		self.userID = userID
 		self.presence = presence
 		self.assets = assets
+		self.streamerMode = streamerMode
 		self._user = .init(id: userID)
 		self._identity = .init(id: userID)
 	}
@@ -1448,14 +1645,24 @@ private struct OwnPartyMemberRow: View {
 			
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 0) {
-					Text(user?.gameName ?? String(localized: "You"))
-						.font(.headline.weight(.semibold))
-						.lineLimit(1)
-					if let tag = user?.tagLine, !tag.isEmpty {
-						Text("#\(tag)")
+					if streamerMode {
+						Text(verbatim: "•••••")
+							.font(.headline.weight(.semibold))
+							.lineLimit(1)
+						Text(verbatim: "#••••")
 							.font(.subheadline)
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
+					} else {
+						Text(user?.gameName ?? String(localized: "You"))
+							.font(.headline.weight(.semibold))
+							.lineLimit(1)
+						if let tag = user?.tagLine, !tag.isEmpty {
+							Text("#\(tag)")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+						}
 					}
 				}
 				
