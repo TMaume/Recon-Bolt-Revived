@@ -2228,6 +2228,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Auto-Download on Wi-Fi Only" = "Auto-Download on Wi-Fi Only";
 "Auto-Lock" = "Auto-Lock";
 "Auto-open Live Match" = "Auto-open Live Match";
+"Auto Scout" = "Auto Scout";
 "Auto-open match details" = "Auto-open match details";
 "Automatic" = "Automatic";
 "Automatically delete downloaded match details after a set time to keep storage in check." = "Automatically delete downloaded match details after a set time to keep storage in check.";
@@ -2551,7 +2552,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Contracts" = "Contracts";
 "Contracts not loaded" = "Contracts not loaded";
 "Control how the app responds to your interactions and displays content." = "Control how the app responds to your interactions and displays content.";
-"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, and whether active matches appear in Dynamic Island." = "Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, and whether active matches appear in Dynamic Island.";
+"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, whether the lobby is auto-scouted once per player when entering a match, and whether active matches appear in Dynamic Island." = "Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, whether the lobby is auto-scouted once per player when entering a match, and whether active matches appear in Dynamic Island.";
 "Control which player categories are recorded in Name History. Keeping Other Players disabled keeps lookups and refreshes fast." = "Control which player categories are recorded in Name History. Keeping Other Players disabled keeps lookups and refreshes fast.";
 "Controller" = "Controller";
 "Conversion" = "Conversion";

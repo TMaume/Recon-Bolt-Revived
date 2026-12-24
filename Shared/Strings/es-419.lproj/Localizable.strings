@@ -2228,6 +2228,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Auto-Download on Wi-Fi Only" = "Descarga automática solo por Wi-Fi";
 "Auto-Lock" = "Bloqueo automático";
 "Auto-open Live Match" = "Abrir partida en vivo automáticamente";
+"Auto Scout" = "Análisis automático";
 "Auto-open match details" = "Abrir detalles de partida automáticamente";
 "Automatic" = "Automático";
 "Automatically delete downloaded match details after a set time to keep storage in check." = "Elimina automáticamente los detalles de partidas descargados pasado un tiempo para controlar el almacenamiento.";
@@ -2551,7 +2552,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Contracts" = "Contratos";
 "Contracts not loaded" = "Contratos no cargados";
 "Control how the app responds to your interactions and displays content." = "Controla cómo responde la aplicación a tus interacciones y muestra el contenido.";
-"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, and whether active matches appear in Dynamic Island." = "Controla si los detalles de partida se abren y descargan automáticamente, si se reproduce una respuesta háptica sutil al encontrar partida y si las partidas activas aparecen en Dynamic Island.";
+"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, whether the lobby is auto-scouted once per player when entering a match, and whether active matches appear in Dynamic Island." = "Controla si los detalles de partida se abren y descargan automáticamente, si se reproduce una respuesta háptica sutil al encontrar partida, si la sala se analiza automáticamente una vez por jugador al entrar en una partida y si las partidas activas aparecen en Dynamic Island.";
 "Control which player categories are recorded in Name History. Keeping Other Players disabled keeps lookups and refreshes fast." = "Controla qué categorías de jugadores se registran en el historial de nombres. Mantener \"Otros jugadores\" desactivado agiliza las búsquedas y actualizaciones.";
 "Controller" = "Controlador";
 "Conversion" = "Conversión";

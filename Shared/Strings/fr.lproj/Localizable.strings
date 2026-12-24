@@ -2236,6 +2236,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Auto-Download on Wi-Fi Only" = "Téléchargement auto en Wi-Fi uniquement";
 "Auto-Lock" = "Verrouillage auto";
 "Auto-open Live Match" = "Ouvrir le match en direct automatiquement";
+"Auto Scout" = "Analyse auto";
 "Auto-open match details" = "Ouvrir les détails de partie automatiquement";
 "Automatic" = "Automatique";
 "Automatically delete downloaded match details after a set time to keep storage in check." = "Supprime automatiquement les détails de parties téléchargés après un délai défini pour limiter l'espace utilisé.";
@@ -2559,7 +2560,7 @@ Round Details: killed by unknown/unspecified weapon */
 "Contracts" = "Contrats";
 "Contracts not loaded" = "Contrats non chargés";
 "Control how the app responds to your interactions and displays content." = "Contrôlez la façon dont l'application réagit à vos interactions et affiche le contenu.";
-"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, and whether active matches appear in Dynamic Island." = "Choisissez si les détails de partie s'ouvrent et se téléchargent automatiquement, si un léger retour haptique se déclenche lorsqu'une partie est trouvée, et si les parties actives s'affichent dans la Dynamic Island.";
+"Control whether match details open and download automatically, whether a subtle haptic plays when a match is found, whether the lobby is auto-scouted once per player when entering a match, and whether active matches appear in Dynamic Island." = "Choisissez si les détails de partie s'ouvrent et se téléchargent automatiquement, si un léger retour haptique se déclenche lorsqu'une partie est trouvée, si le salon est analysé automatiquement une fois par joueur en entrant en partie, et si les parties actives s'affichent dans la Dynamic Island.";
 "Control which player categories are recorded in Name History. Keeping Other Players disabled keeps lookups and refreshes fast." = "Choisissez quelles catégories de joueurs sont enregistrées dans l'historique des pseudos. Laisser « Autres joueurs » désactivé garde les recherches rapides.";
 "Controller" = "Contrôleur";
 "Conversion" = "Conversion";
