@@ -269,32 +269,109 @@ struct RankedAnalysisView: View {
 				}
 				.pickerStyle(.segmented)
 				
-				if let analysis {
-					if !analysis.missingDetailsIDs.isEmpty {
-						missingDetailsBanner(missingIDs: analysis.missingDetailsIDs)
+				Group {
+					if let analysis {
+						Group {
+							if !analysis.missingDetailsIDs.isEmpty {
+								missingDetailsBanner(missingIDs: analysis.missingDetailsIDs)
+							}
+							
+							rankCard(analysis)
+							
+							matchAnalysisSummaryCard(analysis)
+							
+							if let perf = analysis.lobbyPerformance {
+								performanceVsLobbyCard(perf)
+							}
+							
+							whatToDoNextCard(analysis)
+							
+							if !analysis.matches.isEmpty {
+								rrChartCard(analysis)
+								recentMatchesCard(analysis)
+							}
+							
+							if !analysis.agentPerformance.isEmpty {
+								agentPerformanceCard(analysis.agentPerformance)
+							}
+						}
+						.transition(.opacity)
+					} else {
+						VStack(spacing: 14) {
+							VStack(alignment: .leading, spacing: 12) {
+								HStack(spacing: 12) {
+									Circle()
+										.fill(Color.secondary.opacity(Double(0.18)))
+										.frame(width: 52, height: 52)
+									VStack(alignment: .leading, spacing: 3) {
+										Text("Player#TAG")
+											.font(.caption.weight(.medium))
+											.foregroundStyle(.secondary)
+										Text("Immortal 1")
+											.font(.title3.weight(.bold))
+										Text("ELO 2150 · Highest: Immortal 2")
+											.font(.caption)
+											.foregroundStyle(.secondary)
+									}
+									Spacer()
+									VStack(alignment: .trailing, spacing: 4) {
+										Text("+19 RR")
+											.font(.subheadline.weight(.bold).monospacedDigit())
+											.padding(.horizontal, 9)
+											.padding(.vertical, 4)
+											.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+										Text("50 RR")
+											.font(.caption.weight(.bold).monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
+								}
+								Capsule()
+									.fill(Color.tertiaryGroupedBackground)
+									.frame(height: 7)
+							}
+							.padding(14)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+							
+							VStack(alignment: .leading, spacing: 8) {
+								Text("Hidden MMR Signal")
+									.font(.headline.weight(.bold))
+								Text("Recent match performance compared to your current rank tier.")
+									.font(.subheadline)
+									.foregroundStyle(.secondary)
+								HStack(spacing: 10) {
+									ForEach(0..<3, id: \.self) { _ in
+										RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+											.fill(Color.tertiaryGroupedBackground)
+											.frame(height: 48)
+											.frame(maxWidth: .infinity)
+									}
+								}
+							}
+							.padding(14)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+							
+							VStack(alignment: .leading, spacing: 10) {
+								Text("What to focus on")
+									.font(.headline.weight(.bold))
+								ForEach(0..<2, id: \.self) { _ in
+									RoundedRectangle(cornerRadius: 6, style: .continuous)
+										.fill(Color.secondary.opacity(Double(0.14)))
+										.frame(maxWidth: .infinity)
+										.frame(height: 18)
+								}
+							}
+							.padding(14)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						}
+						.redacted(reason: .placeholder)
+						.accessibilityLabel("Loading ranked analysis")
+						.transition(.opacity)
 					}
-					
-					rankCard(analysis)
-					
-					matchAnalysisSummaryCard(analysis)
-					
-					if let perf = analysis.lobbyPerformance {
-						performanceVsLobbyCard(perf)
-					}
-					
-					whatToDoNextCard(analysis)
-					
-					if !analysis.matches.isEmpty {
-						rrChartCard(analysis)
-						recentMatchesCard(analysis)
-					}
-					
-					if !analysis.agentPerformance.isEmpty {
-						agentPerformanceCard(analysis.agentPerformance)
-					}
-				} else {
-					HubCardsSkeletonView(rowCount: 3, inline: true)
 				}
+				.skeletonCrossfade(value: analysis != nil)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)

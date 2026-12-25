@@ -64,28 +64,85 @@ struct HeadToHeadView: View {
 					}
 				}
 
-				if isLoading && comparison == nil {
-					HubCardsSkeletonView(rowCount: 3, inline: true)
-				} else if let loadError, comparison == nil {
-					VStack(spacing: 8) {
-						Image(systemName: "exclamationmark.triangle.fill")
-							.font(.title2)
-							.foregroundStyle(.orange)
-						Text("Couldn't compare players")
-							.font(.headline.weight(.bold))
-						Text(loadError)
-							.font(.caption)
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
+				Group {
+					if isLoading && comparison == nil {
+						VStack(alignment: .leading, spacing: 16) {
+							VStack(alignment: .leading, spacing: 8) {
+								ReconSectionHeader("Core Stats", systemImage: "chart.bar.xaxis") {
+									Text("10 vs 10 games")
+										.font(.caption2.weight(.bold).monospacedDigit())
+										.foregroundStyle(.secondary)
+								}
+								
+								VStack(spacing: 12) {
+									ForEach(0..<4, id: \.self) { _ in
+										VStack(spacing: 6) {
+											HStack {
+												Text("1.18")
+													.font(.subheadline.weight(.bold).monospacedDigit())
+												Spacer()
+												Text("K/D")
+													.font(.system(size: 10.5, weight: .bold))
+													.foregroundStyle(.secondary)
+												Spacer()
+												Text("1.05")
+													.font(.subheadline.weight(.bold).monospacedDigit())
+											}
+											Capsule()
+												.fill(Color.secondary.opacity(Double(0.18)))
+												.frame(height: 6)
+										}
+									}
+								}
+								.padding(14)
+								.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+							}
+							
+							VStack(alignment: .leading, spacing: 8) {
+								ReconSectionHeader("Common Maps", systemImage: "map.fill")
+								ForEach(0..<3, id: \.self) { _ in
+									HStack {
+										Text("Ascent")
+											.font(.subheadline.weight(.semibold))
+										Spacer()
+										Text("60% vs 45%")
+											.font(.caption.monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
+									.padding(12)
+									.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+								}
+							}
+						}
+						.redacted(reason: .placeholder)
+						.accessibilityLabel("Loading head-to-head comparison")
+						.transition(.opacity)
+					} else if let loadError, comparison == nil {
+						VStack(spacing: 8) {
+							Image(systemName: "exclamationmark.triangle.fill")
+								.font(.title2)
+								.foregroundStyle(.orange)
+							Text("Couldn't compare players")
+								.font(.headline.weight(.bold))
+							Text(loadError)
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.multilineTextAlignment(.center)
+						}
+						.frame(maxWidth: .infinity)
+						.padding(24)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						.transition(.opacity)
+					} else if let data = comparison {
+						Group {
+							coreStatsCard(data)
+							commonMapsSection(data.commonMaps)
+							commonAgentsSection(data.commonAgents)
+						}
+						.transition(.opacity)
 					}
-					.frame(maxWidth: .infinity)
-					.padding(24)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-				} else if let data = comparison {
-					coreStatsCard(data)
-					commonMapsSection(data.commonMaps)
-					commonAgentsSection(data.commonAgents)
 				}
+				.skeletonCrossfade(value: comparison != nil || !isLoading)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)

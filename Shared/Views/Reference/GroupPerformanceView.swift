@@ -204,27 +204,35 @@ struct GroupPerformanceView: View {
 					syncMissingMatchesBanner
 				}
 				
-				if let report {
-					if viewMode == .prep {
-						TeamCompVetoView(
-							userID: userID,
-							entries: cacheStore.cachedEntriesSnapshot(for: userID),
-							report: report,
-							friendHints: isOwnAccount ? friendHintsSnapshot : [:],
-							resolvedNames: resolvedNamesByID,
-							selectedActID: selectedActID,
-							queueScope: queueScope
-						)
-					} else if report.analyzedMatches == 0 {
-						noAnalyzedMatchesCard
-					} else if viewMode == .players {
-						playersModeContent(report)
+				Group {
+					if let report {
+						if viewMode == .prep {
+							TeamCompVetoView(
+								userID: userID,
+								entries: cacheStore.cachedEntriesSnapshot(for: userID),
+								report: report,
+								friendHints: isOwnAccount ? friendHintsSnapshot : [:],
+								resolvedNames: resolvedNamesByID,
+								selectedActID: selectedActID,
+								queueScope: queueScope
+							)
+							.transition(.opacity)
+						} else if report.analyzedMatches == 0 {
+							noAnalyzedMatchesCard
+								.transition(.opacity)
+						} else if viewMode == .players {
+							playersModeContent(report)
+								.transition(.opacity)
+						} else {
+							groupsModeContent(report)
+								.transition(.opacity)
+						}
 					} else {
-						groupsModeContent(report)
+						loadingCard
+							.transition(.opacity)
 					}
-				} else {
-					loadingCard
 				}
+				.skeletonCrossfade(value: report != nil)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -1107,7 +1115,49 @@ struct GroupPerformanceView: View {
 	// MARK: - Empty / Loading Cards
 	
 	private var loadingCard: some View {
-		HubCardsSkeletonView(rowCount: 3, inline: true)
+		VStack(spacing: 12) {
+			HStack(spacing: 10) {
+				ForEach(0..<3, id: \.self) { _ in
+					VStack(alignment: .leading, spacing: 4) {
+						Text("WIN RATE")
+							.font(.system(size: 10, weight: .bold))
+							.foregroundStyle(.secondary)
+						Text("54.2%")
+							.font(.title3.weight(.heavy).monospacedDigit())
+					}
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(12)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+			
+			ForEach(0..<4, id: \.self) { _ in
+				HStack(spacing: 12) {
+					RoundedRectangle(cornerRadius: 10, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.16)))
+						.frame(width: 44, height: 44)
+					VStack(alignment: .leading, spacing: 4) {
+						Text("Teammate Name#TAG")
+							.font(.subheadline.weight(.bold))
+						Text("12 matches · Duo")
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					Spacer()
+					VStack(alignment: .trailing, spacing: 3) {
+						Text("58% WR")
+							.font(.subheadline.weight(.bold).monospacedDigit())
+						Text("+42 RR")
+							.font(.caption2.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+				}
+				.padding(12)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			}
+		}
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading group stats")
 	}
 	
 	private var noAnalyzedMatchesCard: some View {

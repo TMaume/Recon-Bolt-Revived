@@ -548,19 +548,84 @@ struct MapRatingsView: View {
 					mapSelectorCarousel
 				}
 				
-				if let report = selectedReport {
-					heroRankCard(report)
-					fourPillarStatsGrid(report)
-					minimapAndBestAgentsRow(report)
-					if report.hasPlayed {
-						extendedTacticalAnalyticsCard(report)
-						matchHistoryTableCard(report)
+				Group {
+					if let report = selectedReport {
+						Group {
+							heroRankCard(report)
+							fourPillarStatsGrid(report)
+							minimapAndBestAgentsRow(report)
+							if report.hasPlayed {
+								extendedTacticalAnalyticsCard(report)
+								matchHistoryTableCard(report)
+							} else {
+								unplayedMapCard(report)
+							}
+						}
+						.transition(.opacity)
 					} else {
-						unplayedMapCard(report)
+						VStack(spacing: 16) {
+							// Hero rank card skeleton
+							VStack(spacing: 16) {
+								HStack(spacing: 18) {
+									Circle()
+										.fill(Color.secondary.opacity(Double(0.18)))
+										.frame(width: 92, height: 92)
+									VStack(alignment: .leading, spacing: 6) {
+										Text("RANK")
+											.font(.caption.weight(.bold))
+											.foregroundStyle(.secondary)
+										Text("342")
+											.font(.system(size: 56, weight: .black, design: .rounded))
+										Text("58 pts to S")
+											.font(.caption.weight(.semibold))
+											.foregroundStyle(.secondary)
+									}
+									Spacer()
+								}
+								Capsule()
+									.fill(Color.secondary.opacity(Double(0.14)))
+									.frame(height: 18)
+							}
+							.padding(18)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+							.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+							
+							// 2x2 four-pillar stats grid skeleton
+							LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+								ForEach(0..<4, id: \.self) { _ in
+									VStack(spacing: 6) {
+										Text("OVERALL WIN RATE")
+											.font(.system(size: 11, weight: .bold))
+											.foregroundStyle(.secondary)
+										Text("54%")
+											.font(.system(size: 28, weight: .black, design: .rounded))
+									}
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 16)
+									.padding(.horizontal, 10)
+									.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+									.cardStroke(AppRadius.card, colorScheme: colorScheme)
+								}
+							}
+							
+							// Minimap & agents row skeleton
+							HStack(spacing: 10) {
+								RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+									.fill(Color.secondaryGroupedBackground)
+									.frame(height: 186)
+									.cardStroke(AppRadius.card, colorScheme: colorScheme)
+								RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+									.fill(Color.secondaryGroupedBackground)
+									.frame(height: 186)
+									.cardStroke(AppRadius.card, colorScheme: colorScheme)
+							}
+						}
+						.redacted(reason: .placeholder)
+						.accessibilityLabel("Loading map ranks")
+						.transition(.opacity)
 					}
-				} else {
-					HubCardsSkeletonView(rowCount: 3, inline: true)
 				}
+				.skeletonCrossfade(value: selectedReport != nil)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)

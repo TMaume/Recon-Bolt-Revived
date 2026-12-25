@@ -58,60 +58,68 @@ struct SessionRecapView: View {
 	var body: some View {
 		ScrollView {
 			VStack(alignment: .leading, spacing: 18) {
-				if isBuildingSessions {
-					HubCardsSkeletonView(rowCount: 3, inline: true)
-				} else if sessions.isEmpty {
-					VStack(spacing: 10) {
-						Image(systemName: "clock.badge.checkmark")
-							.font(.system(size: 38, weight: .light))
-							.foregroundStyle(.secondary)
-						Text("No Session Activity Yet")
-							.font(.headline.weight(.bold))
-						Text("Open recent matches to cache their details and generate play-session recaps.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.multilineTextAlignment(.center)
-					}
-					.frame(maxWidth: .infinity)
-					.padding(28)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-				} else {
-					if sessions.count > 1 {
-						sessionSelectorBar
-					}
-					
-					if let session = activeSession {
-						SessionRecapCard(
-							session: session,
-							user: user,
-							cardID: identity?.cardID,
-							assets: assets
-						)
-						
-						if let tiltReport = tiltReportsBySessionID[session.id] {
-							SessionTiltCoachCard(
-								report: tiltReport,
-								warmupLog: warmupStore.warmupLog(for: session)
-							)
+				Group {
+					if isBuildingSessions {
+						SessionRecapSkeletonView()
+							.transition(.opacity)
+					} else if sessions.isEmpty {
+						VStack(spacing: 10) {
+							Image(systemName: "clock.badge.checkmark")
+								.font(.system(size: 38, weight: .light))
+								.foregroundStyle(.secondary)
+							Text("No Session Activity Yet")
+								.font(.headline.weight(.bold))
+							Text("Open recent matches to cache their details and generate play-session recaps.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.multilineTextAlignment(.center)
 						}
-						
-						WarmupRoutineCard(sessions: sessions, store: warmupStore)
-						
-						Button {
-							sharingSession = session
-						} label: {
-							Label("Share Session Recap", systemImage: "square.and.arrow.up")
-								.font(.headline)
-								.foregroundStyle(.white)
-								.frame(maxWidth: .infinity)
-								.padding(.vertical, 14)
-								.background(.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+						.frame(maxWidth: .infinity)
+						.padding(28)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+						.transition(.opacity)
+					} else {
+						Group {
+							if sessions.count > 1 {
+								sessionSelectorBar
+							}
+							
+							if let session = activeSession {
+								SessionRecapCard(
+									session: session,
+									user: user,
+									cardID: identity?.cardID,
+									assets: assets
+								)
+								
+								if let tiltReport = tiltReportsBySessionID[session.id] {
+									SessionTiltCoachCard(
+										report: tiltReport,
+										warmupLog: warmupStore.warmupLog(for: session)
+									)
+								}
+								
+								WarmupRoutineCard(sessions: sessions, store: warmupStore)
+								
+								Button {
+									sharingSession = session
+								} label: {
+									Label("Share Session Recap", systemImage: "square.and.arrow.up")
+										.font(.headline)
+										.foregroundStyle(.white)
+										.frame(maxWidth: .infinity)
+										.padding(.vertical, 14)
+										.background(.tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+								}
+								.buttonStyle(.plain)
+								
+								matchesSection(for: session)
+							}
 						}
-						.buttonStyle(.plain)
-						
-						matchesSection(for: session)
+						.transition(.opacity)
 					}
 				}
+				.skeletonCrossfade(value: !isBuildingSessions)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -280,6 +288,78 @@ struct SessionRecapView: View {
 			}
 			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 		}
+	}
+}
+
+struct SessionRecapSkeletonView: View {
+	var body: some View {
+		VStack(alignment: .leading, spacing: 18) {
+			HStack(alignment: .top) {
+				VStack(alignment: .leading, spacing: 3) {
+					Text("SESSION RECAP")
+						.font(.caption2.weight(.semibold))
+						.tracking(0.8)
+						.foregroundStyle(.secondary)
+					Text("December 25")
+						.font(.title3.weight(.bold))
+					Text("14:00 – 16:30")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+				VStack(alignment: .trailing, spacing: 3) {
+					Text("4 MATCHES")
+						.font(.caption2.weight(.bold).monospacedDigit())
+					Text("COMPETITIVE")
+						.font(.caption2.weight(.semibold))
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			Text("3W – 1L")
+				.font(.system(size: 36, weight: .black, design: .rounded))
+				.monospacedDigit()
+			
+			HStack(spacing: 12) {
+				Circle()
+					.fill(Color.secondary.opacity(Double(0.18)))
+					.frame(width: 40, height: 40)
+				VStack(alignment: .leading, spacing: 2) {
+					Text("Player#TAG")
+						.font(.subheadline.weight(.bold))
+					Text("Net RR gain")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+				Text("+42 RR")
+					.font(.headline.weight(.bold).monospacedDigit())
+					.padding(.horizontal, 10)
+					.padding(.vertical, 5)
+					.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+			}
+			
+			HStack(spacing: 10) {
+				ForEach(0..<3, id: \.self) { _ in
+					RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+						.fill(Color.tertiaryGroupedBackground)
+						.frame(height: 54)
+						.frame(maxWidth: .infinity)
+				}
+			}
+			
+			RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+				.fill(Color.tertiaryGroupedBackground)
+				.frame(height: 44)
+		}
+		.padding(20)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+		.overlay(
+			RoundedRectangle(cornerRadius: 22, style: .continuous)
+				.strokeBorder(Color.primary.opacity(Double(0.10)), lineWidth: 1)
+		)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading session recap")
 	}
 }
 
