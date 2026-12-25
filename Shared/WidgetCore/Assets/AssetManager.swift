@@ -58,6 +58,10 @@ public final class AssetManager: ObservableObject {
 	
 	private nonisolated static let legacyStoredDefaultsKey = "AssetManager.stored"
 	
+	public nonisolated static var binaryStoredFileURL: URL {
+		FolderLocations.localData.appendingPathComponent("AssetCollection.plist", isDirectory: false)
+	}
+	
 	public nonisolated static var storedFileURL: URL {
 		FolderLocations.localData.appendingPathComponent("AssetCollection.json", isDirectory: false)
 	}
@@ -92,7 +96,7 @@ public final class AssetManager: ObservableObject {
 		} else {
 			self.isLoadingInitialAssets = true
 			let loadTask = Task { @MainActor [weak self] in
-				let loaded = await Task.detached(priority: .userInitiated) {
+				let loaded = await Task.detached(priority: .high) {
 					Self.loadStoredAssetsFromDiskOrMigrate()
 				}.value
 				guard let self else { return }
@@ -239,6 +243,7 @@ public final class AssetManager: ObservableObject {
 		assets = nil
 		storage.schemaVersion = 0
 		await Task.detached(priority: .utility) {
+			try? FileManager.default.removeItem(at: Self.binaryStoredFileURL)
 			try? FileManager.default.removeItem(at: Self.storedFileURL)
 			UserDefaults.shared.removeObject(forKey: Self.legacyStoredDefaultsKey)
 		}.value
@@ -246,8 +251,10 @@ public final class AssetManager: ObservableObject {
 	
 	public nonisolated static func computeStorageSizes() async -> (installedBytes: Int64, backupBytes: Int64, widgetBytes: Int64) {
 		await Task.detached(priority: .userInitiated) {
-			let fileBytes = FileManager.default.sizeOfItem(atPath: Self.storedFileURL.path)
-			let installedBytes = Int64(fileBytes ?? Self.legacyStoredDefaultsData()?.count ?? 0)
+			let binaryBytes = FileManager.default.sizeOfItem(atPath: Self.binaryStoredFileURL.path)
+			let jsonBytes = FileManager.default.sizeOfItem(atPath: Self.storedFileURL.path)
+			let combined = Int64(binaryBytes ?? 0) + Int64(jsonBytes ?? 0)
+			let installedBytes = combined > 0 ? combined : Int64(Self.legacyStoredDefaultsData()?.count ?? 0)
 			let backupBytes = Int64(FileManager.default.sizeOfItem(atPath: Self.backupFileURL.path) ?? 0)
 			let widgetBytes = Self.computeWidgetBytes()
 			return (installedBytes, backupBytes, widgetBytes)
@@ -263,32 +270,88 @@ public final class AssetManager: ObservableObject {
 		cachedWidgetAssets ?? loadStoredAssetsFromDiskOrMigrate()
 	}
 	
+	private nonisolated static func decodeStoredCollection(from url: URL, preferBinaryPlist: Bool) -> AssetCollection? {
+		guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+		if preferBinaryPlist {
+			if let decoded = try? PropertyListDecoder().decode(AssetCollection.self, from: data) {
+				return decoded
+			}
+			return try? JSONDecoder().decode(AssetCollection.self, from: data)
+		} else {
+			if let decoded = try? JSONDecoder().decode(AssetCollection.self, from: data) {
+				return decoded
+			}
+			return try? PropertyListDecoder().decode(AssetCollection.self, from: data)
+		}
+	}
+	
+	private nonisolated static func encodeCollectionForDisk(_ collection: AssetCollection) throws -> (data: Data, isBinaryPlist: Bool) {
+		let plistEncoder = PropertyListEncoder()
+		plistEncoder.outputFormat = .binary
+		do {
+			let data = try plistEncoder.encode(collection)
+			return (data, true)
+		} catch {
+			AppLogger.assets.warning("binary plist encode failed, falling back to JSON: \(String(describing: error), privacy: .private)")
+			let jsonData = try JSONEncoder().encode(collection)
+			return (jsonData, false)
+		}
+	}
+	
 	private nonisolated static func loadStoredAssetsFromDiskOrMigrate() -> AssetCollection? {
 		PerfMonitor.measure("AssetManager.loadStoredAssets", warnOverMs: 5.0) {
 			let fm = FileManager.default
-			let decoder = JSONDecoder()
 			
-			if fm.fileExists(atPath: storedFileURL.path) {
-				if let data = try? Data(contentsOf: storedFileURL),
-				   let decoded = try? decoder.decode(AssetCollection.self, from: data) {
+			// Fast path: binary PropertyList (App + read-only Widgets)
+			if fm.fileExists(atPath: binaryStoredFileURL.path) {
+				if let decoded = decodeStoredCollection(from: binaryStoredFileURL, preferBinaryPlist: true) {
 					return decoded
 				}
 				if fm.fileExists(atPath: backupFileURL.path),
-				   let backupData = try? Data(contentsOf: backupFileURL),
-				   let decodedBackup = try? decoder.decode(AssetCollection.self, from: backupData) {
+				   let decodedBackup = decodeStoredCollection(from: backupFileURL, preferBinaryPlist: true) {
+					return decodedBackup
+				}
+				return nil
+			}
+			
+			// Legacy JSON path with silent background migration to binary plist
+			if fm.fileExists(atPath: storedFileURL.path) {
+				if let decoded = decodeStoredCollection(from: storedFileURL, preferBinaryPlist: false) {
+					if !RuntimeEnvironment.isWidgetExtension {
+						Task.detached(priority: .utility) {
+							do {
+								let encoded = try encodeCollectionForDisk(decoded)
+								guard encoded.isBinaryPlist else { return }
+								try FileManager.default.createDirectory(
+									at: binaryStoredFileURL.deletingLastPathComponent(),
+									withIntermediateDirectories: true
+								)
+								try encoded.data.write(to: binaryStoredFileURL, options: .atomic)
+								try? FileManager.default.removeItem(at: storedFileURL)
+							} catch {
+								AppLogger.assets.error("failed to migrate AssetCollection to binary plist: \(String(describing: error), privacy: .private)")
+							}
+						}
+					}
+					return decoded
+				}
+				if fm.fileExists(atPath: backupFileURL.path),
+				   let decodedBackup = decodeStoredCollection(from: backupFileURL, preferBinaryPlist: true) {
 					return decodedBackup
 				}
 				return nil
 			}
 			
 			if let legacyData = legacyStoredDefaultsData(),
-			   let decoded = try? decoder.decode(AssetCollection.self, from: legacyData) {
+			   let decoded = try? JSONDecoder().decode(AssetCollection.self, from: legacyData) {
 				do {
 					try fm.createDirectory(
-						at: storedFileURL.deletingLastPathComponent(),
+						at: binaryStoredFileURL.deletingLastPathComponent(),
 						withIntermediateDirectories: true
 					)
-					try legacyData.write(to: storedFileURL, options: .atomic)
+					let encoded = try encodeCollectionForDisk(decoded)
+					let targetURL = encoded.isBinaryPlist ? binaryStoredFileURL : storedFileURL
+					try encoded.data.write(to: targetURL, options: .atomic)
 					UserDefaults.shared.removeObject(forKey: legacyStoredDefaultsKey)
 				} catch {
 					AppLogger.assets.error("failed to migrate AssetCollection to file: \(String(describing: error), privacy: .private)")
@@ -297,8 +360,7 @@ public final class AssetManager: ObservableObject {
 			}
 			
 			if fm.fileExists(atPath: backupFileURL.path),
-			   let backupData = try? Data(contentsOf: backupFileURL),
-			   let decodedBackup = try? decoder.decode(AssetCollection.self, from: backupData) {
+			   let decodedBackup = decodeStoredCollection(from: backupFileURL, preferBinaryPlist: true) {
 				return decodedBackup
 			}
 			return nil
@@ -421,13 +483,16 @@ public final class AssetManager: ObservableObject {
 		try await Task.detached(priority: .utility) {
 			let fm = FileManager.default
 			try fm.createDirectory(
-				at: Self.storedFileURL.deletingLastPathComponent(),
+				at: Self.binaryStoredFileURL.deletingLastPathComponent(),
 				withIntermediateDirectories: true
 			)
-			if fm.fileExists(atPath: Self.storedFileURL.path) {
+			let sourceForBackup: URL? = fm.fileExists(atPath: Self.binaryStoredFileURL.path)
+				? Self.binaryStoredFileURL
+				: (fm.fileExists(atPath: Self.storedFileURL.path) ? Self.storedFileURL : nil)
+			if let sourceForBackup {
 				let tempBackup = Self.backupFileURL.appendingPathExtension("tmp")
 				try? fm.removeItem(at: tempBackup)
-				try? fm.copyItem(at: Self.storedFileURL, to: tempBackup)
+				try? fm.copyItem(at: sourceForBackup, to: tempBackup)
 				if fm.fileExists(atPath: tempBackup.path) {
 					try? fm.removeItem(at: Self.backupFileURL)
 					try? fm.moveItem(at: tempBackup, to: Self.backupFileURL)
@@ -435,8 +500,14 @@ public final class AssetManager: ObservableObject {
 			} else if let legacyData = Self.legacyStoredDefaultsData() {
 				try? legacyData.write(to: Self.backupFileURL, options: .atomic)
 			}
-			let encoded = try JSONEncoder().encode(collection)
-			try encoded.write(to: Self.storedFileURL, options: .atomic)
+			let encoded = try Self.encodeCollectionForDisk(collection)
+			if encoded.isBinaryPlist {
+				try encoded.data.write(to: Self.binaryStoredFileURL, options: .atomic)
+				try? fm.removeItem(at: Self.storedFileURL)
+			} else {
+				try encoded.data.write(to: Self.storedFileURL, options: .atomic)
+				try? fm.removeItem(at: Self.binaryStoredFileURL)
+			}
 			UserDefaults.shared.removeObject(forKey: Self.legacyStoredDefaultsKey)
 		}.value
 	}

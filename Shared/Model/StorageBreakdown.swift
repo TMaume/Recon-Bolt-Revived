@@ -33,6 +33,7 @@ struct StorageBreakdown: Sendable {
 			summaryURL.lastPathComponent,
 			userURL.lastPathComponent,
 			identityURL.lastPathComponent,
+			AssetManager.binaryStoredFileURL.lastPathComponent,
 			AssetManager.storedFileURL.lastPathComponent,
 			AssetManager.backupFileURL.lastPathComponent,
 		]
