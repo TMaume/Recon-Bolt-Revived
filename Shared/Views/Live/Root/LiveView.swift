@@ -10,6 +10,7 @@ import AudioToolbox
 struct LiveView: View {
 	let userID: User.ID
 	var isTabActive: Bool = true
+	var isInitialTab: Bool = false
 	
 	@State var contractsProgress: ContractsProgress? {
 		didSet {
@@ -30,13 +31,15 @@ struct LiveView: View {
 	
 	@State private var lastContractsRefresh: Date?
 	@State private var isRefreshingContracts = false
+	@State private var hasAttemptedContractsLoad = false
 	@State private var lastLoadoutRefresh: Date?
 	@State private var isRefreshingLoadout = false
+	@State private var hasAttemptedLoadoutLoad = false
 	
 	@StateObject private var liveSession = LivePartySession()
 	@ObservedObject private var activityManager = LiveMatchActivityManager.shared
 	@Environment(\.socialManagerRef) private var socialManager
-	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .contracts
+	@SceneStorage("LiveView.segment") private var selectedSegment: MissionControlSegment = .loadout
 	@AppStorage("LiveGameBox.shouldAutoShow") private var shouldAutoShowMatch = false
 	@AppStorage("vibrateOnMatchFound") private var vibrateOnMatchFound = true
 	@State private var lastAutoShownMatch: ActiveMatch?
@@ -54,40 +57,107 @@ struct LiveView: View {
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	
 	private struct LiveContractsCacheSnapshot: Codable {
+		var userID: User.ID? = nil
 		var contracts: ContractDetails
 		var daily: DailyTicketProgress
 		var fetchTime: Date
 		var accountXP: AccountXP?
 		var activeRecruitment: ActiveRecruitmentEvent?
 		var agentMastery: AgentMastery?
+		
+		func matches(userID expectedUserID: User.ID) -> Bool {
+			userID == nil || userID == expectedUserID
+		}
+	}
+	
+	private struct LiveLoadoutCacheSnapshot: Codable {
+		var userID: User.ID
+		var loadout: Loadout
+		var inventory: Inventory
+		var fetchTime: Date
 	}
 	
 	private static func contractsCacheFilename(for userID: User.ID) -> String {
 		"LiveContractsCache.\(userID.rawID.description).v1.json"
 	}
 	
+	private static func loadoutCacheFilename(for userID: User.ID) -> String {
+		"LiveLoadoutCache.\(userID.rawID.description).v1.json"
+	}
+	
+	init(
+		userID: User.ID,
+		isTabActive: Bool = true,
+		isInitialTab: Bool = false,
+		contractsProgress: ContractsProgress? = nil
+	) {
+		self.userID = userID
+		self.isTabActive = isTabActive
+		self.isInitialTab = isInitialTab
+		self._user = LocalData(id: userID)
+		
+		if let contractsProgress {
+			self._contractsProgress = State(initialValue: contractsProgress)
+			self._loadoutInfo = State(initialValue: nil)
+			self._accountXP = State(initialValue: nil)
+			self._activeRecruitment = State(initialValue: nil)
+			self._agentMastery = State(initialValue: nil)
+		} else if isInitialTab {
+			if let loadoutSnap = LocalJSONStore.load(
+				LiveLoadoutCacheSnapshot.self,
+				from: Self.loadoutCacheFilename(for: userID)
+			), loadoutSnap.userID == userID {
+				self._loadoutInfo = State(initialValue: LoadoutInfo(loadout: loadoutSnap.loadout, inventory: loadoutSnap.inventory))
+			} else {
+				self._loadoutInfo = State(initialValue: nil)
+			}
+			if let contractSnap = LocalJSONStore.load(
+				LiveContractsCacheSnapshot.self,
+				from: Self.contractsCacheFilename(for: userID)
+			), contractSnap.matches(userID: userID) {
+				var progress = ContractsProgress(contracts: contractSnap.contracts, daily: contractSnap.daily)
+				progress.fetchTime = contractSnap.fetchTime
+				self._contractsProgress = State(initialValue: progress)
+				self._accountXP = State(initialValue: contractSnap.accountXP)
+				self._activeRecruitment = State(initialValue: contractSnap.activeRecruitment)
+				self._agentMastery = State(initialValue: contractSnap.agentMastery)
+			} else {
+				self._contractsProgress = State(initialValue: nil)
+				self._accountXP = State(initialValue: nil)
+				self._activeRecruitment = State(initialValue: nil)
+				self._agentMastery = State(initialValue: nil)
+			}
+		} else {
+			self._contractsProgress = State(initialValue: nil)
+			self._loadoutInfo = State(initialValue: nil)
+			self._accountXP = State(initialValue: nil)
+			self._activeRecruitment = State(initialValue: nil)
+			self._agentMastery = State(initialValue: nil)
+		}
+	}
+	
 	private let refreshCooldown: TimeInterval = 60
 	
 	private enum MissionControlSegment: String, CaseIterable, Identifiable {
-		case contracts = "Contracts"
-		case party = "Party"
 		case loadout = "Loadout"
+		case party = "Party"
+		case contracts = "Contracts"
 		
 		var id: String { rawValue }
 		
 		var localizedTitle: String {
 			switch self {
-			case .contracts: return String(localized: "Contracts")
-			case .party: return String(localized: "Party")
 			case .loadout: return String(localized: "Loadout")
+			case .party: return String(localized: "Party")
+			case .contracts: return String(localized: "Contracts")
 			}
 		}
 		
 		var symbol: String {
 			switch self {
-			case .contracts: return "checklist"
-			case .party: return "person.2.fill"
 			case .loadout: return "scope"
+			case .party: return "person.2.fill"
+			case .contracts: return "checklist"
 			}
 		}
 	}
@@ -96,6 +166,11 @@ struct LiveView: View {
 		let generation: Int
 		let assetsVersion: AssetVersion?
 		let currentActID: Act.ID?
+	}
+	
+	private struct PresenceLoadTrigger: Equatable {
+		let userID: User.ID
+		let isTabActive: Bool
 	}
 	
 	private struct SegmentLoadTrigger: Equatable {
@@ -162,18 +237,15 @@ struct LiveView: View {
 		.withLocalData($user, id: userID)
 		.id(userID)
 		.updatingGameConfig()
-		.onAppear {
-			if isTabActive {
-				Task {
-					await load { try await liveSession.refresh(using: $0) }
-				}
-			}
+		.task(id: PresenceLoadTrigger(userID: userID, isTabActive: isTabActive)) {
+			guard isTabActive else { return }
+			await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 		}
 		.onChange(of: isAutoShowingMatch) { isShowing in
 			if !isShowing {
 				liveSession.shownMatch = nil
 				Task {
-					await load { try await liveSession.refresh(using: $0) }
+					await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 				}
 			}
 		}
@@ -203,7 +275,7 @@ struct LiveView: View {
 			lastPresenceStatus = status
 			guard isTabActive, !isViewingMatch else { return }
 			Task {
-				await load { try await liveSession.refresh(using: $0) }
+				await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 			}
 		}
 		.task(id: liveSession.activeMatch) {
@@ -220,13 +292,16 @@ struct LiveView: View {
 		.task(id: SegmentLoadTrigger(userID: userID, segment: selectedSegment, isTabActive: isTabActive)) {
 			guard isTabActive else { return }
 			switch selectedSegment {
+			case .loadout:
+				await hydrateLoadoutSnapshotIfNeeded()
+				await refreshLoadout(force: false)
 			case .contracts:
 				await hydrateContractsSnapshotIfNeeded()
 				await refreshContracts(force: false)
-			case .loadout:
-				await refreshLoadout(force: false)
 			case .party:
-				break
+				if !liveSession.hasCompletedInitialRefresh {
+					await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
+				}
 			}
 		}
 		.onSceneActivation {
@@ -258,7 +333,7 @@ struct LiveView: View {
 			isPaused: isViewingMatch || !isTabActive,
 			refreshInterval: isTransitioning ? Double(2.5) : Double(5)
 		) {
-			await load { try await liveSession.refresh(using: $0) }
+			await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 		}
 		
 		if let activeMatch = liveSession.activeMatch {
@@ -312,7 +387,7 @@ struct LiveView: View {
 					refresher
 						.contentShape(Rectangle())
 						.onTapGesture {
-							Task { await load { try await liveSession.refresh(using: $0) } }
+							Task { await load { try await liveSession.refresh(using: $0, expectedUserID: userID) } }
 						}
 				}
 				
@@ -374,12 +449,33 @@ struct LiveView: View {
 				refresher
 					.contentShape(Rectangle())
 					.onTapGesture {
-						Task { await load { try await liveSession.refresh(using: $0) } }
+						Task { await load { try await liveSession.refresh(using: $0, expectedUserID: userID) } }
 					}
 			}
 			.padding(.horizontal, 14)
 			.padding(.vertical, 12)
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantBlue)
+		} else if !liveSession.hasCompletedInitialRefresh {
+			HStack(spacing: 10) {
+				Circle()
+					.fill(Color.secondary.opacity(Double(0.3)))
+					.frame(width: 8, height: 8)
+				
+				Text("VALORANT STATUS")
+					.font(.system(size: 11, weight: .bold))
+					.tracking(1.1)
+					.foregroundStyle(.secondary)
+				
+				Spacer()
+				
+				ProgressView()
+					.controlSize(.mini)
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+			.redacted(reason: .placeholder)
+			.accessibilityLabel("Checking live status")
 		} else {
 			HStack(spacing: 10) {
 				Circle()
@@ -396,7 +492,7 @@ struct LiveView: View {
 				refresher
 					.contentShape(Rectangle())
 					.onTapGesture {
-						Task { await load { try await liveSession.refresh(using: $0) } }
+						Task { await load { try await liveSession.refresh(using: $0, expectedUserID: userID) } }
 					}
 			}
 			.padding(.horizontal, 14)
@@ -421,27 +517,20 @@ struct LiveView: View {
 	@ViewBuilder
 	private var segmentContent: some View {
 		switch selectedSegment {
-		case .contracts:
-			if let resolved = resolvedContracts {
-				ContractDetailsView(
-					contracts: resolved,
-					userID: userID,
-					accountXP: accountXP,
-					activeRecruitment: activeRecruitment,
-					agentMastery: agentMastery,
-					selectedTab: $selectedContractTab
-				)
-				.groupBoxStyle(MissionNestedGroupBoxStyle())
-				.padding(.bottom, 6)
-				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+		case .loadout:
+			if let info = loadoutInfo {
+				LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
+					.padding(.horizontal, -14)
+			} else if !hasAttemptedLoadoutLoad || isRefreshingLoadout {
+				LoadoutLoadingSkeletonView()
+					.padding(.horizontal, -14)
 			} else {
-				loadingOrEmptySegmentCard(
-					icon: "checklist",
-					title: "Contracts not loaded",
-					subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery.",
-					isLoading: isRefreshingContracts || contractsProgress != nil
+				emptySegmentCard(
+					icon: "scope",
+					title: "Loadout not loaded",
+					subtitle: "View and swap equipped weapon skins, player card, title, and sprays."
 				) {
-					await refreshContracts(force: true)
+					await refreshLoadout(force: true)
 				}
 			}
 			
@@ -456,7 +545,7 @@ struct LiveView: View {
 					partyPlayer: liveSession.partyPlayer,
 					shouldAutoShow: $shouldAutoShowMatch,
 					onPartyChanged: {
-						await load { try await liveSession.loadParty(using: $0) }
+						await load { try await liveSession.loadParty(using: $0, expectedUserID: userID) }
 					},
 					onStartPracticeRange: {
 						await load { try await liveSession.startPracticeRange(using: $0) }
@@ -491,87 +580,75 @@ struct LiveView: View {
 				.frame(maxWidth: .infinity)
 				.padding(28)
 				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			} else if !liveSession.hasCompletedInitialRefresh || liveSession.isRefreshing {
+				PartyLoadingSkeletonView()
 			} else {
-				loadingOrEmptySegmentCard(
+				emptySegmentCard(
 					icon: "person.2",
 					title: "Game is not running",
-					subtitle: "Launch VALORANT to view party members, switch queues, invite friends, and configure servers.",
-					isLoading: liveSession.isRefreshing
+					subtitle: "Launch VALORANT to view party members, switch queues, invite friends, and configure servers."
 				) {
-					await load { try await liveSession.refresh(using: $0) }
+					await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 				}
 			}
 			
-		case .loadout:
-			if let info = loadoutInfo {
-				LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
-					.padding(.horizontal, -14)
+		case .contracts:
+			if let resolved = resolvedContracts {
+				ContractDetailsView(
+					contracts: resolved,
+					userID: userID,
+					accountXP: accountXP,
+					activeRecruitment: activeRecruitment,
+					agentMastery: agentMastery,
+					selectedTab: $selectedContractTab
+				)
+				.groupBoxStyle(MissionNestedGroupBoxStyle())
+				.padding(.bottom, 6)
+				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+			} else if !hasAttemptedContractsLoad || isRefreshingContracts || contractsProgress != nil {
+				ContractsLoadingSkeletonView()
 			} else {
-				loadingOrEmptySegmentCard(
-					icon: "scope",
-					title: "Loadout not loaded",
-					subtitle: "View and swap equipped weapon skins, player card, title, and sprays.",
-					isLoading: isRefreshingLoadout
+				emptySegmentCard(
+					icon: "checklist",
+					title: "Contracts not loaded",
+					subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery."
 				) {
-					await refreshLoadout(force: true)
+					await refreshContracts(force: true)
 				}
 			}
 		}
 	}
 	
-	private func loadingOrEmptySegmentCard(
+	private func emptySegmentCard(
 		icon: String,
 		title: LocalizedStringKey,
 		subtitle: LocalizedStringKey,
-		isLoading: Bool,
 		action: @escaping @Sendable () async -> Void
 	) -> some View {
 		VStack(spacing: 12) {
-			if isLoading {
-				VStack(alignment: .leading, spacing: 10) {
-					ForEach(0..<3, id: \.self) { _ in
-						HStack(spacing: 12) {
-							RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
-								.fill(Color.secondary.opacity(Double(0.16)))
-								.frame(width: 40, height: 40)
-							VStack(alignment: .leading, spacing: 4) {
-								Text("Placeholder Title")
-									.font(.subheadline.weight(.semibold))
-								Text("Placeholder Subtitle Value")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-							}
-							Spacer(minLength: 0)
-						}
-					}
-				}
-				.redacted(reason: .placeholder)
-				.accessibilityLabel("Loading")
-			} else {
-				Image(systemName: icon)
-					.font(.system(size: 26, weight: .semibold))
-					.foregroundStyle(.tint)
-					.frame(width: 52, height: 52)
-					.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
-				
-				Text(title)
-					.font(.headline)
-				
-				Text(subtitle)
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-					.multilineTextAlignment(.center)
-				
-				AsyncButton(action: action) {
-					Label("Refresh", systemImage: "arrow.clockwise")
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.white)
-						.padding(.horizontal, 18)
-						.padding(.vertical, 9)
-						.background(.tint, in: Capsule())
-				}
-				.buttonStyle(.plain)
+			Image(systemName: icon)
+				.font(.system(size: 26, weight: .semibold))
+				.foregroundStyle(.tint)
+				.frame(width: 52, height: 52)
+				.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
+			
+			Text(title)
+				.font(.headline)
+			
+			Text(subtitle)
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.multilineTextAlignment(.center)
+			
+			AsyncButton(action: action) {
+				Label("Refresh", systemImage: "arrow.clockwise")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 18)
+					.padding(.vertical, 9)
+					.background(.tint, in: Capsule())
 			}
+			.buttonStyle(.plain)
 		}
 		.frame(maxWidth: .infinity)
 		.padding(.vertical, 32)
@@ -602,7 +679,7 @@ private extension LiveView {
 		.onDisappear {
 			isViewingMatch = false
 			Task {
-				await load { try await liveSession.refresh(using: $0) }
+				await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 			}
 		}
 	}
@@ -611,7 +688,7 @@ private extension LiveView {
 	
 	@Sendable
 	func refreshActiveSegment(force: Bool) async {
-		async let presenceTask: Void = load { try await liveSession.refresh(using: $0) }
+		async let presenceTask: Void = load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
 		switch selectedSegment {
 		case .contracts:
 			async let segmentTask: Void = refreshContracts(force: force)
@@ -624,6 +701,20 @@ private extension LiveView {
 		}
 	}
 	
+	func hydrateLoadoutSnapshotIfNeeded() async {
+		guard loadoutInfo == nil else { return }
+		let filename = Self.loadoutCacheFilename(for: userID)
+		guard let snapshot = await LocalJSONStore.loadAsync(
+			LiveLoadoutCacheSnapshot.self,
+			from: filename,
+			qos: .userInitiated
+		), !Task.isCancelled, loadoutInfo == nil, snapshot.userID == userID else {
+			return
+		}
+		loadoutInfo = LoadoutInfo(loadout: snapshot.loadout, inventory: snapshot.inventory)
+		favoritesManager?.cacheInventory(snapshot.inventory, for: userID)
+	}
+	
 	func hydrateContractsSnapshotIfNeeded() async {
 		guard contractsProgress == nil else { return }
 		let filename = Self.contractsCacheFilename(for: userID)
@@ -631,7 +722,7 @@ private extension LiveView {
 			LiveContractsCacheSnapshot.self,
 			from: filename,
 			qos: .userInitiated
-		), !Task.isCancelled, contractsProgress == nil else {
+		), !Task.isCancelled, contractsProgress == nil, snapshot.matches(userID: userID) else {
 			return
 		}
 		var progress = ContractsProgress(contracts: snapshot.contracts, daily: snapshot.daily)
@@ -667,8 +758,10 @@ private extension LiveView {
 		defer { isRefreshingContracts = false }
 		let signpostState = PerformanceSignpost.begin("LiveContractsRefresh")
 		defer { PerformanceSignpost.end("LiveContractsRefresh", signpostState) }
+		var didAttemptForUser = false
 		await load { client in
 			guard client.userID == userID, !Task.isCancelled else { return }
+			didAttemptForUser = true
 			async let progressTask = client.getContractsProgress()
 			async let xpTask = try? client.getAccountXP()
 			async let recruitmentTask = try? client.getActiveRecruitmentEvent()
@@ -700,6 +793,7 @@ private extension LiveView {
 			
 			LocalJSONStore.save(
 				LiveContractsCacheSnapshot(
+					userID: userID,
 					contracts: progress.contracts,
 					daily: progress.daily,
 					fetchTime: progress.fetchTime,
@@ -735,6 +829,11 @@ private extension LiveView {
 				)
 			}
 		}
+		if didAttemptForUser && !Task.isCancelled {
+			hasAttemptedContractsLoad = true
+		} else if contractsProgress != nil {
+			hasAttemptedContractsLoad = true
+		}
 	}
 	
 	func syncLiveActivity(for activeMatch: ActiveMatch, using client: ValorantClient) async {
@@ -763,18 +862,34 @@ private extension LiveView {
 		}
 		isRefreshingLoadout = true
 		defer { isRefreshingLoadout = false }
+		var didAttemptForUser = false
 		await load { client in
 			guard client.userID == userID, !Task.isCancelled else { return }
+			didAttemptForUser = true
 			do {
 				let loaded = try await LoadoutInfo(using: client)
 				guard client.userID == userID, !Task.isCancelled else { return }
 				loadoutInfo = loaded
 				favoritesManager?.cacheInventory(loaded.inventory, for: client.userID)
+				LocalJSONStore.save(
+					LiveLoadoutCacheSnapshot(
+						userID: userID,
+						loadout: loaded.loadout,
+						inventory: loaded.inventory,
+						fetchTime: .now
+					),
+					to: Self.loadoutCacheFilename(for: userID)
+				)
 				await favoritesManager?.refresh(using: client)
 				lastLoadoutRefresh = .now
 			} catch Loadout.FetchError.uninitialized {
 				throw WrongAccountError(user: user)
 			}
+		}
+		if didAttemptForUser && !Task.isCancelled {
+			hasAttemptedLoadoutLoad = true
+		} else if loadoutInfo != nil {
+			hasAttemptedLoadoutLoad = true
 		}
 	}
 	
@@ -820,12 +935,6 @@ private struct MissionNestedGroupBoxStyle: GroupBoxStyle {
 	}
 }
 
-extension LiveView {
-	init(userID: User.ID, isTabActive: Bool = true) {
-		self.init(userID: userID, isTabActive: isTabActive, user: .init(id: userID))
-	}
-}
-
 private struct WrongAccountError: Error, LocalizedError {
 	var user: User?
 	
@@ -852,11 +961,299 @@ private struct LoadoutInfo {
 	var loadout: Loadout
 	var inventory: Inventory
 	
+	init(loadout: Loadout, inventory: Inventory) {
+		self.loadout = loadout
+		self.inventory = inventory
+	}
+	
 	init(using client: ValorantClient) async throws {
 		async let loadout = client.getLoadout()
 		async let inventory = client.getInventory()
 		self.loadout = try await loadout <- LocalDataProvider.dataFetched
 		self.inventory = try await inventory
+	}
+}
+
+private struct LoadoutLoadingSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		let gridCols = [
+			GridItem(.flexible(), spacing: 8),
+			GridItem(.flexible(), spacing: 8),
+		]
+		let bentoCols = [
+			GridItem(.flexible(), spacing: 10),
+			GridItem(.flexible(), spacing: 10),
+		]
+		
+		VStack(spacing: 16) {
+			// Wide player card banner
+			Color.secondary.opacity(Double(0.14))
+				.aspectRatio(452.0 / 128.0, contentMode: .fit)
+				.overlay(alignment: .bottomTrailing) {
+					Circle()
+						.fill(Color.secondary.opacity(Double(0.24)))
+						.frame(width: 30, height: 30)
+						.padding(8)
+				}
+				.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+				.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+			
+			// Arsenal quick strip
+			VStack(alignment: .leading, spacing: 12) {
+				HStack(spacing: 10) {
+					RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.16)))
+						.frame(width: 28, height: 28)
+					VStack(alignment: .leading, spacing: 2) {
+						Text("Weapon Loadout")
+							.font(.headline)
+						Text("00 equipped weapons")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					Spacer()
+					Text("Customize")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+				}
+				
+				LazyVGrid(columns: gridCols, spacing: 8) {
+					ForEach(0..<4, id: \.self) { _ in
+						VStack(alignment: .leading, spacing: 6) {
+							Text("WEAPON")
+								.font(.system(size: 10, weight: .bold))
+								.tracking(0.8)
+								.foregroundStyle(.secondary)
+							RoundedRectangle(cornerRadius: 6, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.12)))
+								.frame(height: 36)
+								.frame(maxWidth: .infinity)
+						}
+						.padding(10)
+						.reconSurface(radius: AppRadius.nested, colorScheme: colorScheme, isElevated: true)
+					}
+				}
+			}
+			.padding(14)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			
+			// Identity & Privacy block card
+			VStack(spacing: 0) {
+				skeletonActionRow(title: "Change Title")
+				Divider().padding(.leading, 50)
+				skeletonActionRow(title: "Level Border")
+				Divider().padding(.leading, 50)
+				skeletonActionRow(title: "Privacy")
+			}
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			
+			// 2x2 Action Bento Grid
+			LazyVGrid(columns: bentoCols, spacing: 10) {
+				skeletonBentoTile(title: "Loadout Presets", subtitle: "Full gun sets")
+				skeletonBentoTile(title: "Favorites Presets", subtitle: "In-game favorites")
+				skeletonBentoTile(title: "Randomize", subtitle: "Shuffle skin pool")
+				skeletonBentoTile(title: "Share", subtitle: "Profile & cards")
+			}
+			
+			// Expressions / Spray wheel
+			VStack(spacing: 10) {
+				ReconSectionHeader("Expressions") {
+					Text("Tap a slot to change")
+						.font(.caption)
+						.foregroundStyle(.tertiary)
+				}
+				
+				Circle()
+					.strokeBorder(Color.secondary.opacity(Double(0.16)), lineWidth: 52)
+					.frame(width: 240, height: 240)
+					.padding(.vertical, 8)
+			}
+		}
+		.padding(14)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Loadout")
+	}
+	
+	private func skeletonActionRow(title: LocalizedStringKey) -> some View {
+		HStack(spacing: 12) {
+			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.14)))
+				.frame(width: 28, height: 28)
+			Text(title)
+				.font(.subheadline.weight(.medium))
+			Spacer()
+			Text("Value")
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 12)
+	}
+	
+	private func skeletonBentoTile(title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
+		VStack(alignment: .leading, spacing: 8) {
+			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.14)))
+				.frame(width: 30, height: 30)
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.lineLimit(1)
+				Text(subtitle)
+					.font(.caption2)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+}
+
+private struct PartyLoadingSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		VStack(spacing: 14) {
+			VStack(spacing: 10) {
+				ForEach(0..<3, id: \.self) { _ in
+					HStack(spacing: 12) {
+						RoundedRectangle(cornerRadius: 10, style: .continuous)
+							.fill(Color.secondary.opacity(Double(0.16)))
+							.frame(width: 48, height: 48)
+						VStack(alignment: .leading, spacing: 4) {
+							Text("Player Name#TAG")
+								.font(.subheadline.weight(.semibold))
+							Text("Competitive Rank")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						Spacer()
+						Capsule()
+							.fill(Color.secondary.opacity(Double(0.14)))
+							.frame(width: 58, height: 24)
+					}
+					.padding(8)
+					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+				}
+			}
+			
+			Divider()
+				.opacity(Double(0.45))
+			
+			HStack(spacing: 10) {
+				Capsule()
+					.fill(Color.secondary.opacity(Double(0.16)))
+					.frame(width: 104, height: 38)
+				Spacer(minLength: 4)
+				Capsule()
+					.fill(Color.secondary.opacity(Double(0.16)))
+					.frame(width: 112, height: 38)
+				Spacer(minLength: 4)
+				Circle()
+					.fill(Color.secondary.opacity(Double(0.16)))
+					.frame(width: 42, height: 42)
+				Circle()
+					.fill(Color.secondary.opacity(Double(0.16)))
+					.frame(width: 42, height: 42)
+			}
+		}
+		.padding(14)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Party")
+	}
+}
+
+private struct ContractsLoadingSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		VStack(spacing: 14) {
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					ForEach(ContractDetailsView.SectionTab.allCases) { tab in
+						Text(tab.localizedTitle)
+							.font(.subheadline.weight(.medium))
+							.padding(.horizontal, 14)
+							.padding(.vertical, 7)
+							.background(Color.tertiaryGroupedBackground, in: Capsule())
+					}
+				}
+				.padding(.horizontal, 14)
+			}
+			
+			VStack(alignment: .leading, spacing: 14) {
+				// Daily Checkpoints box
+				VStack(alignment: .leading, spacing: 10) {
+					HStack {
+						Text("Daily Checkpoints")
+							.font(.subheadline.weight(.semibold))
+						Spacer()
+						Text("00:00:00")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					HStack(spacing: 8) {
+						ForEach(0..<4, id: \.self) { _ in
+							RoundedRectangle(cornerRadius: 6, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.14)))
+								.frame(height: 36)
+								.frame(maxWidth: .infinity)
+						}
+					}
+				}
+				.padding(14)
+				.background(Color.tertiaryGroupedBackground.opacity(Double(0.6)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				
+				Divider()
+				
+				// Weekly Missions box
+				VStack(alignment: .leading, spacing: 14) {
+					HStack {
+						Text("Weekly Missions")
+							.font(.subheadline.weight(.semibold))
+						Spacer()
+						Text("00:00:00")
+							.font(.caption.monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					ForEach(0..<3, id: \.self) { _ in
+						VStack(spacing: 8) {
+							HStack {
+								Text("Complete weekly mission objective")
+									.font(.subheadline)
+								Spacer()
+								Text("+12,000 XP")
+									.font(.caption.weight(.medium))
+									.foregroundStyle(.secondary)
+							}
+							Capsule()
+								.fill(Color.secondary.opacity(Double(0.16)))
+								.frame(height: 4)
+							HStack {
+								Text("0/10")
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
+								Spacer()
+							}
+						}
+					}
+				}
+				.padding(14)
+				.background(Color.tertiaryGroupedBackground.opacity(Double(0.6)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+			}
+			.padding(.horizontal, 12)
+		}
+		.padding(.top, 8)
+		.padding(.bottom, 12)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Contracts")
 	}
 }
 

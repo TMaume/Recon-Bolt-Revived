@@ -11,6 +11,7 @@ final class LivePartySession: ObservableObject {
 	@Published var activeMatch: ActiveMatch?
 	@Published var shownMatch: ActiveMatch?
 	@Published var isRefreshing = false
+	@Published var hasCompletedInitialRefresh = false
 	private var needsFollowUpRefresh = false
 	
 	init(
@@ -24,36 +25,50 @@ final class LivePartySession: ObservableObject {
 	}
 	
 	@Sendable
-	func refresh(using client: ValorantClient) async throws {
+	func refresh(using client: ValorantClient, expectedUserID: User.ID? = nil) async throws {
+		if let expectedUserID, client.userID != expectedUserID {
+			return
+		}
 		if isRefreshing {
 			needsFollowUpRefresh = true
 			return
 		}
 		isRefreshing = true
+		var didRunForExpectedUser = false
 		defer {
 			isRefreshing = false
 			needsFollowUpRefresh = false
+			if didRunForExpectedUser && !Task.isCancelled {
+				hasCompletedInitialRefresh = true
+			}
 		}
 		repeat {
 			needsFollowUpRefresh = false
-			try await loadActiveMatch(using: client)
+			if let expectedUserID, client.userID != expectedUserID { return }
+			didRunForExpectedUser = true
+			try await loadActiveMatch(using: client, expectedUserID: expectedUserID)
+			if let expectedUserID, client.userID != expectedUserID { return }
 			if activeMatch != nil {
-				try? await loadParty(using: client)
+				try? await loadParty(using: client, expectedUserID: expectedUserID)
 			} else {
-				try await loadParty(using: client)
+				try await loadParty(using: client, expectedUserID: expectedUserID)
 			}
 		} while needsFollowUpRefresh
 	}
 	
-	func loadActiveMatch(using client: ValorantClient) async throws {
+	func loadActiveMatch(using client: ValorantClient, expectedUserID: User.ID? = nil) async throws {
 		let fetched = try await client.getActiveMatch()
+		if let expectedUserID, client.userID != expectedUserID { return }
+		if Task.isCancelled { return }
 		if activeMatch != fetched {
 			activeMatch = fetched
 		}
 	}
 	
-	func loadParty(using client: ValorantClient) async throws {
+	func loadParty(using client: ValorantClient, expectedUserID: User.ID? = nil) async throws {
 		let fetchedPlayer = try await client.getPartyPlayer()
+		if let expectedUserID, client.userID != expectedUserID { return }
+		if Task.isCancelled { return }
 		if partyPlayer != fetchedPlayer {
 			partyPlayer = fetchedPlayer
 		}
@@ -63,6 +78,8 @@ final class LivePartySession: ObservableObject {
 		} else {
 			loadedParty = nil
 		}
+		if let expectedUserID, client.userID != expectedUserID { return }
+		if Task.isCancelled { return }
 		let identitiesChanged = loadedParty?.members.map(\.identity) != party?.members.map(\.identity)
 		if party != loadedParty {
 			party = loadedParty
