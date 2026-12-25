@@ -54,35 +54,29 @@ struct StoreTabView: View {
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@Environment(\.shopHistoryStoreRef) private var shopHistoryStore
 	@Environment(\.wishlistManagerRef) private var wishlistManager
-	
-	private struct StorefrontCacheSnapshot: Codable {
-		var userID: User.ID? = nil
-		var storefront: Storefront
-		var wallet: StoreWallet
-		var updateTime: Date
-		
-		func isValid(for expectedUserID: User.ID, at now: Date = .now) -> Bool {
-			if let userID, userID != expectedUserID {
-				return false
-			}
-			let remaining = storefront.dailySkinStore.remainingDuration
-			guard remaining > 0 else { return false }
-			let dailyExpiry = updateTime.addingTimeInterval(remaining)
-			return now < dailyExpiry
-		}
-	}
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	
 	init(userID: User.ID, isTabActive: Bool = true, isInitialTab: Bool = false) {
 		self.userID = userID
 		self.isTabActive = isTabActive
 		self.isInitialTab = isInitialTab
 		
-		if isInitialTab,
-		   let cached = LocalJSONStore.load(
-			StorefrontCacheSnapshot.self,
-			from: Self.storefrontCacheFilename(for: userID)
-		   ),
-		   cached.isValid(for: userID, at: .now) {
+		let preloaded = StartupPreloadCache.shared.takeValidStore(for: userID, at: .now)
+		let cached: StorefrontCacheSnapshot?
+		if let preloaded {
+			cached = preloaded
+		} else if isInitialTab,
+				  let disk = LocalJSONStore.load(
+					StorefrontCacheSnapshot.self,
+					from: StorefrontCacheSnapshot.filename(for: userID)
+				  ),
+				  disk.isValid(for: userID, at: .now) {
+			cached = disk
+		} else {
+			cached = nil
+		}
+		
+		if let cached {
 			self._storefront = State(initialValue: cached.storefront)
 			self._wallet = State(initialValue: cached.wallet)
 			self._updateTime = State(initialValue: cached.updateTime)
@@ -93,10 +87,6 @@ struct StoreTabView: View {
 			self._updateTime = State(initialValue: .now)
 			self._loadState = State(initialValue: .loading)
 		}
-	}
-	
-	private static func storefrontCacheFilename(for userID: User.ID) -> String {
-		"StorefrontCache.\(userID.rawID.description).v1.json"
 	}
 	
 	private static let currencies: [Currency.ID] = [.valorantPoints, .radianitePoints, .kingdomCredits]
@@ -111,24 +101,30 @@ struct StoreTabView: View {
 		ScrollView {
 			VStack(spacing: 16) {
 				if let storefront, let wallet {
-					walletHeaderBar(wallet: wallet)
-					
-					StoreDetailsView(
-						updateTime: updateTime,
-						storefront: storefront,
-						wallet: wallet,
-						userID: userID,
-						autoExpandNightMarket: $shouldExpandNightMarket,
-						showWalletFooter: false
-					)
+					Group {
+						walletHeaderBar(wallet: wallet)
+						
+						StoreDetailsView(
+							updateTime: updateTime,
+							storefront: storefront,
+							wallet: wallet,
+							userID: userID,
+							autoExpandNightMarket: $shouldExpandNightMarket,
+							showWalletFooter: false
+						)
+					}
+					.transition(.opacity)
 				} else if loadState == .failed {
 					emptyStoreCard
+						.transition(.opacity)
 				} else {
 					storeLoadingSkeleton
+						.transition(.opacity)
 				}
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
+			.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: loadState)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Store")
@@ -411,7 +407,7 @@ struct StoreTabView: View {
 	
 	private func hydrateStoreSnapshotIfNeeded() async {
 		guard storefront == nil else { return }
-		let filename = Self.storefrontCacheFilename(for: userID)
+		let filename = StorefrontCacheSnapshot.filename(for: userID)
 		guard let cached = await LocalJSONStore.loadAsync(
 			StorefrontCacheSnapshot.self,
 			from: filename,
@@ -466,7 +462,7 @@ struct StoreTabView: View {
 					wallet: resolvedWallet,
 					updateTime: now
 				),
-				to: Self.storefrontCacheFilename(for: userID)
+				to: StorefrontCacheSnapshot.filename(for: userID)
 			)
 			
 			progressTimelineStore?.record(wallet: resolvedWallet, for: userID)

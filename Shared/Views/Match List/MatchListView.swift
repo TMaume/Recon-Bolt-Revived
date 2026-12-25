@@ -22,7 +22,8 @@ struct MatchListView: View {
 		self.userID = userID
 		self.isRootCareerTab = isRootCareerTab
 		self.isInitialTab = isInitialTab
-		let snapshot = isInitialTab ? CareerStartupSnapshot.loadSync(for: userID) : nil
+		let snapshot = StartupPreloadCache.shared.takeCareer(for: userID)
+			?? (isInitialTab ? CareerStartupSnapshot.loadSync(for: userID) : nil)
 		self._user = LocalData(id: userID, fallback: snapshot?.user)
 		self._matchList = LocalData(id: userID, fallback: snapshot?.matchList)
 		self._summary = LocalData(id: userID, fallback: snapshot?.summary)
@@ -83,6 +84,7 @@ struct MatchListView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
 	@Environment(\.accountManagerRef) private var accountManager
 	@EnvironmentObject private var goalStore: SeasonGoalStore
@@ -166,6 +168,7 @@ struct MatchListView: View {
 				VStack(spacing: 14) {
 					if user == nil && summary == nil && identity == nil {
 						CareerHeroSkeletonView()
+							.transition(.opacity)
 					} else {
 						CareerEditorialHeroView(
 							user: user,
@@ -175,6 +178,7 @@ struct MatchListView: View {
 							canCopyName: canCopyName,
 							isAnonymized: shouldAnonymize(userID)
 						)
+						.transition(.opacity)
 					}
 					
 					if let activeGoal, let trajectory = computedGoalTrajectory {
@@ -183,6 +187,7 @@ struct MatchListView: View {
 					
 					if user == nil && summary == nil && matchList == nil {
 						CareerBentoRailSkeletonView()
+							.transition(.opacity)
 					} else {
 						CareerBentoInsightRailView(
 							userID: userID,
@@ -199,9 +204,14 @@ struct MatchListView: View {
 							computedLatestSession: computedLatestSession,
 							computedMapRatings: computedMapRatings
 						)
+						.transition(.opacity)
 					}
 				}
 				.padding(.bottom, 4)
+				.animation(
+					reduceMotion ? nil : .easeOut(duration: Double(0.18)),
+					value: user != nil || summary != nil || identity != nil
+				)
 				
 				HStack(spacing: 8) {
 					ReconSectionHeader("Match History") {
@@ -245,39 +255,45 @@ struct MatchListView: View {
 				}
 				.padding(.top, 2)
 				
-				if matchList != nil {
-					if shownMatches.isEmpty {
-						VStack(spacing: 8) {
-							Image(systemName: "sportscourt")
-								.font(.title2)
-								.foregroundStyle(.secondary)
-							Text("No Matches Recorded", comment: "Match List: empty matches title")
-								.font(.subheadline.weight(.semibold))
-							Text("Play a match or pull down to refresh.", comment: "Match List: empty matches subtitle")
-								.font(.caption)
-								.foregroundStyle(.secondary)
+				Group {
+					if matchList != nil {
+						if shownMatches.isEmpty {
+							VStack(spacing: 8) {
+								Image(systemName: "sportscourt")
+									.font(.title2)
+									.foregroundStyle(.secondary)
+								Text("No Matches Recorded", comment: "Match List: empty matches title")
+									.font(.subheadline.weight(.semibold))
+								Text("Play a match or pull down to refresh.", comment: "Match List: empty matches subtitle")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+							}
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 24)
+							.padding(.horizontal, 16)
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+							.cardStroke(AppRadius.card, colorScheme: colorScheme)
+							.transition(.opacity)
+						} else {
+							ForEach(shownMatches) { match in
+								MatchCell(
+									match: match,
+									userID: userID,
+									filter: filterStore.filter,
+									inList: false,
+									isCompact: isCompactListStyle
+								)
+							}
+							.transition(.opacity)
 						}
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 24)
-						.padding(.horizontal, 16)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-						.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					} else {
-						ForEach(shownMatches) { match in
-							MatchCell(
-								match: match,
-								userID: userID,
-								filter: filterStore.filter,
-								inList: false,
-								isCompact: isCompactListStyle
-							)
+						ForEach(0..<4, id: \.self) { _ in
+							MatchCellSkeletonView(isCompact: isCompactListStyle)
 						}
-					}
-				} else {
-					ForEach(0..<4, id: \.self) { _ in
-						MatchCellSkeletonView(isCompact: isCompactListStyle)
+						.transition(.opacity)
 					}
 				}
+				.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: matchList != nil)
 				
 				if matchList?.canLoadOlderMatches == true {
 					AsyncButton {

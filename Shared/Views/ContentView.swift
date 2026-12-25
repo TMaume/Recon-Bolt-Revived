@@ -158,11 +158,18 @@ struct ContentView: View {
 			hasLeftInitialColdStart = true
 			UserDefaults.standard.set(newTab.rawValue, forKey: Self.lastUsedTabKey)
 		}
-		.onChange(of: accountManager.activeAccount?.id) { _ in
+		.onChange(of: accountManager.activeAccount?.id) { newID in
 			hasLeftInitialColdStart = true
+			StartupPreloadCache.shared.clear()
+			if let newID {
+				StartupPreloadCache.shared.scheduleIdlePreload(for: newID, excluding: tab)
+			}
 		}
 		.onAppear {
 			consumeNotificationRouteIfNeeded()
+			if let activeID = accountManager.activeAccount?.id, !hasLeftInitialColdStart {
+				StartupPreloadCache.shared.scheduleIdlePreload(for: activeID, excluding: startupTab)
+			}
 			if settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
 				authenticateWithBiometrics()
 			}

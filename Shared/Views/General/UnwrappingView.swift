@@ -76,6 +76,7 @@ struct AssetsUnwrappingView<Content: View, LoadingPlaceholder: View>: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.assetManager) private var assetManager
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	
 	init(
 		@ViewBuilder loadingPlaceholder: @escaping () -> LoadingPlaceholder,
@@ -86,13 +87,19 @@ struct AssetsUnwrappingView<Content: View, LoadingPlaceholder: View>: View {
 	}
 	
 	var body: some View {
-		if let assets {
-			content(assets)
-		} else if let assetManager {
-			AssetLoadingGate(assetManager: assetManager, loadingPlaceholder: loadingPlaceholder)
-		} else {
-			assetsErrorView(assetManager: nil)
+		Group {
+			if let assets {
+				content(assets)
+					.transition(.opacity)
+			} else if let assetManager {
+				AssetLoadingGate(assetManager: assetManager, loadingPlaceholder: loadingPlaceholder)
+					.transition(.opacity)
+			} else {
+				assetsErrorView(assetManager: nil)
+					.transition(.opacity)
+			}
 		}
+		.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: assets != nil)
 	}
 }
 
