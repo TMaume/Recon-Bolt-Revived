@@ -5,7 +5,7 @@ import ValorantAPI
 /// Interactive 4-slot expression wheel supporting both Sprays and Flex (Totems) at exact Riot positional indices.
 struct SprayWheelView: View {
 	@Binding var expressions: [Int: Loadout.Expression]
-	var inventory: Inventory
+	var inventory: Inventory?
 	
 	/// Riot's `ActiveExpressions` stores [bottom(0), left(1), top(2), right(3)],
 	/// while visual wheel quadrants 0...3 go right(0°), bottom(90°), left(180°), top(270°).
@@ -83,6 +83,7 @@ struct SprayWheelView: View {
 					}
 					.buttonStyle(.plain)
 					.contentShape(sliceShape)
+					.disabled(inventory == nil)
 					.accessibilityLabel(accessibilityDescription(for: dataIndex, expression: expr))
 				}
 				
@@ -110,7 +111,7 @@ struct SprayWheelView: View {
 			get: { activeSlotIndex != nil },
 			set: { if !$0 { activeSlotIndex = nil } }
 		)) {
-			if let slotIndex = activeSlotIndex {
+			if let slotIndex = activeSlotIndex, let inventory {
 				NavigationStack {
 					ExpressionPicker(
 						selection: Binding(

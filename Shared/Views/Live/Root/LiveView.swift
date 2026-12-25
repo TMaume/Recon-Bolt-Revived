@@ -55,35 +55,7 @@ struct LiveView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.favoritesManagerRef) private var favoritesManager
 	@Environment(\.progressTimelineStoreRef) private var progressTimelineStore
-	
-	private struct LiveContractsCacheSnapshot: Codable {
-		var userID: User.ID? = nil
-		var contracts: ContractDetails
-		var daily: DailyTicketProgress
-		var fetchTime: Date
-		var accountXP: AccountXP?
-		var activeRecruitment: ActiveRecruitmentEvent?
-		var agentMastery: AgentMastery?
-		
-		func matches(userID expectedUserID: User.ID) -> Bool {
-			userID == nil || userID == expectedUserID
-		}
-	}
-	
-	private struct LiveLoadoutCacheSnapshot: Codable {
-		var userID: User.ID
-		var loadout: Loadout
-		var inventory: Inventory
-		var fetchTime: Date
-	}
-	
-	private static func contractsCacheFilename(for userID: User.ID) -> String {
-		"LiveContractsCache.\(userID.rawID.description).v1.json"
-	}
-	
-	private static func loadoutCacheFilename(for userID: User.ID) -> String {
-		"LiveLoadoutCache.\(userID.rawID.description).v1.json"
-	}
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 	
 	init(
 		userID: User.ID,
@@ -102,19 +74,39 @@ struct LiveView: View {
 			self._accountXP = State(initialValue: nil)
 			self._activeRecruitment = State(initialValue: nil)
 			self._agentMastery = State(initialValue: nil)
-		} else if isInitialTab {
-			if let loadoutSnap = LocalJSONStore.load(
-				LiveLoadoutCacheSnapshot.self,
-				from: Self.loadoutCacheFilename(for: userID)
-			), loadoutSnap.userID == userID {
-				self._loadoutInfo = State(initialValue: LoadoutInfo(loadout: loadoutSnap.loadout, inventory: loadoutSnap.inventory))
-			} else {
-				self._loadoutInfo = State(initialValue: nil)
-			}
-			if let contractSnap = LocalJSONStore.load(
-				LiveContractsCacheSnapshot.self,
-				from: Self.contractsCacheFilename(for: userID)
-			), contractSnap.matches(userID: userID) {
+		} else {
+			// Load lightweight Loadout snapshot only (never decode heavy Inventory synchronously on main thread).
+			let loadoutSnap: LiveLoadoutSnapshot? = {
+				if let preloaded = StartupPreloadCache.shared.takeLiveLoadout(for: userID) {
+					return preloaded
+				}
+				if isInitialTab,
+				   let disk = LocalJSONStore.load(
+					LiveLoadoutSnapshot.self,
+					from: LiveLoadoutSnapshot.filename(for: userID)
+				   ),
+				   disk.userID == userID {
+					return disk
+				}
+				return nil
+			}()
+			self._loadoutInfo = State(initialValue: loadoutSnap.map { LoadoutInfo(loadout: $0.loadout, inventory: nil) })
+			
+			let contractSnap: LiveContractsCacheSnapshot? = {
+				if let preloaded = StartupPreloadCache.shared.takeLiveContracts(for: userID) {
+					return preloaded
+				}
+				if isInitialTab,
+				   let disk = LocalJSONStore.load(
+					LiveContractsCacheSnapshot.self,
+					from: LiveContractsCacheSnapshot.filename(for: userID)
+				   ),
+				   disk.matches(userID: userID) {
+					return disk
+				}
+				return nil
+			}()
+			if let contractSnap {
 				var progress = ContractsProgress(contracts: contractSnap.contracts, daily: contractSnap.daily)
 				progress.fetchTime = contractSnap.fetchTime
 				self._contractsProgress = State(initialValue: progress)
@@ -127,12 +119,6 @@ struct LiveView: View {
 				self._activeRecruitment = State(initialValue: nil)
 				self._agentMastery = State(initialValue: nil)
 			}
-		} else {
-			self._contractsProgress = State(initialValue: nil)
-			self._loadoutInfo = State(initialValue: nil)
-			self._accountXP = State(initialValue: nil)
-			self._activeRecruitment = State(initialValue: nil)
-			self._agentMastery = State(initialValue: nil)
 		}
 	}
 	
@@ -191,6 +177,10 @@ struct LiveView: View {
 		ScrollView {
 			VStack(spacing: 16) {
 				livePresenceBanner
+					.animation(
+						reduceMotion ? nil : .easeOut(duration: Double(0.18)),
+						value: liveSession.hasCompletedInitialRefresh
+					)
 				
 				ReconSegmentedBar(
 					options: MissionControlSegment.allCases,
@@ -518,104 +508,124 @@ struct LiveView: View {
 	private var segmentContent: some View {
 		switch selectedSegment {
 		case .loadout:
-			if let info = loadoutInfo {
-				LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
-					.padding(.horizontal, -14)
-			} else if !hasAttemptedLoadoutLoad || isRefreshingLoadout {
-				LoadoutLoadingSkeletonView()
-					.padding(.horizontal, -14)
-			} else {
-				emptySegmentCard(
-					icon: "scope",
-					title: "Loadout not loaded",
-					subtitle: "View and swap equipped weapon skins, player card, title, and sprays."
-				) {
-					await refreshLoadout(force: true)
+			Group {
+				if let info = loadoutInfo {
+					LoadoutDetailsView(loadout: info.loadout, inventory: info.inventory)
+						.padding(.horizontal, -14)
+						.transition(.opacity)
+				} else if !hasAttemptedLoadoutLoad || isRefreshingLoadout {
+					LoadoutLoadingSkeletonView()
+						.padding(.horizontal, -14)
+						.transition(.opacity)
+				} else {
+					emptySegmentCard(
+						icon: "scope",
+						title: "Loadout not loaded",
+						subtitle: "View and swap equipped weapon skins, player card, title, and sprays."
+					) {
+						await refreshLoadout(force: true)
+					}
+					.transition(.opacity)
 				}
 			}
+			.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: loadoutInfo != nil)
 			
 		case .party:
-			if let currentParty = liveSession.party {
-				PartyInfoBox(
-					userID: userID,
-					party: Binding(
-						get: { liveSession.party ?? currentParty },
-						set: { liveSession.party = $0 }
-					),
-					partyPlayer: liveSession.partyPlayer,
-					shouldAutoShow: $shouldAutoShowMatch,
-					onPartyChanged: {
-						await load { try await liveSession.loadParty(using: $0, expectedUserID: userID) }
-					},
-					onStartPracticeRange: {
-						await load { try await liveSession.startPracticeRange(using: $0) }
-					},
-					isInActiveMatch: liveSession.activeMatch != nil
-				)
-				.padding(14)
-				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
-			} else if let activeMatch = liveSession.activeMatch {
-				VStack(spacing: 12) {
-					Text(activeMatch.inPregame ? LocalizedStringKey("Currently in Agent Select") : LocalizedStringKey("Currently In-Game"))
-						.font(.headline)
-					Text("Open the live screen to view players, loadouts, and match details.")
-						.font(.subheadline)
-						.foregroundStyle(.secondary)
-						.multilineTextAlignment(.center)
-					NavigationLink {
-						liveGameDestination(for: activeMatch)
-					} label: {
-						HStack(spacing: 8) {
-							Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
-							Text(activeMatch.inPregame ? LocalizedStringKey("Open Agent Select") : LocalizedStringKey("Open Live Match"))
+			let partyStateReady = liveSession.party != nil || liveSession.activeMatch != nil || liveSession.hasCompletedInitialRefresh
+			Group {
+				if let currentParty = liveSession.party {
+					PartyInfoBox(
+						userID: userID,
+						party: Binding(
+							get: { liveSession.party ?? currentParty },
+							set: { liveSession.party = $0 }
+						),
+						partyPlayer: liveSession.partyPlayer,
+						shouldAutoShow: $shouldAutoShowMatch,
+						onPartyChanged: {
+							await load { try await liveSession.loadParty(using: $0, expectedUserID: userID) }
+						},
+						onStartPracticeRange: {
+							await load { try await liveSession.startPracticeRange(using: $0) }
+						},
+						isInActiveMatch: liveSession.activeMatch != nil
+					)
+					.padding(14)
+					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+					.transition(.opacity)
+				} else if let activeMatch = liveSession.activeMatch {
+					VStack(spacing: 12) {
+						Text(activeMatch.inPregame ? LocalizedStringKey("Currently in Agent Select") : LocalizedStringKey("Currently In-Game"))
+							.font(.headline)
+						Text("Open the live screen to view players, loadouts, and match details.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.multilineTextAlignment(.center)
+						NavigationLink {
+							liveGameDestination(for: activeMatch)
+						} label: {
+							HStack(spacing: 8) {
+								Image(systemName: activeMatch.inPregame ? "person.fill.viewfinder" : "list.bullet.below.rectangle")
+								Text(activeMatch.inPregame ? LocalizedStringKey("Open Agent Select") : LocalizedStringKey("Open Live Match"))
+							}
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.white)
+							.padding(.horizontal, 18)
+							.padding(.vertical, 10)
+							.background(.tint, in: Capsule())
 						}
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.white)
-						.padding(.horizontal, 18)
-						.padding(.vertical, 10)
-						.background(.tint, in: Capsule())
+						.buttonStyle(.reconCardPress)
 					}
-					.buttonStyle(.reconCardPress)
-				}
-				.frame(maxWidth: .infinity)
-				.padding(28)
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			} else if !liveSession.hasCompletedInitialRefresh || liveSession.isRefreshing {
-				PartyLoadingSkeletonView()
-			} else {
-				emptySegmentCard(
-					icon: "person.2",
-					title: "Game is not running",
-					subtitle: "Launch VALORANT to view party members, switch queues, invite friends, and configure servers."
-				) {
-					await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
+					.frame(maxWidth: .infinity)
+					.padding(28)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					.transition(.opacity)
+				} else if !liveSession.hasCompletedInitialRefresh || liveSession.isRefreshing {
+					PartyLoadingSkeletonView()
+						.transition(.opacity)
+				} else {
+					emptySegmentCard(
+						icon: "person.2",
+						title: "Game is not running",
+						subtitle: "Launch VALORANT to view party members, switch queues, invite friends, and configure servers."
+					) {
+						await load { try await liveSession.refresh(using: $0, expectedUserID: userID) }
+					}
+					.transition(.opacity)
 				}
 			}
+			.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: partyStateReady)
 			
 		case .contracts:
-			if let resolved = resolvedContracts {
-				ContractDetailsView(
-					contracts: resolved,
-					userID: userID,
-					accountXP: accountXP,
-					activeRecruitment: activeRecruitment,
-					agentMastery: agentMastery,
-					selectedTab: $selectedContractTab
-				)
-				.groupBoxStyle(MissionNestedGroupBoxStyle())
-				.padding(.bottom, 6)
-				.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
-			} else if !hasAttemptedContractsLoad || isRefreshingContracts || contractsProgress != nil {
-				ContractsLoadingSkeletonView()
-			} else {
-				emptySegmentCard(
-					icon: "checklist",
-					title: "Contracts not loaded",
-					subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery."
-				) {
-					await refreshContracts(force: true)
+			Group {
+				if let resolved = resolvedContracts {
+					ContractDetailsView(
+						contracts: resolved,
+						userID: userID,
+						accountXP: accountXP,
+						activeRecruitment: activeRecruitment,
+						agentMastery: agentMastery,
+						selectedTab: $selectedContractTab
+					)
+					.groupBoxStyle(MissionNestedGroupBoxStyle())
+					.padding(.bottom, 6)
+					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
+					.transition(.opacity)
+				} else if !hasAttemptedContractsLoad || isRefreshingContracts || contractsProgress != nil {
+					ContractsLoadingSkeletonView()
+						.transition(.opacity)
+				} else {
+					emptySegmentCard(
+						icon: "checklist",
+						title: "Contracts not loaded",
+						subtitle: "Daily checkpoints, weekly missions, Battle Pass, and Agent Mastery."
+					) {
+						await refreshContracts(force: true)
+					}
+					.transition(.opacity)
 				}
 			}
+			.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: resolvedContracts != nil)
 		}
 	}
 	
@@ -702,22 +712,42 @@ private extension LiveView {
 	}
 	
 	func hydrateLoadoutSnapshotIfNeeded() async {
-		guard loadoutInfo == nil else { return }
-		let filename = Self.loadoutCacheFilename(for: userID)
-		guard let snapshot = await LocalJSONStore.loadAsync(
-			LiveLoadoutCacheSnapshot.self,
-			from: filename,
-			qos: .userInitiated
-		), !Task.isCancelled, loadoutInfo == nil, snapshot.userID == userID else {
+		if loadoutInfo == nil {
+			let loadoutFilename = LiveLoadoutSnapshot.filename(for: userID)
+			if let snapshot = await LocalJSONStore.loadAsync(
+				LiveLoadoutSnapshot.self,
+				from: loadoutFilename,
+				qos: .userInitiated
+			), !Task.isCancelled, loadoutInfo == nil, snapshot.userID == userID {
+				loadoutInfo = LoadoutInfo(
+					loadout: snapshot.loadout,
+					inventory: favoritesManager?.inventory(for: userID)
+				)
+			}
+		}
+		
+		guard !Task.isCancelled, loadoutInfo?.inventory == nil else { return }
+		if let cachedInventory = favoritesManager?.inventory(for: userID) {
+			loadoutInfo?.inventory = cachedInventory
 			return
 		}
-		loadoutInfo = LoadoutInfo(loadout: snapshot.loadout, inventory: snapshot.inventory)
-		favoritesManager?.cacheInventory(snapshot.inventory, for: userID)
+		let inventoryFilename = LiveInventorySnapshot.filename(for: userID)
+		guard let invSnapshot = await LocalJSONStore.loadAsync(
+			LiveInventorySnapshot.self,
+			from: inventoryFilename,
+			qos: .utility
+		), !Task.isCancelled, invSnapshot.userID == userID else {
+			return
+		}
+		favoritesManager?.cacheInventory(invSnapshot.inventory, for: userID)
+		if loadoutInfo?.inventory == nil {
+			loadoutInfo?.inventory = invSnapshot.inventory
+		}
 	}
 	
 	func hydrateContractsSnapshotIfNeeded() async {
 		guard contractsProgress == nil else { return }
-		let filename = Self.contractsCacheFilename(for: userID)
+		let filename = LiveContractsCacheSnapshot.filename(for: userID)
 		guard let snapshot = await LocalJSONStore.loadAsync(
 			LiveContractsCacheSnapshot.self,
 			from: filename,
@@ -801,7 +831,7 @@ private extension LiveView {
 					activeRecruitment: recruitment,
 					agentMastery: mastery
 				),
-				to: Self.contractsCacheFilename(for: userID)
+				to: LiveContractsCacheSnapshot.filename(for: userID)
 			)
 			
 			let missionsSnap = WidgetSnapshotStore.buildMissionsSnapshot(
@@ -870,15 +900,24 @@ private extension LiveView {
 				let loaded = try await LoadoutInfo(using: client)
 				guard client.userID == userID, !Task.isCancelled else { return }
 				loadoutInfo = loaded
-				favoritesManager?.cacheInventory(loaded.inventory, for: client.userID)
+				if let loadedInventory = loaded.inventory {
+					favoritesManager?.cacheInventory(loadedInventory, for: client.userID)
+					LocalJSONStore.save(
+						LiveInventorySnapshot(
+							userID: userID,
+							inventory: loadedInventory,
+							fetchTime: .now
+						),
+						to: LiveInventorySnapshot.filename(for: userID)
+					)
+				}
 				LocalJSONStore.save(
-					LiveLoadoutCacheSnapshot(
+					LiveLoadoutSnapshot(
 						userID: userID,
 						loadout: loaded.loadout,
-						inventory: loaded.inventory,
 						fetchTime: .now
 					),
-					to: Self.loadoutCacheFilename(for: userID)
+					to: LiveLoadoutSnapshot.filename(for: userID)
 				)
 				await favoritesManager?.refresh(using: client)
 				lastLoadoutRefresh = .now
@@ -959,9 +998,9 @@ private struct WrongAccountError: Error, LocalizedError {
 
 private struct LoadoutInfo {
 	var loadout: Loadout
-	var inventory: Inventory
+	var inventory: Inventory?
 	
-	init(loadout: Loadout, inventory: Inventory) {
+	init(loadout: Loadout, inventory: Inventory?) {
 		self.loadout = loadout
 		self.inventory = inventory
 	}

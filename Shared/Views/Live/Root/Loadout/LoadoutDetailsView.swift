@@ -5,7 +5,7 @@ import ValorantAPI
 struct LoadoutDetailsView: View {
 	var fetchedLoadout: Loadout
 	@State private var loadout: UpdatableLoadout
-	var inventory: Inventory
+	var inventory: Inventory?
 	
 	@LocalData private var summary: CareerSummary?
 	@LocalData private var user: User?
@@ -31,7 +31,7 @@ struct LoadoutDetailsView: View {
 	@State private var fetchedAccountLevel: Int?
 	@State private var mutationQueue = LoadoutMutationQueue()
 	
-	init(loadout: Loadout, inventory: Inventory) {
+	init(loadout: Loadout, inventory: Inventory?) {
 		self.fetchedLoadout = loadout
 		self._loadout = State(initialValue: .init(loadout))
 		self.inventory = inventory
@@ -124,13 +124,17 @@ struct LoadoutDetailsView: View {
 			NavigationStack {
 				switch kind {
 				case .loadout:
-					LoadoutPresetsView(loadout: loadoutBinding, inventory: inventory)
+					if let inventory {
+						LoadoutPresetsView(loadout: loadoutBinding, inventory: inventory)
+					}
 				case .favorites:
-					FavoritesPresetsView(
-						accountID: loadout.subject,
-						equippedCardID: loadout.identity.card,
-						inventory: inventory
-					)
+					if let inventory {
+						FavoritesPresetsView(
+							accountID: loadout.subject,
+							equippedCardID: loadout.identity.card,
+							inventory: inventory
+						)
+					}
 				}
 			}
 		}
@@ -147,7 +151,9 @@ struct LoadoutDetailsView: View {
 			case .loadout:
 				ShareLoadoutCardSheet(loadout: loadout, user: user)
 			case .collection:
-				ShareCollectionCardSheet(inventory: inventory, user: user)
+				if let inventory {
+					ShareCollectionCardSheet(inventory: inventory, user: user)
+				}
 			}
 		}
 	}
@@ -162,7 +168,9 @@ struct LoadoutDetailsView: View {
 		let availableShowcase = Self.showcaseWeaponIDs.filter { loadout.guns[$0] != nil }
 		
 		return NavigationLink {
-			WeaponLoadoutView(loadout: loadoutBinding, inventory: inventory)
+			if let inventory {
+				WeaponLoadoutView(loadout: loadoutBinding, inventory: inventory)
+			}
 		} label: {
 			VStack(alignment: .leading, spacing: 12) {
 				HStack(spacing: 10) {
@@ -206,6 +214,7 @@ struct LoadoutDetailsView: View {
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 		}
 		.buttonStyle(.reconCardPress)
+		.disabled(inventory == nil)
 	}
 	
 	@ViewBuilder
@@ -256,6 +265,7 @@ struct LoadoutDetailsView: View {
 				)
 			}
 			.buttonStyle(.reconCardPress)
+			.disabled(inventory == nil)
 			
 			Button {
 				activePresetSheet = .favorites
@@ -268,6 +278,7 @@ struct LoadoutDetailsView: View {
 				)
 			}
 			.buttonStyle(.reconCardPress)
+			.disabled(inventory == nil)
 			
 			Button {
 				showingRandomizeDialog = true
@@ -281,7 +292,7 @@ struct LoadoutDetailsView: View {
 				)
 			}
 			.buttonStyle(.reconCardPress)
-			.disabled(isRandomizing)
+			.disabled(isRandomizing || inventory == nil)
 			
 			Menu {
 				Button {
@@ -301,6 +312,7 @@ struct LoadoutDetailsView: View {
 				} label: {
 					Label("Collection Card", systemImage: "square.grid.2x2")
 				}
+				.disabled(inventory == nil)
 			} label: {
 				loadoutBentoTile(
 					icon: "square.and.arrow.up",
@@ -360,7 +372,9 @@ struct LoadoutDetailsView: View {
 	
 	private func cardSection(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
 		NavigationLink {
-			PlayerCardPicker(selection: loadoutBinding.identity.card, inventory: inventory)
+			if let inventory {
+				PlayerCardPicker(selection: loadoutBinding.identity.card, inventory: inventory)
+			}
 		} label: {
 			ZStack(alignment: .bottomTrailing) {
 				PlayerCardImage.wide(loadout.identity.card)
@@ -373,14 +387,18 @@ struct LoadoutDetailsView: View {
 					.frame(width: 30, height: 30)
 					.background(Color.black.opacity(Double(0.65)), in: Circle())
 					.padding(8)
+					.opacity(inventory == nil ? Double(0.45) : Double(1))
 			}
 		}
 		.buttonStyle(.tactileRow)
+		.disabled(inventory == nil)
 	}
 	
 	private func changeTitleRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
 		NavigationLink {
-			PlayerTitlePicker(selection: loadoutBinding.identity.title, inventory: inventory)
+			if let inventory {
+				PlayerTitlePicker(selection: loadoutBinding.identity.title, inventory: inventory)
+			}
 		} label: {
 			LoadoutActionRow(
 				icon: "pencil.line",
@@ -393,6 +411,7 @@ struct LoadoutDetailsView: View {
 			)
 		}
 		.buttonStyle(.tactileRow)
+		.disabled(inventory == nil)
 	}
 	
 	private func levelBorderRow(_ loadoutBinding: Binding<UpdatableLoadout>) -> some View {
@@ -522,7 +541,7 @@ struct LoadoutDetailsView: View {
 	}
 	
 	private func randomize(favoritesOnly: Bool) {
-		guard let assets, !isRandomizing else { return }
+		guard let assets, let inventory, !isRandomizing else { return }
 		isRandomizing = true
 		Task {
 			defer { isRandomizing = false }
