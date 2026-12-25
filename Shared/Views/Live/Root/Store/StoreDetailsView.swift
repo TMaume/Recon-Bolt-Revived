@@ -31,10 +31,18 @@ private struct StoreWishlistFooterRow: View {
 struct StoreTabView: View {
 	let userID: User.ID
 	var isTabActive: Bool = true
+	var isInitialTab: Bool = false
+	
+	private enum StoreLoadState: Equatable {
+		case loading
+		case loaded
+		case failed
+	}
 	
 	@State private var storefront: Storefront?
 	@State private var wallet: StoreWallet?
 	@State private var updateTime: Date = .now
+	@State private var loadState: StoreLoadState
 	@State private var lastRefreshDate: Date?
 	@State private var isRefreshing = false
 	@State private var shouldExpandNightMarket = false
@@ -48,9 +56,43 @@ struct StoreTabView: View {
 	@Environment(\.wishlistManagerRef) private var wishlistManager
 	
 	private struct StorefrontCacheSnapshot: Codable {
+		var userID: User.ID? = nil
 		var storefront: Storefront
 		var wallet: StoreWallet
 		var updateTime: Date
+		
+		func isValid(for expectedUserID: User.ID, at now: Date = .now) -> Bool {
+			if let userID, userID != expectedUserID {
+				return false
+			}
+			let remaining = storefront.dailySkinStore.remainingDuration
+			guard remaining > 0 else { return false }
+			let dailyExpiry = updateTime.addingTimeInterval(remaining)
+			return now < dailyExpiry
+		}
+	}
+	
+	init(userID: User.ID, isTabActive: Bool = true, isInitialTab: Bool = false) {
+		self.userID = userID
+		self.isTabActive = isTabActive
+		self.isInitialTab = isInitialTab
+		
+		if isInitialTab,
+		   let cached = LocalJSONStore.load(
+			StorefrontCacheSnapshot.self,
+			from: Self.storefrontCacheFilename(for: userID)
+		   ),
+		   cached.isValid(for: userID, at: .now) {
+			self._storefront = State(initialValue: cached.storefront)
+			self._wallet = State(initialValue: cached.wallet)
+			self._updateTime = State(initialValue: cached.updateTime)
+			self._loadState = State(initialValue: .loaded)
+		} else {
+			self._storefront = State(initialValue: nil)
+			self._wallet = State(initialValue: nil)
+			self._updateTime = State(initialValue: .now)
+			self._loadState = State(initialValue: .loading)
+		}
 	}
 	
 	private static func storefrontCacheFilename(for userID: User.ID) -> String {
@@ -79,8 +121,10 @@ struct StoreTabView: View {
 						autoExpandNightMarket: $shouldExpandNightMarket,
 						showWalletFooter: false
 					)
-				} else {
+				} else if loadState == .failed {
 					emptyStoreCard
+				} else {
+					storeLoadingSkeleton
 				}
 			}
 			.padding(.horizontal, 16)
@@ -210,51 +254,154 @@ struct StoreTabView: View {
 	}
 	
 	private var storeLoadingSkeleton: some View {
-		VStack(spacing: 16) {
-			HStack(spacing: 8) {
-				ForEach(0..<3, id: \.self) { _ in
-					RoundedRectangle(cornerRadius: 999, style: .continuous)
-						.fill(Color.secondaryGroupedBackground)
-						.frame(width: 84, height: 34)
-						.cardStroke(999, colorScheme: colorScheme)
+		let offerColumns = [
+			GridItem(.flexible(), spacing: 12),
+			GridItem(.flexible(), spacing: 12),
+		]
+		let heroShape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+		
+		return VStack(spacing: 16) {
+			// Wallet Header Bar
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					ForEach(0..<3, id: \.self) { _ in
+						HStack(spacing: 6) {
+							Circle()
+								.fill(Color.secondary.opacity(Double(0.18)))
+								.frame(width: 16, height: 16)
+							
+							Text("0,000")
+								.font(.subheadline.weight(.bold).monospacedDigit())
+						}
+						.padding(.horizontal, 12)
+						.padding(.vertical, 8)
+						.reconSurface(radius: 999, colorScheme: colorScheme)
+					}
 				}
-				Spacer(minLength: 0)
+				.padding(.vertical, 2)
 			}
 			
-			VStack(alignment: .leading, spacing: 10) {
-				RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-					.fill(Color.secondary.opacity(Double(0.16)))
-					.frame(height: 150)
+			VStack(spacing: 18) {
+				// Featured Bundle Card (16:9 hero)
+				Color.secondary.opacity(Double(0.12))
+					.aspectRatio(16.0 / 9.0, contentMode: .fit)
+					.overlay(alignment: .topTrailing) {
+						HStack(spacing: 4) {
+							Text("00:00:00")
+								.font(.caption.weight(.semibold).monospacedDigit())
+							Image(systemName: "clock")
+								.font(.caption)
+						}
+						.padding(.horizontal, 10)
+						.padding(.vertical, 5)
+						.background(Color.secondary.opacity(Double(0.16)), in: Capsule())
+						.padding(12)
+					}
+					.overlay(alignment: .bottomLeading) {
+						HStack(alignment: .bottom, spacing: 12) {
+							VStack(alignment: .leading, spacing: 3) {
+								Text("FEATURED BUNDLE")
+									.font(.system(size: 10, weight: .bold))
+									.tracking(1.3)
+									.foregroundStyle(.secondary)
+								
+								Text("Featured Bundle Name")
+									.font(.title2.bold())
+									.lineLimit(1)
+								
+								Text("Weapon Collection")
+									.font(.caption)
+									.foregroundStyle(.secondary)
+									.lineLimit(1)
+							}
+							
+							Spacer(minLength: 8)
+							
+							Text("0,000 VP")
+								.font(.subheadline.weight(.bold).monospacedDigit())
+								.padding(.horizontal, 12)
+								.padding(.vertical, 7)
+								.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
+						}
+						.padding(16)
+					}
+					.clipShape(heroShape)
+					.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+					.background {
+						heroShape
+							.fill(Color.secondaryGroupedBackground)
+					}
 				
-				Text("Featured Bundle Name")
-					.font(.headline.weight(.bold))
-				
-				Text("0,000 VP • Ends in 00:00:00")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-			}
-			.padding(14)
-			.frame(maxWidth: .infinity, alignment: .leading)
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			
-			LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-				ForEach(0..<4, id: \.self) { _ in
-					VStack(alignment: .leading, spacing: 8) {
-						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-							.fill(Color.secondary.opacity(Double(0.16)))
-							.frame(height: 76)
+				// Accessory Store Card
+				VStack(spacing: 12) {
+					HStack(spacing: 10) {
+						ForEach(0..<4, id: \.self) { _ in
+							Color.clear
+								.frame(width: 48, height: 48)
+								.padding(6)
+								.frame(maxWidth: .infinity)
+								.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+						}
+					}
+					
+					HStack(spacing: 8) {
+						Text("Accessories")
+							.font(.subheadline.weight(.semibold))
 						
-						Text("Weapon Skin Name")
-							.font(.caption.weight(.semibold))
-							.lineLimit(1)
+						Spacer()
 						
-						Text("0,000 VP")
-							.font(.caption2)
+						Text("00:00:00")
+							.font(.caption.monospacedDigit())
 							.foregroundStyle(.secondary)
 					}
-					.padding(12)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+				.padding(14)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				
+				// Daily Offers Section
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Daily Offers", systemImage: "sparkles", tint: .accentColor) {
+						Text("00:00:00")
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					LazyVGrid(columns: offerColumns, spacing: 12) {
+						ForEach(0..<4, id: \.self) { _ in
+							VStack(alignment: .leading, spacing: 10) {
+								HStack(alignment: .center) {
+									RoundedRectangle(cornerRadius: 4, style: .continuous)
+										.fill(Color.secondary.opacity(Double(0.18)))
+										.frame(width: 18, height: 18)
+									Spacer()
+								}
+								
+								RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.14)))
+									.frame(height: 68)
+									.frame(maxWidth: .infinity)
+									.padding(.horizontal, 4)
+								
+								Spacer(minLength: 0)
+								
+								VStack(alignment: .leading, spacing: 6) {
+									Text("Weapon Skin Name")
+										.font(.subheadline.weight(.semibold))
+										.lineLimit(2)
+									
+									HStack {
+										Spacer(minLength: 0)
+										Text("0,000 VP")
+											.font(.subheadline.weight(.semibold).monospacedDigit())
+											.foregroundStyle(.secondary)
+									}
+								}
+							}
+							.padding(12)
+							.frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						}
+					}
 				}
 			}
 		}
@@ -272,9 +419,13 @@ struct StoreTabView: View {
 		), !Task.isCancelled, storefront == nil else {
 			return
 		}
+		guard cached.isValid(for: userID, at: .now) else {
+			return
+		}
 		storefront = cached.storefront
 		wallet = cached.wallet
 		updateTime = cached.updateTime
+		loadState = .loaded
 	}
 	
 	@Sendable
@@ -285,11 +436,16 @@ struct StoreTabView: View {
 			return
 		}
 		isRefreshing = true
+		if storefront == nil {
+			loadState = .loading
+		}
 		defer { isRefreshing = false }
 		let signpostState = PerformanceSignpost.begin("StoreRefresh")
 		defer { PerformanceSignpost.end("StoreRefresh", signpostState) }
+		var didAttemptNetworkForUser = false
 		await load { client in
 			guard client.userID == userID, !Task.isCancelled else { return }
+			didAttemptNetworkForUser = true
 			async let fetchedStorefront = client.getStorefront()
 			async let fetchedWallet = client.getStoreWallet()
 			let resolvedStorefront = try await fetchedStorefront
@@ -301,9 +457,11 @@ struct StoreTabView: View {
 			wallet = resolvedWallet
 			updateTime = now
 			lastRefreshDate = now
+			loadState = .loaded
 			
 			LocalJSONStore.save(
 				StorefrontCacheSnapshot(
+					userID: userID,
 					storefront: resolvedStorefront,
 					wallet: resolvedWallet,
 					updateTime: now
@@ -342,6 +500,11 @@ struct StoreTabView: View {
 					isBackground: false
 				)
 			}
+		}
+		if storefront != nil {
+			loadState = .loaded
+		} else if didAttemptNetworkForUser && !Task.isCancelled {
+			loadState = .failed
 		}
 	}
 }
