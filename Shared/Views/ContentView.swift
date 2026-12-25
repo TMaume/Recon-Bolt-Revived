@@ -18,7 +18,9 @@ struct ContentView: View {
 	
 	private static let lastUsedTabKey = "ContentView.lastUsedTab"
 	
+	private let startupTab: Tab
 	@State var tab: Tab
+	@State private var hasLeftInitialColdStart = false
 	
 	@State private var deepLinkBox = DeepLinkHandlerBox()
 	@State private var incomingBackupFile: IncomingBackupFile?
@@ -52,6 +54,7 @@ struct ContentView: View {
 			case .reference: initialTab = .reference
 			}
 		}
+		self.startupTab = initialTab
 		_tab = State(initialValue: initialTab)
 	}
 	
@@ -66,7 +69,13 @@ struct ContentView: View {
 	
 	var body: some View {
 		TabView(selection: $tab) {
-			onlineView { MatchListView(userID: $0, isRootCareerTab: true) }
+			onlineView {
+				MatchListView(
+					userID: $0,
+					isRootCareerTab: true,
+					isInitialTab: !hasLeftInitialColdStart && startupTab == .career
+				)
+			}
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Career", comment: "Top-Level Tab Title"),
@@ -74,7 +83,13 @@ struct ContentView: View {
 				) }
 				.tag(Tab.career)
 			
-			onlineView { LiveView(userID: $0, isTabActive: tab == .live) }
+			onlineView {
+				LiveView(
+					userID: $0,
+					isTabActive: tab == .live,
+					isInitialTab: !hasLeftInitialColdStart && startupTab == .live
+				)
+			}
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Live", comment: "Top-Level Tab Title"),
@@ -82,7 +97,13 @@ struct ContentView: View {
 				) }
 				.tag(Tab.live)
 			
-			onlineView { StoreTabView(userID: $0, isTabActive: tab == .store) }
+			onlineView {
+				StoreTabView(
+					userID: $0,
+					isTabActive: tab == .store,
+					isInitialTab: !hasLeftInitialColdStart && startupTab == .store
+				)
+			}
 				.withToolbar()
 				.tabItem { Label(
 					String(localized: "Store", comment: "Top-Level Tab Title"),
@@ -134,7 +155,11 @@ struct ContentView: View {
 			}
 		}
 		.onChange(of: tab) { newTab in
+			hasLeftInitialColdStart = true
 			UserDefaults.standard.set(newTab.rawValue, forKey: Self.lastUsedTabKey)
+		}
+		.onChange(of: accountManager.activeAccount?.id) { _ in
+			hasLeftInitialColdStart = true
 		}
 		.onAppear {
 			consumeNotificationRouteIfNeeded()
