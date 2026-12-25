@@ -58,8 +58,8 @@ public struct ReconBoltApp: App {
 		LocalDataProvider.onOwnCareerSummaryFetched = { summary in
 			await SecretCodeManager.shared.recordPeakRank(from: summary)
 		}
-		AccountManager.onOwnAccountIDsChanged = { ids in
-			UsernameHistoryStore.shared.updateOwnAccountIDs(ids)
+		AccountManager.onOwnAccountsChanged = { ids, activeID in
+			UsernameHistoryStore.shared.updateOwnAccounts(ids, activeAccountID: activeID)
 		}
 	}
 	
@@ -136,7 +136,23 @@ public struct ReconBoltApp: App {
 					AppSettings.applyGlobalTint(settings.effectiveAccentColor)
 				}
 				.task(id: accountManager.activeAccount?.id) {
+					let connectedIDs = Set(accountManager.allKnownAccountIDs)
+					let activeID = accountManager.activeAccount?.id
+					UsernameHistoryStore.shared.updateOwnAccounts(connectedIDs, activeAccountID: activeID)
 					await services.socialManager.connectIfNeeded(using: accountManager.activeAccount?.client)
+					await services.socialManager.syncMultiAccountFriendsToNameHistory(
+						connectedAccountIDs: connectedIDs,
+						activeAccountID: activeID
+					)
+				}
+				.task(id: accountManager.storedAccounts) {
+					let connectedIDs = Set(accountManager.allKnownAccountIDs)
+					let activeID = accountManager.activeAccount?.id
+					UsernameHistoryStore.shared.updateOwnAccounts(connectedIDs, activeAccountID: activeID)
+					await services.socialManager.syncMultiAccountFriendsToNameHistory(
+						connectedAccountIDs: connectedIDs,
+						activeAccountID: activeID
+					)
 				}
 				.modifier(SocialSceneLifecycleModifier(
 					socialManager: services.socialManager,

@@ -128,13 +128,16 @@ public final class AccountManager: ObservableObject {
 	}
 	
 	public static var onOwnAccountIDsChanged: (@MainActor (Set<User.ID>) -> Void)?
+	public static var onOwnAccountsChanged: (@MainActor (Set<User.ID>, User.ID?) -> Void)?
 	
 	private func syncOwnAccountsToNameHistory() {
 		var ids = Set(storedAccounts)
-		if let activeID = activeAccount?.id {
+		let activeID = activeAccount?.id
+		if let activeID {
 			ids.insert(activeID)
 		}
 		Self.onOwnAccountIDsChanged?(ids)
+		Self.onOwnAccountsChanged?(ids, activeID)
 	}
 	
 	public func loadAccount(for id: User.ID) throws -> StoredAccount {

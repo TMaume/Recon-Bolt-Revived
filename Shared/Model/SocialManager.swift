@@ -493,7 +493,7 @@ final class SocialManager: ObservableObject {
 				.filter { !$0.isIncomingRequest && !$0.isOutgoingRequest && $0.subscription != "remove" }
 				.compactMap(\.resolvedUserID)
 		)
-		UsernameHistoryStore.shared.updateFriends(confirmedIDs)
+		UsernameHistoryStore.shared.updateActiveFriends(confirmedIDs)
 		if onlineCountModel.count != online {
 			onlineCountModel.count = online
 		}
@@ -1743,6 +1743,67 @@ final class SocialManager: ObservableObject {
 		return cachedAccountsByKey ?? loaded
 	}
 	
+	func syncMultiAccountFriendsToNameHistory(
+		connectedAccountIDs: Set<User.ID>,
+		activeAccountID: User.ID?
+	) async {
+		let allCaches = await ensureAllCachesLoaded()
+		syncMultiAccountFriendsFromLoadedCaches(
+			allCaches,
+			connectedAccountIDs: connectedAccountIDs,
+			activeAccountID: activeAccountID
+		)
+	}
+	
+	private func syncMultiAccountFriendsFromLoadedCaches(
+		_ allCaches: [String: CachedSocialAccount],
+		connectedAccountIDs: Set<User.ID>,
+		activeAccountID: User.ID?
+	) {
+		var activeFriendIDs: Set<User.ID> = []
+		if let activeAccountID {
+			if connectedUserID == activeAccountID || loadedCacheUserID == activeAccountID {
+				activeFriendIDs = Set(
+					friends
+						.filter { !$0.isIncomingRequest && !$0.isOutgoingRequest && $0.subscription != "remove" }
+						.compactMap(\.resolvedUserID)
+				)
+			} else if let cachedActive = allCaches[cacheKey(for: activeAccountID)] {
+				activeFriendIDs = Set(
+					cachedActive.friendsByJID.values
+						.filter { !$0.isIncomingRequest && !$0.isOutgoingRequest && $0.subscription != "remove" }
+						.compactMap(\.resolvedUserID)
+				)
+			}
+		}
+		
+		var otherAccountFriendIDs: Set<User.ID> = []
+		var otherAccountEntries: [NameHistoryFriendEntry] = []
+		for accountID in connectedAccountIDs where accountID != activeAccountID {
+			guard let cached = allCaches[cacheKey(for: accountID)] else { continue }
+			let seenAt = cached.lastSyncedAt ?? cached.lastPresenceAt ?? Date()
+			for friend in cached.friendsByJID.values where !friend.isIncomingRequest && !friend.isOutgoingRequest && friend.subscription != "remove" {
+				guard let uid = friend.resolvedUserID else { continue }
+				otherAccountFriendIDs.insert(uid)
+				if !friend.gameName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+				   !friend.tagLine.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+					otherAccountEntries.append(NameHistoryFriendEntry(
+						id: uid,
+						gameName: friend.gameName,
+						tagLine: friend.tagLine,
+						seenAt: seenAt
+					))
+				}
+			}
+		}
+		
+		UsernameHistoryStore.shared.updateMultiAccountFriends(
+			active: activeFriendIDs,
+			otherAccounts: otherAccountFriendIDs,
+			otherAccountEntries: otherAccountEntries
+		)
+	}
+	
 	private func loadCacheIfNeeded(for userID: User.ID) async {
 		guard loadedCacheUserID != userID else { return }
 		loadedCacheUserID = userID
@@ -1793,6 +1854,11 @@ final class SocialManager: ObservableObject {
 			lastSyncedAt = nil
 			lastPresenceAt = nil
 			syncChangesFeedMetadata()
+			syncMultiAccountFriendsFromLoadedCaches(
+				allCaches,
+				connectedAccountIDs: UsernameHistoryStore.shared.ownAccountIDs,
+				activeAccountID: userID
+			)
 			return
 		}
 		
@@ -1834,6 +1900,11 @@ final class SocialManager: ObservableObject {
 		lastPresenceAt = cached.lastPresenceAt
 		changesFeed.updateEvents(changeEvents)
 		syncChangesFeedMetadata()
+		syncMultiAccountFriendsFromLoadedCaches(
+			allCaches,
+			connectedAccountIDs: UsernameHistoryStore.shared.ownAccountIDs,
+			activeAccountID: userID
+		)
 		scheduleHydrateFriendCards()
 	}
 	
@@ -2129,6 +2200,11 @@ final class SocialManager: ObservableObject {
 			changesFeed.updateEvents(changeEvents)
 			syncChangesFeedMetadata()
 		}
+		syncMultiAccountFriendsFromLoadedCaches(
+			allCaches,
+			connectedAccountIDs: UsernameHistoryStore.shared.ownAccountIDs,
+			activeAccountID: connectedUserID ?? loadedCacheUserID
+		)
 		
 		return changedAccounts
 	}
