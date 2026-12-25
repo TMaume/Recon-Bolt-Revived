@@ -66,6 +66,58 @@ public final class LocalDataProvider {
 	private let autoFetchLock = NSLock()
 	private var autoFetchTasksByUserID: [User.ID: (token: UUID, task: Task<Void, Never>)] = [:]
 	
+	private let unfetchableUsersLock = NSLock()
+	private var unfetchableUserDeadlines: [User.ID: Date] = [:]
+	private static let unfetchableUserCooldown: TimeInterval = Double(6 * 60 * 60)
+	private static let maxUnfetchableCacheEntries = 1024
+	
+	fileprivate func filterTemporarilyUnfetchable(_ ids: [User.ID], now: Date = .now) -> [User.ID] {
+		guard !ids.isEmpty else { return [] }
+		unfetchableUsersLock.lock()
+		defer { unfetchableUsersLock.unlock() }
+		guard !unfetchableUserDeadlines.isEmpty else { return ids }
+		pruneExpiredUnfetchableLocked(now: now)
+		return ids.filter { id in
+			guard let deadline = unfetchableUserDeadlines[id] else { return true }
+			return deadline <= now
+		}
+	}
+	
+	fileprivate func markUserUnfetchable(_ id: User.ID, now: Date = .now) {
+		unfetchableUsersLock.lock()
+		defer { unfetchableUsersLock.unlock() }
+		unfetchableUserDeadlines[id] = now.addingTimeInterval(Self.unfetchableUserCooldown)
+		if unfetchableUserDeadlines.count > Self.maxUnfetchableCacheEntries {
+			pruneExpiredUnfetchableLocked(now: now)
+			if unfetchableUserDeadlines.count > Self.maxUnfetchableCacheEntries {
+				let excess = unfetchableUserDeadlines.count - Self.maxUnfetchableCacheEntries
+				let oldest = unfetchableUserDeadlines
+					.sorted { $0.value < $1.value }
+					.prefix(excess)
+					.map(\.key)
+				for key in oldest {
+					unfetchableUserDeadlines.removeValue(forKey: key)
+				}
+			}
+		}
+	}
+	
+	fileprivate func clearUnfetchableUsers(_ ids: [User.ID]) {
+		guard !ids.isEmpty else { return }
+		unfetchableUsersLock.lock()
+		defer { unfetchableUsersLock.unlock() }
+		guard !unfetchableUserDeadlines.isEmpty else { return }
+		for id in ids {
+			unfetchableUserDeadlines.removeValue(forKey: id)
+		}
+	}
+	
+	private func pruneExpiredUnfetchableLocked(now: Date) {
+		if unfetchableUserDeadlines.count > Self.maxUnfetchableCacheEntries {
+			unfetchableUserDeadlines = unfetchableUserDeadlines.filter { $0.value > now }
+		}
+	}
+	
 	fileprivate func replaceAutoFetchTask(for userID: User.ID, token: UUID, task: Task<Void, Never>) {
 		autoFetchLock.lock()
 		let previous = autoFetchTasksByUserID.updateValue((token, task), forKey: userID)?.task
@@ -319,28 +371,108 @@ public extension ValorantClient {
 		}
 	}
 	
+	private struct SubjectBisectBudget {
+		var remainingProbes = 20
+		var consecutiveSubjectErrors = 0
+		static let maxConsecutiveFailures = 4
+	}
+	
+	private static func isSubjectFetchError(_ error: Error) -> Bool {
+		if case APIError.badResponseCode(_, _, let riotError) = error,
+		   riotError?.errorCode == "SUBJECT_FETCH_ERROR" {
+			return true
+		}
+		return false
+	}
+	
+	private static func isCancellationError(_ error: Error) -> Bool {
+		error is CancellationError || (error as? URLError)?.code == .cancelled
+	}
+	
+	private static func shouldAbortBatchFetch(_ error: Error) -> Bool {
+		if let apiError = error as? APIError {
+			if apiError.recommendsReauthentication { return true }
+			if case .rateLimited = apiError { return true }
+		}
+		return false
+	}
+	
+	private static func deduplicateOrdered(_ ids: [User.ID]) -> [User.ID] {
+		var seen: Set<User.ID> = Set(minimumCapacity: ids.count)
+		return ids.filter { seen.insert($0).inserted }
+	}
+	
+	private func fetchUsersChunkResilient(
+		_ ids: [User.ID],
+		budget: inout SubjectBisectBudget
+	) async throws -> [User] {
+		try Task.checkCancellation()
+		guard !ids.isEmpty else { return [] }
+		do {
+			let users = try await getUsers(for: ids)
+			LocalDataProvider.shared.clearUnfetchableUsers(ids)
+			budget.consecutiveSubjectErrors = 0
+			return users
+		} catch {
+			if Self.isCancellationError(error) {
+				throw error
+			}
+			if Self.isSubjectFetchError(error) {
+				if ids.count == 1 {
+					LocalDataProvider.shared.markUserUnfetchable(ids[0])
+					budget.consecutiveSubjectErrors += 1
+					return []
+				}
+				if budget.remainingProbes < 2 || budget.consecutiveSubjectErrors >= SubjectBisectBudget.maxConsecutiveFailures {
+					AppLogger.network.debug("skipping remaining SUBJECT_FETCH_ERROR chunk of \(ids.count) ids (bisect budget exhausted)")
+					return []
+				}
+				budget.remainingProbes -= 2
+				let mid = ids.count / 2
+				let left = try await fetchUsersChunkResilient(Array(ids[..<mid]), budget: &budget)
+				let right = try await fetchUsersChunkResilient(Array(ids[mid...]), budget: &budget)
+				return left + right
+			}
+			throw error
+		}
+	}
+	
 	func fetchUsers(for ids: [User.ID], forceFetch: Bool = false) async throws {
 		let manager = LocalDataProvider.shared.userManager
+		let uniqueIDs = Self.deduplicateOrdered(ids)
+		guard !uniqueIDs.isEmpty else { return }
+		
 		if !forceFetch {
-			try await manager.fetchIfNecessary(ids, fetch: getUsersChunked)
+			let eligibleIDs = LocalDataProvider.shared.filterTemporarilyUnfetchable(uniqueIDs)
+			guard !eligibleIDs.isEmpty else { return }
+			try await manager.fetchIfNecessary(eligibleIDs, fetch: getUsersChunked)
 			return
 		}
 		
-		let uniqueIDs = Array(Set(ids))
-		guard !uniqueIDs.isEmpty else { return }
+		let eligibleIDs = uniqueIDs.count == 1
+			? uniqueIDs
+			: LocalDataProvider.shared.filterTemporarilyUnfetchable(uniqueIDs)
+		guard !eligibleIDs.isEmpty else { return }
+		
 		let chunkSize = 40
+		var budget = SubjectBisectBudget()
 		var firstError: Error?
 		var succeededChunks = 0
-		for start in stride(from: 0, to: uniqueIDs.count, by: chunkSize) {
+		var handledSubjectErrors = false
+		for start in stride(from: 0, to: eligibleIDs.count, by: chunkSize) {
 			try Task.checkCancellation()
-			let end = min(start + chunkSize, uniqueIDs.count)
-			let chunk = Array(uniqueIDs[start..<end])
+			let end = min(start + chunkSize, eligibleIDs.count)
+			let chunk = Array(eligibleIDs[start..<end])
 			do {
-				let users = try await getUsers(for: chunk)
-				await manager.store(users, asOf: .now)
-				succeededChunks += 1
+				let users = try await fetchUsersChunkResilient(chunk, budget: &budget)
+				if !users.isEmpty {
+					await manager.store(users, asOf: .now)
+					succeededChunks += 1
+				} else {
+					handledSubjectErrors = true
+				}
 			} catch {
-				if error is CancellationError || (error as? URLError)?.code == .cancelled {
+				if Self.isCancellationError(error) || Self.shouldAbortBatchFetch(error) {
 					throw error
 				}
 				if firstError == nil {
@@ -348,23 +480,45 @@ public extension ValorantClient {
 				}
 			}
 		}
-		if let firstError, succeededChunks == 0 {
+		if let firstError, succeededChunks == 0, !handledSubjectErrors {
 			throw firstError
 		}
 	}
 	
 	private func getUsersChunked(_ ids: [User.ID]) async throws -> [User] {
-		let uniqueIDs = Array(Set(ids))
-		guard !uniqueIDs.isEmpty else { return [] }
+		let uniqueIDs = Self.deduplicateOrdered(ids)
+		let eligibleIDs = LocalDataProvider.shared.filterTemporarilyUnfetchable(uniqueIDs)
+		guard !eligibleIDs.isEmpty else { return [] }
 		let chunkSize = 40
+		var budget = SubjectBisectBudget()
 		var result: [User] = []
-		result.reserveCapacity(uniqueIDs.count)
-		for start in stride(from: 0, to: uniqueIDs.count, by: chunkSize) {
+		result.reserveCapacity(eligibleIDs.count)
+		var firstError: Error?
+		var succeededChunks = 0
+		var handledSubjectErrors = false
+		for start in stride(from: 0, to: eligibleIDs.count, by: chunkSize) {
 			try Task.checkCancellation()
-			let end = min(start + chunkSize, uniqueIDs.count)
-			let chunk = Array(uniqueIDs[start..<end])
-			let users = try await getUsers(for: chunk)
-			result.append(contentsOf: users)
+			let end = min(start + chunkSize, eligibleIDs.count)
+			let chunk = Array(eligibleIDs[start..<end])
+			do {
+				let users = try await fetchUsersChunkResilient(chunk, budget: &budget)
+				if !users.isEmpty {
+					result.append(contentsOf: users)
+					succeededChunks += 1
+				} else {
+					handledSubjectErrors = true
+				}
+			} catch {
+				if Self.isCancellationError(error) || Self.shouldAbortBatchFetch(error) {
+					throw error
+				}
+				if firstError == nil {
+					firstError = error
+				}
+			}
+		}
+		if let firstError, succeededChunks == 0, !handledSubjectErrors {
+			throw firstError
 		}
 		return result
 	}
