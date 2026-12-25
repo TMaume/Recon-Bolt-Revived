@@ -208,9 +208,9 @@ struct MatchListView: View {
 					}
 				}
 				.padding(.bottom, 4)
-				.animation(
-					reduceMotion ? nil : .easeOut(duration: Double(0.18)),
-					value: user != nil || summary != nil || identity != nil
+				.skeletonCrossfade(
+					value: ((user != nil || summary != nil || identity != nil) ? 1 : 0)
+						| ((user != nil || summary != nil || matchList != nil) ? 2 : 0)
 				)
 				
 				HStack(spacing: 8) {

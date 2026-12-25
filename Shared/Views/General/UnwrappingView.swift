@@ -152,3 +152,18 @@ private func assetsErrorView(assetManager: AssetManager?) -> some View {
 	.frame(maxWidth: .infinity, maxHeight: .infinity)
 	.background(Color.groupedBackground.ignoresSafeArea())
 }
+
+extension View {
+	func skeletonCrossfade<V: Equatable>(value: V) -> some View {
+		modifier(SkeletonCrossfadeModifier(value: value))
+	}
+}
+
+private struct SkeletonCrossfadeModifier<V: Equatable>: ViewModifier {
+	let value: V
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
+	
+	func body(content: Content) -> some View {
+		content.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: value)
+	}
+}

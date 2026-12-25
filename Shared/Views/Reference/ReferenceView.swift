@@ -813,14 +813,55 @@ private struct HubStatisticsLoaderView: View {
 		Group {
 			if let user, let matchList {
 				StatisticsContainer(user: user, matchList: matchList)
+					.transition(.opacity)
 			} else {
-				HubCardsSkeletonView(rowCount: 4)
+				StatisticsLoaderSkeletonView()
 					.navigationTitle("Statistics")
 					.navigationBarTitleDisplayMode(.inline)
+					.transition(.opacity)
 			}
 		}
+		.skeletonCrossfade(value: user != nil && matchList != nil)
 		.withLocalData($user, id: userID, shouldAutoUpdate: true)
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
+	}
+}
+
+private struct StatisticsLoaderSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		ScrollView {
+			VStack(alignment: .leading, spacing: 20) {
+				ForEach(0..<3, id: \.self) { _ in
+					VStack(alignment: .leading, spacing: 10) {
+						Text("PERFORMANCE")
+							.font(.caption.weight(.bold))
+							.tracking(0.8)
+							.foregroundStyle(.secondary)
+						LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+							ForEach(0..<4, id: \.self) { _ in
+								VStack(alignment: .leading, spacing: 6) {
+									Text("Win Rate")
+										.font(.caption)
+										.foregroundStyle(.secondary)
+									Text("54.2%")
+										.font(.title2.weight(.bold).monospacedDigit())
+								}
+								.frame(maxWidth: .infinity, alignment: .leading)
+								.padding(12)
+								.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+							}
+						}
+					}
+				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading statistics")
 	}
 }
 
@@ -851,12 +892,19 @@ struct HubSessionRecapLoaderView: View {
 					matches: matchList.matches,
 					detailsByID: detailsByID
 				)
+				.transition(.opacity)
 			} else {
-				HubCardsSkeletonView(rowCount: 4)
-					.navigationTitle("Session Recap")
-					.navigationBarTitleDisplayMode(.inline)
+				ScrollView {
+					SessionRecapSkeletonView()
+						.padding(16)
+				}
+				.background(Color.groupedBackground.ignoresSafeArea())
+				.navigationTitle("Session Recap")
+				.navigationBarTitleDisplayMode(.inline)
+				.transition(.opacity)
 			}
 		}
+		.skeletonCrossfade(value: matchList != nil && hasLoadedDetails && loadedUserID == userID)
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
 		.task(id: loadKey) {
 			if loadedUserID != userID {
@@ -871,45 +919,6 @@ struct HubSessionRecapLoaderView: View {
 			loadedUserID = userID
 			hasLoadedDetails = true
 		}
-	}
-}
-
-struct HubCardsSkeletonView: View {
-	let rowCount: Int
-	var inline: Bool = false
-	@Environment(\.colorScheme) private var colorScheme
-	
-	var body: some View {
-		Group {
-			if inline {
-				cardsStack
-			} else {
-				ScrollView {
-					cardsStack
-						.padding(16)
-				}
-				.background(Color.groupedBackground.ignoresSafeArea())
-			}
-		}
-	}
-	
-	private var cardsStack: some View {
-		VStack(spacing: 12) {
-			ForEach(0..<rowCount, id: \.self) { _ in
-				VStack(alignment: .leading, spacing: 10) {
-					RoundedRectangle(cornerRadius: 6, style: .continuous)
-						.fill(Color.secondary.opacity(Double(0.2)))
-						.frame(width: 140, height: 14)
-					RoundedRectangle(cornerRadius: 6, style: .continuous)
-						.fill(Color.secondary.opacity(Double(0.14)))
-						.frame(maxWidth: .infinity)
-						.frame(height: 54)
-				}
-				.padding(14)
-				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-			}
-		}
-		.redacted(reason: .placeholder)
 	}
 }
 
@@ -1082,6 +1091,19 @@ private struct HubLoadingSkeletonView: View {
 							SettingsRowDivider(leadingInset: 56)
 							hubRowSkeleton(title: "Bookmarks")
 						}
+					}
+				}
+				
+				// Progression & History
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Progression & History", systemImage: "clock.arrow.circlepath")
+					
+					SettingsCard {
+						hubRowSkeleton(title: "Progress Timelines")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Contracts")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Name History")
 					}
 				}
 			}

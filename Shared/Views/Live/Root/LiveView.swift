@@ -398,6 +398,7 @@ struct LiveView: View {
 			}
 			.padding(14)
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: tint)
+			.transition(.opacity)
 		} else if let currentParty = liveSession.party {
 			HStack(spacing: 12) {
 				Circle()
@@ -445,6 +446,7 @@ struct LiveView: View {
 			.padding(.horizontal, 14)
 			.padding(.vertical, 12)
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantBlue)
+			.transition(.opacity)
 		} else if !liveSession.hasCompletedInitialRefresh {
 			HStack(spacing: 10) {
 				Circle()
@@ -466,6 +468,7 @@ struct LiveView: View {
 			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 			.redacted(reason: .placeholder)
 			.accessibilityLabel("Checking live status")
+			.transition(.opacity)
 		} else {
 			HStack(spacing: 10) {
 				Circle()
@@ -488,6 +491,7 @@ struct LiveView: View {
 			.padding(.horizontal, 14)
 			.padding(.vertical, 12)
 			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+			.transition(.opacity)
 		}
 	}
 	
@@ -1084,9 +1088,9 @@ private struct LoadoutLoadingSkeletonView: View {
 				Divider().padding(.leading, 50)
 				skeletonActionRow(title: "Level Border")
 				Divider().padding(.leading, 50)
-				skeletonActionRow(title: "Privacy")
+				skeletonActionRow(title: "Privacy Settings")
 			}
-			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			
 			// 2x2 Action Bento Grid
 			LazyVGrid(columns: bentoCols, spacing: 10) {
@@ -1106,8 +1110,10 @@ private struct LoadoutLoadingSkeletonView: View {
 				
 				Circle()
 					.strokeBorder(Color.secondary.opacity(Double(0.16)), lineWidth: 52)
-					.frame(width: 240, height: 240)
-					.padding(.vertical, 8)
+					.aspectRatio(1, contentMode: .fit)
+					.frame(maxWidth: 280)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 4)
 			}
 		}
 		.padding(14)
@@ -1119,16 +1125,16 @@ private struct LoadoutLoadingSkeletonView: View {
 		HStack(spacing: 12) {
 			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
 				.fill(Color.secondary.opacity(Double(0.14)))
-				.frame(width: 28, height: 28)
+				.frame(width: 24, height: 24)
 			Text(title)
-				.font(.subheadline.weight(.medium))
+				.font(.body.weight(.medium))
 			Spacer()
 			Text("Value")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 		}
 		.padding(.horizontal, 14)
-		.padding(.vertical, 12)
+		.padding(.vertical, 13)
 	}
 	
 	private func skeletonBentoTile(title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
