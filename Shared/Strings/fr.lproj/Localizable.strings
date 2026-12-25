@@ -5211,3 +5211,12 @@ Round Details: killed by unknown/unspecified weapon */
 "Show active match progress and score directly on the Lock Screen and in Dynamic Island." = "Affiche la progression et le score du match en cours directement sur l’écran verrouillé et dans la Dynamic Island.";
 "Display" = "Affichage";
 "Services & Widgets" = "Services et widgets";
+
+"Friend (Other)" = "Ami (autre)";
+"Party (Other)" = "Groupe (autre)";
+"Choose which player categories are recorded and checked during refresh across all connected accounts. Disabling Other Players keeps local lookups and Riot refreshes fast." = "Choisissez quelles catégories de joueurs sont enregistrées et vérifiées lors de l’actualisation sur tous les comptes connectés. Désactiver « Autres joueurs » garde les recherches locales et actualisations Riot rapides.";
+"Removes stored players who are not friends or party members of any connected account under your current tracking scope." = "Supprime les joueurs enregistrés qui ne sont amis ni membres de groupe d’aucun compte connecté selon votre périmètre de suivi actuel.";
+"Remove %lld Out-of-Scope Players" = "Retirer %lld joueurs hors périmètre";
+"Remove 1 Out-of-Scope Player" = "Retirer 1 joueur hors périmètre";
+"All tracked players match your current scope." = "Tous les joueurs suivis correspondent à votre périmètre actuel.";
+"Preparing multi-account scope…" = "Préparation du périmètre multi-comptes…";
