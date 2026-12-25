@@ -208,7 +208,10 @@ public final class AccountManager: ObservableObject {
 		let session = try await APISession(
 			credentials: credentials,
 			withCookiesFrom: activeSession?.credentials.username == credentials.username ? activeSession : nil,
-			multifactorHandler: handleMultifactor(info:)
+			multifactorHandler: { @MainActor [weak self] info in
+				guard let self else { throw MultifactorPromptError.cancelled }
+				return try await self.handleMultifactor(info: info)
+			}
 		)
 		if !storedAccounts.contains(session.userID) {
 			storedAccounts.append(session.userID)
@@ -273,7 +276,10 @@ public final class AccountManager: ObservableObject {
 	}
 	
 	private var reauthBehavior: ValorantClient.ReauthBehavior {
-		shouldReauthAutomatically ? .full(handleMultifactor(info:)) : .noReauth
+		shouldReauthAutomatically ? .full({ @MainActor [weak self] info in
+			guard let self else { throw MultifactorPromptError.cancelled }
+			return try await self.handleMultifactor(info: info)
+		}) : .noReauth
 	}
 	
 	public func updateClientVersion() {

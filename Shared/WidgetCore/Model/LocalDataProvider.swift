@@ -7,13 +7,6 @@ public protocol LocalDataStored: Identifiable, Codable, Sendable where ID: Lossl
 	static var managerPath: KeyPath<LocalDataProvider, LocalDataManager<Self>> { get }
 }
 
-extension ObjectID: @unchecked @retroactive Sendable {}
-extension MatchList: @unchecked Sendable {}
-extension CareerSummary: @unchecked @retroactive Sendable {}
-extension User: @unchecked @retroactive Sendable {}
-extension MatchDetails: @unchecked @retroactive Sendable {}
-extension Player.Identity: @unchecked @retroactive Sendable {}
-
 public protocol LocalDataAutoUpdatable: LocalDataStored {
 	static func autoUpdate(for id: ID, using client: ValorantClient) async throws
 }

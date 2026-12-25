@@ -2,7 +2,7 @@ import Foundation
 import HandyOperators
 import ValorantAPI
 
-public struct MatchList: Codable, Identifiable {
+public struct MatchList: Codable, Identifiable, Sendable {
 	public let userID: User.ID
 	
 	public var matches: [CompetitiveUpdate] = []
