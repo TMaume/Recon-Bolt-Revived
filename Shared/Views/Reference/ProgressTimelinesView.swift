@@ -179,30 +179,41 @@ struct ProgressTimelinesView: View {
 		filtered: [ProgressTimelinePoint],
 		all: [ProgressTimelinePoint]
 	) -> some View {
+		var runningMaxValue: Double = -.greatestFiniteMagnitude
 		let levelSeries: [TimelineChartDatum] = filtered.compactMap { point in
 			guard let level = point.accountLevel else { return nil }
 			let fractionalXP = Double(max(0, min(5_000, point.accountXP ?? 0))) / Double(5_000)
+			let rawValue = Double(level) + fractionalXP
+			let clampedValue = max(runningMaxValue, rawValue)
+			runningMaxValue = clampedValue
 			return TimelineChartDatum(
 				id: point.id,
 				date: point.recordedAt,
-				value: Double(level) + fractionalXP
+				value: clampedValue
 			)
 		}
 		
 		let latestAll = all.last(where: { $0.accountLevel != nil })
-		let latestLevel = latestAll?.accountLevel
-		let latestXP = latestAll?.accountXP
+		let latestLevel = latestAll.flatMap { latest -> Int? in
+			let maxLevel = all.compactMap(\.accountLevel).max()
+			return maxLevel ?? latest.accountLevel
+		}
+		let latestXP: Int? = {
+			guard let latestLevel else { return nil }
+			return all.last(where: { $0.accountLevel == latestLevel && $0.accountXP != nil })?.accountXP
+		}()
 		
-		let firstFiltered = filtered.first(where: { $0.accountLevel != nil })
-		let lastFiltered = filtered.last(where: { $0.accountLevel != nil })
+		let firstDatum = levelSeries.first
+		let lastDatum = levelSeries.last
 		let deltaInfo: (arrow: String?, highlight: String, detail: String) = {
-			guard let first = firstFiltered,
-				  let firstLevel = first.accountLevel,
-				  let lastLevel = lastFiltered?.accountLevel else {
+			guard let first = firstDatum,
+				  let last = lastDatum else {
 				return (nil, String(localized: "Pull to refresh"), String(localized: "to record account level"))
 			}
-			let dateStr = first.recordedAt.formatted(.dateTime.day().month(.abbreviated))
-			if first.id == lastFiltered?.id {
+			let firstLevel = Int(first.value)
+			let lastLevel = Int(last.value)
+			let dateStr = first.date.formatted(.dateTime.day().month(.abbreviated))
+			if first.id == last.id {
 				return (nil, String(localized: "Recorded"), String(localized: "on \(dateStr)"))
 			}
 			let delta = lastLevel - firstLevel

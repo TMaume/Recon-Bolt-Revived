@@ -174,10 +174,11 @@ final class ProgressTimelineStore: ObservableObject {
 					accountID: accountID,
 					date: entry.matchStart
 				) { point in
-					if point.accountLevel == nil || entry.matchStart >= point.recordedAt {
-						point.accountLevel = entry.endProgress.level
-						point.accountXP = max(0, min(5_000, entry.endProgress.xp))
-					}
+					Self.applyMonotonicProgress(
+						level: entry.endProgress.level,
+						xp: entry.endProgress.xp,
+						to: &point
+					)
 				}
 				if res.changed {
 					changed = true
@@ -190,8 +191,11 @@ final class ProgressTimelineStore: ObservableObject {
 				accountID: accountID,
 				date: now
 			) { point in
-				point.accountLevel = accountXP.progress.level
-				point.accountXP = max(0, min(5_000, accountXP.progress.xp))
+				Self.applyMonotonicProgress(
+					level: accountXP.progress.level,
+					xp: accountXP.progress.xp,
+					to: &point
+				)
 			}
 			if res.changed {
 				changed = true
@@ -248,14 +252,11 @@ final class ProgressTimelineStore: ObservableObject {
 				accountID: accountID,
 				date: now
 			) { point in
-				if let existingLevel = point.accountLevel {
-					if identity.accountLevel > existingLevel {
-						point.accountLevel = identity.accountLevel
-						point.accountXP = nil
-					}
-				} else {
-					point.accountLevel = identity.accountLevel
-				}
+				Self.applyMonotonicProgress(
+					level: identity.accountLevel,
+					xp: nil,
+					to: &point
+				)
 			}
 			if res.changed {
 				changed = true
@@ -407,6 +408,29 @@ final class ProgressTimelineStore: ObservableObject {
 		return sorted
 	}
 	
+	private static func applyMonotonicProgress(
+		level newLevel: Int,
+		xp newXP: Int?,
+		to point: inout ProgressTimelinePoint
+	) {
+		guard newLevel > 0 else { return }
+		let clampedXP = newXP.map { max(0, min(5_000, $0)) }
+		guard let existingLevel = point.accountLevel else {
+			point.accountLevel = newLevel
+			point.accountXP = clampedXP
+			return
+		}
+		if newLevel > existingLevel {
+			point.accountLevel = newLevel
+			point.accountXP = clampedXP
+		} else if newLevel == existingLevel, let clampedXP {
+			let existingXP = point.accountXP ?? -1
+			if clampedXP > existingXP {
+				point.accountXP = clampedXP
+			}
+		}
+	}
+	
 	private static func merge(
 		existing: ProgressTimelinePoint,
 		incoming: ProgressTimelinePoint
@@ -414,9 +438,10 @@ final class ProgressTimelineStore: ObservableObject {
 		let preferIncoming = incoming.recordedAt >= existing.recordedAt
 		var result = existing
 		result.recordedAt = max(existing.recordedAt, incoming.recordedAt)
+		if let incomingLevel = incoming.accountLevel {
+			applyMonotonicProgress(level: incomingLevel, xp: incoming.accountXP, to: &result)
+		}
 		if preferIncoming {
-			result.accountLevel = incoming.accountLevel ?? existing.accountLevel
-			result.accountXP = incoming.accountXP ?? existing.accountXP
 			result.leaderboardRank = incoming.leaderboardRank ?? existing.leaderboardRank
 			result.competitiveTier = incoming.competitiveTier ?? existing.competitiveTier
 			result.rankedRating = incoming.rankedRating ?? existing.rankedRating
@@ -424,8 +449,6 @@ final class ProgressTimelineStore: ObservableObject {
 			result.rp = incoming.rp ?? existing.rp
 			result.kc = incoming.kc ?? existing.kc
 		} else {
-			result.accountLevel = existing.accountLevel ?? incoming.accountLevel
-			result.accountXP = existing.accountXP ?? incoming.accountXP
 			result.leaderboardRank = existing.leaderboardRank ?? incoming.leaderboardRank
 			result.competitiveTier = existing.competitiveTier ?? incoming.competitiveTier
 			result.rankedRating = existing.rankedRating ?? incoming.rankedRating
