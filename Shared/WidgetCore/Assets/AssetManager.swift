@@ -14,6 +14,8 @@ public final class AssetManager: ObservableObject {
 		}
 	}
 	@Published public private(set) var error: Error?
+	@Published public private(set) var isLoadingInitialAssets: Bool
+	@Published public private(set) var isDownloadingAssets: Bool = false
 	// Sendable: cached value is strictly guarded by NSLock.
 	private final class LockedWidgetAssetsCache: @unchecked Sendable {
 		private let lock = NSLock()
@@ -74,6 +76,7 @@ public final class AssetManager: ObservableObject {
 			// Widgets must stay strictly read-only on disk to avoid hitting the ~30 MB Jetsam OOM ceiling.
 			let loaded = Self.cachedWidgetAssets ?? Self.loadStoredAssetsFromDiskOrMigrate()
 			self.assets = loaded
+			self.isLoadingInitialAssets = false
 			Self.cachedWidgetAssets = loaded
 			if loaded != nil, storage.installedAt == nil {
 				self.storage.installedAt = Date()
@@ -81,11 +84,13 @@ public final class AssetManager: ObservableObject {
 		} else if isInSwiftUIPreview {
 			let loaded = Self.loadStoredAssetsFromDiskOrMigrate()
 			self.assets = loaded
+			self.isLoadingInitialAssets = false
 			if loaded != nil, storage.installedAt == nil {
 				self.storage.installedAt = Date()
 			}
 			Task { await tryLoadAssets() }
 		} else {
+			self.isLoadingInitialAssets = true
 			let loadTask = Task { @MainActor [weak self] in
 				let loaded = await Task.detached(priority: .userInitiated) {
 					Self.loadStoredAssetsFromDiskOrMigrate()
@@ -93,6 +98,7 @@ public final class AssetManager: ObservableObject {
 				guard let self else { return }
 				if self.assets == nil, let loaded {
 					self.assets = loaded
+					self.isLoadingInitialAssets = false
 					if self.storage.installedAt == nil {
 						self.storage.installedAt = Date()
 					}
@@ -101,7 +107,9 @@ public final class AssetManager: ObservableObject {
 			self.initialDiskLoadTask = loadTask
 			Task { [weak self] in
 				await loadTask.value
-				await self?.tryLoadAssets()
+				guard let self else { return }
+				defer { self.isLoadingInitialAssets = false }
+				await self.tryLoadAssets()
 			}
 		}
 	}
@@ -109,8 +117,13 @@ public final class AssetManager: ObservableObject {
 	private init(assets: AssetCollection?) {
 		self.storage = Storage()
 		self.assets = assets
+		self.isLoadingInitialAssets = (assets == nil)
 		
-		Task { await tryLoadAssets() }
+		Task { [weak self] in
+			guard let self else { return }
+			defer { self.isLoadingInitialAssets = false }
+			await self.tryLoadAssets()
+		}
 	}
 	
 	public func setLanguageOverride(to language: String?) async {
@@ -124,7 +137,11 @@ public final class AssetManager: ObservableObject {
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return }
 		isDownloading = true
-		defer { isDownloading = false }
+		isDownloadingAssets = true
+		defer {
+			isDownloading = false
+			isDownloadingAssets = false
+		}
 		
 		// Only publish actual changes: this runs on every scene activation (e.g. returning from Mail
 		// during 2FA), and a spurious objectWillChange re-renders the whole app, including open sheets.
@@ -153,7 +170,11 @@ public final class AssetManager: ObservableObject {
 		await initialDiskLoadTask?.value
 		guard !isDownloading else { return false }
 		isDownloading = true
-		defer { isDownloading = false }
+		isDownloadingAssets = true
+		defer {
+			isDownloading = false
+			isDownloadingAssets = false
+		}
 		
 		error = nil
 		let language = resolvedLanguage

@@ -56,17 +56,92 @@ struct UnwrappingView<Value, Content: View>: View {
 	}
 }
 
-struct AssetsUnwrappingView<Content: View>: View {
+struct DefaultAssetsLoadingView: View {
+	var body: some View {
+		VStack(spacing: 12) {
+			ProgressView()
+			Text("Loading Assets…")
+				.font(.subheadline.weight(.medium))
+				.foregroundStyle(.secondary)
+		}
+		.padding(24)
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
+		.background(Color.groupedBackground.ignoresSafeArea())
+	}
+}
+
+struct AssetsUnwrappingView<Content: View, LoadingPlaceholder: View>: View {
+	@ViewBuilder var loadingPlaceholder: () -> LoadingPlaceholder
 	@ViewBuilder var content: (_ assets: AssetCollection) -> Content
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.assetManager) private var assetManager
+	
+	init(
+		@ViewBuilder loadingPlaceholder: @escaping () -> LoadingPlaceholder,
+		@ViewBuilder content: @escaping (_ assets: AssetCollection) -> Content
+	) {
+		self.loadingPlaceholder = loadingPlaceholder
+		self.content = content
+	}
 	
 	var body: some View {
-		UnwrappingView(
-			value: assets,
-			placeholder: "Assets not loaded!",
-			placeholderIcon: "square.stack.3d.up.slash",
-			content: content
-		)
+		if let assets {
+			content(assets)
+		} else if let assetManager {
+			AssetLoadingGate(assetManager: assetManager, loadingPlaceholder: loadingPlaceholder)
+		} else {
+			assetsErrorView(assetManager: nil)
+		}
 	}
+}
+
+extension AssetsUnwrappingView where LoadingPlaceholder == DefaultAssetsLoadingView {
+	init(@ViewBuilder content: @escaping (_ assets: AssetCollection) -> Content) {
+		self.loadingPlaceholder = { DefaultAssetsLoadingView() }
+		self.content = content
+	}
+}
+
+private struct AssetLoadingGate<LoadingPlaceholder: View>: View {
+	@ObservedObject var assetManager: AssetManager
+	@ViewBuilder var loadingPlaceholder: () -> LoadingPlaceholder
+	
+	var body: some View {
+		if assetManager.isLoadingInitialAssets || assetManager.isDownloadingAssets || assetManager.error == nil {
+			loadingPlaceholder()
+		} else {
+			assetsErrorView(assetManager: assetManager)
+		}
+	}
+}
+
+@ViewBuilder
+private func assetsErrorView(assetManager: AssetManager?) -> some View {
+	VStack(spacing: 12) {
+		Image(systemName: "square.stack.3d.up.slash")
+			.font(.system(size: 34, weight: .light))
+			.foregroundStyle(.secondary)
+		Text("Assets not loaded!")
+			.font(.headline)
+			.foregroundStyle(.secondary)
+			.multilineTextAlignment(.center)
+		if let assetManager {
+			AsyncButton {
+				await assetManager.tryLoadAssets()
+			} label: {
+				Label("Retry", systemImage: "arrow.clockwise")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.white)
+					.padding(.horizontal, 18)
+					.padding(.vertical, 9)
+					.background(.tint, in: Capsule())
+			}
+			.buttonStyle(.plain)
+			.padding(.top, 4)
+		}
+	}
+	.padding(24)
+	.frame(maxWidth: .infinity, maxHeight: .infinity)
+	.background(Color.groupedBackground.ignoresSafeArea())
 }

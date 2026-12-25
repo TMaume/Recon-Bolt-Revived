@@ -12,6 +12,7 @@ struct ReferenceView: View {
 	@State private var isShowingGroupStatsDeepLink = false
 	@State private var isShowingFriendsDeepLink = false
 	@State private var cachedOwnedSkinCount: Int?
+	@State private var cachedOwnedSkinUserID: User.ID?
 	@State private var cachedShowcase: HubShowcaseData?
 	
 	private struct HubShowcaseData {
@@ -26,7 +27,9 @@ struct ReferenceView: View {
 	private let cardPairSpacing: CGFloat = 10
 	
 	var body: some View {
-		AssetsUnwrappingView { assets in
+		AssetsUnwrappingView {
+			HubLoadingSkeletonView(hasActiveAccount: accountManager.activeAccount != nil)
+		} content: { assets in
 			let userID = accountManager.activeAccount?.id
 			let ver = assets.version.riotClientVersion.isEmpty
 				? assets.version.version
@@ -110,6 +113,12 @@ struct ReferenceView: View {
 				isShowingFriendsDeepLink = true
 			default:
 				break
+			}
+		}
+		.onChange(of: accountManager.activeAccount?.id) { newID in
+			if cachedOwnedSkinUserID != newID {
+				cachedOwnedSkinCount = nil
+				cachedOwnedSkinUserID = nil
 			}
 		}
 		.navigationTitle("Hub")
@@ -201,15 +210,22 @@ struct ReferenceView: View {
 			NavigationLink {
 				CollectionView(userID: userID)
 			} label: {
-				collectionShowcaseBanner(ownedCount: cachedOwnedSkinCount)
+				collectionShowcaseBanner(ownedCount: cachedOwnedSkinUserID == userID ? cachedOwnedSkinCount : nil)
 			}
 			.buttonStyle(.reconCardPress)
 			.task(id: "\(userID?.description ?? "none")|\(favoritesManager.inventory(for: userID) != nil)|\(assets.version)") {
 				guard let userID, let inv = favoritesManager.inventory(for: userID) else {
-					cachedOwnedSkinCount = nil
+					if cachedOwnedSkinUserID != userID {
+						cachedOwnedSkinCount = nil
+						cachedOwnedSkinUserID = nil
+					}
 					return
 				}
-				cachedOwnedSkinCount = await Task.detached(priority: .utility) {
+				if cachedOwnedSkinUserID != userID {
+					cachedOwnedSkinCount = nil
+					cachedOwnedSkinUserID = nil
+				}
+				let computedCount = await Task.detached(priority: .utility) {
 					var total = 0
 					for weapon in assets.weapons.values {
 						for skin in weapon.skins where !skin.themeID.isFree {
@@ -220,6 +236,9 @@ struct ReferenceView: View {
 					}
 					return total
 				}.value
+				guard !Task.isCancelled, accountManager.activeAccount?.id == userID else { return }
+				cachedOwnedSkinCount = computedCount
+				cachedOwnedSkinUserID = userID
 			}
 			
 			SettingsCard {
@@ -472,6 +491,7 @@ struct ReferenceView: View {
 						.buttonStyle(.reconCardPress)
 						
 						HubActWrappedTile(userID: userID)
+							.id(userID)
 					}
 					
 					HStack(spacing: cardPairSpacing) {
@@ -890,6 +910,234 @@ struct HubCardsSkeletonView: View {
 			}
 		}
 		.redacted(reason: .placeholder)
+	}
+}
+
+private struct HubLoadingSkeletonView: View {
+	let hasActiveAccount: Bool
+	@Environment(\.colorScheme) private var colorScheme
+	private let cardPairSpacing: CGFloat = 10
+	
+	var body: some View {
+		ScrollView {
+			VStack(alignment: .leading, spacing: 20) {
+				// Social & Competitive Hero
+				HStack(spacing: cardPairSpacing) {
+					heroCardSkeleton(tint: .blue, title: "Friends", subtitle: "Social & Party")
+					heroCardSkeleton(tint: .yellow, title: "Leaderboard", subtitle: "Top Radiant Ranks")
+				}
+				
+				// Visual Encyclopedia
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Encyclopedia", systemImage: "book.closed.fill")
+					
+					HStack(alignment: .center, spacing: 12) {
+						VStack(alignment: .leading, spacing: 6) {
+							HStack(spacing: 8) {
+								RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.16)))
+									.frame(width: 28, height: 28)
+								Text("Agents")
+									.font(.headline.weight(.bold))
+							}
+							Text("Abilities & Roles")
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.secondary)
+							Text("00 Playable")
+								.font(.caption2.weight(.bold))
+								.padding(.horizontal, 8)
+								.padding(.vertical, 3)
+								.background(Color.secondary.opacity(Double(0.12)), in: Capsule())
+						}
+						.padding(.vertical, 14)
+						.padding(.leading, 14)
+						
+						Spacer(minLength: 4)
+						
+						HStack(spacing: -20) {
+							ForEach(0..<3, id: \.self) { _ in
+								RoundedRectangle(cornerRadius: 12, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.12)))
+									.frame(width: 58, height: 92)
+									.offset(y: 12)
+							}
+						}
+						.padding(.trailing, 8)
+					}
+					.frame(height: 116)
+					.frame(maxWidth: .infinity)
+					.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					
+					HStack(spacing: cardPairSpacing) {
+						VStack(alignment: .leading, spacing: 6) {
+							Spacer()
+							Text("Maps")
+								.font(.headline.weight(.bold))
+							Text("00 Locations")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						.padding(12)
+						.frame(height: 118)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						
+						VStack(alignment: .leading, spacing: 6) {
+							HStack {
+								RoundedRectangle(cornerRadius: 6, style: .continuous)
+									.fill(Color.secondary.opacity(Double(0.16)))
+									.frame(width: 24, height: 24)
+								Spacer()
+							}
+							RoundedRectangle(cornerRadius: 8, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.12)))
+								.frame(maxWidth: .infinity, maxHeight: 42)
+							Spacer()
+							Text("Weapons")
+								.font(.subheadline.weight(.bold))
+							Text("00 Arsenal")
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+						.padding(12)
+						.frame(height: 118)
+						.frame(maxWidth: .infinity, alignment: .leading)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					}
+				}
+				
+				// Stats & Career
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Stats & Career", systemImage: "chart.bar.fill")
+					
+					if hasActiveAccount {
+						VStack(spacing: cardPairSpacing) {
+							HStack(spacing: cardPairSpacing) {
+								quickCardSkeleton(title: "Stats")
+								quickCardSkeleton(title: "Map Ranks")
+							}
+							HStack(spacing: cardPairSpacing) {
+								quickCardSkeleton(title: "Session Recap")
+								quickCardSkeleton(title: "Act Wrapped")
+							}
+							HStack(spacing: cardPairSpacing) {
+								quickCardSkeleton(title: "Group Stats")
+								quickCardSkeleton(title: "All Accounts")
+							}
+						}
+					}
+					
+					SettingsCard {
+						hubRowSkeleton(title: "Season Goals")
+					}
+				}
+				
+				// Store & Collection
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Store & Collection", systemImage: "bag.fill")
+					
+					HStack(spacing: 12) {
+						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+							.fill(Color.secondary.opacity(Double(0.16)))
+							.frame(width: 36, height: 36)
+						VStack(alignment: .leading, spacing: 2) {
+							Text("Collection")
+								.font(.headline.weight(.bold))
+							Text("Owned Skins & Value")
+								.font(.caption.weight(.medium))
+								.foregroundStyle(.secondary)
+						}
+						Spacer()
+					}
+					.padding(14)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					
+					SettingsCard {
+						hubRowSkeleton(title: "Wishlist")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Store Radar")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Shop History")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Purchase History")
+					}
+				}
+				
+				// Tools
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Tools", systemImage: "wrench.and.screwdriver.fill")
+					
+					SettingsCard {
+						if hasActiveAccount {
+							hubRowSkeleton(title: "Profile Studio")
+							SettingsRowDivider(leadingInset: 56)
+						}
+						hubRowSkeleton(title: "Crosshairs")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Line-Ups")
+						SettingsRowDivider(leadingInset: 56)
+						hubRowSkeleton(title: "Player Settings")
+						if hasActiveAccount {
+							SettingsRowDivider(leadingInset: 56)
+							hubRowSkeleton(title: "Bookmarks")
+						}
+					}
+				}
+			}
+			.padding(16)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Hub")
+	}
+	
+	private func heroCardSkeleton(tint: Color, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+				.fill(tint.opacity(Double(0.14)))
+				.frame(width: 34, height: 34)
+			
+			VStack(alignment: .leading, spacing: 2) {
+				Text(title)
+					.font(.headline.weight(.bold))
+					.lineLimit(1)
+				Text(subtitle)
+					.font(.caption)
+					.foregroundStyle(.secondary)
+					.lineLimit(1)
+			}
+		}
+		.padding(14)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	private func quickCardSkeleton(title: LocalizedStringKey) -> some View {
+		VStack(alignment: .leading, spacing: 10) {
+			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.14)))
+				.frame(width: 30, height: 30)
+			Text(title)
+				.font(.subheadline.weight(.semibold))
+				.lineLimit(1)
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+	}
+	
+	private func hubRowSkeleton(title: LocalizedStringKey) -> some View {
+		HStack(spacing: 12) {
+			RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.14)))
+				.frame(width: 30, height: 30)
+			Text(title)
+				.font(.body.weight(.medium))
+			Spacer()
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 11)
 	}
 }
 
