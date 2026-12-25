@@ -7,11 +7,45 @@ import UserDefault
 struct MatchListView: View {
 	let userID: User.ID
 	var isRootCareerTab: Bool = false
+	var isInitialTab: Bool = false
 	
 	@LocalData var user: User?
 	@LocalData var matchList: MatchList?
 	@LocalData var summary: CareerSummary?
 	@LocalData var identity: Player.Identity?
+	
+	init(
+		userID: User.ID,
+		isRootCareerTab: Bool = false,
+		isInitialTab: Bool = false
+	) {
+		self.userID = userID
+		self.isRootCareerTab = isRootCareerTab
+		self.isInitialTab = isInitialTab
+		let snapshot = isInitialTab ? CareerStartupSnapshot.loadSync(for: userID) : nil
+		self._user = LocalData(id: userID, fallback: snapshot?.user)
+		self._matchList = LocalData(id: userID, fallback: snapshot?.matchList)
+		self._summary = LocalData(id: userID, fallback: snapshot?.summary)
+		self._identity = LocalData(id: userID, fallback: snapshot?.identity)
+	}
+	
+	#if DEBUG
+	init(
+		userID: User.ID,
+		user: LocalData<User>,
+		matchList: LocalData<MatchList>,
+		summary: LocalData<CareerSummary>,
+		identity: LocalData<Player.Identity>
+	) {
+		self.userID = userID
+		self.isRootCareerTab = false
+		self.isInitialTab = false
+		self._user = user
+		self._matchList = matchList
+		self._summary = summary
+		self._identity = identity
+	}
+	#endif
 	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	@State var isEditingFilter = false
 	@State private var agentMastery: AgentMastery? = nil
@@ -78,6 +112,34 @@ struct MatchListView: View {
 		var assetsVersion: AssetVersion?
 	}
 	
+	private struct SnapshotSaveKey: Equatable {
+		var userID: User.ID
+		var gameName: String?
+		var tagLine: String?
+		var cardID: PlayerCard.ID?
+		var titleID: PlayerTitle.ID?
+		var accountLevel: Int?
+		var summaryLatestID: Match.ID?
+		var summarySeasonCount: Int
+		var firstMatchID: Match.ID?
+		var matchCount: Int
+	}
+	
+	private var snapshotSaveKey: SnapshotSaveKey {
+		SnapshotSaveKey(
+			userID: userID,
+			gameName: user?.gameName,
+			tagLine: user?.tagLine,
+			cardID: identity?.cardID,
+			titleID: identity?.titleID,
+			accountLevel: identity?.accountLevel,
+			summaryLatestID: summary?.latestUpdate?.id,
+			summarySeasonCount: summary?.competitiveInfo?.bySeason?.count ?? 0,
+			firstMatchID: matchList?.matches.first?.id,
+			matchCount: matchList?.matches.count ?? 0
+		)
+	}
+	
 	var body: some View {
 		let currentAct = seasons?.currentAct()
 		let prevAct = assets?.seasons.actBefore(currentAct)
@@ -102,34 +164,42 @@ struct MatchListView: View {
 		ScrollView {
 			LazyVStack(spacing: isCompactListStyle ? 6 : 12) {
 				VStack(spacing: 14) {
-					CareerEditorialHeroView(
-						user: user,
-						identity: identity,
-						summary: summary,
-						currentAct: currentAct,
-						canCopyName: canCopyName,
-						isAnonymized: shouldAnonymize(userID)
-					)
+					if user == nil && summary == nil && identity == nil {
+						CareerHeroSkeletonView()
+					} else {
+						CareerEditorialHeroView(
+							user: user,
+							identity: identity,
+							summary: summary,
+							currentAct: currentAct,
+							canCopyName: canCopyName,
+							isAnonymized: shouldAnonymize(userID)
+						)
+					}
 					
 					if let activeGoal, let trajectory = computedGoalTrajectory {
 						SeasonGoalProgressModule(goal: activeGoal, trajectory: trajectory, currentAct: currentAct)
 					}
 					
-					CareerBentoInsightRailView(
-						userID: userID,
-						user: user,
-						matchList: matchList,
-						summary: summary,
-						currentAct: currentAct,
-						isRootCareerTab: isRootCareerTab,
-						isOwnAccount: userID == accountManager?.activeAccount?.id,
-						accountCount: accountManager?.allKnownAccountIDs.count ?? 0,
-						shownMatches: shownMatches,
-						cachedDetailsSnapshot: cachedDetailsSnapshot,
-						computedMastery: computedMastery,
-						computedLatestSession: computedLatestSession,
-						computedMapRatings: computedMapRatings
-					)
+					if user == nil && summary == nil && matchList == nil {
+						CareerBentoRailSkeletonView()
+					} else {
+						CareerBentoInsightRailView(
+							userID: userID,
+							user: user,
+							matchList: matchList,
+							summary: summary,
+							currentAct: currentAct,
+							isRootCareerTab: isRootCareerTab,
+							isOwnAccount: userID == accountManager?.activeAccount?.id,
+							accountCount: accountManager?.allKnownAccountIDs.count ?? 0,
+							shownMatches: shownMatches,
+							cachedDetailsSnapshot: cachedDetailsSnapshot,
+							computedMastery: computedMastery,
+							computedLatestSession: computedLatestSession,
+							computedMapRatings: computedMapRatings
+						)
+					}
 				}
 				.padding(.bottom, 4)
 				
@@ -175,31 +245,37 @@ struct MatchListView: View {
 				}
 				.padding(.top, 2)
 				
-				if matchList != nil, shownMatches.isEmpty {
-					VStack(spacing: 8) {
-						Image(systemName: "sportscourt")
-							.font(.title2)
-							.foregroundStyle(.secondary)
-						Text("No Matches Recorded", comment: "Match List: empty matches title")
-							.font(.subheadline.weight(.semibold))
-						Text("Play a match or pull down to refresh.", comment: "Match List: empty matches subtitle")
-							.font(.caption)
-							.foregroundStyle(.secondary)
+				if matchList != nil {
+					if shownMatches.isEmpty {
+						VStack(spacing: 8) {
+							Image(systemName: "sportscourt")
+								.font(.title2)
+								.foregroundStyle(.secondary)
+							Text("No Matches Recorded", comment: "Match List: empty matches title")
+								.font(.subheadline.weight(.semibold))
+							Text("Play a match or pull down to refresh.", comment: "Match List: empty matches subtitle")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 24)
+						.padding(.horizontal, 16)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.cardStroke(AppRadius.card, colorScheme: colorScheme)
+					} else {
+						ForEach(shownMatches) { match in
+							MatchCell(
+								match: match,
+								userID: userID,
+								filter: filterStore.filter,
+								inList: false,
+								isCompact: isCompactListStyle
+							)
+						}
 					}
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 24)
-					.padding(.horizontal, 16)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
 				} else {
-					ForEach(shownMatches) { match in
-						MatchCell(
-							match: match,
-							userID: userID,
-							filter: filterStore.filter,
-							inList: false,
-							isCompact: isCompactListStyle
-						)
+					ForEach(0..<4, id: \.self) { _ in
+						MatchCellSkeletonView(isCompact: isCompactListStyle)
 					}
 				}
 				
@@ -365,6 +441,41 @@ struct MatchListView: View {
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
 		.withLocalData($summary, id: userID, shouldAutoUpdate: true)
 		.withLocalData($identity, id: userID, shouldAutoUpdate: true)
+		.task(id: userID) {
+			guard !isInitialTab,
+				  user == nil && summary == nil && identity == nil && matchList == nil else {
+				return
+			}
+			guard let snapshot = await CareerStartupSnapshot.loadAsync(for: userID),
+				  !Task.isCancelled else {
+				return
+			}
+			_user.seedIfNil(snapshot.user)
+			_identity.seedIfNil(snapshot.identity)
+			_summary.seedIfNil(snapshot.summary)
+			_matchList.seedIfNil(snapshot.matchList)
+		}
+		.task(id: snapshotSaveKey) {
+			guard isRootCareerTab,
+				  userID == accountManager?.activeAccount?.id,
+				  user != nil || identity != nil || summary != nil || matchList != nil else {
+				return
+			}
+			try? await Task.sleep(nanoseconds: 300_000_000)
+			guard !Task.isCancelled,
+				  userID == accountManager?.activeAccount?.id else {
+				return
+			}
+			CareerStartupSnapshot.save(
+				CareerStartupSnapshot(
+					userID: userID,
+					user: user,
+					identity: identity,
+					summary: summary,
+					matchList: matchList
+				)
+			)
+		}
 		.valorantLoadTask(id: userID) { client in
 			if let lastMasteryFetchDate, Date.now.timeIntervalSince(lastMasteryFetchDate) < 300 {
 				return
@@ -576,19 +687,6 @@ struct MatchListView: View {
 	
 	func updateMatchList(update: @escaping (ValorantClient) -> (inout MatchList) async throws -> Void) async {
 		await load { try await $0.updateMatchList(for: userID, update: update($0)) }
-	}
-}
-
-extension MatchListView {
-	init(userID: User.ID, isRootCareerTab: Bool = false) {
-		self.init(
-			userID: userID,
-			isRootCareerTab: isRootCareerTab,
-			user: .init(id: userID),
-			matchList: .init(id: userID),
-			summary: .init(id: userID),
-			identity: .init(id: userID)
-		)
 	}
 }
 

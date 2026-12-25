@@ -68,6 +68,21 @@ struct LocalData<Value: LocalDataStored>: DynamicProperty {
 		})
 	}
 	
+	/// checks the in-memory cache first, falling back to a preloaded snapshot before the first body evaluation
+	init(id: Value.ID?, fallback: Value?) {
+		let inMemory = id.flatMap {
+			LocalDataProvider.shared[keyPath: Value.managerPath]
+				.loadedObject(for: $0)
+		}
+		self._wrappedValue = .init(initialValue: inMemory ?? fallback)
+	}
+	
+	func seedIfNil(_ fallback: Value?) {
+		if wrappedValue == nil, let fallback {
+			wrappedValue = fallback
+		}
+	}
+	
 	#if DEBUG
 	init(preview: Value) {
 		self._wrappedValue = .init(initialValue: preview)

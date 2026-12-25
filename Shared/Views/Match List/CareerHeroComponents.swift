@@ -703,3 +703,147 @@ private struct CareerInsightTile<Content: View>: View {
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
 	}
 }
+
+struct CareerHeroSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		let heroShape = RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous)
+		
+		VStack(spacing: 0) {
+			Color.tertiaryGroupedBackground
+				.frame(height: 152)
+				.frame(maxWidth: .infinity)
+				.overlay(alignment: .topTrailing) {
+					Text("LVL 000")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.padding(.horizontal, 10)
+						.padding(.vertical, 4)
+						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
+						.padding(12)
+				}
+				.overlay(alignment: .bottomLeading) {
+					VStack(alignment: .leading, spacing: 3) {
+						HStack(alignment: .firstTextBaseline, spacing: 4) {
+							Text("PlayerName")
+								.font(.title2.weight(.bold))
+							Text("#TAG1")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.secondary)
+						}
+						Text("Player Title")
+							.font(.caption.weight(.medium))
+							.foregroundStyle(.secondary)
+					}
+					.padding(.horizontal, 16)
+					.padding(.vertical, 12)
+				}
+			
+			HStack(spacing: 12) {
+				HStack(spacing: 10) {
+					Circle()
+						.fill(Color.secondary.opacity(Double(0.18)))
+						.frame(width: 60, height: 60)
+					VStack(alignment: .leading, spacing: 3) {
+						Text("CURRENT RANK")
+							.font(.system(size: 9.5, weight: .bold))
+							.tracking(1.1)
+							.foregroundStyle(.secondary)
+						Text("Immortal 1")
+							.font(.headline.weight(.bold))
+						Text("50 RR")
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+				
+				Divider()
+					.frame(height: 48)
+				
+				HStack(spacing: 8) {
+					Circle()
+						.fill(Color.secondary.opacity(Double(0.16)))
+						.frame(width: 48, height: 48)
+					VStack(alignment: .leading, spacing: 2) {
+						Text("LIFETIME PEAK")
+							.font(.system(size: 9.5, weight: .bold))
+							.tracking(1.1)
+							.foregroundStyle(.secondary)
+						Text("Immortal 2")
+							.font(.subheadline.weight(.bold))
+						Text("EP 9 · A1")
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+					}
+				}
+				.frame(maxWidth: .infinity, alignment: .leading)
+			}
+			.padding(.horizontal, 14)
+			.padding(.vertical, 12)
+		}
+		.clipShape(heroShape)
+		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+		.background {
+			heroShape
+				.fill(Color.secondaryGroupedBackground)
+				.shadow(
+					color: colorScheme == .light ? Color.black.opacity(Double(0.08)) : .clear,
+					radius: 12, x: 0, y: 6
+				)
+		}
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Career Profile")
+	}
+}
+
+struct CareerBentoRailSkeletonView: View {
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private let titles: [(String, String, String)] = [
+		("This Act", "52.4% WR", "11W · 10L"),
+		("Session Recap", "+24 RR", "3 games · Today"),
+		("Statistics", "Analytics", "RR, K/D & Economy"),
+		("Group Stats", "Synergy", "Duo & stack rates"),
+	]
+	
+	var body: some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 10) {
+				ForEach(titles.indices, id: \.self) { index in
+					let item = titles[index]
+					VStack(alignment: .leading, spacing: 8) {
+						HStack(spacing: 6) {
+							RoundedRectangle(cornerRadius: 7, style: .continuous)
+								.fill(Color.secondary.opacity(Double(0.16)))
+								.frame(width: 24, height: 24)
+							Text(item.0)
+								.font(.system(size: 10.5, weight: .bold))
+								.tracking(0.4)
+								.textCase(.uppercase)
+								.foregroundStyle(.secondary)
+								.lineLimit(1)
+							Spacer(minLength: 2)
+						}
+						Spacer(minLength: 0)
+						VStack(alignment: .leading, spacing: 2) {
+							Text(item.1)
+								.font(.title3.weight(.heavy).monospacedDigit())
+							Text(item.2)
+								.font(.caption2)
+								.foregroundStyle(.secondary)
+						}
+					}
+					.padding(12)
+					.frame(width: 162, height: 108, alignment: .topLeading)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 2)
+		}
+		.padding(.horizontal, -16)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Career Insights")
+	}
+}

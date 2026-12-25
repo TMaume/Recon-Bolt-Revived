@@ -4,6 +4,57 @@ import SwiftUIMissingPieces
 import HandyOperators
 import ValorantAPI
 
+struct MatchCellSkeletonView: View {
+	var isCompact: Bool = false
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		let cardHeight: CGFloat = isCompact ? 76 : 110
+		let cardRadius: CGFloat = isCompact ? AppRadius.nested : AppRadius.card
+		let portraitSize: CGFloat = isCompact ? 40 : 52
+		let portraitRadius: CGFloat = isCompact ? 10 : 12
+		let cardShape = RoundedRectangle(cornerRadius: cardRadius, style: .continuous)
+		
+		HStack(spacing: isCompact ? 10 : 12) {
+			RoundedRectangle(cornerRadius: portraitRadius, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.18)))
+				.frame(width: portraitSize, height: portraitSize)
+			
+			VStack(alignment: .leading, spacing: isCompact ? 2 : 3) {
+				Text("Ascent")
+					.font(isCompact ? .subheadline.weight(.bold) : .headline.weight(.bold))
+				Text("Competitive · 2h ago")
+					.font(.caption2.weight(.medium))
+					.foregroundStyle(.secondary)
+				if !isCompact {
+					Text("18 / 12 / 6")
+						.font(.caption.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			Spacer()
+			
+			VStack(alignment: .trailing, spacing: 4) {
+				Text("13 – 9")
+					.font(isCompact ? .subheadline.weight(.heavy).monospacedDigit() : .title3.weight(.heavy).monospacedDigit())
+				Text("+21 RR")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.padding(.horizontal, 8)
+					.padding(.vertical, 3)
+					.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+			}
+		}
+		.padding(.horizontal, isCompact ? 12 : 14)
+		.frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight)
+		.background(Color.secondaryGroupedBackground)
+		.clipShape(cardShape)
+		.cardStroke(cardRadius, colorScheme: colorScheme)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Match")
+	}
+}
+
 struct MatchCell: View {
 	let match: CompetitiveUpdate
 	let userID: User.ID
