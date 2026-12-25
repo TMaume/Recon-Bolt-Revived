@@ -220,38 +220,68 @@ struct LineupsView: View {
 
 	@ViewBuilder
 	private var listModeContent: some View {
-		if favoritesOnly {
-			guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
-		} else if lineupsManager.isLoading && lineupsManager.guides.isEmpty {
-			VStack(spacing: 10) {
-				ForEach(0..<5, id: \.self) { _ in
-					HStack(spacing: 12) {
-						RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-							.fill(Color.secondary.opacity(Double(0.16)))
-							.frame(width: 72, height: 48)
-						VStack(alignment: .leading, spacing: 4) {
-							Text("Line-up Guide Title")
-								.font(.subheadline.weight(.semibold))
-								.lineLimit(1)
-							Text("Map • Agent • Side")
-								.font(.caption)
-								.foregroundStyle(.secondary)
-						}
-						Spacer(minLength: 0)
+		let showSkeleton = !favoritesOnly && lineupsManager.isLoading && lineupsManager.guides.isEmpty
+		Group {
+			if favoritesOnly {
+				guidesListSection(items: filtered(lineupsManager.favorites), header: "Saved Favorites")
+					.transition(.opacity)
+			} else if showSkeleton {
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Line-Ups", systemImage: "location.north.line") {
+						Text("00")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
 					}
-					.padding(12)
-					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+					
+					VStack(spacing: 10) {
+						ForEach(0..<5, id: \.self) { _ in
+							HStack(spacing: 12) {
+								RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+									.fill(Color.tertiaryGroupedBackground)
+									.frame(width: 96, height: 60)
+								
+								VStack(alignment: .leading, spacing: 5) {
+									Text("Line-up Guide Title Example")
+										.font(.subheadline.weight(.bold))
+										.lineLimit(2)
+									
+									HStack(spacing: 6) {
+										Text("Agent")
+											.font(.caption2.weight(.semibold))
+											.padding(.horizontal, 6)
+											.padding(.vertical, 2)
+											.background(Color.tertiaryGroupedBackground, in: Capsule())
+										Text("Attack")
+											.font(.caption2.weight(.bold))
+											.padding(.horizontal, 6)
+											.padding(.vertical, 2)
+											.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+										Text("Ability")
+											.font(.caption2)
+											.foregroundStyle(.secondary)
+									}
+								}
+								Spacer(minLength: 0)
+							}
+							.padding(10)
+							.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
+						}
+					}
 				}
+				.redacted(reason: .placeholder)
+				.accessibilityLabel("Loading line-ups")
+				.transition(.opacity)
+			} else if let errorMessage = lineupsManager.errorMessage {
+				LineupsErrorStateCard(errorMessage: errorMessage) {
+					reloadToken &+= 1
+				}
+				.transition(.opacity)
+			} else {
+				guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
+					.transition(.opacity)
 			}
-			.redacted(reason: .placeholder)
-			.accessibilityLabel("Loading line-ups")
-		} else if let errorMessage = lineupsManager.errorMessage {
-			LineupsErrorStateCard(errorMessage: errorMessage) {
-				reloadToken &+= 1
-			}
-		} else {
-			guidesListSection(items: filtered(lineupsManager.guides), header: "Line-Ups")
 		}
+		.skeletonCrossfade(value: showSkeleton)
 	}
 	
 	@ViewBuilder

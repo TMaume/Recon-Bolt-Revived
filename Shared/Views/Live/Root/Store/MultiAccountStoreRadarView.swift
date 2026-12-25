@@ -312,56 +312,94 @@ private struct RadarAccountCardView: View, Equatable {
 				}
 			}
 			
-			switch entry.state {
-			case .idle, .loading:
-				VStack(spacing: 8) {
-					ForEach(0..<2, id: \.self) { _ in
-						HStack(spacing: 8) {
-							skeletonCell
-							skeletonCell
+			let statePhase: Int = {
+				switch entry.state {
+				case .idle, .loading: return 0
+				case .failed: return 1
+				case .loaded: return 2
+				}
+			}()
+			Group {
+				switch entry.state {
+				case .idle, .loading:
+					VStack(spacing: 10) {
+						HStack(spacing: 10) {
+							Text("0,000 VP  000 RP")
+								.font(.caption.weight(.bold))
+								.foregroundStyle(.secondary)
+							Spacer()
+							Text("00:00:00")
+								.font(.caption2.weight(.semibold).monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+						
+						VStack(spacing: 12) {
+							ForEach(0..<2, id: \.self) { _ in
+								HStack(spacing: 12) {
+									skeletonCell
+									skeletonCell
+								}
+							}
 						}
 					}
+					.redacted(reason: .placeholder)
+					.accessibilityLabel("Fetching daily storefront")
+					.transition(.opacity)
+					
+				case .failed(let message):
+					HStack(spacing: 8) {
+						Image(systemName: "exclamationmark.triangle.fill")
+							.foregroundStyle(Color.valorantRed)
+						Text(message)
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.padding(.vertical, 6)
+					.transition(.opacity)
+					
+				case .loaded(let storefront, let wallet, let fetchedAt):
+					loadedStoreBody(
+						storefront: storefront,
+						wallet: wallet,
+						fetchedAt: fetchedAt
+					)
+					.transition(.opacity)
 				}
-				.redacted(reason: .placeholder)
-				.accessibilityLabel("Fetching daily storefront")
-				
-			case .failed(let message):
-				HStack(spacing: 8) {
-					Image(systemName: "exclamationmark.triangle.fill")
-						.foregroundStyle(Color.valorantRed)
-					Text(message)
-						.font(.caption)
-						.foregroundStyle(.secondary)
-				}
-				.padding(.vertical, 6)
-				
-			case .loaded(let storefront, let wallet, let fetchedAt):
-				loadedStoreBody(
-					storefront: storefront,
-					wallet: wallet,
-					fetchedAt: fetchedAt
-				)
 			}
+			.skeletonCrossfade(value: statePhase)
 		}
 		.padding(14)
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: entry.isActive ? .accentColor : nil)
 	}
 	
 	private var skeletonCell: some View {
-		VStack(alignment: .leading, spacing: 6) {
-			RoundedRectangle(cornerRadius: 6, style: .continuous)
-				.fill(Color.secondary.opacity(Double(0.16)))
-				.frame(height: 44)
-			Text("Weapon Skin")
-				.font(.caption2.weight(.semibold))
-				.lineLimit(1)
-			Text("0,000 VP")
-				.font(.caption2)
-				.foregroundStyle(.secondary)
+		VStack(alignment: .leading, spacing: 10) {
+			RoundedRectangle(cornerRadius: 4, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.18)))
+				.frame(width: 18, height: 18)
+			
+			RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+				.fill(Color.secondary.opacity(Double(0.14)))
+				.frame(height: 68)
+				.frame(maxWidth: .infinity)
+			
+			Spacer(minLength: 0)
+			
+			VStack(alignment: .leading, spacing: 6) {
+				Text("Weapon Skin Name")
+					.font(.subheadline.weight(.semibold))
+					.lineLimit(2)
+				HStack {
+					Spacer(minLength: 0)
+					Text("0,000 VP")
+						.font(.subheadline.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
 		}
-		.padding(8)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.secondary.opacity(Double(0.08)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+		.padding(12)
+		.frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 	}
 	
 	@ViewBuilder

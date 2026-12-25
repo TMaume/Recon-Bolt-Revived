@@ -74,26 +74,19 @@ struct ActWrappedView: View {
 			ambientBackground
 				.ignoresSafeArea()
 
-			if isLoading && report == nil {
-				VStack(spacing: 14) {
-					RoundedRectangle(cornerRadius: 10, style: .continuous)
-						.fill(Color.white.opacity(Double(0.14)))
-						.frame(width: 180, height: 22)
-					RoundedRectangle(cornerRadius: 20, style: .continuous)
-						.fill(Color.white.opacity(Double(0.08)))
-						.frame(maxWidth: 320)
-						.frame(height: 360)
-					RoundedRectangle(cornerRadius: 8, style: .continuous)
-						.fill(Color.white.opacity(Double(0.10)))
-						.frame(width: 140, height: 14)
+			Group {
+				if isLoading && report == nil {
+					ActWrappedStageSkeletonView(slideCount: slideTitles.count)
+						.transition(.opacity)
+				} else if let report {
+					storyStage(report: report)
+						.transition(.opacity)
+				} else {
+					emptyStateView
+						.transition(.opacity)
 				}
-				.padding(24)
-				.redacted(reason: .placeholder)
-			} else if let report {
-				storyStage(report: report)
-			} else {
-				emptyStateView
 			}
+			.skeletonCrossfade(value: report != nil || !isLoading)
 		}
 		.preferredColorScheme(.dark)
 		.navigationTitle("Act Wrapped")
@@ -689,6 +682,68 @@ private struct ActWrappedFooterControls: View {
 	}
 }
 
+private struct ActWrappedStageSkeletonView: View {
+	var slideCount: Int = 9
+	
+	var body: some View {
+		VStack(spacing: 10) {
+			HStack(spacing: 4) {
+				ForEach(0..<slideCount, id: \.self) { _ in
+					Capsule()
+						.fill(Color.white.opacity(Double(0.2)))
+						.frame(height: 3.5)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 4)
+				}
+			}
+			.padding(.horizontal, 16)
+			
+			Spacer(minLength: 8)
+			
+			VStack(spacing: 16) {
+				RoundedRectangle(cornerRadius: 8, style: .continuous)
+					.fill(Color.white.opacity(Double(0.14)))
+					.frame(width: 140, height: 16)
+				RoundedRectangle(cornerRadius: 12, style: .continuous)
+					.fill(Color.white.opacity(Double(0.18)))
+					.frame(width: 210, height: 34)
+				RoundedRectangle(cornerRadius: 16, style: .continuous)
+					.fill(Color.white.opacity(Double(0.10)))
+					.frame(maxWidth: .infinity)
+					.frame(height: 220)
+				RoundedRectangle(cornerRadius: 8, style: .continuous)
+					.fill(Color.white.opacity(Double(0.10)))
+					.frame(width: 160, height: 14)
+			}
+			.padding(24)
+			.frame(maxWidth: .infinity)
+			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+			.padding(.horizontal, 16)
+			
+			Spacer(minLength: 8)
+			
+			HStack {
+				Circle()
+					.fill(Color.white.opacity(Double(0.12)))
+					.frame(width: 38, height: 38)
+				Spacer()
+				Capsule()
+					.fill(Color.white.opacity(Double(0.16)))
+					.frame(width: 112, height: 38)
+				Spacer()
+				Circle()
+					.fill(Color.white.opacity(Double(0.12)))
+					.frame(width: 38, height: 38)
+			}
+			.padding(.horizontal, 20)
+		}
+		.padding(.top, 8)
+		.padding(.bottom, 10)
+		.redacted(reason: .placeholder)
+		.accessibilityLabel("Loading Act Wrapped")
+	}
+}
+
 struct HubActWrappedLoaderView: View {
 	let userID: User.ID
 
@@ -703,12 +758,19 @@ struct HubActWrappedLoaderView: View {
 		Group {
 			if let matchList {
 				ActWrappedView(userID: userID, initialMatches: matchList.matches)
+					.transition(.opacity)
 			} else {
-				HubCardsSkeletonView(rowCount: 3)
-					.navigationTitle("Act Wrapped")
-					.navigationBarTitleDisplayMode(.inline)
+				ZStack {
+					Color.black.ignoresSafeArea()
+					ActWrappedStageSkeletonView()
+				}
+				.preferredColorScheme(.dark)
+				.navigationTitle("Act Wrapped")
+				.navigationBarTitleDisplayMode(.inline)
+				.transition(.opacity)
 			}
 		}
+		.skeletonCrossfade(value: matchList != nil)
 		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
 	}
 }

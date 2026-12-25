@@ -59,131 +59,139 @@ struct LeaderboardView: View {
 				
 				metadataHeader(act: currentAct)
 				
-				if isLoading && leaderboard == nil {
-					VStack(spacing: 0) {
-						ForEach(0..<8, id: \.self) { index in
-							if index > 0 {
-								Divider().padding(.leading, 88)
-							}
-							HStack(spacing: 8) {
-								RoundedRectangle(cornerRadius: 6, style: .continuous)
-									.fill(Color.secondary.opacity(Double(0.16)))
-									.frame(width: 34, height: 22)
-								
-								RoundedRectangle(cornerRadius: 8, style: .continuous)
-									.fill(Color.secondary.opacity(Double(0.16)))
-									.frame(width: 36, height: 36)
-								
-								VStack(alignment: .leading, spacing: 4) {
-									HStack(spacing: 6) {
-										Text("PlayerNameWithLong")
-											.font(.subheadline.weight(.bold))
-											.lineLimit(1)
-										Spacer(minLength: 6)
-										Text("000 RR")
-											.font(.subheadline.weight(.bold).monospacedDigit())
-									}
-									HStack(spacing: 6) {
-										Text("#TAG")
-											.font(.caption)
-											.foregroundStyle(.secondary)
-										Spacer(minLength: 6)
-										Text("00 W")
-											.font(.caption.monospacedDigit())
-											.foregroundStyle(.secondary)
+				Group {
+					if isLoading && leaderboard == nil {
+						VStack(spacing: 0) {
+							ForEach(0..<8, id: \.self) { index in
+								if index > 0 {
+									Divider().padding(.leading, 88)
+								}
+								HStack(spacing: 8) {
+									RoundedRectangle(cornerRadius: 6, style: .continuous)
+										.fill(Color.secondary.opacity(Double(0.16)))
+										.frame(width: 34, height: 22)
+									
+									RoundedRectangle(cornerRadius: 8, style: .continuous)
+										.fill(Color.secondary.opacity(Double(0.16)))
+										.frame(width: 36, height: 36)
+									
+									VStack(alignment: .leading, spacing: 3) {
+										HStack(alignment: .firstTextBaseline, spacing: 6) {
+											Text("PlayerNameWithLong")
+												.font(.subheadline.weight(.bold))
+												.lineLimit(1)
+											Spacer(minLength: 6)
+											Text("000 RR")
+												.font(.subheadline.weight(.semibold).monospacedDigit())
+										}
+										HStack(alignment: .center, spacing: 6) {
+											Text("#TAG")
+												.font(.caption)
+												.foregroundStyle(.secondary)
+											Spacer(minLength: 6)
+											Text("00 W")
+												.font(.caption.monospacedDigit())
+												.foregroundStyle(.secondary)
+										}
 									}
 								}
+								.padding(.horizontal, 10)
+								.padding(.vertical, 10)
 							}
-							.padding(.horizontal, 10)
-							.padding(.vertical, 10)
 						}
-					}
-					.redacted(reason: .placeholder)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-					.accessibilityLabel("Loading leaderboard")
-				} else if let errorMessage {
-					VStack(spacing: 8) {
-						Text(errorMessage)
-							.font(.subheadline)
-							.foregroundStyle(Color.valorantRed)
-							.multilineTextAlignment(.center)
-						Button("Retry") {
-							reloadToken &+= 1
+						.redacted(reason: .placeholder)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						.accessibilityLabel("Loading leaderboard")
+						.transition(.opacity)
+					} else if let errorMessage {
+						VStack(spacing: 8) {
+							Text(errorMessage)
+								.font(.subheadline)
+								.foregroundStyle(Color.valorantRed)
+								.multilineTextAlignment(.center)
+							Button("Retry") {
+								reloadToken &+= 1
+							}
+							.buttonStyle(.bordered)
 						}
-						.buttonStyle(.bordered)
-					}
-					.frame(maxWidth: .infinity)
-					.padding(20)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-				} else if let leaderboard {
-					if leaderboard.players.isEmpty {
-						Text("No players found.")
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 40)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-					} else {
-						LazyVStack(spacing: 0) {
-							ForEach(leaderboard.players.indexed(), id: \.element.id) { index, entry in
-								let tierInfo = seasons?.tierInfo(number: entry.competitiveTier, in: currentAct)
-								let titleText = entry.titleID.flatMap { assets?.playerTitles[$0]?.titleText }
-								let row = LeaderboardEntryRow(
-									entry: entry,
-									titleText: titleText?.isEmpty == true ? nil : titleText,
-									tierInfo: tierInfo,
-									showChevron: entry.puuid != nil && !entry.isAnonymized,
-									streamerMode: streamerMode
-								)
-								.equatable()
-								
-								if let puuid = entry.puuid, !entry.isAnonymized {
-									NavigationLink {
-										MatchListView(userID: puuid)
-									} label: {
+						.frame(maxWidth: .infinity)
+						.padding(20)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+						.transition(.opacity)
+					} else if let leaderboard {
+						if leaderboard.players.isEmpty {
+							Text("No players found.")
+								.font(.subheadline)
+								.foregroundStyle(.secondary)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 40)
+								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+								.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+								.transition(.opacity)
+						} else {
+							LazyVStack(spacing: 0) {
+								ForEach(leaderboard.players.indexed(), id: \.element.id) { index, entry in
+									let tierInfo = seasons?.tierInfo(number: entry.competitiveTier, in: currentAct)
+									let titleText = entry.titleID.flatMap { assets?.playerTitles[$0]?.titleText }
+									let row = LeaderboardEntryRow(
+										entry: entry,
+										titleText: titleText?.isEmpty == true ? nil : titleText,
+										tierInfo: tierInfo,
+										showChevron: entry.puuid != nil && !entry.isAnonymized,
+										streamerMode: streamerMode
+									)
+									.equatable()
+									
+									if let puuid = entry.puuid, !entry.isAnonymized {
+										NavigationLink {
+											MatchListView(userID: puuid)
+										} label: {
+											row
+										}
+										.buttonStyle(.tactileRow)
+									} else {
 										row
 									}
-									.buttonStyle(.tactileRow)
-								} else {
-									row
-								}
-								
-								if index < leaderboard.players.count - 1 {
-									Divider()
-										.padding(.leading, 88)
-										.opacity(Double(0.45))
+									
+									if index < leaderboard.players.count - 1 {
+										Divider()
+											.padding(.leading, 88)
+											.opacity(Double(0.45))
+									}
 								}
 							}
+							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
+							.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+							.transition(.opacity)
 						}
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-						.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
-					}
-					
-					let loadedEnd = leaderboard.startIndex + leaderboard.players.count
-					if loadedEnd < leaderboard.totalPlayers && submittedQuery.isEmpty {
-						AsyncButton {
-							await fetch(startIndex: loadedEnd, append: true)
-						} label: {
-							HStack(spacing: 8) {
-								if isLoading {
-									ProgressView()
-										.controlSize(.small)
+						
+						let loadedEnd = leaderboard.startIndex + leaderboard.players.count
+						if loadedEnd < leaderboard.totalPlayers && submittedQuery.isEmpty {
+							AsyncButton {
+								await fetch(startIndex: loadedEnd, append: true)
+							} label: {
+								HStack(spacing: 8) {
+									if isLoading {
+										ProgressView()
+											.controlSize(.small)
+									}
+									Text("Load Next 100")
+										.font(.subheadline.weight(.semibold))
 								}
-								Text("Load Next 100")
-									.font(.subheadline.weight(.semibold))
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 12)
+								.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
+								.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 							}
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 12)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-							.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+							.buttonStyle(.tactileRow)
+							.transition(.opacity)
 						}
-						.buttonStyle(.tactileRow)
 					}
 				}
+				.skeletonCrossfade(value: isLoading && leaderboard == nil)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 10)

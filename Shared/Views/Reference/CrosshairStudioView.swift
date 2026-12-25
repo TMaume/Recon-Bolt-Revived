@@ -645,77 +645,90 @@ struct CrosshairStudioView: View {
 				}
 			}
 			
-			if !databaseStore.isLoaded {
-				LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-					ForEach(0..<6, id: \.self) { _ in
-						VStack(alignment: .leading, spacing: 8) {
-							RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
-								.fill(Color.secondary.opacity(Double(0.16)))
-								.frame(height: 64)
-							Text("Crosshair Name")
-								.font(.caption.weight(.semibold))
-								.lineLimit(1)
+			Group {
+				if !databaseStore.isLoaded {
+					LazyVGrid(columns: gridColumns, spacing: 8) {
+						ForEach(0..<6, id: \.self) { _ in
+							VStack(alignment: .leading, spacing: 6) {
+								RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+									.fill(Color(white: 0.14))
+									.frame(height: 66)
+								VStack(alignment: .leading, spacing: 1) {
+									Text("Crosshair Name")
+										.font(.caption.weight(.semibold))
+										.lineLimit(1)
+									Text("000 copies")
+										.font(.caption2)
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								}
+							}
+							.padding(8)
+							.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 						}
-						.padding(10)
+					}
+					.redacted(reason: .placeholder)
+					.accessibilityLabel("Loading crosshair database")
+					.transition(.opacity)
+				} else if visibleSlice.isEmpty {
+					Text("No crosshairs match \"\(searchQuery)\".")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
 						.frame(maxWidth: .infinity, alignment: .leading)
-						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
-					}
-				}
-				.redacted(reason: .placeholder)
-				.accessibilityLabel("Loading crosshair database")
-			} else if visibleSlice.isEmpty {
-				Text("No crosshairs match \"\(searchQuery)\".")
-					.font(.subheadline)
-					.foregroundStyle(.secondary)
-					.frame(maxWidth: .infinity, alignment: .leading)
-					.padding(14)
-					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			} else {
-				LazyVGrid(columns: gridColumns, spacing: 8) {
-					ForEach(Array(visibleSlice.enumerated()), id: \.element.id) { index, entry in
-						if let profile = databaseStore.profile(for: entry) {
-							crosshairTile(
-								profile: profile,
-								badge: String(localized: "\(entry.formattedCopies) copies"),
-								tileID: "vcrdb-\(entry.id)",
-								isSelected: selectedCode == entry.code
-							)
-							.contextMenu {
-								Button {
-									copyCode(entry.code, tileID: "vcrdb-\(entry.id)")
-								} label: {
-									Label("Copy Code", systemImage: "doc.on.doc")
-								}
-								Button {
-									openComparison(with: profile)
-								} label: {
-									Label("Compare with Selected", systemImage: "square.split.2x1")
-								}
-							}
-							.onAppear {
-								if index >= visibleSlice.count - 6, loadedDatabaseEntries.count < totalMatchingCount {
-									Task { await loadNextDatabasePage() }
+						.padding(14)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+						.transition(.opacity)
+				} else {
+					Group {
+						LazyVGrid(columns: gridColumns, spacing: 8) {
+							ForEach(Array(visibleSlice.enumerated()), id: \.element.id) { index, entry in
+								if let profile = databaseStore.profile(for: entry) {
+									crosshairTile(
+										profile: profile,
+										badge: String(localized: "\(entry.formattedCopies) copies"),
+										tileID: "vcrdb-\(entry.id)",
+										isSelected: selectedCode == entry.code
+									)
+									.contextMenu {
+										Button {
+											copyCode(entry.code, tileID: "vcrdb-\(entry.id)")
+										} label: {
+											Label("Copy Code", systemImage: "doc.on.doc")
+										}
+										Button {
+											openComparison(with: profile)
+										} label: {
+											Label("Compare with Selected", systemImage: "square.split.2x1")
+										}
+									}
+									.onAppear {
+										if index >= visibleSlice.count - 6, loadedDatabaseEntries.count < totalMatchingCount {
+											Task { await loadNextDatabasePage() }
+										}
+									}
 								}
 							}
 						}
+						
+						if loadedDatabaseEntries.count < totalMatchingCount {
+							Button {
+								Task { await loadNextDatabasePage() }
+							} label: {
+								Text("Load More (\(totalMatchingCount - loadedDatabaseEntries.count) remaining)")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(.tint)
+									.frame(maxWidth: .infinity)
+									.padding(.vertical, 11)
+									.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
+							}
+							.buttonStyle(.reconCardPress)
+							.disabled(isLoadingMoreEntries)
+						}
 					}
-				}
-				
-				if loadedDatabaseEntries.count < totalMatchingCount {
-					Button {
-						Task { await loadNextDatabasePage() }
-					} label: {
-						Text("Load More (\(totalMatchingCount - loadedDatabaseEntries.count) remaining)")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.tint)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 11)
-							.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
-					}
-					.buttonStyle(.reconCardPress)
-					.disabled(isLoadingMoreEntries)
+					.transition(.opacity)
 				}
 			}
+			.skeletonCrossfade(value: databaseStore.isLoaded)
 			}
 		}
 	}
