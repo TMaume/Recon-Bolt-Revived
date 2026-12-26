@@ -21,7 +21,10 @@ struct StorageManagementView: View {
 						.padding(.vertical, 14)
 				}
 				
-				MatchListsSection(accountManager: accountManager)
+				MatchListsSection(
+					accountManager: accountManager,
+					onStorageChanged: { manager.refresh() }
+				)
 				
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("By Kind")
@@ -39,19 +42,22 @@ struct StorageManagementView: View {
 						FolderOverview(
 							title: "Career Summaries",
 							rootFolder: LocalDataProvider.shared.careerSummaryManager.folderURL,
-							clear: { try await LocalDataProvider.shared.careerSummaryManager.clearOut() }
+							clear: { try await LocalDataProvider.shared.careerSummaryManager.clearOut() },
+							onCleared: { manager.refresh() }
 						)
 						SettingsRowDivider(leadingInset: 16)
 						FolderOverview(
 							title: "Users",
 							rootFolder: LocalDataProvider.shared.userManager.folderURL,
-							clear: { try await LocalDataProvider.shared.userManager.clearOut() }
+							clear: { try await LocalDataProvider.shared.userManager.clearOut() },
+							onCleared: { manager.refresh() }
 						)
 						SettingsRowDivider(leadingInset: 16)
 						FolderOverview(
 							title: "Identities",
 							rootFolder: LocalDataProvider.shared.playerIdentityManager.folderURL,
-							clear: { try await LocalDataProvider.shared.playerIdentityManager.clearOut() }
+							clear: { try await LocalDataProvider.shared.playerIdentityManager.clearOut() },
+							onCleared: { manager.refresh() }
 						)
 					}
 				}
@@ -71,6 +77,7 @@ struct StorageManagementView: View {
 		@State var isConfirmingDelete = false
 		
 		@ObservedObject var accountManager: AccountManager
+		var onStorageChanged: () -> Void = {}
 		@EnvironmentObject var bookmarkList: BookmarkList
 		
 		@Environment(\.loadWithErrorAlerts) private var load
@@ -145,6 +152,7 @@ struct StorageManagementView: View {
 									await load(errorTitle: "Could not free up space!") {
 										try await LocalDataProvider.shared.matchDetailsManager.clearOut(idFilter: matches)
 										try await computeTotals()
+										onStorageChanged()
 									}
 								}
 							} label: {
@@ -164,7 +172,7 @@ struct StorageManagementView: View {
 		nonisolated func computeTotals() async throws {
 			let listManager = LocalDataProvider.shared.matchListManager
 			let matchManager = LocalDataProvider.shared.matchDetailsManager
-			let total = try recursiveSize(ofDirectory: listManager.folderURL)
+			let total = try recursiveSize(ofDirectory: matchManager.folderURL)
 			guard !Task.isCancelled else { return }
 			
 			let knownAccounts = await accountManager.storedAccounts + bookmarkList.bookmarks.lazy.map(\.user)
@@ -191,8 +199,11 @@ struct StorageManagementView: View {
 		var title: LocalizedStringKey
 		var rootFolder: URL
 		var clear: (() async throws -> Void)?
+		var onCleared: () -> Void = {}
 		
 		@State var total: Result<Int64, Error>?
+		@State private var isConfirmingClear = false
+		@State private var isClearing = false
 		
 		@Environment(\.loadWithErrorAlerts) private var load
 		
@@ -201,22 +212,26 @@ struct StorageManagementView: View {
 			HStack(spacing: 12) {
 				LabeledSpace(title, bytes: bytes)
 				
-				if let clear {
-					AsyncButton(role: .destructive) {
-						await load(errorTitle: "Could not delete files!") {
-							try await clear()
-							total = tryRecursiveSize(ofDirectory: rootFolder)
-						}
+				if clear != nil {
+					Button(role: .destructive) {
+						isConfirmingClear = true
 					} label: {
-						Image(systemName: "trash")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.valorantRed)
-							.frame(width: 30, height: 30)
-							.background(Color.valorantRed.opacity(Double(0.12)), in: Circle())
+						Group {
+							if isClearing {
+								ProgressView()
+									.controlSize(.mini)
+							} else {
+								Image(systemName: "trash")
+									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(Color.valorantRed)
+							}
+						}
+						.frame(width: 30, height: 30)
+						.background(Color.valorantRed.opacity(Double(0.12)), in: Circle())
 					}
 					.buttonStyle(.reconCardPress)
-					.disabled(bytes == 0)
-					.opacity(bytes == 0 ? Double(0.35) : 1)
+					.disabled(bytes == 0 || bytes == nil || isClearing)
+					.opacity((bytes == 0 || bytes == nil) ? Double(0.35) : 1)
 					.accessibilityLabel(Text("Clear All", comment: "Storage Management: button to delete all entries of a certain kind"))
 				}
 			}
@@ -224,15 +239,43 @@ struct StorageManagementView: View {
 			.padding(.vertical, 14)
 			.detachedTask { total = tryRecursiveSize(ofDirectory: rootFolder) }
 			.contextMenu {
-				if let clear {
-					AsyncButton(role: .destructive) {
-						await load(errorTitle: "Could not delete files!") {
-							try await clear()
-							total = tryRecursiveSize(ofDirectory: rootFolder)
-						}
+				if clear != nil {
+					Button(role: .destructive) {
+						isConfirmingClear = true
 					} label: {
 						Label(String(localized: "Clear All", comment: "Storage Management: button to delete all entries of a certain kind"), systemImage: "trash")
 					}
+					.disabled(bytes == 0 || bytes == nil || isClearing)
+				}
+			}
+			.confirmationDialog(
+				Text("Clear All Cached Data?", comment: "Storage Management: confirmation dialog title"),
+				isPresented: $isConfirmingClear,
+				titleVisibility: .visible
+			) {
+				Button(role: .destructive) {
+					performClear()
+				} label: {
+					Text("Clear All", comment: "Storage Management: button to delete all entries of a certain kind")
+				}
+			} message: {
+				if let bytes, bytes > 0 {
+					Text("This will remove \(bytes, format: .byteCount(style: .file)) of cached data from this device.")
+				} else {
+					Text("This will remove all cached data in this category from this device.")
+				}
+			}
+		}
+		
+		private func performClear() {
+			guard let clear, !isClearing else { return }
+			Task {
+				isClearing = true
+				defer { isClearing = false }
+				await load(errorTitle: "Could not delete files!") {
+					try await clear()
+					total = tryRecursiveSize(ofDirectory: rootFolder)
+					onCleared()
 				}
 			}
 		}
@@ -294,6 +337,11 @@ final class StorageManager: ObservableObject {
 	private var sizingTask: Task<Void, Never>?
 	
 	init() {
+		refresh()
+	}
+	
+	func refresh() {
+		sizingTask?.cancel()
 		sizingTask = Task.detached(priority: .userInitiated) { [weak self] in
 			let total = tryRecursiveSize(ofDirectory: FolderLocations.localData)
 			guard !Task.isCancelled else { return }
