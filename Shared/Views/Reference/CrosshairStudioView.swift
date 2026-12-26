@@ -1,6 +1,27 @@
+import Combine
 import ReconBoltWidgetCore
 import SwiftUI
 import ValorantAPI
+
+// MARK: - VALORANT Running Warning Banner
+
+struct ValorantRunningSettingsWarning: View {
+	let message: LocalizedStringKey
+	
+	var body: some View {
+		HStack(alignment: .top, spacing: 6) {
+			Image(systemName: "exclamationmark.triangle.fill")
+				.font(.caption.weight(.semibold))
+				.foregroundStyle(.orange)
+				.padding(.top, 1)
+			Text(message)
+				.font(.caption)
+				.foregroundStyle(.secondary)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+	}
+}
 
 // MARK: - Crosshairs Hub View (Selector + Studio)
 
@@ -10,6 +31,7 @@ struct CrosshairStudioView: View {
 	@StateObject private var databaseStore = CrosshairDatabaseStore.shared
 	@StateObject private var cloudCache = CloudCrosshairCacheStore.shared
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.socialManagerRef) private var socialManager
 	
 	@State private var cloudSettings: PlayerSettings?
 	@State private var parsedCloud: ParsedPlayerSettings?
@@ -17,6 +39,8 @@ struct CrosshairStudioView: View {
 	@State private var cloudError: String?
 	
 	@State private var selectedCrosshair: CrosshairProfile = CrosshairProfile.presets.first ?? CrosshairProfile(name: "Default")
+	@State private var selectedTileID: String?
+	@State private var isValorantRunning = false
 	@State private var previewBackground: CrosshairPreviewBackground = .dark
 	@State private var isShowingBackgroundPicker = false
 	@State private var simulateMovementError = false
@@ -108,6 +132,21 @@ struct CrosshairStudioView: View {
 		.task {
 			await databaseStore.loadIfNeeded()
 			loadCachedCloudOrFetch()
+			refreshValorantRunningState()
+			await socialManager?.connectIfNeeded(using: accountManager.activeAccount?.client)
+			refreshValorantRunningState()
+		}
+		.onAppear {
+			refreshValorantRunningState()
+		}
+		.onChange(of: accountManager.activeAccount?.id) { _ in
+			refreshValorantRunningState()
+		}
+		.onReceive(
+			socialManager?.$myPresence.eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			refreshValorantRunningState()
 		}
 		.task(id: "\(searchQuery)|\(databaseFilter.rawValue)|\(selectedTraits.map(\.rawValue).sorted().joined(separator: ","))|\(databaseStore.isLoaded)") {
 			guard databaseStore.isLoaded else { return }
@@ -137,6 +176,7 @@ struct CrosshairStudioView: View {
 					initialBackground: previewBackground
 				) { winner in
 					selectedCrosshair = winner
+					selectedTileID = nil
 					copiedCode = false
 				}
 			}
@@ -147,6 +187,7 @@ struct CrosshairStudioView: View {
 					initialProfile: profile,
 					onSavedLocally: { saved in
 						selectedCrosshair = saved
+						selectedTileID = "saved-\(saved.id)"
 						statusBanner = String(localized: "Saved \"\(saved.name)\" to your Crosshair Library.")
 					},
 					onAddedToGame: { updatedSettings, message in
@@ -205,6 +246,7 @@ struct CrosshairStudioView: View {
 					parsed.name = String(localized: "Imported")
 					savedStore.save(parsed)
 					selectedCrosshair = parsed
+					selectedTileID = "saved-\(parsed.id)"
 					copiedCode = false
 					statusBanner = String(localized: "Imported crosshair code.")
 				} else {
@@ -342,14 +384,24 @@ struct CrosshairStudioView: View {
 							.font(.subheadline.weight(.semibold))
 							.lineLimit(1)
 							.minimumScaleFactor(0.9)
-							.foregroundStyle(.white)
+							.foregroundStyle(isValorantRunning ? Color.secondary : Color.white)
 							.frame(maxWidth: .infinity)
 							.padding(.horizontal, 10)
 							.padding(.vertical, 10)
-							.background(.tint, in: Capsule())
+							.background(
+								isValorantRunning ? Color.secondary.opacity(Double(0.22)) : Color.accentColor,
+								in: Capsule()
+							)
 					}
 					.buttonStyle(.reconCardPress)
+					.disabled(isValorantRunning)
 				}
+			}
+			
+			if isValorantRunning && accountManager.activeAccount != nil {
+				ValorantRunningSettingsWarning(
+					message: "VALORANT is currently running. Close the game on PC before uploading or editing in-game crosshairs so your changes aren't overwritten."
+				)
 			}
 		}
 		.padding(14)
@@ -466,7 +518,7 @@ struct CrosshairStudioView: View {
 								badge: isActive ? String(localized: "Active") : String(localized: "Slot \(index + 1)"),
 								isActive: isActive,
 								tileID: "cloud-\(index)",
-								isSelected: selectedCrosshair.shareCode == profile.shareCode
+								isSelected: selectedTileID != nil ? selectedTileID == "cloud-\(index)" : selectedCrosshair.shareCode == profile.shareCode
 							)
 							.contextMenu {
 								Button {
@@ -485,9 +537,16 @@ struct CrosshairStudioView: View {
 									} label: {
 										Label("Delete from In-Game", systemImage: "trash")
 									}
+									.disabled(isValorantRunning)
 								}
 							}
 						}
+					}
+					
+					if isValorantRunning {
+						ValorantRunningSettingsWarning(
+							message: "VALORANT is currently running. Close the game on PC before deleting or modifying in-game crosshairs."
+						)
 					}
 				} else if let cloudError {
 					VStack(alignment: .leading, spacing: 8) {
@@ -527,7 +586,7 @@ struct CrosshairStudioView: View {
 							profile: profile,
 							badge: String(localized: "Saved"),
 							tileID: "saved-\(profile.id)",
-							isSelected: selectedCrosshair.id == profile.id
+							isSelected: selectedTileID != nil ? selectedTileID == "saved-\(profile.id)" : selectedCrosshair.id == profile.id
 						)
 						.contextMenu {
 							Button {
@@ -687,7 +746,7 @@ struct CrosshairStudioView: View {
 										profile: profile,
 										badge: String(localized: "\(entry.formattedCopies) copies"),
 										tileID: "vcrdb-\(entry.id)",
-										isSelected: selectedCode == entry.code
+										isSelected: selectedTileID != nil ? selectedTileID == "vcrdb-\(entry.id)" : (selectedCrosshair.id == profile.id || selectedCode == profile.shareCode)
 									)
 									.contextMenu {
 										Button {
@@ -771,6 +830,7 @@ struct CrosshairStudioView: View {
 		return Button {
 			withAnimation(.easeInOut(duration: Double(0.15))) {
 				selectedCrosshair = profile
+				selectedTileID = tileID
 				copiedCode = false
 			}
 		} label: {
@@ -867,6 +927,7 @@ struct CrosshairStudioView: View {
 		parsed.name = String(localized: "Clipboard Import")
 		savedStore.save(parsed)
 		selectedCrosshair = parsed
+		selectedTileID = "saved-\(parsed.id)"
 		copiedCode = false
 		errorBanner = nil
 		statusBanner = String(localized: "Imported crosshair from clipboard.")
@@ -945,7 +1006,15 @@ struct CrosshairStudioView: View {
 		}
 	}
 	
+	private func refreshValorantRunningState() {
+		isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
+	}
+	
 	private func deleteCloudCrosshair(at slotIndex: Int, name: String) async {
+		guard !isValorantRunning else {
+			errorBanner = String(localized: "Close VALORANT on PC before modifying in-game crosshairs.")
+			return
+		}
 		guard let account = accountManager.activeAccount,
 			  let rawData = cloudSettings?.data else {
 			errorBanner = String(localized: "Cloud settings not loaded.")
@@ -976,6 +1045,7 @@ struct CrosshairCreatorView: View {
 	@EnvironmentObject private var savedStore: SavedCrosshairStore
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.socialManagerRef) private var socialManager
 	
 	@State private var profile: CrosshairProfile
 	@State private var previewBackground: CrosshairPreviewBackground = .grid
@@ -990,6 +1060,7 @@ struct CrosshairCreatorView: View {
 	@State private var cloudSettings: PlayerSettings?
 	@State private var parsedCloud: ParsedPlayerSettings?
 	@State private var statusMessage: String?
+	@State private var isValorantRunning = false
 	
 	var onSavedLocally: ((CrosshairProfile) -> Void)?
 	var onAddedToGame: ((PlayerSettings, String) -> Void)?
@@ -1114,8 +1185,15 @@ struct CrosshairCreatorView: View {
 						} label: {
 							Label("Add to In-Game Crosshair Slot", systemImage: "icloud.and.arrow.up.fill")
 								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(Color.valorantBlue)
+								.foregroundStyle(isValorantRunning ? Color.secondary : Color.valorantBlue)
 						}
+						.disabled(isValorantRunning)
+					}
+				} footer: {
+					if isValorantRunning && accountManager.activeAccount != nil {
+						ValorantRunningSettingsWarning(
+							message: "VALORANT is currently running. Close the game on PC before uploading a crosshair — you can still save it locally."
+						)
 					}
 				}
 			}
@@ -1173,12 +1251,25 @@ struct CrosshairCreatorView: View {
 			}
 		}
 		.task {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
 			if cloudSettings == nil, let client = accountManager.activeAccount?.client {
 				if let settings = try? await client.getPlayerSettings() {
 					cloudSettings = settings
 					parsedCloud = try? PlayerSettingsPayloadCodec.parse(settings.data)
 				}
 			}
+		}
+		.onAppear {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
+		}
+		.onChange(of: accountManager.activeAccount?.id) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
+		}
+		.onReceive(
+			socialManager?.$myPresence.eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
 		}
 	}
 	
@@ -1309,11 +1400,13 @@ struct AddCrosshairToGameSheet: View {
 	
 	@EnvironmentObject private var accountManager: AccountManager
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.socialManagerRef) private var socialManager
 	
 	@State private var setAsActive = true
 	@State private var isLoading = false
 	@State private var isSaving = false
 	@State private var errorText: String?
+	@State private var isValorantRunning = false
 	
 	var body: some View {
 		Form {
@@ -1340,7 +1433,13 @@ struct AddCrosshairToGameSheet: View {
 			} header: {
 				Text("Crosshair to Add")
 			} footer: {
-				Text("Close VALORANT on PC before pushing — if the game is running, it will overwrite Riot Cloud when you exit.")
+				if isValorantRunning {
+					ValorantRunningSettingsWarning(
+						message: "VALORANT is currently running. Close the game on PC before uploading a crosshair so your changes aren't overwritten."
+					)
+				} else {
+					Text("Close VALORANT on PC before pushing — if the game is running, it will overwrite Riot Cloud when you exit.")
+				}
 			}
 			
 			if isLoading {
@@ -1360,11 +1459,12 @@ struct AddCrosshairToGameSheet: View {
 							HStack {
 								Label("Add to Next Free Slot (Slot \(parsedCloud.crosshairProfiles.count + 1))", systemImage: "plus.circle.fill")
 									.font(.subheadline.weight(.semibold))
+									.foregroundStyle(isValorantRunning ? Color.secondary : Color.accentColor)
 								Spacer()
 								if isSaving { ProgressView() }
 							}
 						}
-						.disabled(isSaving)
+						.disabled(isSaving || isValorantRunning)
 					} else {
 						Text("All \(parsedCloud.maxCrosshairSlots) in-game slots are currently used. Tap a slot below to replace it.")
 							.font(.caption)
@@ -1388,7 +1488,7 @@ struct AddCrosshairToGameSheet: View {
 								VStack(alignment: .leading, spacing: 2) {
 									Text(existing.name)
 										.font(.subheadline.weight(.semibold))
-										.foregroundStyle(.primary)
+										.foregroundStyle(isValorantRunning ? .secondary : .primary)
 									Text(index == parsedCloud.activeCrosshairIndex
 										? LocalizedStringKey("Slot \(index + 1) • Active")
 										: LocalizedStringKey("Slot \(index + 1)"))
@@ -1398,10 +1498,10 @@ struct AddCrosshairToGameSheet: View {
 								Spacer()
 								Text("Replace")
 									.font(.caption.weight(.semibold))
-									.foregroundStyle(Color.valorantRed)
+									.foregroundStyle(isValorantRunning ? Color.secondary : Color.valorantRed)
 							}
 						}
-						.disabled(isSaving)
+						.disabled(isSaving || isValorantRunning)
 					}
 				}
 			}
@@ -1422,9 +1522,22 @@ struct AddCrosshairToGameSheet: View {
 			}
 		}
 		.task {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
 			if cloudSettings == nil || parsedCloud == nil {
 				await loadCloud()
 			}
+		}
+		.onAppear {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
+		}
+		.onChange(of: accountManager.activeAccount?.id) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
+		}
+		.onReceive(
+			socialManager?.$myPresence.eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountManager.activeAccount?.id) ?? false
 		}
 	}
 	
@@ -1447,6 +1560,10 @@ struct AddCrosshairToGameSheet: View {
 	}
 	
 	private func pushCrosshair(replacingSlot slotIndex: Int?) async {
+		guard !isValorantRunning else {
+			errorText = String(localized: "VALORANT is currently running. Close the game on PC before uploading a crosshair.")
+			return
+		}
 		guard let client = accountManager.activeAccount?.client,
 			  let rawData = cloudSettings?.data else {
 			errorText = String(localized: "Cloud settings not loaded.")

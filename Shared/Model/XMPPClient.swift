@@ -193,6 +193,10 @@ struct XMPPPresenceUpdate: Equatable, Sendable {
 	var accountLevel: Int?
 	var playerCardID: PlayerCard.ID?
 	var lastOnline: Date? = nil
+	
+	var isValorantRunning: Bool {
+		status != .offline && gameTitle == "VALORANT"
+	}
 }
 
 struct XMPPChatMessage: Identifiable, Equatable, Codable, Sendable {

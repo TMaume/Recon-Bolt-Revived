@@ -1511,6 +1511,16 @@ final class SocialManager: ObservableObject {
 			}
 	}
 	
+	func isValorantRunning(for userID: User.ID?) -> Bool {
+		if let userID, let connectedUserID, connectedUserID != userID {
+			return false
+		}
+		if ownResources.values.contains(where: \.isValorantRunning) {
+			return true
+		}
+		return myPresence?.isValorantRunning == true
+	}
+	
 	private func isOwnPresenceJID(_ jid: String) -> Bool {
 		if !myJID.isEmpty && jid.caseInsensitiveCompare(myJID) == .orderedSame {
 			return true

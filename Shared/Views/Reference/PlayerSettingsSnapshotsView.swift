@@ -1,3 +1,4 @@
+import Combine
 import ReconBoltWidgetCore
 import SwiftUI
 import ValorantAPI
@@ -322,8 +323,10 @@ struct PlayerSettingsSnapshotsView: View {
 
 private struct PlayerSettingsSnapshotDetailView: View {
 	@EnvironmentObject private var snapshotStore: PlayerSettingsSnapshotStore
+	@EnvironmentObject private var accountManager: AccountManager
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.socialManagerRef) private var socialManager
 	
 	var snapshot: PlayerSettingsSnapshot
 	var accountID: User.ID?
@@ -334,6 +337,7 @@ private struct PlayerSettingsSnapshotDetailView: View {
 	@State private var renameText = ""
 	@State private var copiedRawData = false
 	@State private var restoredBanner: String?
+	@State private var isValorantRunning = false
 	
 	private var activeSnapshot: PlayerSettingsSnapshot {
 		snapshotStore.snapshots(for: accountID).first { $0.id == snapshot.id } ?? snapshot
@@ -382,35 +386,47 @@ private struct PlayerSettingsSnapshotDetailView: View {
 					)
 				}
 				
-				SettingsCard {
-					Button {
-						isConfirmingRestore = true
-					} label: {
-						HStack {
-							SettingsIconLabel(icon: "icloud.and.arrow.up", title: "Restore to Riot Cloud")
-							Spacer()
+				VStack(alignment: .leading, spacing: 8) {
+					SettingsCard {
+						Button {
+							isConfirmingRestore = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "icloud.and.arrow.up", title: "Restore to Riot Cloud")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 13)
+							.contentShape(Rectangle())
+							.opacity(isValorantRunning ? Double(0.45) : Double(1))
+							.saturation(isValorantRunning ? Double(0) : Double(1))
 						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 13)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.reconCardPress)
-					
-					SettingsRowDivider()
-					
-					Button {
-						renameText = current.title
-						isShowingRenameAlert = true
-					} label: {
-						HStack {
-							SettingsIconLabel(icon: "pencil", title: "Rename Snapshot")
-							Spacer()
+						.buttonStyle(.reconCardPress)
+						.disabled(isValorantRunning)
+						
+						SettingsRowDivider()
+						
+						Button {
+							renameText = current.title
+							isShowingRenameAlert = true
+						} label: {
+							HStack {
+								SettingsIconLabel(icon: "pencil", title: "Rename Snapshot")
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 13)
+							.contentShape(Rectangle())
 						}
-						.padding(.horizontal, 16)
-						.padding(.vertical, 13)
-						.contentShape(Rectangle())
+						.buttonStyle(.reconCardPress)
 					}
-					.buttonStyle(.reconCardPress)
+					
+					if isValorantRunning {
+						ValorantRunningSettingsWarning(
+							message: "VALORANT is currently running. Close the game on PC before restoring settings — you can still inspect and back up your settings."
+						)
+						.padding(.horizontal, 4)
+					}
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
@@ -462,6 +478,7 @@ private struct PlayerSettingsSnapshotDetailView: View {
 			titleVisibility: .visible
 		) {
 			Button("Restore Snapshot", role: .destructive) {
+				guard !isValorantRunning else { return }
 				Task {
 					await load { client in
 						try await client.savePlayerSettings(current.rawData)
@@ -473,6 +490,23 @@ private struct PlayerSettingsSnapshotDetailView: View {
 			Button("Cancel", role: .cancel) {}
 		} message: {
 			Text("This will overwrite your active Riot cloud settings with \"\(current.title)\".")
+		}
+		.task {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountID) ?? false
+			await socialManager?.connectIfNeeded(using: accountManager.activeAccount?.client)
+			isValorantRunning = socialManager?.isValorantRunning(for: accountID) ?? false
+		}
+		.onAppear {
+			isValorantRunning = socialManager?.isValorantRunning(for: accountID) ?? false
+		}
+		.onChange(of: accountID) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountID) ?? false
+		}
+		.onReceive(
+			socialManager?.$myPresence.eraseToAnyPublisher()
+				?? Empty(completeImmediately: false).eraseToAnyPublisher()
+		) { _ in
+			isValorantRunning = socialManager?.isValorantRunning(for: accountID) ?? false
 		}
 	}
 }
