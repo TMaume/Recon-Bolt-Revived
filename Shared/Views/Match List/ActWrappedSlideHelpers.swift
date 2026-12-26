@@ -280,9 +280,10 @@ struct ActWrappedHeatmapCanvas: View {
 	let deathPoints: [CGPoint]
 	let showKills: Bool
 	let showDeaths: Bool
+	var minimapBucket: ImageBucket? = nil
 
 	var body: some View {
-		MapImage.minimap(mapID)
+		MapImage.minimap(mapID, bucket: minimapBucket)
 			.overlay {
 				Canvas { context, size in
 					if showKills {
@@ -304,6 +305,7 @@ struct ActWrappedHeatmapCanvas: View {
 						}
 					}
 				}
+				.drawingGroup()
 			}
 			.background(Color(red: 0.06, green: 0.08, blue: 0.12))
 			.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

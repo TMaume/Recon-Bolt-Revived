@@ -14,58 +14,76 @@ struct PlaytimeView: View {
 		case agent
 	}
 	
+	private struct CacheKey: Equatable {
+		let matchCount: Int
+		let timeGrouping: DateBinSize
+	}
+	
 	var statistics: Statistics
 	
 	@State var timeGrouping = DateBinSize.day
 	@State private var expandedSections: Set<CollapsibleSection> = [.queue]
+	@State private var cached = CachedPlaytimeData()
 	@Environment(\.colorScheme) private var colorScheme
 	
 	private var playtime: Playtime { statistics.playtime }
 	
+	private var cacheKey: CacheKey {
+		CacheKey(matchCount: statistics.matches.count, timeGrouping: timeGrouping)
+	}
+	
 	var body: some View {
 		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
-				cardSection(title: String(localized: "Over Time", comment: "Playtime Stats: section")) {
-					VStack(spacing: 12) {
-						ChartOverTime(statistics: statistics, timeGrouping: timeGrouping)
-							.frame(height: 190)
-						
-						Divider().opacity(Double(0.25))
-						
-						HStack {
-							Text("Group by", comment: "Stats: date grouping size picker")
-								.font(.subheadline.weight(.medium))
-							Spacer()
-							Picker(
-								String(localized: "Group by", comment: "Stats: date grouping size picker"),
-								selection: $timeGrouping
-							) {
-								ForEach(DateBinSize.allCases) { size in
-									Text(size.name).tag(size)
-								}
+			LazyVStack(alignment: .leading, spacing: 0) {
+				ReconSectionHeader("Over Time", systemImage: "clock.fill")
+					.padding(.bottom, 8)
+				
+				VStack(spacing: 12) {
+					PlaytimeChartCard(bins: cached.chartBins, timeGrouping: timeGrouping)
+						.equatable()
+						.frame(height: 190)
+					
+					Divider().opacity(Double(0.25))
+					
+					HStack {
+						Text("Group by", comment: "Stats: date grouping size picker")
+							.font(.subheadline.weight(.medium))
+						Spacer()
+						Picker(
+							String(localized: "Group by", comment: "Stats: date grouping size picker"),
+							selection: $timeGrouping
+						) {
+							ForEach(DateBinSize.allCases) { size in
+								Text(size.name).tag(size)
 							}
-							.pickerStyle(.menu)
 						}
+						.pickerStyle(.menu)
 					}
-					.padding(14)
 				}
+				.padding(14)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.padding(.bottom, 18)
 				
-				cardSection(title: String(localized: "Overall", comment: "Playtime Stats: section")) {
-					Row(entry: playtime.total) {
-						Text("Total Playtime")
-					}
-					.padding(14)
+				ReconSectionHeader("Overall", systemImage: "clock.fill")
+					.padding(.bottom, 8)
+				
+				PlaytimeEntryRow(entry: playtime.total) {
+					Text("Total Playtime")
 				}
+				.padding(14)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.padding(.bottom, 18)
 				
-				let byQueue = playtime.byQueue.sorted()
-				if !byQueue.isEmpty {
-					collapsibleCardSection(
+				if !cached.byQueue.isEmpty {
+					collapsibleHeader(
 						section: .queue,
 						title: String(localized: "By Queue", comment: "Playtime Stats: section"),
-						count: byQueue.count
-					) {
-						ForEach(byQueue.indexed(), id: \.element.key) { index, item in
-							Row(entry: item.value) {
+						count: cached.byQueue.count
+					)
+					if expandedSections.contains(.queue) {
+						let rows = cached.byQueue
+						ForEach(rows.indexed(), id: \.element.key) { index, item in
+							PlaytimeEntryRow(entry: item.value) {
 								HStack(spacing: 12) {
 									if let modeID = statistics.modeByQueue[item.key] {
 										GameModeImage(id: modeID)
@@ -76,23 +94,27 @@ struct PlaytimeView: View {
 								}
 							}
 							.padding(14)
-							
-							if index < byQueue.endIndex - 1 {
-								Divider().opacity(Double(0.22)).padding(.leading, 14)
-							}
+							.reconGroupedRow(
+								position: index == rows.endIndex - 1 ? .bottom : .middle,
+								radius: AppRadius.largeCard,
+								colorScheme: colorScheme,
+								dividerLeadingInset: 14
+							)
 						}
 					}
+					Spacer().frame(height: 18)
 				}
 				
-				let byMap = playtime.byMap.sorted()
-				if !byMap.isEmpty {
-					collapsibleCardSection(
+				if !cached.byMap.isEmpty {
+					collapsibleHeader(
 						section: .map,
 						title: String(localized: "By Map", comment: "Playtime Stats: section"),
-						count: byMap.count
-					) {
-						ForEach(byMap.indexed(), id: \.element.key) { index, item in
-							Row(entry: item.value) {
+						count: cached.byMap.count
+					)
+					if expandedSections.contains(.map) {
+						let rows = cached.byMap
+						ForEach(rows.indexed(), id: \.element.key) { index, item in
+							PlaytimeEntryRow(entry: item.value) {
 								HStack(spacing: 10) {
 									MapImage.splash(item.key, bucket: .icon)
 										.aspectRatio(contentMode: .fill)
@@ -102,23 +124,27 @@ struct PlaytimeView: View {
 								}
 							}
 							.padding(14)
-							
-							if index < byMap.endIndex - 1 {
-								Divider().opacity(Double(0.22)).padding(.leading, 64)
-							}
+							.reconGroupedRow(
+								position: index == rows.endIndex - 1 ? .bottom : .middle,
+								radius: AppRadius.largeCard,
+								colorScheme: colorScheme,
+								dividerLeadingInset: 64
+							)
 						}
 					}
+					Spacer().frame(height: 18)
 				}
 				
-				let byAgent = playtime.byAgent.sorted()
-				if !byAgent.isEmpty {
-					collapsibleCardSection(
+				if !cached.byAgent.isEmpty {
+					collapsibleHeader(
 						section: .agent,
 						title: String(localized: "By Agent", comment: "Playtime Stats: section"),
-						count: byAgent.count
-					) {
-						ForEach(byAgent.indexed(), id: \.element.key) { index, item in
-							Row(entry: item.value) {
+						count: cached.byAgent.count
+					)
+					if expandedSections.contains(.agent) {
+						let rows = cached.byAgent
+						ForEach(rows.indexed(), id: \.element.key) { index, item in
+							PlaytimeEntryRow(entry: item.value) {
 								HStack(spacing: 10) {
 									AgentImage.icon(item.key, teamID: nil)
 										.frame(width: 28, height: 28)
@@ -127,59 +153,31 @@ struct PlaytimeView: View {
 								}
 							}
 							.padding(14)
-							
-							if index < byAgent.endIndex - 1 {
-								Divider().opacity(Double(0.22)).padding(.leading, 52)
-							}
+							.reconGroupedRow(
+								position: index == rows.endIndex - 1 ? .bottom : .middle,
+								radius: AppRadius.largeCard,
+								colorScheme: colorScheme,
+								dividerLeadingInset: 52
+							)
 						}
 					}
+					Spacer().frame(height: 18)
 				}
 				
-				ExpandableCard(
+				playerExpandableSection(
 					title: String(localized: "By Premade Teammate", comment: "Playtime Stats: section/title"),
-					entries: playtime.byPremade.sorted(),
+					entries: cached.byPremade,
 					maxCount: 5,
 					emptyPlaceholder: "No games played with premade teammates."
-				) { teammate, entry in
-					NavigationLink {
-						FilteredMatchListView(userID: statistics.userID, otherID: teammate, matches: entry.games)
-					} label: {
-						HStack(spacing: 8) {
-							Row(entry: entry) {
-								UserLabel(userID: teammate)
-							}
-							Image(systemName: "chevron.right")
-								.font(.caption2.weight(.semibold))
-								.foregroundStyle(.tertiary)
-						}
-						.padding(14)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.tactileRow)
-				}
+				)
+				.padding(.bottom, 18)
 				
-				ExpandableCard(
+				playerExpandableSection(
 					title: String(localized: "By Non-Premade Player", comment: "Playtime Stats: section/title"),
-					entries: playtime.byNonPremade.sorted(),
+					entries: cached.byNonPremade,
 					maxCount: 3,
 					emptyPlaceholder: "No non-premade players encountered repeatedly. (Un)lucky you!"
-				) { player, entry in
-					NavigationLink {
-						FilteredMatchListView(userID: statistics.userID, otherID: player, matches: entry.games)
-					} label: {
-						HStack(spacing: 8) {
-							Row(entry: entry) {
-								UserLabel(userID: player)
-							}
-							Image(systemName: "chevron.right")
-								.font(.caption2.weight(.semibold))
-								.foregroundStyle(.tertiary)
-						}
-						.padding(14)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.tactileRow)
-				}
+				)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -187,191 +185,320 @@ struct PlaytimeView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Playtime")
 		.navigationBarTitleDisplayMode(.inline)
-	}
-	
-	private func cardSection<Content: View>(
-		title: String,
-		@ViewBuilder content: () -> Content
-	) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader(LocalizedStringKey(title), systemImage: "clock.fill")
-			
-			VStack(spacing: 0) {
-				content()
-			}
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		.task(id: cacheKey) {
+			await recomputeCache()
 		}
 	}
 	
-	private func collapsibleCardSection<Content: View>(
+	private func recomputeCache() async {
+		let statsSnapshot = statistics
+		let grouping = timeGrouping
+		let worker = Task.detached(priority: .userInitiated) {
+			CachedPlaytimeData.build(from: statsSnapshot, grouping: grouping)
+		}
+		let built = await withTaskCancellationHandler {
+			await worker.value
+		} onCancel: {
+			worker.cancel()
+		}
+		guard !Task.isCancelled else { return }
+		cached = built
+		
+		let playerIDs = built.byPremade.prefix(20).map(\.key) + built.byNonPremade.prefix(20).map(\.key)
+		if !playerIDs.isEmpty {
+			_ = await LocalDataProvider.shared.userManager.cachedObjects(for: playerIDs)
+		}
+	}
+	
+	private func collapsibleHeader(
 		section: CollapsibleSection,
 		title: String,
-		count: Int,
-		@ViewBuilder content: () -> Content
+		count: Int
 	) -> some View {
 		let isExpanded = expandedSections.contains(section)
-		return VStack(spacing: 0) {
-			Button {
-				withAnimation(.easeInOut(duration: Double(0.2))) {
-					if isExpanded {
-						expandedSections.remove(section)
-					} else {
-						expandedSections.insert(section)
-					}
+		return Button {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				if isExpanded {
+					expandedSections.remove(section)
+				} else {
+					expandedSections.insert(section)
 				}
-			} label: {
-				HStack(spacing: 10) {
-					Text(title)
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.primary)
-					
-					Spacer()
-					
-					Text("\(count)")
-						.font(.caption.weight(.semibold).monospacedDigit())
-						.foregroundStyle(.secondary)
-						.padding(.horizontal, 8)
-						.padding(.vertical, 3)
-						.background(Color.tertiaryGroupedBackground, in: Capsule())
-					
-					Image(systemName: "chevron.down")
-						.font(.caption.weight(.semibold))
-						.foregroundStyle(.tertiary)
-						.rotationEffect(.degrees(Double(isExpanded ? 180 : 0)))
-				}
-				.padding(14)
-				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
-			
-			if isExpanded {
-				Divider().opacity(Double(0.25))
-				content()
-			}
-		}
-		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-	}
-	
-	private struct ExpandableCard<Key: Hashable, RowContent: View>: View {
-		var title: String
-		var entries: [(key: Key, value: Playtime.Entry)]
-		var maxCount: Int
-		var emptyPlaceholder: LocalizedStringKey
-		@ViewBuilder var row: (Key, Playtime.Entry) -> RowContent
-		@Environment(\.colorScheme) private var colorScheme
-		
-		var body: some View {
-			VStack(alignment: .leading, spacing: 8) {
-				ReconSectionHeader(LocalizedStringKey(title), systemImage: "person.2.fill")
-				
-				VStack(spacing: 0) {
-					if entries.isEmpty {
-						Text(emptyPlaceholder)
-							.font(.subheadline)
-							.foregroundStyle(.secondary)
-							.frame(maxWidth: .infinity, alignment: .leading)
-							.padding(14)
-					} else {
-						let visible = entries.prefix(maxCount)
-						ForEach(visible.indexed(), id: \.element.key) { index, item in
-							row(item.key, item.value)
-							if index < visible.endIndex - 1 || entries.count > maxCount {
-								Divider().opacity(Double(0.22)).padding(.leading, 14)
-							}
-						}
-						if entries.count > maxCount {
-							NavigationLink {
-								ScrollView {
-									LazyVStack(spacing: 0) {
-										ForEach(entries.indexed(), id: \.element.key) { index, item in
-											row(item.key, item.value)
-											if index < entries.endIndex - 1 {
-												Divider().opacity(Double(0.22)).padding(.leading, 14)
-											}
-										}
-									}
-									.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-									.padding(.horizontal, 16)
-									.padding(.vertical, 12)
-								}
-								.background(Color.groupedBackground.ignoresSafeArea())
-								.navigationTitle(title)
-								.navigationBarTitleDisplayMode(.inline)
-							} label: {
-								let missingPlaytime: Playtime.Entry = entries
-									.dropFirst(maxCount)
-									.lazy
-									.map(\.value)
-									.reduce(.init(), +)
-								HStack(spacing: 8) {
-									Row(entry: missingPlaytime) {
-										Text("\(entries.count - maxCount) more", comment: "Shown at the bottom of the expandable playtime list when there are more entries available.")
-											.foregroundStyle(.tint)
-									}
-									Image(systemName: "chevron.right")
-										.font(.caption2.weight(.semibold))
-										.foregroundStyle(.tertiary)
-								}
-								.padding(14)
-								.contentShape(Rectangle())
-							}
-							.buttonStyle(.tactileRow)
-						}
-					}
-				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-			}
-		}
-	}
-	
-	private struct Row<Label: View>: View {
-		var entry: Playtime.Entry
-		@ViewBuilder var label: Label
-		
-		var body: some View {
-			HStack {
-				label.fontWeight(.medium)
+		} label: {
+			HStack(spacing: 10) {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
 				
 				Spacer()
 				
-				VStack(alignment: .trailing, spacing: 4) {
-					Stats.DurationLabel(duration: entry.time)
-						.fontWeight(.medium)
-					Text("\(entry.games.count) match(es)", comment: "Playtime Stats")
-						.font(.caption)
-						.foregroundStyle(.secondary)
+				Text("\(count)")
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 3)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+				
+				Image(systemName: "chevron.down")
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.tertiary)
+					.rotationEffect(.degrees(Double(isExpanded ? 180 : 0)))
+			}
+			.padding(14)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+		.reconGroupedRow(
+			position: isExpanded ? .top : .single,
+			radius: AppRadius.largeCard,
+			colorScheme: colorScheme,
+			dividerLeadingInset: 14,
+			showsDivider: isExpanded
+		)
+	}
+	
+	@ViewBuilder
+	private func playerExpandableSection(
+		title: String,
+		entries: [(key: User.ID, value: Playtime.Entry)],
+		maxCount: Int,
+		emptyPlaceholder: LocalizedStringKey
+	) -> some View {
+		ReconSectionHeader(LocalizedStringKey(title), systemImage: "person.2.fill")
+			.padding(.bottom, 8)
+		
+		if entries.isEmpty {
+			Text(emptyPlaceholder)
+				.font(.subheadline)
+				.foregroundStyle(.secondary)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.padding(14)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		} else {
+			let visible = Array(entries.prefix(maxCount))
+			let hasMore = entries.count > maxCount
+			let totalRows = visible.count + (hasMore ? 1 : 0)
+			
+			ForEach(visible.indexed(), id: \.element.key) { index, item in
+				NavigationLink {
+					FilteredMatchListView(userID: statistics.userID, otherID: item.key, matches: item.value.games)
+				} label: {
+					HStack(spacing: 8) {
+						PlaytimeEntryRow(entry: item.value) {
+							UserLabel(userID: item.key, shouldAutoUpdate: false)
+						}
+						Image(systemName: "chevron.right")
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(14)
+					.contentShape(Rectangle())
 				}
-				.monospacedDigit()
-				.fixedSize()
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: .forIndex(index, count: totalRows),
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14
+				)
+			}
+			
+			if hasMore {
+				let missingPlaytime: Playtime.Entry = entries
+					.dropFirst(maxCount)
+					.lazy
+					.map(\.value)
+					.reduce(.init(), +)
+				NavigationLink {
+					PlaytimeFullPlayerListView(
+						title: title,
+						userID: statistics.userID,
+						entries: entries
+					)
+				} label: {
+					HStack(spacing: 8) {
+						PlaytimeEntryRow(entry: missingPlaytime) {
+							Text("\(entries.count - maxCount) more", comment: "Shown at the bottom of the expandable playtime list when there are more entries available.")
+								.foregroundStyle(.tint)
+						}
+						Image(systemName: "chevron.right")
+							.font(.caption2.weight(.semibold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(14)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: .bottom,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14,
+					showsDivider: false
+				)
 			}
 		}
 	}
+}
+
+// MARK: - Full Player List (Flattened, Lazy)
+
+@available(iOS 16.0, *)
+private struct PlaytimeFullPlayerListView: View {
+	let title: String
+	let userID: User.ID
+	let entries: [(key: User.ID, value: Playtime.Entry)]
 	
-	struct ChartOverTime: View {
-		var statistics: Statistics
-		var timeGrouping: DateBinSize
-		
-		var body: some View {
-			Chart(statistics.matches) { match in
-				BarMark(
-					x: .value("Day", match.matchInfo.gameStart, unit: timeGrouping.component),
-					y: .value("Playtime", match.matchInfo.gameLength / Double(3600))
-				)
-				.foregroundStyle(Color.valorantRed)
-			}
-			.chartYAxis {
-				// .stride(by: .hour) just left me with empty content for some reason, so now i'm just quantizing to hours first
-				AxisMarks { value in
-					if let hours = value.as(TimeInterval.self) {
-						AxisValueLabel {
-							let duration = Duration.seconds(Double(3600) * hours)
-							Text(duration, format: .units(allowed: [.hours, .minutes], width: .narrow))
-								.monospacedDigit()
+	@State private var selectedPlayer: SelectedPlayer?
+	@Environment(\.colorScheme) private var colorScheme
+	
+	private struct SelectedPlayer: Identifiable {
+		let id: User.ID
+		let matches: [CompetitiveUpdate]
+	}
+	
+	var body: some View {
+		ScrollView {
+			LazyVStack(spacing: 0) {
+				let count = entries.count
+				ForEach(entries.indexed(), id: \.element.key) { index, item in
+					Button {
+						selectedPlayer = SelectedPlayer(id: item.key, matches: item.value.games)
+					} label: {
+						HStack(spacing: 8) {
+							PlaytimeEntryRow(entry: item.value) {
+								UserLabel(userID: item.key, shouldAutoUpdate: false)
+							}
+							Image(systemName: "chevron.right")
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(.tertiary)
 						}
+						.padding(14)
+						.contentShape(Rectangle())
 					}
-					AxisTick()
-					AxisGridLine()
+					.buttonStyle(.tactileRow)
+					.reconGroupedRow(
+						position: .forIndex(index, count: count),
+						radius: AppRadius.largeCard,
+						colorScheme: colorScheme,
+						dividerLeadingInset: 14
+					)
 				}
+			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationTitle(title)
+		.navigationBarTitleDisplayMode(.inline)
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedPlayer != nil },
+				set: { if !$0 { selectedPlayer = nil } }
+			)
+		) {
+			if let selectedPlayer {
+				FilteredMatchListView(userID: userID, otherID: selectedPlayer.id, matches: selectedPlayer.matches)
+			}
+		}
+		.task {
+			let ids = entries.map(\.key)
+			if !ids.isEmpty {
+				_ = await LocalDataProvider.shared.userManager.cachedObjects(for: ids)
+			}
+		}
+	}
+}
+
+// MARK: - Precomputed Models & Isolated Chart
+
+private struct PlaytimeChartBin: Identifiable, Equatable {
+	var id: Date { date }
+	let date: Date
+	let hours: Double
+}
+
+private struct CachedPlaytimeData {
+	var chartBins: [PlaytimeChartBin] = []
+	var byQueue: [(key: QueueID?, value: Playtime.Entry)] = []
+	var byMap: [(key: MapID, value: Playtime.Entry)] = []
+	var byAgent: [(key: Agent.ID, value: Playtime.Entry)] = []
+	var byPremade: [(key: User.ID, value: Playtime.Entry)] = []
+	var byNonPremade: [(key: User.ID, value: Playtime.Entry)] = []
+	
+	static func buildBins(from matches: [MatchDetails], grouping: DateBinSize) -> [PlaytimeChartBin] {
+		let calendar = Calendar.current
+		var buckets: [Date: TimeInterval] = [:]
+		for match in matches {
+			let start = calendar.dateInterval(of: grouping.component, for: match.matchInfo.gameStart)?.start
+				?? match.matchInfo.gameStart
+			buckets[start, default: 0] += match.matchInfo.gameLength
+		}
+		return buckets
+			.sorted { $0.key < $1.key }
+			.map { PlaytimeChartBin(date: $0.key, hours: $0.value / Double(3600)) }
+	}
+	
+	static func build(from statistics: Statistics, grouping: DateBinSize) -> Self {
+		let playtime = statistics.playtime
+		return Self(
+			chartBins: buildBins(from: statistics.matches, grouping: grouping),
+			byQueue: playtime.byQueue.sorted(),
+			byMap: playtime.byMap.sorted(),
+			byAgent: playtime.byAgent.sorted(),
+			byPremade: playtime.byPremade.sorted(),
+			byNonPremade: playtime.byNonPremade.sorted()
+		)
+	}
+}
+
+private struct PlaytimeEntryRow<Label: View>: View {
+	var entry: Playtime.Entry
+	@ViewBuilder var label: Label
+	
+	var body: some View {
+		HStack {
+			label.fontWeight(.medium)
+			
+			Spacer()
+			
+			VStack(alignment: .trailing, spacing: 4) {
+				Stats.DurationLabel(duration: entry.time)
+					.fontWeight(.medium)
+				Text("\(entry.games.count) match(es)", comment: "Playtime Stats")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			.monospacedDigit()
+			.fixedSize()
+		}
+	}
+}
+
+@available(iOS 16.0, *)
+private struct PlaytimeChartCard: View, Equatable {
+	let bins: [PlaytimeChartBin]
+	let timeGrouping: DateBinSize
+	
+	var body: some View {
+		Chart(bins) { bin in
+			BarMark(
+				x: .value("Day", bin.date, unit: timeGrouping.component),
+				y: .value("Playtime", bin.hours)
+			)
+			.foregroundStyle(Color.valorantRed)
+		}
+		.chartYAxis {
+			AxisMarks { value in
+				if let hours = value.as(TimeInterval.self) {
+					AxisValueLabel {
+						let duration = Duration.seconds(Double(3600) * hours)
+						Text(duration, format: .units(allowed: [.hours, .minutes], width: .narrow))
+							.monospacedDigit()
+					}
+				}
+				AxisTick()
+				AxisGridLine()
 			}
 		}
 	}
@@ -391,22 +518,22 @@ struct FilteredMatchListView: View {
 				VStack(spacing: 12) {
 					ViewThatFits {
 						HStack {
-							UserLabel(userID: otherID)
+							UserLabel(userID: otherID, shouldAutoUpdate: false)
 								.font(.subheadline.weight(.semibold))
 							Capsule()
 								.fill(Color.secondary.opacity(Double(0.25)))
 								.frame(height: 1)
 								.frame(minWidth: 20)
 								.layoutPriority(-1)
-							UserLabel(userID: userID)
+							UserLabel(userID: userID, shouldAutoUpdate: false)
 								.font(.subheadline.weight(.semibold))
 						}
 						
 						VStack(spacing: 4) {
-							UserLabel(userID: otherID)
+							UserLabel(userID: otherID, shouldAutoUpdate: false)
 								.font(.subheadline.weight(.semibold))
 								.frame(maxWidth: .infinity, alignment: .leading)
-							UserLabel(userID: userID)
+							UserLabel(userID: userID, shouldAutoUpdate: false)
 								.font(.subheadline.weight(.semibold))
 								.frame(maxWidth: .infinity, alignment: .trailing)
 						}
@@ -484,18 +611,18 @@ extension PlaytimeView {
 		)
 	}
 	
-	static func overview(statistics: Statistics) -> ChartOverTime? {
-		.init(
-			statistics: statistics,
-			timeGrouping: .smallestThatFits(statistics.matches.lazy.map(\.matchInfo.gameStart))
-		)
+	static func overview(statistics: Statistics) -> some View {
+		let grouping = DateBinSize.smallestThatFits(statistics.matches.lazy.map(\.matchInfo.gameStart))
+		let bins = CachedPlaytimeData.buildBins(from: statistics.matches, grouping: grouping)
+		return PlaytimeChartCard(bins: bins, timeGrouping: grouping)
+			.equatable()
 	}
 }
 
 #if DEBUG
 @available(iOS 16.0, *)
 struct PlaytimeView_Previews: PreviewProvider {
-    static var previews: some View {
+	static var previews: some View {
 		PlaytimeView(statistics: PreviewData.statistics)
 			.withToolbar()
 		
@@ -507,6 +634,6 @@ struct PlaytimeView_Previews: PreviewProvider {
 		.withToolbar()
 		.previewDisplayName("Filtered Match List")
 		.environmentObject(BookmarkList())
-    }
+	}
 }
 #endif

@@ -210,6 +210,9 @@ struct RankedAnalysisView: View {
 	@State private var hasAutoPreloadedLast5 = false
 	@State private var isShowingShareSheet = false
 	@State private var showAllMatches = false
+	@State private var preparedMatchRows: [PreparedRankedMatchRow] = []
+	@State private var preparedAgentRows: [PreparedRankedAgentRow] = []
+	@State private var selectedMatchID: Match.ID?
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
@@ -260,40 +263,45 @@ struct RankedAnalysisView: View {
 	
 	var body: some View {
 		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 18) {
+			LazyVStack(alignment: .leading, spacing: 0) {
 				ReconSegmentedBar(
 					options: RankedAnalysis.Window.allCases,
 					selection: $window,
 					label: { $0.localizedName }
 				)
+				.padding(.bottom, 18)
 				
 				Group {
 					if let analysis {
-						Group {
-							if !analysis.missingDetailsIDs.isEmpty {
-								missingDetailsBanner(missingIDs: analysis.missingDetailsIDs)
-							}
-							
-							rankCard(analysis)
-							
-							matchAnalysisSummaryCard(analysis)
-							
-							if let perf = analysis.lobbyPerformance {
-								performanceVsLobbyCard(perf)
-							}
-							
-							whatToDoNextCard(analysis)
-							
-							if !analysis.matches.isEmpty {
-								rrChartCard(analysis)
-								recentMatchesCard(analysis)
-							}
-							
-							if !analysis.agentPerformance.isEmpty {
-								agentPerformanceCard(analysis.agentPerformance)
-							}
+						if !analysis.missingDetailsIDs.isEmpty {
+							missingDetailsBanner(missingIDs: analysis.missingDetailsIDs)
+								.padding(.bottom, 18)
 						}
-						.transition(.opacity)
+						
+						rankCard(analysis)
+							.padding(.bottom, 18)
+						
+						matchAnalysisSummaryCard(analysis)
+							.padding(.bottom, 18)
+						
+						if let perf = analysis.lobbyPerformance {
+							performanceVsLobbyCard(perf)
+								.padding(.bottom, 18)
+						}
+						
+						whatToDoNextCard(analysis)
+							.padding(.bottom, 18)
+						
+						if !analysis.matches.isEmpty {
+							rrChartCard(analysis)
+								.padding(.bottom, 18)
+							recentMatchesSection(analysis)
+								.padding(.bottom, 18)
+						}
+						
+						if !preparedAgentRows.isEmpty {
+							agentPerformanceSection
+						}
 					} else {
 						VStack(spacing: 14) {
 							VStack(alignment: .leading, spacing: 12) {
@@ -377,6 +385,16 @@ struct RankedAnalysisView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Ranked & MMR")
 		.navigationBarTitleDisplayMode(.inline)
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedMatchID != nil },
+				set: { if !$0 { selectedMatchID = nil } }
+			)
+		) {
+			if let selectedMatchID {
+				MatchDetailsContainer(matchID: selectedMatchID, userID: user.id)
+			}
+		}
 		.toolbar {
 			if analysis != nil {
 				ToolbarItem(placement: .primaryAction) {
@@ -412,8 +430,10 @@ struct RankedAnalysisView: View {
 			let summarySnap = summary
 			let seasonsSnap = seasons
 			let activeWindow = window
+			let mapNames = assets?.maps.mapValues(\.displayName) ?? [:]
+			let agentNames = assets?.agents.mapValues(\.displayName) ?? [:]
 			let computed = await Task.detached(priority: .userInitiated) {
-				RankedAnalysis(
+				let built = RankedAnalysis(
 					userID: userID,
 					updates: updates,
 					detailsByID: map,
@@ -421,9 +441,18 @@ struct RankedAnalysisView: View {
 					seasons: seasonsSnap,
 					window: activeWindow
 				)
+				let matchRows = RankedRowBuilder.buildMatchRows(
+					from: built.matches,
+					mapNames: mapNames,
+					agentNames: agentNames
+				)
+				let agentRows = RankedRowBuilder.buildAgentRows(from: built.agentPerformance)
+				return (built, matchRows, agentRows)
 			}.value
 			guard !Task.isCancelled else { return }
-			analysis = computed
+			analysis = computed.0
+			preparedMatchRows = computed.1
+			preparedAgentRows = computed.2
 		}
 	}
 	
@@ -841,9 +870,106 @@ struct RankedAnalysisView: View {
 	}
 	
 	private func rrChartCard(_ analysis: RankedAnalysis) -> some View {
-		let chronological = Array(analysis.matches.reversed())
-		let showAnnotations = chronological.count <= 10
-		return VStack(alignment: .leading, spacing: 8) {
+		RankedRRChartCard(
+			entries: analysis.matches.reversed().map { RankedRRBarPoint(id: $0.id, ratingEarned: $0.ratingEarned) },
+			colorScheme: colorScheme
+		)
+		.equatable()
+	}
+	
+	@ViewBuilder
+	private func recentMatchesSection(_ analysis: RankedAnalysis) -> some View {
+		let wrPct = Int(analysis.totalWinRate.rounded())
+		let rows = preparedMatchRows
+		let visibleRows = showAllMatches ? rows : Array(rows.prefix(10))
+		let hasMore = rows.count > 10 && !showAllMatches
+		let totalRowCount = visibleRows.count + (hasMore ? 1 : 0)
+		
+		ReconSectionHeader("Recent Ranked Matches", systemImage: "clock.arrow.circlepath") {
+			Text("\(wrPct)% win rate")
+				.font(.caption.weight(.semibold).monospacedDigit())
+				.foregroundStyle(.secondary)
+		}
+		.padding(.bottom, 8)
+		
+		ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, row in
+			Button {
+				selectedMatchID = row.id
+			} label: {
+				RankedRecentMatchRowView(row: row)
+					.equatable()
+			}
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: .forIndex(index, count: totalRowCount),
+				radius: AppRadius.largeCard,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 56
+			)
+		}
+		
+		if hasMore {
+			Button {
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					showAllMatches = true
+				}
+			} label: {
+				Text("Show all \(rows.count) matches")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.tint)
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+			}
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: .bottom,
+				radius: AppRadius.largeCard,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 14,
+				showsDivider: false
+			)
+		}
+	}
+	
+	@ViewBuilder
+	private var agentPerformanceSection: some View {
+		let rows = preparedAgentRows
+		ReconSectionHeader("Agent Performance", systemImage: "person.fill") {
+			Text("Win Rate")
+				.font(.caption2.weight(.semibold))
+				.foregroundStyle(.secondary)
+		}
+		.padding(.bottom, 8)
+		
+		ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+			RankedAgentPerfRowView(row: row)
+				.equatable()
+				.reconGroupedRow(
+					position: .forIndex(index, count: rows.count),
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 58
+				)
+		}
+	}
+}
+
+// MARK: - Precomputed Row Models & Isolated Subviews
+
+private struct RankedRRBarPoint: Identifiable, Equatable {
+	let id: Match.ID
+	let ratingEarned: Int
+}
+
+@available(iOS 16.0, *)
+private struct RankedRRChartCard: View, Equatable {
+	let entries: [RankedRRBarPoint]
+	let colorScheme: ColorScheme
+	
+	var body: some View {
+		let showAnnotations = entries.count <= 10
+		VStack(alignment: .leading, spacing: 8) {
 			ReconSectionHeader("RR Won & Lost", systemImage: "chart.bar.fill")
 			
 			Chart {
@@ -851,7 +977,7 @@ struct RankedAnalysisView: View {
 					.foregroundStyle(.secondary.opacity(Double(0.4)))
 					.lineStyle(.init(lineWidth: 1, dash: [3, 3]))
 				
-				ForEach(Array(chronological.enumerated()), id: \.element.id) { index, entry in
+				ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
 					let rr = entry.ratingEarned
 					BarMark(
 						x: .value("Match", index + 1),
@@ -877,66 +1003,111 @@ struct RankedAnalysisView: View {
 			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
+}
+
+private struct PreparedRankedMatchRow: Identifiable, Equatable {
+	let id: Match.ID
+	let mapName: String
+	let agentID: Agent.ID?
+	let agentName: String?
+	let badgeText: String
+	let outcomeTone: Int // 1 win, -1 loss, 0 draw
+	let scoreText: String?
+	let dateText: String
+	let rrText: String
+	let rrTone: Int // 1 pos, -1 neg, 0 zero
+}
+
+private struct PreparedRankedAgentRow: Identifiable, Equatable {
+	let id: Agent.ID
+	let subtitle: String
+	let winRateText: String
+	let winRateTone: Int // 1 >=50, -1 <50, 0 none
+}
+
+private enum RankedRowBuilder {
+	private static let shortDateFormatter: DateFormatter = {
+		let formatter = DateFormatter()
+		formatter.setLocalizedDateFormatFromTemplate("MMMd")
+		return formatter
+	}()
 	
-	private func recentMatchesCard(_ analysis: RankedAnalysis) -> some View {
-		let wrPct = Int(analysis.totalWinRate.rounded())
-		let displayedMatches = showAllMatches ? analysis.matches : Array(analysis.matches.prefix(10))
-		let hasMore = analysis.matches.count > 10 && !showAllMatches
-		return VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Recent Ranked Matches", systemImage: "clock.arrow.circlepath") {
-				Text("\(wrPct)% win rate")
-					.font(.caption.weight(.semibold).monospacedDigit())
-					.foregroundStyle(.secondary)
-			}
-			
-			VStack(spacing: 0) {
-				ForEach(Array(displayedMatches.enumerated()), id: \.element.id) { index, entry in
-					NavigationLink {
-						MatchDetailsContainer(matchID: entry.id, userID: user.id)
-					} label: {
-						recentMatchRow(entry)
-					}
-					.buttonStyle(.tactileRow)
-					
-					if index < displayedMatches.count - 1 || hasMore {
-						Divider().opacity(Double(0.22)).padding(.leading, 56)
-					}
+	static func buildMatchRows(
+		from entries: [RankedAnalysis.MatchEntry],
+		mapNames: [MapID: String],
+		agentNames: [Agent.ID: String]
+	) -> [PreparedRankedMatchRow] {
+		entries.map { entry in
+			let scoreText: String? = {
+				if let own = entry.ownRounds, let enemy = entry.enemyRounds {
+					return "\(own)–\(enemy)"
 				}
-				
-				if hasMore {
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.2))) {
-							showAllMatches = true
-						}
-					} label: {
-						Text("Show all \(analysis.matches.count) matches")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(.tint)
-							.frame(maxWidth: .infinity)
-							.padding(.vertical, 12)
-							.contentShape(Rectangle())
-					}
-					.buttonStyle(.tactileRow)
+				return nil
+			}()
+			let outcomeTone: Int = {
+				switch entry.outcome {
+				case .win: return 1
+				case .loss: return -1
+				case .draw: return 0
 				}
-			}
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			}()
+			let rrTone = entry.ratingEarned > 0 ? 1 : (entry.ratingEarned < 0 ? -1 : 0)
+			let rrText = entry.ratingEarned > 0
+				? String(localized: "+\(entry.ratingEarned) RR")
+				: String(localized: "\(entry.ratingEarned) RR")
+			return PreparedRankedMatchRow(
+				id: entry.id,
+				mapName: mapNames[entry.mapID] ?? entry.mapID.rawValue,
+				agentID: entry.agentID,
+				agentName: entry.agentID.flatMap { agentNames[$0] },
+				badgeText: entry.outcome.badgeText,
+				outcomeTone: outcomeTone,
+				scoreText: scoreText,
+				dateText: shortDateFormatter.string(from: entry.startTime),
+				rrText: rrText,
+				rrTone: rrTone
+			)
 		}
 	}
 	
-	private func recentMatchRow(_ entry: RankedAnalysis.MatchEntry) -> some View {
-		let mapName = assets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue
-		let outcomeColor: Color = {
-			switch entry.outcome {
-			case .win: return .valorantPositive
-			case .loss: return Color.valorantRed
-			case .draw: return .secondary
-			}
-		}()
-		let rrColor: Color = entry.ratingEarned > 0 ? .valorantPositive : (entry.ratingEarned < 0 ? Color.valorantRed : .secondary)
-		
-		return HStack(spacing: 12) {
+	static func buildAgentRows(from agents: [RankedAnalysis.AgentSummary]) -> [PreparedRankedAgentRow] {
+		agents.map { item in
+			let subtitle: String = {
+				if item.draws > 0 {
+					return item.totalGames == 1
+						? String(localized: "1 game · \(item.wins)W – \(item.losses)L – \(item.draws)D")
+						: String(localized: "\(item.totalGames) games · \(item.wins)W – \(item.losses)L – \(item.draws)D")
+				}
+				return item.totalGames == 1
+					? String(localized: "1 game · \(item.wins)W – \(item.losses)L")
+					: String(localized: "\(item.totalGames) games · \(item.wins)W – \(item.losses)L")
+			}()
+			let tone = item.decidedGames == 0 ? 0 : (item.winRate >= Double(50) ? 1 : -1)
+			return PreparedRankedAgentRow(
+				id: item.agentID,
+				subtitle: subtitle,
+				winRateText: item.decidedGames > 0 ? "\(Int(item.winRate.rounded()))%" : "—",
+				winRateTone: tone
+			)
+		}
+	}
+}
+
+private struct RankedRecentMatchRowView: View, Equatable {
+	let row: PreparedRankedMatchRow
+	
+	private var outcomeColor: Color {
+		row.outcomeTone > 0 ? .valorantPositive : (row.outcomeTone < 0 ? Color.valorantRed : .secondary)
+	}
+	
+	private var rrColor: Color {
+		row.rrTone > 0 ? .valorantPositive : (row.rrTone < 0 ? Color.valorantRed : .secondary)
+	}
+	
+	var body: some View {
+		HStack(spacing: 12) {
 			Group {
-				if let agentID = entry.agentID {
+				if let agentID = row.agentID {
 					AgentImage.icon(agentID, teamID: nil)
 				} else {
 					Image(systemName: "questionmark")
@@ -950,11 +1121,11 @@ struct RankedAnalysisView: View {
 			
 			VStack(alignment: .leading, spacing: 3) {
 				HStack(spacing: 6) {
-					Text(mapName)
+					Text(row.mapName)
 						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.primary)
 					
-					if let agentID = entry.agentID, let agentName = assets?.agents[agentID]?.displayName {
+					if let agentName = row.agentName {
 						Text("· \(agentName)")
 							.font(.caption)
 							.foregroundStyle(.secondary)
@@ -963,20 +1134,20 @@ struct RankedAnalysisView: View {
 				}
 				
 				HStack(spacing: 6) {
-					Text(entry.outcome.badgeText)
+					Text(row.badgeText)
 						.font(.system(size: 9.5, weight: .heavy))
 						.foregroundStyle(outcomeColor)
 						.padding(.horizontal, 6)
 						.padding(.vertical, 2)
 						.background(outcomeColor.opacity(Double(0.14)), in: Capsule())
 					
-					if let own = entry.ownRounds, let enemy = entry.enemyRounds {
-						Text("\(own)–\(enemy)")
+					if let scoreText = row.scoreText {
+						Text(scoreText)
 							.font(.caption.weight(.semibold).monospacedDigit())
 							.foregroundStyle(.primary)
 					}
 					
-					Text(entry.startTime.formatted(.dateTime.month(.abbreviated).day()))
+					Text(row.dateText)
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				}
@@ -984,7 +1155,7 @@ struct RankedAnalysisView: View {
 			
 			Spacer()
 			
-			Text(entry.ratingEarned > 0 ? String(localized: "+\(entry.ratingEarned) RR") : String(localized: "\(entry.ratingEarned) RR"))
+			Text(row.rrText)
 				.font(.subheadline.weight(.bold).monospacedDigit())
 				.foregroundStyle(rrColor)
 				.padding(.horizontal, 8)
@@ -998,63 +1169,37 @@ struct RankedAnalysisView: View {
 		.padding(14)
 		.contentShape(Rectangle())
 	}
+}
+
+private struct RankedAgentPerfRowView: View, Equatable {
+	let row: PreparedRankedAgentRow
 	
-	private func agentPerformanceCard(_ agents: [RankedAnalysis.AgentSummary]) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Agent Performance", systemImage: "person.fill") {
-				Text("Win Rate")
-					.font(.caption2.weight(.semibold))
+	private var wrColor: Color {
+		row.winRateTone > 0 ? .valorantPositive : (row.winRateTone < 0 ? Color.valorantRed : .secondary)
+	}
+	
+	var body: some View {
+		HStack(spacing: 12) {
+			AgentImage.icon(row.id, teamID: nil)
+				.frame(width: 32, height: 32)
+				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+				.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+			
+			VStack(alignment: .leading, spacing: 2) {
+				AgentLabel(agent: row.id)
+					.font(.subheadline.weight(.semibold))
+				Text(row.subtitle)
+					.font(.caption.monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
 			
-			VStack(spacing: 0) {
-				ForEach(Array(agents.enumerated()), id: \.element.id) { index, item in
-					HStack(spacing: 12) {
-						AgentImage.icon(item.agentID, teamID: nil)
-							.frame(width: 32, height: 32)
-							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-							.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-						
-						VStack(alignment: .leading, spacing: 2) {
-							AgentLabel(agent: item.agentID)
-								.font(.subheadline.weight(.semibold))
-							Group {
-								if item.draws > 0 {
-									if item.totalGames == 1 {
-										Text("1 game · \(item.wins)W – \(item.losses)L – \(item.draws)D")
-									} else {
-										Text("\(item.totalGames) games · \(item.wins)W – \(item.losses)L – \(item.draws)D")
-									}
-								} else {
-									if item.totalGames == 1 {
-										Text("1 game · \(item.wins)W – \(item.losses)L")
-									} else {
-										Text("\(item.totalGames) games · \(item.wins)W – \(item.losses)L")
-									}
-								}
-							}
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						}
-						
-						Spacer()
-						
-						let wrColor: Color = item.decidedGames == 0
-							? .secondary
-							: (item.winRate >= Double(50) ? .valorantPositive : Color.valorantRed)
-						Text(item.decidedGames > 0 ? "\(Int(item.winRate.rounded()))%" : "—")
-							.font(.subheadline.weight(.bold).monospacedDigit())
-							.foregroundStyle(wrColor)
-					}
-					.padding(14)
-					
-					if index < agents.count - 1 {
-						Divider().opacity(Double(0.22)).padding(.leading, 58)
-					}
-				}
-			}
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			Spacer()
+			
+			Text(row.winRateText)
+				.font(.subheadline.weight(.bold).monospacedDigit())
+				.foregroundStyle(wrColor)
 		}
+		.padding(14)
 	}
 }
 

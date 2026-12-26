@@ -31,17 +31,17 @@ public struct RankRatingChart: View {
 	}
 	
 	public var body: some View {
-		let totalRankedCount = matches.count(where: \.isRanked)
-		let ranked = matches.lazy.filter(\.isRanked)
-		let changes = ranked.prefix(maxCount).reversed() as Array
+		let rankedMatches = matches.filter(\.isRanked)
+		let totalRankedCount = rankedMatches.count
+		let changes = Array(rankedMatches.prefix(maxCount).reversed())
 		let span = changes.lazy.map(\.tierAfterUpdate).minAndMax().map { $0.max - $0.min } ?? 0
 		if isWidgetMode {
-			scrollableContent(changes: changes)
+			scrollableContent(changes: changes, totalRankedCount: totalRankedCount)
 		} else {
 			VStack(spacing: 0) {
 				GeometryReader { geometry in
 					ScrollView(.horizontal) {
-						scrollableContent(changes: changes)
+						scrollableContent(changes: changes, totalRankedCount: totalRankedCount)
 							.frame(width: max(12 * CGFloat(changes.count), geometry.size.width))
 							.scaleEffect(x: -1, y: 1, anchor: .center) // unflip from below
 					}
@@ -100,14 +100,15 @@ public struct RankRatingChart: View {
 	}
 	
 	@ViewBuilder
-	public func scrollableContent(changes: [CompetitiveUpdate]) -> some View {
+	public func scrollableContent(changes: [CompetitiveUpdate], totalRankedCount: Int? = nil) -> some View {
 		if let seasons = seasons {
 			let data = ChartData(matches: changes, seasons: seasons)
 			if isWidgetMode {
 				chart(from: data, canExpand: false)
 			} else {
 				ZStack(alignment: .leading) {
-					let hiddenCount = matches.count(where: \.isRanked) - changes.count
+					let rankedCount = totalRankedCount ?? matches.count(where: \.isRanked)
+					let hiddenCount = rankedCount - changes.count
 					
 					chart(from: data, canExpand: hiddenCount > 0)
 					

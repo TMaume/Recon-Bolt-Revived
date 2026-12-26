@@ -52,7 +52,13 @@ struct StatsHeatmapsView: View {
 					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				} else {
 					ForEach(entries) { entry in
-						mapHeatmapCard(entry)
+						MapHeatmapCardView(
+							entry: entry,
+							showKills: showKills,
+							showDeaths: showDeaths,
+							colorScheme: colorScheme
+						)
+						.equatable()
 					}
 				}
 			}
@@ -113,56 +119,64 @@ struct StatsHeatmapsView: View {
 		}
 	}
 
-	private func mapHeatmapCard(_ entry: StatsMapHeatmapEntry) -> some View {
-		VStack(alignment: .leading, spacing: 10) {
-			HStack {
-				VStack(alignment: .leading, spacing: 2) {
-					Text(entry.mapName)
-						.font(.headline.weight(.bold))
-					if entry.matchesCount == 1 {
-						Text("1 match · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					} else {
-						Text("\(entry.matchesCount) matches · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
-				}
-				Spacer()
-			}
-
-			ActWrappedHeatmapCanvas(
-				mapID: entry.mapID,
-				killPoints: Array(entry.killPoints.prefix(240)),
-				deathPoints: Array(entry.deathPoints.prefix(240)),
-				showKills: showKills,
-				showDeaths: showDeaths
-			)
-			.aspectRatio(1, contentMode: .fit)
-			.frame(maxHeight: 280)
-			.frame(maxWidth: .infinity)
-
-			if entry.topKillCallout != nil || entry.cemeteryCallout != nil {
-				HStack(spacing: 12) {
-					if let hunt = entry.topKillCallout {
-						Label("Hotspot: \(hunt)", systemImage: "scope")
-							.font(.caption2.weight(.semibold))
-							.foregroundStyle(Color.valorantPositive)
-							.lineLimit(1)
+	private struct MapHeatmapCardView: View, Equatable {
+		let entry: StatsMapHeatmapEntry
+		let showKills: Bool
+		let showDeaths: Bool
+		let colorScheme: ColorScheme
+		
+		var body: some View {
+			VStack(alignment: .leading, spacing: 10) {
+				HStack {
+					VStack(alignment: .leading, spacing: 2) {
+						Text(entry.mapName)
+							.font(.headline.weight(.bold))
+						if entry.matchesCount == 1 {
+							Text("1 match · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						} else {
+							Text("\(entry.matchesCount) matches · \(entry.killPoints.count) kills · \(entry.deathPoints.count) deaths")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+						}
 					}
 					Spacer()
-					if let cem = entry.cemeteryCallout {
-						Label("Cemetery: \(cem)", systemImage: "xmark.circle")
-							.font(.caption2.weight(.semibold))
-							.foregroundStyle(Color.valorantRed)
-							.lineLimit(1)
+				}
+
+				ActWrappedHeatmapCanvas(
+					mapID: entry.mapID,
+					killPoints: Array(entry.killPoints.prefix(240)),
+					deathPoints: Array(entry.deathPoints.prefix(240)),
+					showKills: showKills,
+					showDeaths: showDeaths,
+					minimapBucket: .banner
+				)
+				.aspectRatio(1, contentMode: .fit)
+				.frame(maxHeight: 280)
+				.frame(maxWidth: .infinity)
+
+				if entry.topKillCallout != nil || entry.cemeteryCallout != nil {
+					HStack(spacing: 12) {
+						if let hunt = entry.topKillCallout {
+							Label("Hotspot: \(hunt)", systemImage: "scope")
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(Color.valorantPositive)
+								.lineLimit(1)
+						}
+						Spacer()
+						if let cem = entry.cemeteryCallout {
+							Label("Cemetery: \(cem)", systemImage: "xmark.circle")
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(Color.valorantRed)
+								.lineLimit(1)
+						}
 					}
 				}
 			}
+			.padding(14)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-		.padding(14)
-		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 
 	@MainActor

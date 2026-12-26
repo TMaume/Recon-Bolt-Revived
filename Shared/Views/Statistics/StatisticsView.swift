@@ -94,6 +94,8 @@ struct StatisticsView: View {
 	@State private var showingFilters = false
 	@State private var showingMatchLoader = false
 	@State private var fetchedMatchesGeneration = 0
+	@State private var cachedFilteredMatches: [MatchDetails] = []
+	@State private var cachedFilteredUpdates: [CompetitiveUpdate] = []
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
@@ -129,12 +131,21 @@ struct StatisticsView: View {
 	}
 	
 	private var filteredUpdatesForChart: [CompetitiveUpdate] {
-		let cutoff = dateRange.cutoffDate
-		return matchList.matches.filter { upd in
-			if let cutoff, upd.startTime < cutoff { return false }
-			if let mapID = upd.mapID, excludedMaps.contains(mapID) { return false }
-			return true
-		}
+		cachedFilteredUpdates
+	}
+	
+	private struct UpdatesFilterKey: Equatable {
+		let matchCount: Int
+		let dateRange: DateRangeFilter
+		let excludedMaps: Set<MapID>
+	}
+	
+	private var updatesFilterKey: UpdatesFilterKey {
+		UpdatesFilterKey(
+			matchCount: matchList.matches.count,
+			dateRange: dateRange,
+			excludedMaps: excludedMaps
+		)
 	}
 	
 	var body: some View {
@@ -226,7 +237,10 @@ struct StatisticsView: View {
 					}
 
 					NavigationLink {
-						StatsHeatmapsView(matches: filteredMatches, targetUserIDs: activeUserIDs)
+						StatsHeatmapsView(
+							matches: cachedFilteredMatches.isEmpty ? filteredMatches : cachedFilteredMatches,
+							targetUserIDs: activeUserIDs
+						)
 					} label: {
 						HStack(spacing: 12) {
 							Image(systemName: "map.fill")
@@ -322,6 +336,20 @@ struct StatisticsView: View {
 				fetchedMatchesGeneration &+= 1
 			}
 		}
+		.task(id: updatesFilterKey) {
+			let updates = matchList.matches
+			let cutoff = dateRange.cutoffDate
+			let excluded = excludedMaps
+			let filtered = await Task.detached(priority: .userInitiated) {
+				updates.filter { upd in
+					if let cutoff, upd.startTime < cutoff { return false }
+					if let mapID = upd.mapID, excluded.contains(mapID) { return false }
+					return true
+				}
+			}.value
+			guard !Task.isCancelled else { return }
+			cachedFilteredUpdates = filtered
+		}
 		.onChange(of: fetchedMatches.count) { _ in
 			fetchedMatchesGeneration &+= 1
 		}
@@ -381,6 +409,7 @@ struct StatisticsView: View {
 			}
 			let allMatches = fetchedMatches
 			if allMatches.isEmpty {
+				cachedFilteredMatches = []
 				statistics = nil
 				return
 			}
@@ -392,7 +421,7 @@ struct StatisticsView: View {
 			let excludedAgentsSnapshot = excludedAgents
 			let cutoff = dateRange.cutoffDate
 			let seasonFilter = selectedSeasonID
-			let statsWorker = Task.detached(priority: .userInitiated) { () -> Statistics? in
+			let statsWorker = Task.detached(priority: .userInitiated) { () -> (matches: [MatchDetails], statistics: Statistics?) in
 				let matches = allMatches.filter { match in
 					guard !excludedQueuesSnapshot.contains(match.matchInfo.queueID ?? .custom) else { return false }
 					guard !excludedMapsSnapshot.contains(match.matchInfo.mapID) else { return false }
@@ -402,22 +431,26 @@ struct StatisticsView: View {
 					guard player.agentID.map(excludedAgentsSnapshot.contains(_:)) != true else { return false }
 					return true
 				}
-				guard !matches.isEmpty, !Task.isCancelled else { return nil }
-				return Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
+				guard !matches.isEmpty, !Task.isCancelled else { return (matches, nil) }
+				return (
+					matches,
+					Statistics(userIDs: ids, primaryUserID: primaryID, matches: matches, competitiveUpdates: updates)
+				)
 			}
-			let stats = await withTaskCancellationHandler {
+			let result = await withTaskCancellationHandler {
 				await statsWorker.value
 			} onCancel: {
 				statsWorker.cancel()
 			}
 			guard !Task.isCancelled else { return }
-			statistics = stats
+			cachedFilteredMatches = result.matches
+			statistics = result.statistics
 			if !isMergedMode && !hasActiveFilters {
 				StatisticsPreloadCache.shared.store(
 					userID: user.id,
 					matchCount: matchList.matches.count,
 					fetchedMatches: fetchedMatches,
-					statistics: stats,
+					statistics: result.statistics,
 					rankedPreview: rankedPreview
 				)
 			}
@@ -927,15 +960,16 @@ struct StatisticsView: View {
 							.disabled(allowed.isEmpty)
 						}
 						
-						LazyVStack(spacing: 0) {
-							ForEach(Array(all.enumerated()), id: \.element) { index, id in
-								if index > 0 {
-									SettingsRowDivider(leadingInset: 60)
-								}
-								listRow(for: id)
-							}
+						let totalAll = all.count
+						ForEach(Array(all.enumerated()), id: \.element) { index, id in
+							listRow(for: id)
+								.reconGroupedRow(
+									position: .forIndex(index, count: totalAll),
+									radius: AppRadius.largeCard,
+									colorScheme: colorScheme,
+									dividerLeadingInset: 60
+								)
 						}
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 					}
 					.padding(16)
 				}

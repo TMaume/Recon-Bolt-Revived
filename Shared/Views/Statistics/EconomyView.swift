@@ -8,21 +8,26 @@ import ValorantAPI
 struct EconomyView: View {
 	var statistics: Statistics
 	@Environment(\.colorScheme) private var colorScheme
+	@State private var cachedQueueRows: [(key: QueueID?, value: Statistics.Economy.QueueEconomy)] = []
+	@State private var cachedDeltaBuckets: [DeltaBucket] = []
 	
 	private var econ: Statistics.Economy { statistics.economy }
 	
 	var body: some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 18) {
+			LazyVStack(alignment: .leading, spacing: 0) {
 				overallSection
+					.padding(.bottom, 18)
 				
 				buyTypesSection
+					.padding(.bottom, 18)
 				
-				if !econ.byQueue.isEmpty {
+				if !cachedQueueRows.isEmpty {
 					spendByQueueSection
+						.padding(.bottom, 18)
 				}
 				
-				if !statistics.winRate.roundsByLoadoutDelta.isEmpty {
+				if !cachedDeltaBuckets.isEmpty {
 					loadoutDeltaSection
 				}
 			}
@@ -32,6 +37,10 @@ struct EconomyView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Economy")
 		.navigationBarTitleDisplayMode(.inline)
+		.task(id: statistics.matches.count) {
+			cachedQueueRows = econ.byQueue.sorted { $0.value.rounds > $1.value.rounds }
+			cachedDeltaBuckets = computeDeltaBuckets()
+		}
 	}
 	
 	private var overallSection: some View {
@@ -115,56 +124,70 @@ struct EconomyView: View {
 		}
 	}
 	
+	@ViewBuilder
 	private var spendByQueueSection: some View {
-		let rows = econ.byQueue.sorted { $0.value.rounds > $1.value.rounds }
-		return VStack(alignment: .leading, spacing: 8) {
-			ReconSectionHeader("Spend by Queue", systemImage: "list.bullet")
-			
-			VStack(spacing: 0) {
-				ForEach(rows.indexed(), id: \.element.key) { index, item in
-					HStack(spacing: 10) {
-						if let modeID = statistics.modeByQueue[item.key] {
-							GameModeImage(id: modeID)
-								.frame(width: 24, height: 24)
-								.foregroundStyle(.tint)
-						}
-						
-						QueueLabel(queue: item.key ?? .custom)
-							.font(.subheadline.weight(.semibold))
-						
-						Spacer()
-						
-						VStack(alignment: .trailing, spacing: 2) {
-							Text("\(item.value.avgSpend) cr / rd")
-								.font(.subheadline.weight(.bold).monospacedDigit())
-							Text("Loadout \(item.value.avgLoadout) · \(item.value.rounds) rds")
-								.font(.caption2.monospacedDigit())
-								.foregroundStyle(.secondary)
-						}
-					}
-					.padding(14)
-					
-					if index < rows.endIndex - 1 {
-						Divider().opacity(Double(0.22)).padding(.leading, 14)
-					}
+		let rows = cachedQueueRows
+		ReconSectionHeader("Spend by Queue", systemImage: "list.bullet")
+			.padding(.bottom, 8)
+		
+		ForEach(rows.indexed(), id: \.element.key) { index, item in
+			HStack(spacing: 10) {
+				if let modeID = statistics.modeByQueue[item.key] {
+					GameModeImage(id: modeID)
+						.frame(width: 24, height: 24)
+						.foregroundStyle(.tint)
+				}
+				
+				QueueLabel(queue: item.key ?? .custom)
+					.font(.subheadline.weight(.semibold))
+				
+				Spacer()
+				
+				VStack(alignment: .trailing, spacing: 2) {
+					Text("\(item.value.avgSpend) cr / rd")
+						.font(.subheadline.weight(.bold).monospacedDigit())
+					Text("Loadout \(item.value.avgLoadout) · \(item.value.rounds) rds")
+						.font(.caption2.monospacedDigit())
+						.foregroundStyle(.secondary)
 				}
 			}
-			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			.padding(14)
+			.reconGroupedRow(
+				position: .forIndex(index, count: rows.count),
+				radius: AppRadius.largeCard,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 14
+			)
 		}
 	}
 	
 	private var loadoutDeltaSection: some View {
-		let buckets = bucketedLoadoutDelta
-		return VStack(alignment: .leading, spacing: 8) {
+		VStack(alignment: .leading, spacing: 8) {
 			ReconSectionHeader("Win Rate by Loadout Delta", systemImage: "chart.bar.xaxis")
 			
+			EconomyLoadoutDeltaChartCard(buckets: cachedDeltaBuckets, colorScheme: colorScheme)
+				.equatable()
+		}
+	}
+	
+	private struct DeltaBucket: Identifiable, Equatable {
+		var id: String { label }
+		var label: String
+		var winRate: Double
+	}
+	
+	private struct EconomyLoadoutDeltaChartCard: View, Equatable {
+		let buckets: [DeltaBucket]
+		let colorScheme: ColorScheme
+		
+		var body: some View {
 			VStack(alignment: .leading, spacing: 8) {
 				Chart {
 					RuleMark(y: .value("50%", Double(50)))
 						.lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
 						.foregroundStyle(Color.secondary.opacity(Double(0.5)))
 					
-					ForEach(buckets, id: \.label) { bucket in
+					ForEach(buckets) { bucket in
 						BarMark(
 							x: .value("Delta", bucket.label),
 							y: .value("Win Rate", bucket.winRate)
@@ -198,12 +221,7 @@ struct EconomyView: View {
 		}
 	}
 	
-	private struct DeltaBucket {
-		var label: String
-		var winRate: Double
-	}
-	
-	private var bucketedLoadoutDelta: [DeltaBucket] {
+	private func computeDeltaBuckets() -> [DeltaBucket] {
 		let bands: [(String, ClosedRange<Int>)] = [
 			("<-2k", Int.min ... -2001),
 			("-2k", -2000 ... -1001),
