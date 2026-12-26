@@ -27,8 +27,16 @@ struct LeaderboardView: View {
 	@State private var reloadToken = 0
 	@State private var fetchGeneration = 0
 	@State private var leaderboard: Leaderboard?
+	@State private var topThreeRows: [PreparedLeaderboardRow] = []
+	@State private var listRows: [PreparedLeaderboardRow] = []
+	@State private var seenEntryIDs: Set<String> = []
 	@State private var isLoading = false
+	@State private var isLoadingMore = false
+	@State private var hasReachedEnd = false
+	@State private var paginationError: String?
+	@State private var paginationTask: Task<Void, Never>?
 	@State private var errorMessage: String?
+	@State private var selectedPlayerID: User.ID?
 	
 	private struct QueryKey: Equatable {
 		let region: String
@@ -54,188 +62,118 @@ struct LeaderboardView: View {
 		let currentAct = activeAct
 		
 		ScrollView {
-			VStack(spacing: 14) {
+			LazyVStack(alignment: .leading, spacing: 0) {
 				searchBar
+					.padding(.bottom, 14)
 				
 				metadataHeader(act: currentAct)
+					.padding(.bottom, 14)
 				
-				Group {
-					if isLoading && leaderboard == nil {
-						VStack(spacing: 0) {
-							ForEach(0..<8, id: \.self) { index in
-								if index > 0 {
-									Divider().padding(.leading, 88)
-								}
-								HStack(spacing: 8) {
-									RoundedRectangle(cornerRadius: 6, style: .continuous)
-										.fill(Color.secondary.opacity(Double(0.16)))
-										.frame(width: 34, height: 22)
-									
-									RoundedRectangle(cornerRadius: 8, style: .continuous)
-										.fill(Color.secondary.opacity(Double(0.16)))
-										.frame(width: 36, height: 36)
-									
-									VStack(alignment: .leading, spacing: 3) {
-										HStack(alignment: .firstTextBaseline, spacing: 6) {
-											Text("PlayerNameWithLong")
-												.font(.subheadline.weight(.bold))
-												.lineLimit(1)
-											Spacer(minLength: 6)
-											Text("000 RR")
-												.font(.subheadline.weight(.semibold).monospacedDigit())
-										}
-										HStack(alignment: .center, spacing: 6) {
-											Text("#TAG")
-												.font(.caption)
-												.foregroundStyle(.secondary)
-											Spacer(minLength: 6)
-											Text("00 W")
-												.font(.caption.monospacedDigit())
-												.foregroundStyle(.secondary)
-										}
-									}
-								}
-								.padding(.horizontal, 10)
-								.padding(.vertical, 10)
-							}
-						}
-						.redacted(reason: .placeholder)
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-						.accessibilityLabel("Loading leaderboard")
+				if isLoading && leaderboard == nil {
+					loadingSkeletonCard
 						.transition(.opacity)
-					} else if let errorMessage {
-						VStack(spacing: 8) {
-							Text(errorMessage)
-								.font(.subheadline)
-								.foregroundStyle(Color.valorantRed)
-								.multilineTextAlignment(.center)
-							Button("Retry") {
-								reloadToken &+= 1
-							}
-							.buttonStyle(.bordered)
+				} else if let errorMessage, leaderboard == nil {
+					VStack(spacing: 8) {
+						Text(errorMessage)
+							.font(.subheadline)
+							.foregroundStyle(Color.valorantRed)
+							.multilineTextAlignment(.center)
+						Button("Retry") {
+							reloadToken &+= 1
 						}
-						.frame(maxWidth: .infinity)
-						.padding(20)
-						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-						.transition(.opacity)
-					} else if let leaderboard {
-						if leaderboard.players.isEmpty {
-							Text("No players found.")
-								.font(.subheadline)
-								.foregroundStyle(.secondary)
-								.frame(maxWidth: .infinity)
-								.padding(.vertical, 40)
-								.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-								.transition(.opacity)
-						} else {
-							let showPodium = submittedQuery.isEmpty
-								&& leaderboard.startIndex == 0
-								&& leaderboard.players.count >= 3
-							let listPlayers = showPodium
-								? Array(leaderboard.players.dropFirst(3))
-								: leaderboard.players
-							
-							if showPodium {
-								podiumSection(
-									topThree: Array(leaderboard.players.prefix(3)),
-									act: currentAct
-								)
-								.transition(.opacity)
-							}
-							
-							if !listPlayers.isEmpty {
-								VStack(alignment: .leading, spacing: 8) {
-									if showPodium {
-										ReconSectionHeader("Rankings", systemImage: "list.number")
-									}
-									
-									LazyVStack(spacing: 0) {
-										ForEach(Array(listPlayers.enumerated()), id: \.element.id) { index, entry in
-											let tierInfo = seasons?.tierInfo(number: entry.competitiveTier, in: currentAct)
-											let titleText = entry.titleID.flatMap { assets?.playerTitles[$0]?.titleText }
-											let row = LeaderboardEntryRow(
-												entry: entry,
-												titleText: titleText?.isEmpty == true ? nil : titleText,
-												tierInfo: tierInfo,
-												showChevron: entry.puuid != nil && !entry.isAnonymized,
-												streamerMode: streamerMode
-											)
-											.equatable()
-											
-											if let puuid = entry.puuid, !entry.isAnonymized {
-												NavigationLink {
-													MatchListView(userID: puuid)
-												} label: {
-													row
-												}
-												.buttonStyle(.reconCardPress)
-											} else {
-												row
-											}
-											
-											if index < listPlayers.count - 1 {
-												Divider()
-													.padding(.leading, 88)
-													.opacity(Double(0.45))
-											}
-										}
-									}
-									.clipShape(RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-									.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
-								}
-								.transition(.opacity)
-							}
+						.buttonStyle(.bordered)
+					}
+					.frame(maxWidth: .infinity)
+					.padding(20)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+					.transition(.opacity)
+				} else if let leaderboard {
+					if leaderboard.players.isEmpty {
+						Text("No players found.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 40)
+							.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+							.transition(.opacity)
+					} else {
+						if !topThreeRows.isEmpty {
+							podiumSection(topThree: topThreeRows)
+								.padding(.bottom, 14)
 						}
 						
-						let loadedEnd = leaderboard.startIndex + leaderboard.players.count
-						if loadedEnd < leaderboard.totalPlayers && submittedQuery.isEmpty {
-							VStack(spacing: 0) {
-								Color.clear
-									.frame(height: 1)
-									.onAppear {
-										guard !isLoading else { return }
-										Task {
-											await fetch(startIndex: loadedEnd, append: true)
-										}
-									}
-								
-								AsyncButton {
-									await fetch(startIndex: loadedEnd, append: true)
-								} label: {
-									HStack(spacing: 8) {
-										if isLoading {
-											ProgressView()
-												.controlSize(.small)
-										}
-										Text(isLoading ? LocalizedStringKey("Loading more...") : LocalizedStringKey("Load Next 100"))
-											.font(.subheadline.weight(.semibold))
-									}
-									.frame(maxWidth: .infinity)
-									.padding(.vertical, 12)
-									.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
-								}
-								.buttonStyle(.reconCardPress)
-								.disabled(isLoading)
+						if !listRows.isEmpty {
+							if !topThreeRows.isEmpty {
+								ReconSectionHeader("Rankings", systemImage: "list.number")
+									.padding(.bottom, 8)
 							}
-							.transition(.opacity)
+							
+							let totalCount = listRows.count
+							let prefetchThreshold = max(0, totalCount - 15)
+							ForEach(listRows) { rowModel in
+								let rowContent = LeaderboardEntryRow(
+									model: rowModel,
+									streamerMode: streamerMode
+								)
+								.equatable()
+								
+								Group {
+									if rowModel.isNavigable, let puuid = rowModel.entry.puuid {
+										Button {
+											selectedPlayerID = puuid
+										} label: {
+											rowContent
+										}
+										.buttonStyle(.tactileRow)
+									} else {
+										rowContent
+									}
+								}
+								.reconGroupedRow(
+									position: .forIndex(rowModel.listIndex, count: totalCount),
+									radius: AppRadius.largeCard,
+									colorScheme: colorScheme,
+									dividerLeadingInset: 88
+								)
+								.onAppear {
+									if rowModel.listIndex >= prefetchThreshold {
+										loadNextPageIfNeeded()
+									}
+								}
+							}
 						}
 					}
+					
+					if canShowPaginationFooter(for: leaderboard) {
+						paginationFooter
+							.padding(.top, 14)
+					}
 				}
-				.skeletonCrossfade(value: isLoading && leaderboard == nil)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 10)
+			.skeletonCrossfade(value: isLoading && leaderboard == nil)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedPlayerID != nil },
+				set: { if !$0 { selectedPlayerID = nil } }
+			)
+		) {
+			if let selectedPlayerID {
+				MatchListView(userID: selectedPlayerID)
+			}
+		}
 		.refreshable {
-			await fetch(startIndex: 0, append: false)
+			await fetchInitialPage()
 		}
 		.navigationTitle("Leaderboard")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
 			ToolbarItem(placement: .navigationBarTrailing) {
 				AsyncButton {
-					await fetch(startIndex: 0, append: false)
+					await fetchInitialPage()
 				} label: {
 					if isLoading {
 						ProgressView()
@@ -249,6 +187,8 @@ struct LeaderboardView: View {
 			}
 		}
 		.task(id: queryKey) {
+			paginationTask?.cancel()
+			paginationTask = nil
 			if !hasInitializedFilters {
 				hasInitializedFilters = true
 				let defaultRegion = accountManager.activeAccount?.location.region
@@ -266,7 +206,110 @@ struct LeaderboardView: View {
 					return
 				}
 			}
-			await fetch(startIndex: 0, append: false)
+			await fetchInitialPage()
+		}
+		.onChange(of: assets?.version) { _ in
+			rebuildPreparedRowsFromCurrentLeaderboard()
+		}
+		.onDisappear {
+			paginationTask?.cancel()
+			paginationTask = nil
+		}
+	}
+	
+	private var loadingSkeletonCard: some View {
+		VStack(spacing: 0) {
+			ForEach(0..<8, id: \.self) { index in
+				if index > 0 {
+					Divider().padding(.leading, 88)
+				}
+				HStack(spacing: 8) {
+					RoundedRectangle(cornerRadius: 6, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.16)))
+						.frame(width: 34, height: 22)
+					
+					RoundedRectangle(cornerRadius: 8, style: .continuous)
+						.fill(Color.secondary.opacity(Double(0.16)))
+						.frame(width: 36, height: 36)
+					
+					VStack(alignment: .leading, spacing: 3) {
+						HStack(alignment: .firstTextBaseline, spacing: 6) {
+							Text("PlayerNameWithLong")
+								.font(.subheadline.weight(.bold))
+								.lineLimit(1)
+							Spacer(minLength: 6)
+							Text("000 RR")
+								.font(.subheadline.weight(.semibold).monospacedDigit())
+						}
+						HStack(alignment: .center, spacing: 6) {
+							Text("#TAG")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+							Spacer(minLength: 6)
+							Text("00 W")
+								.font(.caption.monospacedDigit())
+								.foregroundStyle(.secondary)
+						}
+					}
+				}
+				.padding(.horizontal, 10)
+				.padding(.vertical, 10)
+			}
+		}
+		.redacted(reason: .placeholder)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+		.accessibilityLabel("Loading leaderboard")
+	}
+	
+	private func canShowPaginationFooter(for leaderboard: Leaderboard) -> Bool {
+		let loadedEnd = leaderboard.startIndex + leaderboard.players.count
+		return submittedQuery.isEmpty && !hasReachedEnd && loadedEnd < leaderboard.totalPlayers
+	}
+	
+	@ViewBuilder
+	private var paginationFooter: some View {
+		if isLoadingMore {
+			HStack(spacing: 8) {
+				ProgressView()
+					.controlSize(.small)
+				Text("Loading more...")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.secondary)
+			}
+			.frame(maxWidth: .infinity)
+			.padding(.vertical, 12)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+		} else if let paginationError {
+			VStack(spacing: 8) {
+				Text(paginationError)
+					.font(.caption)
+					.foregroundStyle(Color.valorantRed)
+					.multilineTextAlignment(.center)
+				Button {
+					loadNextPageIfNeeded(force: true)
+				} label: {
+					Text("Load Next 100")
+						.font(.subheadline.weight(.semibold))
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 10)
+						.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+				}
+				.buttonStyle(.tactileRow)
+			}
+		} else {
+			Button {
+				loadNextPageIfNeeded(force: true)
+			} label: {
+				Text("Load Next 100")
+					.font(.subheadline.weight(.semibold))
+					.frame(maxWidth: .infinity)
+					.padding(.vertical, 12)
+					.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
+			}
+			.buttonStyle(.tactileRow)
+			.onAppear {
+				loadNextPageIfNeeded()
+			}
 		}
 	}
 	
@@ -307,26 +350,27 @@ struct LeaderboardView: View {
 		}
 	}
 	
-	private func podiumSection(topThree: [Leaderboard.Entry], act: Act?) -> some View {
+	private func podiumSection(topThree: [PreparedLeaderboardRow]) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
 			ReconSectionHeader("Top 3 Radiant", systemImage: "crown.fill", tint: .valorantGold)
 			
 			HStack(alignment: .bottom, spacing: 8) {
 				if topThree.count >= 2 {
-					podiumCard(entry: topThree[1], rank: 2, act: act, isCenter: false)
+					podiumCard(model: topThree[1], rank: 2, isCenter: false)
 				}
 				if let first = topThree.first {
-					podiumCard(entry: first, rank: 1, act: act, isCenter: true)
+					podiumCard(model: first, rank: 1, isCenter: true)
 				}
 				if topThree.count >= 3 {
-					podiumCard(entry: topThree[2], rank: 3, act: act, isCenter: false)
+					podiumCard(model: topThree[2], rank: 3, isCenter: false)
 				}
 			}
 		}
 	}
 	
 	@ViewBuilder
-	private func podiumCard(entry: Leaderboard.Entry, rank: Int, act: Act?, isCenter: Bool) -> some View {
+	private func podiumCard(model: PreparedLeaderboardRow, rank: Int, isCenter: Bool) -> some View {
+		let entry = model.entry
 		let accent = LeaderboardColors.podiumAccent(for: rank)
 		let cardBody = VStack(spacing: 6) {
 			if isCenter {
@@ -381,9 +425,9 @@ struct LeaderboardView: View {
 		.padding(.vertical, isCenter ? 14 : 10)
 		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: accent)
 		
-		if let puuid = entry.puuid, !entry.isAnonymized {
-			NavigationLink {
-				MatchListView(userID: puuid)
+		if model.isNavigable, let puuid = entry.puuid {
+			Button {
+				selectedPlayerID = puuid
 			} label: {
 				cardBody
 			}
@@ -467,7 +511,7 @@ struct LeaderboardView: View {
 		}
 	}
 	
-	private func fetch(startIndex: Int, append: Bool) async {
+	private func fetchInitialPage() async {
 		guard let client = accountManager.activeAccount?.client else {
 			errorMessage = String(localized: "Sign in to view competitive leaderboards.")
 			return
@@ -475,6 +519,12 @@ struct LeaderboardView: View {
 		guard let seasonID = selectedSeasonID ?? seasons?.currentAct()?.id ?? assets?.seasons.actsInOrder.last?.id else {
 			return
 		}
+		paginationTask?.cancel()
+		paginationTask = nil
+		isLoadingMore = false
+		hasReachedEnd = false
+		paginationError = nil
+		
 		fetchGeneration += 1
 		let gen = fetchGeneration
 		isLoading = true
@@ -490,18 +540,14 @@ struct LeaderboardView: View {
 				region: selectedRegion,
 				queueID: .competitive,
 				seasonID: seasonID,
-				startIndex: startIndex,
+				startIndex: 0,
 				size: 100,
 				query: submittedQuery.isEmpty ? nil : submittedQuery
 			)
 			guard !Task.isCancelled, gen == fetchGeneration else { return }
-			if append, var existing = leaderboard {
-				existing.players.append(contentsOf: fetched.players)
-				existing.totalPlayers = fetched.totalPlayers
-				leaderboard = existing
-			} else {
-				leaderboard = fetched
-			}
+			leaderboard = fetched
+			hasReachedEnd = fetched.players.isEmpty || (fetched.startIndex + fetched.players.count) >= fetched.totalPlayers
+			rebuildPreparedRowsFromCurrentLeaderboard()
 		} catch {
 			guard !Task.isCancelled, gen == fetchGeneration else { return }
 			if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -510,17 +556,155 @@ struct LeaderboardView: View {
 			errorMessage = error.localizedDescription
 		}
 	}
+	
+	private func loadNextPageIfNeeded(force: Bool = false) {
+		guard !isLoading,
+			  !isLoadingMore,
+			  !hasReachedEnd,
+			  submittedQuery.isEmpty,
+			  let leaderboard else { return }
+		if !force && paginationError != nil {
+			return
+		}
+		let nextStart = leaderboard.startIndex + leaderboard.players.count
+		guard nextStart < leaderboard.totalPlayers else {
+			hasReachedEnd = true
+			return
+		}
+		paginationTask?.cancel()
+		paginationTask = Task {
+			await fetchNextPage(startIndex: nextStart)
+		}
+	}
+	
+	private func fetchNextPage(startIndex: Int) async {
+		guard let client = accountManager.activeAccount?.client else { return }
+		guard let seasonID = selectedSeasonID ?? seasons?.currentAct()?.id ?? assets?.seasons.actsInOrder.last?.id else {
+			return
+		}
+		let gen = fetchGeneration
+		isLoadingMore = true
+		paginationError = nil
+		defer {
+			if gen == fetchGeneration {
+				isLoadingMore = false
+				paginationTask = nil
+			}
+		}
+		
+		do {
+			let fetched = try await client.getLeaderboard(
+				region: selectedRegion,
+				queueID: .competitive,
+				seasonID: seasonID,
+				startIndex: startIndex,
+				size: 100,
+				query: nil
+			)
+			guard !Task.isCancelled, gen == fetchGeneration, var existing = leaderboard else { return }
+			let nextTotal = fetched.totalPlayers
+			existing.totalPlayers = nextTotal
+			
+			if fetched.players.isEmpty {
+				leaderboard = existing
+				hasReachedEnd = true
+				return
+			}
+			
+			var updatedSeen = seenEntryIDs
+			var newEntries: [Leaderboard.Entry] = []
+			newEntries.reserveCapacity(fetched.players.count)
+			for entry in fetched.players where updatedSeen.insert(entry.id).inserted {
+				newEntries.append(entry)
+			}
+			
+			existing.players.append(contentsOf: fetched.players)
+			leaderboard = existing
+			seenEntryIDs = updatedSeen
+			
+			let act = activeAct
+			let prepared = prepareRows(from: newEntries, startListIndex: listRows.count, act: act)
+			listRows.append(contentsOf: prepared)
+			
+			if (existing.startIndex + existing.players.count) >= nextTotal {
+				hasReachedEnd = true
+			}
+		} catch {
+			guard !Task.isCancelled, gen == fetchGeneration else { return }
+			if error is CancellationError || (error as? URLError)?.code == .cancelled {
+				return
+			}
+			paginationError = error.localizedDescription
+		}
+	}
+	
+	private func rebuildPreparedRowsFromCurrentLeaderboard() {
+		guard let leaderboard else {
+			topThreeRows = []
+			listRows = []
+			seenEntryIDs = []
+			return
+		}
+		let act = activeAct
+		var unique: [Leaderboard.Entry] = []
+		unique.reserveCapacity(leaderboard.players.count)
+		var seen: Set<String> = []
+		for entry in leaderboard.players where seen.insert(entry.id).inserted {
+			unique.append(entry)
+		}
+		seenEntryIDs = seen
+		
+		let showPodium = submittedQuery.isEmpty && leaderboard.startIndex == 0 && unique.count >= 3
+		if showPodium {
+			topThreeRows = prepareRows(from: Array(unique.prefix(3)), startListIndex: 0, act: act)
+			listRows = prepareRows(from: Array(unique.dropFirst(3)), startListIndex: 0, act: act)
+		} else {
+			topThreeRows = []
+			listRows = prepareRows(from: unique, startListIndex: 0, act: act)
+		}
+	}
+	
+	private func prepareRows(
+		from entries: [Leaderboard.Entry],
+		startListIndex: Int,
+		act: Act?
+	) -> [PreparedLeaderboardRow] {
+		let titles = assets?.playerTitles
+		var tierIconCache: [Int: AssetImage?] = [:]
+		return entries.enumerated().map { offset, entry in
+			let resolvedTitle = entry.titleID.flatMap { titles?[$0]?.titleText }
+			let cleanTitle = (resolvedTitle?.isEmpty == false) ? resolvedTitle : nil
+			let tierIcon: AssetImage?
+			if let cached = tierIconCache[entry.competitiveTier] {
+				tierIcon = cached
+			} else {
+				let icon = seasons?.tierInfo(number: entry.competitiveTier, in: act)?.icon
+				tierIconCache[entry.competitiveTier] = icon
+				tierIcon = icon
+			}
+			return PreparedLeaderboardRow(
+				id: entry.id,
+				listIndex: startListIndex + offset,
+				entry: entry,
+				titleText: cleanTitle,
+				tierIcon: tierIcon,
+				isNavigable: entry.puuid != nil && !entry.isAnonymized
+			)
+		}
+	}
 }
 
-private struct LeaderboardEntryRow: View, Equatable {
+private struct PreparedLeaderboardRow: Identifiable, Equatable {
+	let id: String
+	let listIndex: Int
 	let entry: Leaderboard.Entry
 	let titleText: String?
-	let tierInfo: CompetitiveTier?
-	let showChevron: Bool
-	let streamerMode: Bool
+	let tierIcon: AssetImage?
+	let isNavigable: Bool
 	
 	static func == (lhs: Self, rhs: Self) -> Bool {
-		lhs.entry.id == rhs.entry.id
+		lhs.id == rhs.id
+			&& lhs.listIndex == rhs.listIndex
 			&& lhs.entry.leaderboardRank == rhs.entry.leaderboardRank
 			&& lhs.entry.rankedRating == rhs.entry.rankedRating
 			&& lhs.entry.numberOfWins == rhs.entry.numberOfWins
@@ -530,12 +714,21 @@ private struct LeaderboardEntryRow: View, Equatable {
 			&& lhs.entry.tagLine == rhs.entry.tagLine
 			&& lhs.entry.isAnonymized == rhs.entry.isAnonymized
 			&& lhs.titleText == rhs.titleText
-			&& lhs.tierInfo?.number == rhs.tierInfo?.number
-			&& lhs.showChevron == rhs.showChevron
-			&& lhs.streamerMode == rhs.streamerMode
+			&& lhs.tierIcon == rhs.tierIcon
+			&& lhs.isNavigable == rhs.isNavigable
+	}
+}
+
+private struct LeaderboardEntryRow: View, Equatable {
+	let model: PreparedLeaderboardRow
+	let streamerMode: Bool
+	
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		lhs.model == rhs.model && lhs.streamerMode == rhs.streamerMode
 	}
 	
 	var body: some View {
+		let entry = model.entry
 		HStack(spacing: 8) {
 			rankBadge(for: entry.leaderboardRank)
 				.frame(width: 34, alignment: .center)
@@ -580,7 +773,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 								.layoutPriority(1)
 						}
 						
-						if let titleText {
+						if let titleText = model.titleText {
 							if !entry.isAnonymized, let tagLine = entry.tagLine, !tagLine.isEmpty {
 								Text("·")
 									.font(.caption)
@@ -596,8 +789,15 @@ private struct LeaderboardEntryRow: View, Equatable {
 					Spacer(minLength: 6)
 					
 					HStack(spacing: 4) {
-						CompetitiveTierImage(tierInfo: tierInfo)
-							.frame(width: 18, height: 18)
+						if let tierIcon = model.tierIcon {
+							tierIcon.view(shouldLoadImmediately: true, bucket: .icon)
+								.scaledToFit()
+								.frame(width: 18, height: 18)
+						} else {
+							Circle()
+								.opacity(Double(0.1))
+								.frame(width: 18, height: 18)
+						}
 						
 						Text("\(entry.numberOfWins) W")
 							.font(.caption.monospacedDigit())
@@ -611,7 +811,7 @@ private struct LeaderboardEntryRow: View, Equatable {
 			Image(systemName: "chevron.right")
 				.font(.caption2.weight(.semibold))
 				.foregroundStyle(.tertiary)
-				.opacity(showChevron ? Double(1) : Double(0))
+				.opacity(model.isNavigable ? Double(1) : Double(0))
 		}
 		.padding(.horizontal, 10)
 		.padding(.vertical, 10)
