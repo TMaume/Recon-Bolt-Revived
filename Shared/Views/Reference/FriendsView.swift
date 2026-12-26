@@ -27,8 +27,36 @@ struct FriendsView: View {
 		Set(UserDefaults.standard.stringArray(forKey: collapsedSectionsDefaultsKey) ?? [])
 	}
 	
+	private enum QuickFilter: String, CaseIterable, Identifiable {
+		case all
+		case inGame
+		case online
+		case requests
+		
+		var id: String { rawValue }
+		
+		var localizedTitle: String {
+			switch self {
+			case .all: return String(localized: "All")
+			case .inGame: return String(localized: "In Game")
+			case .online: return String(localized: "Online")
+			case .requests: return String(localized: "Requests")
+			}
+		}
+		
+		var icon: String {
+			switch self {
+			case .all: return "person.2"
+			case .inGame: return "gamecontroller.fill"
+			case .online: return "circle.fill"
+			case .requests: return "person.badge.plus"
+			}
+		}
+	}
+	
 	@State private var search = ""
 	@State private var debouncedSearch = ""
+	@State private var quickFilter: QuickFilter = .all
 	@State private var showingAddFriend = false
 	@State private var friendName = ""
 	@State private var friendTag = ""
@@ -48,6 +76,7 @@ struct FriendsView: View {
 		var pinnedJIDs: Set<String>
 		var ownPartyID: String?
 		var search: String
+		var quickFilter: QuickFilter
 		var sortOrder: AppSettings.FriendsSortOrder
 		var sortOfflineByLastSeen: Bool
 	}
@@ -66,6 +95,10 @@ struct FriendsView: View {
 		var outgoing: [XMPPFriend] = []
 		var otherGameGroups: [OtherGameGroup] = []
 		var offline: [XMPPFriend] = []
+		var inGameCount: Int = 0
+		var onlineCount: Int = 0
+		var requestsCount: Int = 0
+		var incomingRequestsCount: Int = 0
 		
 		var isEmpty: Bool {
 			partyFriends.isEmpty
@@ -88,9 +121,23 @@ struct FriendsView: View {
 			pinnedJIDs: rosterModel.pinnedFriendJIDs,
 			ownPartyID: rosterModel.myPresence?.partyID,
 			search: debouncedSearch,
+			quickFilter: quickFilter,
 			sortOrder: settings.friendsSortOrder,
 			sortOfflineByLastSeen: settings.sortOfflineByLastSeen
 		)
+	}
+	
+	private var showOwnPartySection: Bool {
+		guard trimmedSearch.isEmpty else { return false }
+		switch quickFilter {
+		case .all, .online:
+			return true
+		case .inGame:
+			let ownInGame = rosterModel.myPresence?.status == .inGame || rosterModel.myPresence?.status == .pregame
+			return ownInGame || !cachedSections.partyFriends.isEmpty
+		case .requests:
+			return false
+		}
 	}
 	
 	var body: some View {
@@ -102,12 +149,17 @@ struct FriendsView: View {
 				.listRowBackground(Color.clear)
 				.listRowSeparator(.hidden)
 			
+			quickFilterBar
+				.listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
 			connectionBanner
 				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
 				.listRowBackground(Color.clear)
 				.listRowSeparator(.hidden)
 			
-			if !isSearching && client != nil, let changesFeed = socialManager?.changesFeed {
+			if !isSearching && quickFilter == .all && client != nil, let changesFeed = socialManager?.changesFeed {
 				Button {
 					showingChanges = true
 				} label: {
@@ -119,19 +171,25 @@ struct FriendsView: View {
 				.listRowSeparator(.hidden)
 			}
 			
-			if let ownUserID = accountManager.activeAccount?.id, !isSearching {
+			if let ownUserID = accountManager.activeAccount?.id, showOwnPartySection {
 				ownPartySection(userID: ownUserID, currentTiers: currentTiers)
 			}
 			
-			pinnedFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
+			if quickFilter == .all || quickFilter == .requests {
+				friendRequestsSection(isSearching: isSearching || quickFilter == .requests)
+			}
 			
-			valorantPartiesSection(currentTiers: currentTiers, isSearching: isSearching)
+			if quickFilter != .requests {
+				pinnedFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
+				
+				valorantPartiesSection(currentTiers: currentTiers, isSearching: isSearching)
+				
+				otherGamesSection(currentTiers: currentTiers, isSearching: isSearching)
+			}
 			
-			otherGamesSection(currentTiers: currentTiers, isSearching: isSearching)
-			
-			offlineFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
-			
-			friendRequestsSection(isSearching: isSearching)
+			if quickFilter == .all {
+				offlineFriendsSection(currentTiers: currentTiers, isSearching: isSearching)
+			}
 			
 			if isSearching && cachedSections.isEmpty {
 				VStack(spacing: 6) {
@@ -147,6 +205,14 @@ struct FriendsView: View {
 				.listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
 				.listRowBackground(Color.clear)
 				.listRowSeparator(.hidden)
+			} else if !isSearching && quickFilter != .all && cachedSections.isEmpty && !showOwnPartySection {
+				quickFilterEmptyState
+					.frame(maxWidth: .infinity)
+					.padding(20)
+					.modifier(FriendCardRowChrome(position: .single, colorScheme: colorScheme))
+					.listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
 			} else if rosterModel.friends.isEmpty && connectionModel.connectionState == .connected {
 				Text("No friends returned on your Riot roster yet.")
 					.font(.subheadline)
@@ -371,6 +437,120 @@ struct FriendsView: View {
 		.padding(.horizontal, 12)
 		.padding(.vertical, 10)
 		.background(Color.secondaryGroupedBackground, in: Capsule())
+		.overlay {
+			Capsule()
+				.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+		}
+	}
+	
+	private var quickFilterBar: some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: 8) {
+				ForEach(QuickFilter.allCases) { filter in
+					quickFilterPill(filter)
+				}
+			}
+			.padding(.horizontal, 16)
+		}
+	}
+	
+	private func quickFilterPill(_ filter: QuickFilter) -> some View {
+		let isSelected = quickFilter == filter
+		let count = quickFilterCount(for: filter)
+		let hasIncomingHighlight = filter == .requests && cachedSections.incomingRequestsCount > 0 && !isSelected
+		
+		return Button {
+			withAnimation(.spring(response: Double(0.24), dampingFraction: Double(0.84))) {
+				quickFilter = filter
+			}
+		} label: {
+			HStack(spacing: 6) {
+				if filter == .online {
+					Circle()
+						.fill(isSelected ? Color.white : Color.valorantPositive)
+						.frame(width: 6, height: 6)
+				} else if filter == .inGame {
+					Circle()
+						.fill(isSelected ? Color.white : Color.valorantBlue)
+						.frame(width: 6, height: 6)
+				} else if hasIncomingHighlight {
+					Circle()
+						.fill(Color.orange)
+						.frame(width: 6, height: 6)
+				} else {
+					Image(systemName: filter.icon)
+						.font(.caption2.weight(.bold))
+				}
+				
+				Text(filter.localizedTitle)
+					.font(.caption.weight(.semibold))
+					.lineLimit(1)
+				
+				if let count, count > 0 {
+					Text("\(count)")
+						.font(.caption2.weight(.bold).monospacedDigit())
+						.padding(.horizontal, 5)
+						.padding(.vertical, 1)
+						.background(
+							isSelected
+								? Color.white.opacity(Double(0.24))
+								: (hasIncomingHighlight ? Color.orange.opacity(Double(0.18)) : Color.tertiaryGroupedBackground),
+							in: Capsule()
+						)
+				}
+			}
+			.foregroundStyle(isSelected ? Color.white : (hasIncomingHighlight ? Color.orange : Color.primary))
+			.padding(.horizontal, 12)
+			.padding(.vertical, 7)
+			.background {
+				if isSelected {
+					Capsule().fill(.tint)
+				} else {
+					Capsule().fill(Color.secondaryGroupedBackground)
+				}
+			}
+			.overlay {
+				if !isSelected {
+					Capsule()
+						.strokeBorder(
+							hasIncomingHighlight ? Color.orange.opacity(Double(0.45)) : Color.cardBorder(for: colorScheme),
+							lineWidth: 0.75
+						)
+				}
+			}
+		}
+		.buttonStyle(.reconCardPress)
+	}
+	
+	private func quickFilterCount(for filter: QuickFilter) -> Int? {
+		switch filter {
+		case .all: return nil
+		case .inGame: return cachedSections.inGameCount
+		case .online: return cachedSections.onlineCount
+		case .requests: return cachedSections.requestsCount
+		}
+	}
+	
+	@ViewBuilder
+	private var quickFilterEmptyState: some View {
+		VStack(spacing: 6) {
+			switch quickFilter {
+			case .inGame:
+				Text("No friends currently in game.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			case .online:
+				Text("No friends currently online.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			case .requests:
+				Text("No pending friend requests.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+			case .all:
+				EmptyView()
+			}
+		}
 	}
 	
 	@ViewBuilder
@@ -596,15 +776,45 @@ struct FriendsView: View {
 		var outgoing: [XMPPFriend] = []
 		var otherBuckets: [String: [XMPPFriend]] = [:]
 		var offline: [XMPPFriend] = []
+		var inGameCount = 0
+		var onlineCount = 0
+		var incomingRequestsCount = 0
+		var requestsCount = 0
 		
 		for friend in friends {
+			if friend.isIncomingRequest {
+				incomingRequestsCount += 1
+				requestsCount += 1
+			} else if friend.isOutgoingRequest {
+				requestsCount += 1
+			} else if friend.status != .offline {
+				onlineCount += 1
+				if friend.status == .inGame || friend.status == .pregame {
+					inGameCount += 1
+				}
+			}
+			
 			let matches = matchesSearch(friend, query: query)
 			if friend.isIncomingRequest {
-				if matches { incoming.append(friend) }
+				if matches && (key.quickFilter == .all || key.quickFilter == .requests) {
+					incoming.append(friend)
+				}
 				continue
 			}
 			if friend.isOutgoingRequest {
-				if matches { outgoing.append(friend) }
+				if matches && (key.quickFilter == .all || key.quickFilter == .requests) {
+					outgoing.append(friend)
+				}
+				continue
+			}
+			
+			if key.quickFilter == .requests {
+				continue
+			}
+			if key.quickFilter == .inGame && !(friend.status == .inGame || friend.status == .pregame) {
+				continue
+			}
+			if key.quickFilter == .online && friend.status == .offline {
 				continue
 			}
 			
@@ -720,7 +930,11 @@ struct FriendsView: View {
 			incoming: incoming,
 			outgoing: outgoing,
 			otherGameGroups: otherGameGroups,
-			offline: offline
+			offline: offline,
+			inGameCount: inGameCount,
+			onlineCount: onlineCount,
+			requestsCount: requestsCount,
+			incomingRequestsCount: incomingRequestsCount
 		)
 	}
 	
