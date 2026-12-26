@@ -43,8 +43,7 @@ struct MatchEconomyTabView: View {
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(24)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-				.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -106,8 +105,7 @@ struct MatchEconomyTabView: View {
 				)
 			}
 			.padding(12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -151,10 +149,7 @@ struct MatchEconomyTabView: View {
 	
 	private func youVsLobbySection(_ comparison: MatchAnalytics.PlayerEconomyComparison) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("YOU VS. THE LOBBY")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("You vs. the Lobby", systemImage: "person.2.fill")
 			
 			VStack(spacing: 0) {
 				CollapsibleEconomyComparisonRow(
@@ -185,8 +180,7 @@ struct MatchEconomyTabView: View {
 					higherIsBetter: false
 				)
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			
 			Text("Against the mean of the other 9 players.")
 				.font(.caption)
@@ -202,10 +196,7 @@ struct MatchEconomyTabView: View {
 		let rows = comparison.playerBuyTypes.isEmpty ? econ.allyBuyTypes : comparison.playerBuyTypes
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("BUYS AND RESULTS")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Buys and Results", systemImage: "bag.fill")
 			
 			VStack(alignment: .leading, spacing: 14) {
 				Text("Your buys")
@@ -267,8 +258,7 @@ struct MatchEconomyTabView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 		}
 	}
 	
@@ -276,10 +266,7 @@ struct MatchEconomyTabView: View {
 		let maxVal = max(Double(1), rows.flatMap { [$0.playerDmgPer1k, $0.lobbyDmgPer1k] }.max() ?? Double(1))
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("DAMAGE FOR THE MONEY")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Damage for the Money", systemImage: "flame.fill")
 			
 			VStack(alignment: .leading, spacing: 14) {
 				ForEach(rows) { row in
@@ -339,8 +326,7 @@ struct MatchEconomyTabView: View {
 				.padding(.top, 2)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			
 			Text("Damage you dealt to enemies per 1,000 credits of loadout you carried, by your buy type.")
 				.font(.caption)
@@ -374,29 +360,15 @@ private struct MoneyPerRoundSection: View {
 		
 		VStack(alignment: .leading, spacing: 12) {
 			VStack(alignment: .leading, spacing: 8) {
-				Text("MONEY PER ROUND")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+				ReconSectionHeader("Money per Round", systemImage: "chart.bar.xaxis")
 				
 				VStack(alignment: .leading, spacing: 10) {
 					legendRow
 					
-					Text("\(chartCeiling / 1_000)k")
-						.font(.caption2.monospacedDigit())
-						.foregroundStyle(.secondary)
-					
-					divergingBarsChart(maxCeiling: chartCeiling, selectedIndex: safeIndex)
-					
-					Text("\(chartCeiling / 1_000)k")
-						.font(.caption2.monospacedDigit())
-						.foregroundStyle(.secondary)
-					
-					roundSelectorStrip(selectedIndex: safeIndex)
+					synchronizedEconomyTimeline(maxCeiling: chartCeiling, selectedIndex: safeIndex)
 				}
 				.padding(14)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-				.cardStroke(AppRadius.card, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 			}
 			
 			if let selectedRound {
@@ -431,109 +403,165 @@ private struct MoneyPerRoundSection: View {
 		}
 	}
 	
-	private func divergingBarsChart(maxCeiling: Int, selectedIndex: Int) -> some View {
+	private func synchronizedEconomyTimeline(maxCeiling: Int, selectedIndex: Int) -> some View {
 		let halfH: CGFloat = 68
+		let stripHeight: CGFloat = 32
+		let firstSideSwapIndex = rounds.indices.first { idx in
+			idx > 0 && rounds[idx - 1].allyAttacking != rounds[idx].allyAttacking
+		}
+		let overtimeStartIndex: Int? = (firstSideSwapIndex == 12 && rounds.count > 24) ? 24 : nil
+		let ceilingLabel = "\(maxCeiling / 1_000)k"
 		
-		return ScrollView(.horizontal, showsIndicators: false) {
-			ZStack(alignment: .center) {
-				Rectangle()
-					.fill(Color.secondary.opacity(Double(0.25)))
-					.frame(height: 1)
+		return HStack(alignment: .top, spacing: 6) {
+			VStack(alignment: .trailing, spacing: 0) {
+				VStack(alignment: .trailing) {
+					Text(ceilingLabel)
+					Spacer(minLength: 0)
+					Text("0")
+					Spacer(minLength: 0)
+					Text(ceilingLabel)
+				}
+				.font(.caption2.monospacedDigit())
+				.foregroundStyle(.secondary)
+				.frame(height: halfH * 2)
 				
-				HStack(alignment: .center, spacing: 4) {
-					ForEach(Array(rounds.enumerated()), id: \.element.id) { idx, r in
-						let isSelected = (idx == selectedIndex)
-						let allyLoadH = halfH * CGFloat(r.allyAvgLoadout) / CGFloat(maxCeiling)
-						let allyBankH = halfH * CGFloat(r.allyAvgBank) / CGFloat(maxCeiling)
-						let enemyLoadH = halfH * CGFloat(r.enemyAvgLoadout) / CGFloat(maxCeiling)
-						let enemyBankH = halfH * CGFloat(r.enemyAvgBank) / CGFloat(maxCeiling)
-						
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.15))) {
-								self.selectedIndex = idx
+				Spacer(minLength: 0)
+					.frame(height: 8 + stripHeight)
+			}
+			.frame(width: 24)
+			
+			ScrollViewReader { proxy in
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(alignment: .top, spacing: 4) {
+						ForEach(Array(rounds.enumerated()), id: \.element.id) { idx, round in
+							if idx == firstSideSwapIndex {
+								phaseDividerColumn(label: "HT", height: halfH * 2, stripHeight: stripHeight)
+							} else if idx == overtimeStartIndex {
+								phaseDividerColumn(label: "OT", height: halfH * 2, stripHeight: stripHeight)
 							}
-						} label: {
-							VStack(spacing: 0) {
-								// Ally (above)
-								VStack(spacing: 0) {
-									Spacer(minLength: 0)
-									if allyBankH > 0 {
-										RoundedRectangle(cornerRadius: 2, style: .continuous)
-											.fill(Color.valorantBlue.opacity(Double(0.35)))
-											.frame(height: allyBankH)
-									}
-									if allyLoadH > 0 {
-										RoundedRectangle(cornerRadius: 2, style: .continuous)
-											.fill(Color.valorantBlue)
-											.frame(height: max(2, allyLoadH))
-									}
-								}
-								.frame(height: halfH)
-								
-								// Enemy (below)
-								VStack(spacing: 0) {
-									if enemyLoadH > 0 {
-										RoundedRectangle(cornerRadius: 2, style: .continuous)
-											.fill(Color.valorantRed)
-											.frame(height: max(2, enemyLoadH))
-									}
-									if enemyBankH > 0 {
-										RoundedRectangle(cornerRadius: 2, style: .continuous)
-											.fill(Color.valorantRed.opacity(Double(0.35)))
-											.frame(height: enemyBankH)
-									}
-									Spacer(minLength: 0)
-								}
-								.frame(height: halfH)
-							}
-							.frame(width: 18, height: halfH * 2)
-							.padding(.horizontal, 2)
-							.background(
-								isSelected
-									? Color.primary.opacity(Double(0.09))
-									: Color.clear,
-								in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+							
+							roundEconomyColumn(
+								round: round,
+								index: idx,
+								isSelected: idx == selectedIndex,
+								maxCeiling: maxCeiling,
+								halfH: halfH,
+								stripHeight: stripHeight
 							)
+							.id(idx)
 						}
-						.buttonStyle(.plain)
+					}
+					.padding(.horizontal, 2)
+				}
+				.onChange(of: selectedIndex) { target in
+					withAnimation(.easeInOut(duration: Double(0.2))) {
+						proxy.scrollTo(target, anchor: .center)
 					}
 				}
 			}
-			.frame(height: halfH * 2)
 		}
 	}
 	
-	private func roundSelectorStrip(selectedIndex: Int) -> some View {
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 4) {
-				ForEach(Array(rounds.enumerated()), id: \.element.id) { idx, r in
-					let isSelected = (idx == selectedIndex)
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.15))) {
-							self.selectedIndex = idx
-						}
-					} label: {
-						VStack(spacing: 3) {
-							RoundedRectangle(cornerRadius: 3, style: .continuous)
-								.fill(r.allyWon ? Color.valorantBlue : Color.clear)
-								.overlay {
-									RoundedRectangle(cornerRadius: 3, style: .continuous)
-										.strokeBorder(
-											isSelected ? Color.primary : (r.allyWon ? Color.valorantBlue : Color.valorantRed),
-											lineWidth: isSelected ? 2 : 1.2
-										)
-								}
-								.frame(width: 22, height: 12)
-							
-							Text("\(r.roundNumber + 1)")
-								.font(.caption2.monospacedDigit())
-								.foregroundStyle(isSelected ? .primary : .secondary)
-						}
-					}
-					.buttonStyle(.plain)
-				}
-			}
+	private func phaseDividerColumn(label: String, height: CGFloat, stripHeight: CGFloat) -> some View {
+		VStack(spacing: 8) {
+			Rectangle()
+				.fill(Color.secondary.opacity(Double(0.35)))
+				.frame(width: 1, height: height)
+			Text(label)
+				.font(.caption2.weight(.bold))
+				.foregroundStyle(.secondary)
+				.frame(height: stripHeight, alignment: .center)
 		}
+		.padding(.horizontal, 3)
+	}
+	
+	private func roundEconomyColumn(
+		round: MatchAnalytics.RoundTeamEconomy,
+		index: Int,
+		isSelected: Bool,
+		maxCeiling: Int,
+		halfH: CGFloat,
+		stripHeight: CGFloat
+	) -> some View {
+		let allyLoadH = halfH * CGFloat(round.allyAvgLoadout) / CGFloat(maxCeiling)
+		let allyBankH = halfH * CGFloat(round.allyAvgBank) / CGFloat(maxCeiling)
+		let enemyLoadH = halfH * CGFloat(round.enemyAvgLoadout) / CGFloat(maxCeiling)
+		let enemyBankH = halfH * CGFloat(round.enemyAvgBank) / CGFloat(maxCeiling)
+		
+		return Button {
+			withAnimation(.easeInOut(duration: Double(0.15))) {
+				self.selectedIndex = index
+			}
+		} label: {
+			VStack(spacing: 8) {
+				ZStack(alignment: .center) {
+					Rectangle()
+						.fill(Color.secondary.opacity(Double(0.22)))
+						.frame(height: 1)
+					
+					VStack(spacing: 0) {
+						VStack(spacing: 0) {
+							Spacer(minLength: 0)
+							if allyBankH > 0 {
+								RoundedRectangle(cornerRadius: 2, style: .continuous)
+									.fill(Color.valorantBlue.opacity(Double(0.35)))
+									.frame(height: allyBankH)
+							}
+							if allyLoadH > 0 {
+								RoundedRectangle(cornerRadius: 2, style: .continuous)
+									.fill(Color.valorantBlue)
+									.frame(height: max(2, allyLoadH))
+							}
+						}
+						.frame(height: halfH)
+						
+						VStack(spacing: 0) {
+							if enemyLoadH > 0 {
+								RoundedRectangle(cornerRadius: 2, style: .continuous)
+									.fill(Color.valorantRed)
+									.frame(height: max(2, enemyLoadH))
+							}
+							if enemyBankH > 0 {
+								RoundedRectangle(cornerRadius: 2, style: .continuous)
+									.fill(Color.valorantRed.opacity(Double(0.35)))
+									.frame(height: enemyBankH)
+							}
+							Spacer(minLength: 0)
+						}
+						.frame(height: halfH)
+					}
+				}
+				.frame(height: halfH * 2)
+				
+				VStack(spacing: 3) {
+					RoundedRectangle(cornerRadius: 3, style: .continuous)
+						.fill(round.allyWon ? Color.valorantBlue : Color.clear)
+						.overlay {
+							RoundedRectangle(cornerRadius: 3, style: .continuous)
+								.strokeBorder(
+									isSelected ? Color.primary : (round.allyWon ? Color.valorantBlue : Color.valorantRed),
+									lineWidth: isSelected ? 2 : 1.2
+								)
+						}
+						.frame(width: 22, height: 12)
+					
+					Text("\(round.roundNumber + 1)")
+						.font(.caption2.monospacedDigit())
+						.fontWeight(isSelected ? .bold : .regular)
+						.foregroundStyle(isSelected ? .primary : .secondary)
+				}
+				.frame(height: stripHeight)
+			}
+			.frame(width: 24)
+			.padding(.vertical, 3)
+			.padding(.horizontal, 1)
+			.background(
+				isSelected ? Color.primary.opacity(Double(0.08)) : Color.clear,
+				in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+			)
+			.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
 	}
 	
 	private func selectedRoundCard(round: MatchAnalytics.RoundTeamEconomy, index: Int) -> some View {
