@@ -641,6 +641,10 @@ public final class CloudCrosshairCacheStore: ObservableObject {
 		}
 	}
 	
+	public func awaitLoaded() async {
+		await loadTask?.value
+	}
+	
 	public func cachedSettings(for userID: User.ID?) -> PlayerSettings? {
 		guard let key = userID?.description.lowercased(),
 			  let entry = cacheByAccount[key] else {

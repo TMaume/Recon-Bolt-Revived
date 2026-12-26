@@ -143,7 +143,7 @@ final class CrosshairDatabaseStore: ObservableObject {
 	
 	private var profileCacheOrder: [Int] = []
 	
-	private func storeProfile(_ profile: CrosshairProfile, for id: Int) {
+	fileprivate func storeProfile(_ profile: CrosshairProfile, for id: Int) {
 		if profileCache[id] == nil {
 			if profileCache.count >= 300 {
 				let dropCount = min(60, profileCacheOrder.count)
@@ -165,7 +165,74 @@ final class CrosshairDatabaseStore: ObservableObject {
 		storeProfile(parsed, for: entry.id)
 		return parsed
 	}
+}
+
+struct CrosshairDatabasePageItem: Identifiable, Equatable {
+	var id: Int { entry.id }
+	let entry: CrosshairDatabaseEntry
+	let profile: CrosshairProfile
 	
+	static func == (lhs: Self, rhs: Self) -> Bool {
+		lhs.entry.id == rhs.entry.id && lhs.profile.shareCode == rhs.profile.shareCode
+	}
+}
+
+extension CrosshairDatabaseStore {
+	func queryPageItems(
+		query: String,
+		filter: CrosshairDatabaseFilter,
+		traits: Set<CrosshairTraitFilter> = [],
+		limit: Int,
+		offset: Int,
+		includeCount: Bool = true
+	) async -> (items: [CrosshairDatabasePageItem], totalCount: Int?) {
+		if let reader = sqliteReader {
+			let result = await Task.detached(priority: .userInitiated) {
+				let page = reader.queryPage(
+					query: query,
+					filter: filter,
+					traits: traits,
+					limit: limit,
+					offset: offset,
+					includeCount: includeCount
+				)
+				let items = page.entries.compactMap { entry in
+					entry.toProfile().map { CrosshairDatabasePageItem(entry: entry, profile: $0) }
+				}
+				return (items, page.totalCount)
+			}.value
+			for item in result.0 {
+				storeProfile(item.profile, for: item.entry.id)
+			}
+			return result
+		}
+		let source: [CrosshairDatabaseEntry] = switch filter {
+		case .all: fallbackEntries
+		case .team: fallbackTeamEntries
+		case .fun: fallbackFunEntries
+		}
+		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+		let result = await Task.detached(priority: .userInitiated) {
+			let filtered = source.filter { entry in
+				(trimmed.isEmpty || entry.searchableText.contains(trimmed))
+					&& traits.allSatisfy { $0.matches(code: entry.code) }
+			}
+			let total: Int? = includeCount ? filtered.count : nil
+			guard offset < filtered.count else { return ([CrosshairDatabasePageItem](), total) }
+			let end = min(filtered.count, offset + max(0, limit))
+			let items = filtered[offset..<end].compactMap { entry in
+				entry.toProfile().map { CrosshairDatabasePageItem(entry: entry, profile: $0) }
+			}
+			return (items, total)
+		}.value
+		for item in result.0 {
+			storeProfile(item.profile, for: item.entry.id)
+		}
+		return result
+	}
+}
+
+extension CrosshairDatabaseStore {
 	func queryPage(
 		query: String,
 		filter: CrosshairDatabaseFilter,
@@ -173,39 +240,14 @@ final class CrosshairDatabaseStore: ObservableObject {
 		limit: Int,
 		offset: Int
 	) async -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
-		let result: (entries: [CrosshairDatabaseEntry], totalCount: Int, parsedProfiles: [(Int, CrosshairProfile)])
-		if let reader = sqliteReader {
-			result = await Task.detached(priority: .userInitiated) {
-				let page = reader.queryPage(query: query, filter: filter, traits: traits, limit: limit, offset: offset)
-				let parsed = page.entries.compactMap { entry in
-					entry.toProfile().map { (entry.id, $0) }
-				}
-				return (page.entries, page.totalCount, parsed)
-			}.value
-		} else {
-			let source: [CrosshairDatabaseEntry] = switch filter {
-			case .all: fallbackEntries
-			case .team: fallbackTeamEntries
-			case .fun: fallbackFunEntries
-			}
-			let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-			result = await Task.detached(priority: .userInitiated) {
-				let filtered = source.filter { entry in
-					(trimmed.isEmpty || entry.searchableText.contains(trimmed))
-						&& traits.allSatisfy { $0.matches(code: entry.code) }
-				}
-				guard offset < filtered.count else { return ([], filtered.count, []) }
-				let end = min(filtered.count, offset + max(0, limit))
-				let slice = Array(filtered[offset..<end])
-				let parsed = slice.compactMap { entry in
-					entry.toProfile().map { (entry.id, $0) }
-				}
-				return (slice, filtered.count, parsed)
-			}.value
-		}
-		for (id, profile) in result.parsedProfiles {
-			storeProfile(profile, for: id)
-		}
-		return (result.entries, result.totalCount)
+		let res = await queryPageItems(
+			query: query,
+			filter: filter,
+			traits: traits,
+			limit: limit,
+			offset: offset,
+			includeCount: true
+		)
+		return (res.items.map(\.entry), res.totalCount ?? res.items.count)
 	}
 }

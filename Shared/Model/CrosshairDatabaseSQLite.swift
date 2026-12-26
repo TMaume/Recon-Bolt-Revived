@@ -84,10 +84,18 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		filter: CrosshairDatabaseFilter,
 		traits: Set<CrosshairTraitFilter> = [],
 		limit: Int,
-		offset: Int
-	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
+		offset: Int,
+		includeCount: Bool = true
+	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int?) {
 		queue.sync {
-			queryPageLocked(query: query, filter: filter, traits: traits, limit: limit, offset: offset)
+			queryPageLocked(
+				query: query,
+				filter: filter,
+				traits: traits,
+				limit: limit,
+				offset: offset,
+				includeCount: includeCount
+			)
 		}
 	}
 	
@@ -119,9 +127,10 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		filter: CrosshairDatabaseFilter,
 		traits: Set<CrosshairTraitFilter>,
 		limit: Int,
-		offset: Int
-	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
-		guard let db = dbHandle else { return ([], 0) }
+		offset: Int,
+		includeCount: Bool
+	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int?) {
+		guard let db = dbHandle else { return ([], includeCount ? 0 : nil) }
 		let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
 		var baseClauses: [String] = []
 		switch filter {
@@ -135,15 +144,16 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		
 		if trimmed.isEmpty {
 			if baseClauses.isEmpty {
-				let total = countsLocked().all
+				let total = includeCount ? countsLocked().all : nil
 				let sql = "SELECT id, name, code, tags, copied FROM crosshairs ORDER BY rank ASC LIMIT ? OFFSET ?;"
 				let entries = executeEntriesQuery(db: db, sql: sql, bindings: [], limit: limit, offset: offset)
 				return (entries, total)
 			}
 			let whereSQL = " WHERE " + baseClauses.joined(separator: " AND ")
-			let countSQL = "SELECT COUNT(*) FROM crosshairs\(whereSQL);"
 			let selectSQL = "SELECT id, name, code, tags, copied FROM crosshairs\(whereSQL) ORDER BY rank ASC LIMIT ? OFFSET ?;"
-			let total = executeCountQuery(db: db, sql: countSQL, bindings: []) ?? 0
+			let total: Int? = includeCount
+				? (executeCountQuery(db: db, sql: "SELECT COUNT(*) FROM crosshairs\(whereSQL);", bindings: []) ?? 0)
+				: nil
 			let entries = executeEntriesQuery(db: db, sql: selectSQL, bindings: [], limit: limit, offset: offset)
 			return (entries, total)
 		}
@@ -152,15 +162,31 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 			var clauses = ["rank IN (SELECT rowid FROM crosshairs_fts WHERE crosshairs_fts MATCH ?)"]
 			clauses.append(contentsOf: baseClauses)
 			let whereSQL = " WHERE " + clauses.joined(separator: " AND ")
-			let countSQL = "SELECT COUNT(*) FROM crosshairs\(whereSQL);"
 			let selectSQL = "SELECT id, name, code, tags, copied FROM crosshairs\(whereSQL) ORDER BY rank ASC LIMIT ? OFFSET ?;"
-			if let total = executeCountQuery(db: db, sql: countSQL, bindings: [ftsQuery]) {
+			if !includeCount {
+				if let entries = executeEntriesQueryOptional(
+					db: db,
+					sql: selectSQL,
+					bindings: [ftsQuery],
+					limit: limit,
+					offset: offset
+				) {
+					return (entries, nil)
+				}
+			} else if let total = executeCountQuery(db: db, sql: "SELECT COUNT(*) FROM crosshairs\(whereSQL);", bindings: [ftsQuery]) {
 				let entries = executeEntriesQuery(db: db, sql: selectSQL, bindings: [ftsQuery], limit: limit, offset: offset)
 				return (entries, total)
 			}
 		}
 		
-		return executeLikeFallback(db: db, trimmedQuery: trimmed, baseClauses: baseClauses, limit: limit, offset: offset)
+		return executeLikeFallback(
+			db: db,
+			trimmedQuery: trimmed,
+			baseClauses: baseClauses,
+			limit: limit,
+			offset: offset,
+			includeCount: includeCount
+		)
 	}
 	
 	private func executeLikeFallback(
@@ -168,8 +194,9 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		trimmedQuery: String,
 		baseClauses: [String],
 		limit: Int,
-		offset: Int
-	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int) {
+		offset: Int,
+		includeCount: Bool
+	) -> (entries: [CrosshairDatabaseEntry], totalCount: Int?) {
 		let escaped = trimmedQuery
 			.replacingOccurrences(of: "\\", with: "\\\\")
 			.replacingOccurrences(of: "%", with: "\\%")
@@ -184,9 +211,10 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		clauses.append(contentsOf: baseClauses)
 		let whereSQL = " WHERE " + clauses.joined(separator: " AND ")
 		let bindings = [pattern, pattern, pattern]
-		let countSQL = "SELECT COUNT(*) FROM crosshairs\(whereSQL);"
 		let selectSQL = "SELECT id, name, code, tags, copied FROM crosshairs\(whereSQL) ORDER BY rank ASC LIMIT ? OFFSET ?;"
-		let total = executeCountQuery(db: db, sql: countSQL, bindings: bindings) ?? 0
+		let total: Int? = includeCount
+			? (executeCountQuery(db: db, sql: "SELECT COUNT(*) FROM crosshairs\(whereSQL);", bindings: bindings) ?? 0)
+			: nil
 		let entries = executeEntriesQuery(db: db, sql: selectSQL, bindings: bindings, limit: limit, offset: offset)
 		return (entries, total)
 	}
@@ -223,9 +251,19 @@ final class CrosshairSQLiteReader: @unchecked Sendable {
 		limit: Int,
 		offset: Int
 	) -> [CrosshairDatabaseEntry] {
+		executeEntriesQueryOptional(db: db, sql: sql, bindings: bindings, limit: limit, offset: offset) ?? []
+	}
+	
+	private func executeEntriesQueryOptional(
+		db: OpaquePointer,
+		sql: String,
+		bindings: [String],
+		limit: Int,
+		offset: Int
+	) -> [CrosshairDatabaseEntry]? {
 		var stmt: OpaquePointer?
 		defer { sqlite3_finalize(stmt) }
-		guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+		guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return nil }
 		var bindIdx: Int32 = 1
 		for text in bindings {
 			sqlite3_bind_text(stmt, bindIdx, text, -1, sqliteTransient)

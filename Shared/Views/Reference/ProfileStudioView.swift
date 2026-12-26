@@ -12,7 +12,7 @@ struct ProfileStudioView: View {
 	@LocalData var summary: CareerSummary?
 	
 	@StateObject private var store = ProfileStudioStore()
-	@StateObject private var crosshairStore = SavedCrosshairStore()
+	@EnvironmentObject private var crosshairStore: SavedCrosshairStore
 	@EnvironmentObject private var favoritesManager: FavoritesManager
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
