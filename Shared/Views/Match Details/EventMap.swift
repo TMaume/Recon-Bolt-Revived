@@ -12,26 +12,44 @@ struct EventMap: View, Animatable {
 		set { roundData.currentPosition = newValue }
 	}
 	
-	@State var isZoomedIn = false
+	@State private var isZoomedIn = false
 	
 	@Environment(\.verticalSizeClass) private var verticalSizeClass
+	@Environment(\.colorScheme) private var colorScheme
 	@Environment(\.assets) private var assets
 	
 	var body: some View {
 		if let map = assets?.maps[matchData.details.matchInfo.mapID] {
-			MagnifiableView {
-				MapImage.minimap(map.id)
-					.overlay(markersOverlay(in: map))
-					.background(Color(red: 0.08, green: 0.11, blue: 0.15))
-					.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.overlay(
-						RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
-							.strokeBorder(Color.white.opacity(Double(0.12)), lineWidth: 1)
-					)
-					.environment(\.colorScheme, .dark)
-			} onMagnifyToggle: { isZoomedIn = $0 }
-				.zIndex(1)
-				.frame(maxWidth: 800, maxHeight: verticalSizeClass == .compact ? 300 : nil)
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("Tactical Map", systemImage: "map.fill") {
+					HStack(spacing: 4) {
+						Image(systemName: isZoomedIn ? "minus.magnifyingglass" : "plus.magnifyingglass")
+							.font(.system(size: 10, weight: .bold))
+						Text(isZoomedIn ? LocalizedStringKey("3× Zoom") : LocalizedStringKey("Hold to Zoom"))
+							.scaledFont(size: 10, weight: .semibold, relativeTo: .caption2, maxSize: 12)
+					}
+					.foregroundStyle(isZoomedIn ? Color.primary : Color.secondary)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 3)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
+				}
+				
+				MagnifiableView {
+					MapImage.minimap(map.id)
+						.overlay(markersOverlay(in: map))
+						.background(Color(red: Double(0.08), green: Double(0.11), blue: Double(0.15)))
+						.clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+						.overlay(
+							RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+								.strokeBorder(Color.white.opacity(Double(0.12)), lineWidth: 1)
+						)
+						.environment(\.colorScheme, .dark)
+				} onMagnifyToggle: { isZoomedIn = $0 }
+					.zIndex(1)
+					.frame(maxWidth: 800, maxHeight: verticalSizeClass == .compact ? 300 : nil)
+					.padding(8)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			}
 		}
 	}
 	
@@ -39,8 +57,6 @@ struct EventMap: View, Animatable {
 	
 	func markersOverlay(in map: MapInfo) -> some View {
 		GeometryReader { geometry in
-			//let allLocations = roundData.events.flatMap(\.playerLocations)
-			//ForEach(allLocations.indexed(), id: \.index) { _, location in
 			ForEach(roundData.interpolatedLocations()) { location in
 				marker(for: location)
 					.fixedSize()
@@ -88,24 +104,6 @@ struct EventMap_Previews: PreviewProvider {
 				roundData: .constant(roundData)
 			)
 			.padding()
-		}
-		
-		// for testing specific maps
-		ScrollView {
-			let match = PreviewData.exampleMatches[.fracture]!
-			let data = MatchViewData(details: match, userID: PreviewData.userID)
-			OwningRoundInfoView(matchData: data, roundData: .init(combiningAllRoundsOf: data))
-				.padding()
-		}
-		.preferredColorScheme(.dark)
-	}
-	
-	struct OwningRoundInfoView: View {
-		let matchData: MatchViewData
-		@State var roundData: RoundData
-		
-		var body: some View {
-			RoundInfoView(matchData: matchData, roundData: $roundData)
 		}
 	}
 }

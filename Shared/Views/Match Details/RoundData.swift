@@ -5,9 +5,19 @@ import Algorithms
 import CGeometry
 import HandyOperators
 
+struct RoundHeaderSummary: Equatable {
+	let allyScore: Int
+	let enemyScore: Int
+	let allyWon: Bool
+	let isAttacking: Bool
+	let outcome: RoundResult.Outcome
+	let plantSite: String?
+}
+
 struct RoundData: Animatable {
 	let id = UUID()
 	let result: RoundResult
+	let summary: RoundHeaderSummary
 	let events: [PositionedEvent]
 	let bounds: ClosedRange<Double>
 	var currentPosition: Double {
@@ -28,56 +38,116 @@ struct RoundData: Animatable {
 	
 	private(set) var currentEvent: PositionedEvent?
 	private(set) var nextEvent: PositionedEvent?
-	private(set) var progress: Double = 0 // progress between events
+	private(set) var progress: Double = 0
 	
 	init(round: Int, in matchData: MatchViewData) {
 		let result = matchData.details.roundResults[round]
-		self.init(result: result, events: result.eventsInOrder(), in: matchData)
+		let summary = Self.buildSummary(for: round, result: result, in: matchData)
+		let headshots = Self.headshotLookup(in: result)
+		self.init(
+			result: result,
+			summary: summary,
+			events: result.eventsInOrder(),
+			headshotLookup: headshots,
+			in: matchData
+		)
 	}
 	
 	init(combiningAllRoundsOf matchData: MatchViewData) {
 		let result = matchData.details.roundResults.first!
-		
+		let summary = Self.buildSummary(for: 0, result: result, in: matchData)
 		let events = matchData.details.roundResults
 			.flatMap { $0.eventsInOrder() }
 			.sorted(on: \.roundTimeMillis)
-		
-		self.init(result: result, events: events, in: matchData)
+		self.init(result: result, summary: summary, events: events, headshotLookup: [:], in: matchData)
 	}
 	
-	private init(result: RoundResult, events: [RoundEvent], in matchData: MatchViewData) {
+	private init(
+		result: RoundResult,
+		summary: RoundHeaderSummary,
+		events: [RoundEvent],
+		headshotLookup: [String: Bool],
+		in matchData: MatchViewData
+	) {
 		self.result = result
+		self.summary = summary
 		
 		let eventTimes = events.map(\.time)
 		let intervals = ([0] + eventTimes).adjacentPairs().map { $1 - $0 }
 		let totalTime = intervals.reduce(0, +)
-		let staticFraction = 0.5 // how much of the total time is equally allocated to each interval (vs based on length)
+		let staticFraction = 0.5
 		let dynamicFraction = 1 - staticFraction
-		let baseLength = (staticFraction * totalTime) / Double(intervals.count)
+		let baseLength = intervals.isEmpty ? 0 : (staticFraction * totalTime) / Double(intervals.count)
 		let adjustedLengths = intervals.map { dynamicFraction * $0 + baseLength }
 		let positions = adjustedLengths.reductions(+)
 		
 		self.bounds = (positions.first ?? 0)...(positions.last ?? 0)
 		
 		self.events = zip(events, positions).map { event, position in
-			PositionedEvent(event: event, matchData: matchData, position: position)
+			PositionedEvent(
+				event: event,
+				matchData: matchData,
+				position: position,
+				plantSite: result.plantSite,
+				headshotLookup: headshotLookup
+			)
 		}
 		
 		self.currentPosition = positions.first ?? 0
 		updateNeighbors()
 	}
 	
+	private static func buildSummary(for roundIndex: Int, result: RoundResult, in matchData: MatchViewData) -> RoundHeaderSummary {
+		let allyTeamID = matchData.myself?.teamID ?? matchData.details.teams.first?.id
+		var allyScore = 0
+		var enemyScore = 0
+		for idx in 0...min(roundIndex, matchData.details.roundResults.count - 1) {
+			if matchData.details.roundResults[idx].winningTeam == allyTeamID {
+				allyScore += 1
+			} else {
+				enemyScore += 1
+			}
+		}
+		let allyWon = result.winningTeam == allyTeamID
+		let halfLength = matchData.details.roundStructure?.roundsPerHalf ?? 12
+		let isAttacking: Bool = {
+			if let role = result.winningTeamRole?.lowercased() {
+				let winnerAttacked = role.contains("attack")
+				return allyWon ? winnerAttacked : !winnerAttacked
+			}
+			return result.number < halfLength
+		}()
+		return RoundHeaderSummary(
+			allyScore: allyScore,
+			enemyScore: enemyScore,
+			allyWon: allyWon,
+			isAttacking: isAttacking,
+			outcome: result.outcome,
+			plantSite: result.plantSite
+		)
+	}
+	
+	private static func headshotLookup(in result: RoundResult) -> [String: Bool] {
+		var lookup: [String: Bool] = [:]
+		for stat in result.playerStats {
+			for damage in stat.damageDealt where damage.headshots > 0 {
+				lookup["\(stat.subject)|\(damage.receiver)"] = true
+			}
+		}
+		return lookup
+	}
+	
 	private mutating func updateNeighbors() {
 		guard !events.isEmpty else { return }
-		let (currentIndex, current) = events.indexed().last { $0.element.position <= currentPosition } ?? (0, events[0])
+		let (index, current) = events.indexed().last { $0.element.position <= currentPosition } ?? (0, events[0])
 		self.currentEvent = current
-		self.currentIndex = currentIndex
+		self.currentIndex = index
 		nextEvent = events.first { $0.position > currentPosition }
 		
 		if let next = nextEvent {
 			let distance = next.position - current.position
 			let offset = currentPosition - current.position
-			progress = offset / distance
+			progress = distance > 0 ? offset / distance : 0
 			currentTime = (1 - progress) * current.event.time + progress * next.event.time
 		} else {
 			progress = 0
@@ -98,9 +168,9 @@ struct RoundData: Animatable {
 	func interpolatedLocations() -> [DisplayedPlayerLocation] {
 		guard let previous = currentEvent else { return [] }
 		guard let next = nextEvent else { return previous.playerLocations }
-		let nextLocations = Dictionary(values: next.playerLocations)
+		let nextByID = next.locationsByID
 		return previous.playerLocations.map { location in
-			if let nextLocation = nextLocations[location.id] {
+			if let nextLocation = nextByID[location.id] {
 				return location.interpolated(towards: nextLocation, progress: progress)
 			} else {
 				return location
@@ -114,16 +184,25 @@ struct PositionedEvent: Identifiable, Equatable {
 	let event: RoundEvent
 	let position: Double
 	let playerLocations: [DisplayedPlayerLocation]
+	let locationsByID: [Player.ID: DisplayedPlayerLocation]
 	let relativeColor: Color?
+	let isHeadshot: Bool
+	let assistantAgentIDs: [Agent.ID]
+	let plantSite: String?
 	
-	init(event: RoundEvent, matchData: MatchViewData, position: Double) {
+	init(
+		event: RoundEvent,
+		matchData: MatchViewData,
+		position: Double,
+		plantSite: String? = nil,
+		headshotLookup: [String: Bool] = [:]
+	) {
 		self.event = event
 		self.position = position
+		self.plantSite = plantSite
 		
-		self.playerLocations = .build {
+		let locations: [DisplayedPlayerLocation] = .build {
 			event.playerLocations.compactMap { DisplayedPlayerLocation($0, matchData: matchData) }
-			
-			// killed players aren't listed in the locations anymore, but we still want to show them and animate to them
 			if let kill = event as? Kill, let victim = matchData.players[kill.victim] {
 				DisplayedPlayerLocation(
 					id: victim.id,
@@ -133,6 +212,20 @@ struct PositionedEvent: Identifiable, Equatable {
 					agentID: victim.agentID
 				)
 			}
+		}
+		self.playerLocations = locations
+		self.locationsByID = Dictionary(uniqueKeysWithValues: locations.map { ($0.id, $0) })
+		
+		if let kill = event as? Kill {
+			if let killer = kill.killer {
+				self.isHeadshot = headshotLookup["\(killer)|\(kill.victim)"] == true
+			} else {
+				self.isHeadshot = false
+			}
+			self.assistantAgentIDs = kill.assistants.compactMap { matchData.players[$0]?.agentID }
+		} else {
+			self.isHeadshot = false
+			self.assistantAgentIDs = []
 		}
 		
 		if let kill = event as? Kill, kill.finishingDamage.type == .bomb {
@@ -168,7 +261,6 @@ struct DisplayedPlayerLocation: Identifiable {
 		
 		if let angle0 = angle, let angle1 = end.angle {
 			let distance = (angle1 - angle0).truncatingAngle()
-			// there are two ways around the circle—pick the one with less change.
 			if distance < .pi {
 				angle = (angle0 + progress * distance).truncatingAngle()
 			} else {
@@ -233,7 +325,7 @@ extension Kill: RoundEvent {
 }
 
 struct BombEvent: RoundEvent {
-	var isDefusal: Bool // else plant
+	var isDefusal: Bool
 	var action: RoundResult.BombAction
 	
 	var roundTimeMillis: Int { action.roundTimeMillis }

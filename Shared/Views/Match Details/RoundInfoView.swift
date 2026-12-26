@@ -16,20 +16,19 @@ struct RoundInfoContainer: View {
 	var body: some View {
 		ScrollView {
 			VStack(spacing: 12) {
-				roundChooser
-					.padding(.top)
+				roundContextCard
+					.padding(.top, 8)
 				
 				roundPillSelector
 				
 				if let roundData = Binding($roundData) {
-					Divider()
-					
 					RoundInfoView(matchData: matchData, roundData: roundData)
-						.padding(.vertical, 8)
+						.padding(.vertical, 4)
 				}
 			}
-			.padding(.horizontal)
-			.clipped() // keep the map zoom in bounds
+			.padding(.horizontal, 16)
+			.padding(.bottom, 20)
+			.clipped()
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.onAppear(perform: updateRoundData)
@@ -44,60 +43,85 @@ struct RoundInfoContainer: View {
 	
 	private func updateRoundData() {
 		guard roundNumber != roundData?.result.number else { return }
+		guard matchData.details.roundResults.indices.contains(roundNumber) else { return }
 		roundData = .init(round: roundNumber, in: matchData)
 	}
 	
-	var roundChooser: some View {
-		HStack {
-			let roundCount = matchData.details.roundResults.count
-			
+	private var roundContextCard: some View {
+		let roundCount = matchData.details.roundResults.count
+		let summary = roundData?.summary
+		let outcomeColor: Color = {
+			guard let summary else { return .secondary }
+			if summary.outcome == .surrendered { return .secondary }
+			return summary.allyWon ? .valorantBlue : .valorantRed
+		}()
+		
+		return HStack(spacing: 10) {
 			roundStepButton(step: -1)
 			
-			Spacer()
+			VStack(spacing: 4) {
+				HStack(spacing: 6) {
+					Text("Round \(roundNumber + 1) of \(roundCount)", comment: "Round Details: header")
+						.font(.subheadline.weight(.heavy).monospacedDigit())
+					
+					if let summary {
+						Text(summary.allyWon ? LocalizedStringKey("WON") : LocalizedStringKey("LOST"))
+							.scaledFont(size: 9.5, weight: .black, relativeTo: .caption2, maxSize: 12)
+							.foregroundStyle(outcomeColor)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 2)
+							.background(outcomeColor.opacity(Double(0.15)), in: Capsule())
+					}
+				}
+				
+				if let summary {
+					HStack(spacing: 6) {
+						Text("\(summary.allyScore)–\(summary.enemyScore)")
+							.font(.caption.weight(.bold).monospacedDigit())
+							.foregroundStyle(.primary)
+						
+						Text("·")
+							.foregroundStyle(.secondary)
+						
+						Text(summary.isAttacking ? LocalizedStringKey("ATK") : LocalizedStringKey("DEF"))
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
+						
+						Text("·")
+							.foregroundStyle(.secondary)
+						
+						Image(systemName: RoundOutcomeStyle.iconName(for: summary.outcome))
+							.font(.system(size: 10, weight: .semibold))
+							.foregroundStyle(outcomeColor)
+						
+						Text(RoundOutcomeStyle.label(for: summary.outcome, plantSite: summary.plantSite))
+							.font(.caption)
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+				}
+			}
+			.frame(maxWidth: .infinity)
 			
-			Text("Round \(roundNumber + 1) of \(roundCount)", comment: "Round Details: header")
-				.font(.headline.monospacedDigit())
-				.fontWeight(.semibold)
-			
-			Spacer()
-			
-			roundStepButton(step: +1)
+			roundStepButton(step: 1)
 		}
+		.padding(.horizontal, 10)
+		.padding(.vertical, 8)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: outcomeColor)
 	}
 	
 	private var roundPillSelector: some View {
-		ScrollViewReader { proxy in
+		let halfLength = matchData.details.roundStructure?.roundsPerHalf ?? 12
+		return ScrollViewReader { proxy in
 			ScrollView(.horizontal, showsIndicators: false) {
 				HStack(spacing: 6) {
 					ForEach(matchData.details.roundResults.indices, id: \.self) { index in
-						let result = matchData.details.roundResults[index]
-						let isSelected = index == roundNumber
-						let teamColor = matchData.relativeColor(of: result.winningTeam) ?? .secondary
-						
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								roundNumber = index
-							}
-						} label: {
-							Text("R\(index + 1)")
-								.font(.caption.weight(.bold).monospacedDigit())
-								.foregroundStyle(isSelected ? Color.white : teamColor)
-								.padding(.horizontal, 10)
-								.padding(.vertical, 6)
-								.background(
-									isSelected ? teamColor : teamColor.opacity(Double(0.14)),
-									in: Capsule()
-								)
-								.overlay(
-									Capsule()
-										.strokeBorder(
-											isSelected ? Color.clear : teamColor.opacity(Double(0.32)),
-											lineWidth: 0.75
-										)
-								)
+						if index == halfLength {
+							phaseDividerPill("HT")
+						} else if index == halfLength * 2 {
+							phaseDividerPill("OT")
 						}
-						.buttonStyle(.plain)
-						.id(index)
+						roundPill(index: index)
 					}
 				}
 				.padding(.vertical, 2)
@@ -110,43 +134,125 @@ struct RoundInfoContainer: View {
 		}
 	}
 	
-	func roundStepButton(step: Int) -> some View {
-		Button {
-			roundNumber += step
+	private func roundPill(index: Int) -> some View {
+		let result = matchData.details.roundResults[index]
+		let isSelected = index == roundNumber
+		let teamColor = matchData.relativeColor(of: result.winningTeam) ?? .secondary
+		
+		return Button {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				roundNumber = index
+			}
+		} label: {
+			Text("R\(index + 1)")
+				.font(.caption.weight(.bold).monospacedDigit())
+				.foregroundStyle(isSelected ? Color.white : teamColor)
+				.padding(.horizontal, 10)
+				.padding(.vertical, 6)
+				.background(
+					isSelected ? teamColor : teamColor.opacity(Double(0.14)),
+					in: Capsule()
+				)
+				.overlay(
+					Capsule()
+						.strokeBorder(
+							isSelected ? Color.clear : teamColor.opacity(Double(0.32)),
+							lineWidth: 0.75
+						)
+				)
+		}
+		.buttonStyle(.reconCardPress)
+		.id(index)
+	}
+	
+	private func phaseDividerPill(_ title: LocalizedStringKey) -> some View {
+		Text(title)
+			.scaledFont(size: 9.5, weight: .black, relativeTo: .caption2, maxSize: 12)
+			.foregroundStyle(.secondary)
+			.padding(.horizontal, 6)
+			.padding(.vertical, 4)
+			.background(Color.tertiaryGroupedBackground, in: Capsule())
+	}
+	
+	private func roundStepButton(step: Int) -> some View {
+		let isEnabled = matchData.details.roundResults.indices.contains(roundNumber + step)
+		return Button {
+			withAnimation(.easeInOut(duration: Double(0.2))) {
+				roundNumber += step
+			}
 		} label: {
 			Image(systemName: step > 0 ? "chevron.forward" : "chevron.backward")
-				.frame(maxWidth: .infinity)
-				.aspectRatio(1, contentMode: .fit)
-				.padding(8)
-				.background(Color.secondaryGroupedBackground, in: Circle())
+				.font(.subheadline.weight(.bold))
+				.foregroundStyle(isEnabled ? Color.primary : Color.secondary.opacity(Double(0.35)))
+				.frame(width: 34, height: 34)
+				.background(Color.tertiaryGroupedBackground, in: Circle())
 				.overlay(Circle().strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5))
+				.frame(width: 44, height: 44)
+				.contentShape(Rectangle())
 		}
-		.disabled(!matchData.details.roundResults.indices.contains(roundNumber + step))
+		.buttonStyle(.reconCardPress)
+		.disabled(!isEnabled)
+		.accessibilityLabel(step > 0 ? "Next round" : "Previous round")
 	}
 }
 
 struct RoundInfoView: View {
 	let matchData: MatchViewData
-	
 	@Binding var roundData: RoundData
 	
-	@ScaledMetric private var rowHeight = 40
+	@Environment(\.colorScheme) private var colorScheme
+	@AppStorage(AppSettings.PrivacyKeys.streamerMode) private var streamerMode = false
 	
 	var body: some View {
-		AnimatedRoundInfoContent(
-			matchData: matchData,
-			renderedRoundData: roundData,
-			roundData: $roundData,
-			rowHeight: rowHeight
-		)
+		VStack(alignment: .leading, spacing: 14) {
+			AnimatedRoundStageView(
+				matchData: matchData,
+				renderedRoundData: roundData,
+				roundData: $roundData
+			)
+			
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("Round Events", systemImage: "list.bullet") {
+					Text("\(roundData.events.count)")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				
+				if roundData.events.isEmpty {
+					Text("No recorded events in this round.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+						.frame(maxWidth: .infinity)
+						.padding(20)
+						.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				} else {
+					LazyVStack(spacing: 8) {
+						ForEach(Array(roundData.events.enumerated()), id: \.element.id) { index, event in
+							EventRow(
+								event: event,
+								matchData: matchData,
+								isActive: index == roundData.currentIndex,
+								isFuture: index > roundData.currentIndex,
+								streamerMode: streamerMode,
+								colorScheme: colorScheme
+							) {
+								withAnimation(.easeInOut(duration: Double(0.22))) {
+									roundData.currentPosition = event.position
+								}
+							}
+							.equatable()
+						}
+					}
+				}
+			}
+		}
 	}
 }
 
-private struct AnimatedRoundInfoContent: View, Animatable {
+private struct AnimatedRoundStageView: View, Animatable {
 	let matchData: MatchViewData
 	var renderedRoundData: RoundData
 	@Binding var roundData: RoundData
-	let rowHeight: CGFloat
 	
 	var animatableData: Double {
 		get { renderedRoundData.currentPosition }
@@ -154,66 +260,16 @@ private struct AnimatedRoundInfoContent: View, Animatable {
 	}
 	
 	var body: some View {
-		VStack {
+		VStack(spacing: 12) {
 			EventMap(matchData: matchData, roundData: renderedRoundData)
 			
-			VStack {
-				EventTimeline(
-					matchData: matchData,
-					roundData: $roundData,
-					displayRoundData: renderedRoundData
-				)
-				
-				formattedTime(millis: Int(renderedRoundData.currentTime * 1000), includeMillis: true)
-			}
-			
-			eventList
+			EventTimeline(
+				matchData: matchData,
+				roundData: $roundData,
+				displayRoundData: renderedRoundData
+			)
 		}
 	}
-	
-	var eventList: some View {
-		VStack(spacing: 0) {
-			ForEach(renderedRoundData.events.indexed(), id: \.element.id) { index, event in
-				// how long ago this event was (0 for current and future events)
-				let distance = max(0, Double(renderedRoundData.currentIndex - index) + renderedRoundData.progress)
-				// how strongly to apply perspective scale
-				let tanBase: Double = 5
-				let distanceScale: Double = atan2(tanBase, distance + 1) / atan(tanBase)
-				let spacing = 4 * distanceScale
-				// how much of its usual vertical space the row itself receives
-				let heightFactor = renderedRoundData.currentPosition < event.position ? 1 : renderedRoundData.proximity(of: event)
-				
-				EventRow(event: event, matchData: matchData, opacity: distanceScale, roundData: $roundData)
-					.frame(height: rowHeight)
-					.scaleEffect(distanceScale, anchor: .top)
-					.padding(.bottom, (heightFactor - 1) * rowHeight + spacing)
-					.zIndex(event.position)
-			}
-		}
-	}
-}
-
-// I tried to get DateComponentsFormatter working as I needed, but it just doesn't cover my use case:
-// • you can't pad to minutes with just one zero (.dropTrailing appears to work but drops the seconds if they're zero)
-// • you can't have it show milliseconds (only… nanoseconds)
-// this solution isn't very localization-friendly unfortunately
-@ViewBuilder
-private func formattedTime(millis: Int, includeMillis: Bool = false) -> some View {
-	let inSeconds = millis / 1000
-	let seconds = inSeconds % 60
-	let secondsPart = "\(seconds)".zeroPadded(toLength: 2)
-	let minutes = inSeconds / 60
-	
-	HStack(spacing: 0) {
-		if includeMillis {
-			let millisPart = "\(millis % 1000)".zeroPadded(toLength: 3)
-			Text("\(minutes):\(secondsPart).\(millisPart)", comment: "Time Formatting: minutes, seconds, & milliseconds (used in round details view)")
-				.foregroundStyle(.secondary)
-		} else {
-			Text("\(minutes):\(secondsPart)", comment: "Time Formatting: minutes & seconds (used in round details view)")
-		}
-	}
-	.monospacedDigit()
 }
 
 extension String {
@@ -226,7 +282,7 @@ extension String {
 
 extension RoundEvent {
 	func formattedTime() -> AnyView {
-		AnyView(ReconBoltCore.formattedTime(millis: roundTimeMillis))
+		AnyView(formattedReplayTime(millis: roundTimeMillis))
 	}
 }
 
