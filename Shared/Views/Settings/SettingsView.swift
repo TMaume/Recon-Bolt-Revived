@@ -107,7 +107,14 @@ struct SettingsView: View {
 		.animation(.spring(response: Double(0.32), dampingFraction: Double(0.82)), value: unlockPopup)
 		.task {
 			await secretCodeManager.syncPeakRanks(from: accountManager)
+			await secretCodeManager.refreshOwnerStatus(from: accountManager)
 			await updateChecker.checkIfNeeded()
+		}
+		.onChange(of: accountManager.storedAccounts) { _ in
+			Task { await secretCodeManager.refreshOwnerStatus(from: accountManager) }
+		}
+		.onChange(of: accountManager.activeAccount?.id) { _ in
+			Task { await secretCodeManager.refreshOwnerStatus(from: accountManager) }
 		}
 	}
 	
@@ -672,7 +679,7 @@ struct SettingsView: View {
 		guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !secretCodeManager.isRedeeming else { return }
 		isSecretCodeFieldFocused = false
 		Task {
-			let result = await secretCodeManager.redeem(code)
+			let result = await secretCodeManager.redeem(code, accountManager: accountManager)
 			withAnimation(.easeInOut(duration: Double(0.2))) {
 				switch result {
 				case .unlocked(let icon):

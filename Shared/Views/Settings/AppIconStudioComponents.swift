@@ -537,6 +537,7 @@ struct AppIconHomeScreenPreviewSheet: View {
 
 struct AppIconSecretCodeCard: View {
 	@ObservedObject var secretCodeManager: SecretCodeManager
+	var accountManager: AccountManager? = nil
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var codeInput = ""
 	@State private var feedback: Feedback?
@@ -621,7 +622,7 @@ struct AppIconSecretCodeCard: View {
 		guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !secretCodeManager.isRedeeming else { return }
 		isFocused = false
 		Task {
-			let result = await secretCodeManager.redeem(code)
+			let result = await secretCodeManager.redeem(code, accountManager: accountManager)
 			withAnimation(.easeInOut(duration: Double(0.2))) {
 				switch result {
 				case .unlocked(let icon):

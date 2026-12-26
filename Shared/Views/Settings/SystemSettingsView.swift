@@ -165,6 +165,15 @@ struct SystemSettingsView: View {
 					SettingsFooter("Displays the GitHub & Discord support popup immediately for visual testing without affecting display cooldowns.")
 				}
 				
+				if secretCodeManager.isOwnerAccountConnected {
+					SettingsToggleCard(
+						icon: "clock.badge.checkmark",
+						title: "Bypass Secret Code Expiration",
+						isOn: $secretCodeManager.bypassCodeExpirationForOwner,
+						footer: "When enabled, secret codes ignore their expiration date while your owner account is connected."
+					)
+				}
+				
 				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Reset")
 					
@@ -263,6 +272,12 @@ struct SystemSettingsView: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("System")
 		.navigationBarTitleDisplayMode(.inline)
+		.task {
+			await secretCodeManager.refreshOwnerStatus(from: accountManager)
+		}
+		.onChange(of: accountManager.storedAccounts) { _ in
+			Task { await secretCodeManager.refreshOwnerStatus(from: accountManager) }
+		}
 		.alert("Social Services Restarted", isPresented: $didRestartSocial) {
 			Button("OK", role: .cancel) {}
 		} message: {

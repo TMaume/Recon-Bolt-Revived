@@ -5256,3 +5256,5 @@ Round Details: killed by unknown/unspecified weapon */
 "Reach this peak rank to unlock." = "Alcanza este rango máximo para desbloquear.";
 "Redeem a secret code to unlock." = "Canjea un código secreto para desbloquear.";
 "%lld/%lld unlocked" = "%lld/%lld desbloqueados";
+"Bypass Secret Code Expiration" = "Ignorar caducidad de códigos secretos";
+"When enabled, secret codes ignore their expiration date while your owner account is connected." = "Cuando está activado, los códigos secretos ignoran su fecha de caducidad mientras tu cuenta de propietario esté conectada.";
