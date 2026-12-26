@@ -432,14 +432,17 @@ struct AccountSettingsView: View {
 						}
 					}
 					
-					if isActive {
-						Image(systemName: "checkmark.circle.fill")
-							.font(.caption.weight(.bold))
-							.foregroundStyle(.tint)
-					} else if let tierInfo = ActiveAccountHeroCard.resolveTierInfo(summary: summary, assets: assets, seasons: seasons) {
-						CompetitiveTierImage(tierInfo: tierInfo)
-							.frame(width: 24, height: 24)
+					ZStack {
+						if isActive {
+							Image(systemName: "checkmark.circle.fill")
+								.font(.subheadline.weight(.bold))
+								.foregroundStyle(.tint)
+						} else if let tierInfo = ActiveAccountHeroCard.resolveTierInfo(summary: summary, assets: assets, seasons: seasons) {
+							CompetitiveTierImage(tierInfo: tierInfo)
+								.frame(width: 24, height: 24)
+						}
 					}
+					.frame(width: 24, height: 24)
 				}
 				.padding(.horizontal, 10)
 				.padding(.vertical, 8)
