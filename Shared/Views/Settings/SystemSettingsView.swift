@@ -138,6 +138,34 @@ struct SystemSettingsView: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
+					SettingsCard {
+						Button {
+							AppHaptics.impact(.light)
+							CommunitySupportPromptManager.shared.presentPreview()
+						} label: {
+							HStack(spacing: 14) {
+								Image(systemName: "star.bubble.fill")
+									.font(.system(size: 18))
+									.foregroundStyle(.tint)
+									.frame(width: 24)
+								
+								Text("Preview Community Popup")
+									.font(.body)
+									.foregroundStyle(.tint)
+								
+								Spacer()
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 14)
+							.contentShape(Rectangle())
+						}
+						.buttonStyle(.tactileRow)
+					}
+					
+					SettingsFooter("Displays the GitHub & Discord support popup immediately for visual testing without affecting display cooldowns.")
+				}
+				
+				VStack(alignment: .leading, spacing: 8) {
 					SettingsSectionHeader("Reset")
 					
 					SettingsCard {

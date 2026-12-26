@@ -15,6 +15,8 @@ struct ContentView: View {
 	@Environment(\.backupStores) private var backupStores
 	@Environment(\.scenePhase) private var scenePhase
 	@Environment(\.appAccent) private var appAccent
+	@Environment(\.socialManagerRef) private var socialManager
+	@ObservedObject private var communityPromptManager = CommunitySupportPromptManager.shared
 	
 	private static let lastUsedTabKey = "ContentView.lastUsedTab"
 	
@@ -157,13 +159,16 @@ struct ContentView: View {
 		.onChange(of: tab) { newTab in
 			hasLeftInitialColdStart = true
 			UserDefaults.standard.set(newTab.rawValue, forKey: Self.lastUsedTabKey)
+			evaluateCommunityPrompt()
 		}
 		.onChange(of: accountManager.activeAccount?.id) { newID in
 			hasLeftInitialColdStart = true
 			StartupPreloadCache.shared.clear()
 			if let newID {
 				StartupPreloadCache.shared.scheduleIdlePreload(for: newID, excluding: tab)
+				communityPromptManager.recordActiveSession(hasSignedInAccount: true)
 			}
+			evaluateCommunityPrompt()
 		}
 		.onAppear {
 			consumeNotificationRouteIfNeeded()
@@ -173,18 +178,41 @@ struct ContentView: View {
 			if settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
 				authenticateWithBiometrics()
 			}
+			evaluateCommunityPrompt()
 		}
 		.onReceive(StoreNotificationManager.shared.$pendingRoute.removeDuplicates().compactMap { $0 }) { _ in
 			consumeNotificationRouteIfNeeded()
 		}
 		.onChange(of: scenePhase) { newPhase in
-			if newPhase == .background && settings.biometricLockEnabled {
-				isUnlocked = false
-				didAttemptUnlockSinceLock = false
-			} else if newPhase == .active && settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
-				authenticateWithBiometrics()
+			if newPhase == .background {
+				communityPromptManager.cancelScheduledPrompt()
+				if settings.biometricLockEnabled {
+					isUnlocked = false
+					didAttemptUnlockSinceLock = false
+				}
+			} else if newPhase == .active {
+				if settings.biometricLockEnabled && !isUnlocked && !didAttemptUnlockSinceLock {
+					authenticateWithBiometrics()
+				}
+				communityPromptManager.recordActiveSession(hasSignedInAccount: accountManager.activeAccount != nil)
+				evaluateCommunityPrompt()
 			}
 		}
+		.onChange(of: isUnlocked) { unlocked in
+			if unlocked {
+				evaluateCommunityPrompt()
+			} else {
+				communityPromptManager.cancelScheduledPrompt()
+			}
+		}
+		.overlay {
+			if communityPromptManager.isPresented && (!settings.biometricLockEnabled || isUnlocked) {
+				CommunitySupportPromptView(manager: communityPromptManager)
+					.transition(.opacity.combined(with: .scale(scale: 0.94)))
+					.zIndex(50)
+			}
+		}
+		.animation(.spring(response: Double(0.3), dampingFraction: Double(0.84)), value: communityPromptManager.isPresented)
 		.overlay {
 			if settings.biometricLockEnabled && !isUnlocked {
 				ZStack {
@@ -261,6 +289,27 @@ struct ContentView: View {
 				}
 				.transition(.opacity)
 			}
+		}
+	}
+	
+	private var canAutoPresentCommunityPrompt: Bool {
+		(tab == .career || tab == .store)
+			&& accountManager.activeAccount != nil
+			&& !accountManager.requiresAction
+			&& accountManager.multifactorPrompt == nil
+			&& incomingBackupFile == nil
+			&& (!settings.biometricLockEnabled || isUnlocked)
+			&& socialManager?.myPresence?.status != .inGame
+			&& socialManager?.myPresence?.status != .pregame
+	}
+	
+	private func evaluateCommunityPrompt() {
+		if canAutoPresentCommunityPrompt {
+			communityPromptManager.scheduleAutoPromptIfEligible { [self] in
+				canAutoPresentCommunityPrompt
+			}
+		} else {
+			communityPromptManager.cancelScheduledPrompt()
 		}
 	}
 	

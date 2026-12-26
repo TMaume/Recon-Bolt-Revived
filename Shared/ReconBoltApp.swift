@@ -174,6 +174,7 @@ public struct ReconBoltApp: App {
 	private func onLaunch() {
 		PerfMonitor.log("PERF", "ReconBoltApp.onLaunch")
 		ReviewManager.registerUsage(points: 2)
+		CommunitySupportPromptManager.shared.recordActiveSession(hasSignedInAccount: accountManager.activeAccount != nil)
 		AppSettings.applyGlobalTint(settings.effectiveAccentColor)
 		
 		notificationManager.configure(
