@@ -240,6 +240,15 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
+			<key>AppIconNotebookSketch</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconNotebookSketch60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
 			<key>AppIconRankIron</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -533,6 +542,16 @@
 				<array>
 					<string>AppIconChristmasBlue60x60</string>
 					<string>AppIconChristmasBlue76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconNotebookSketch</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconNotebookSketch60x60</string>
+					<string>AppIconNotebookSketch76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

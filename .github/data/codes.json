@@ -39,6 +39,10 @@
       "hash": "736e81903129512ee193e7dd9b6beb53bd5d0866a6f51246470f5f9ee2992ae2",
       "target": "AppIconChristmasBlue",
       "expiresAt": "2027-01-17T23:59:59Z"
+    },
+    {
+      "hash": "2936010e839563f96177db9d6f324ac82c386d3bbdcdc7828d0e4830ff10e3ca",
+      "target": "AppIconNotebookSketch"
     }
   ]
 }

@@ -67,6 +67,9 @@ resources:
   - Shared/BundledIcons/AppIconChristmasBlue60x60@2x.png
   - Shared/BundledIcons/AppIconChristmasBlue60x60@3x.png
   - Shared/BundledIcons/AppIconChristmasBlue76x76@2x~ipad.png
+  - Shared/BundledIcons/AppIconNotebookSketch60x60@2x.png
+  - Shared/BundledIcons/AppIconNotebookSketch60x60@3x.png
+  - Shared/BundledIcons/AppIconNotebookSketch76x76@2x~ipad.png
   - Shared/BundledIcons/AppIconRankIron60x60@2x.png
   - Shared/BundledIcons/AppIconRankIron60x60@3x.png
   - Shared/BundledIcons/AppIconRankIron76x76@2x~ipad.png
