@@ -5,146 +5,87 @@ struct AppIconPicker: View {
 	@ObservedObject var manager: AppIconManager
 	var accountManager: AccountManager? = nil
 	@ObservedObject private var secretCodeManager = SecretCodeManager.shared
+	@ObservedObject private var favorites = AppIconFavoritesStore.shared
 	@Environment(\.ownsProVersion) var ownsProVersion
 	@Environment(\.colorScheme) private var colorScheme
-	@State var selectionError: Error?
-	@State private var expandedSections: Set<SectionID> = [
-		.defaults, .v27, .tactical, .blueprint, .overhaul, .secret, .pro, .special,
-	]
 	
-	private enum SectionID: Hashable {
-		case defaults, v27, tactical, blueprint, overhaul, ranks, secret, pro, special
+	@AppStorage("AppIconPicker.layoutMode") private var layoutModeRaw = AppIconLayoutMode.grid3.rawValue
+	
+	@State private var selectedFilter: FilterTab = .all
+	@State private var searchQuery = ""
+	@State private var unlockedOnly = false
+	@State private var previewTarget: AppIcon?
+	@State private var collapsedCategories: Set<AppIconCategory> = []
+	@State var selectionError: Error?
+	
+	private enum FilterTab: Hashable {
+		case all
+		case favorites
+		case category(AppIconCategory)
+	}
+	
+	private var layoutMode: AppIconLayoutMode {
+		AppIconLayoutMode(rawValue: layoutModeRaw) ?? .grid3
+	}
+	
+	private var visibleCatalog: [AppIcon] {
+		AppIcon.all.filter { icon in
+			if !isProud && (icon == .pride || icon == .prideDark) { return false }
+			if icon.category == .secret && !secretCodeManager.isUnlocked(icon) { return false }
+			return true
+		}
+	}
+	
+	private var unlockedCatalog: [AppIcon] {
+		visibleCatalog.filter(isAllowed)
+	}
+	
+	private var favoriteIcons: [AppIcon] {
+		visibleCatalog.filter { favorites.isFavorite($0) }
+	}
+	
+	private var isFiltering: Bool {
+		!searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockedOnly || selectedFilter != .all
+	}
+	
+	private func isRankLocked(_ icon: AppIcon) -> Bool {
+		icon.requiredRankTier != nil && !secretCodeManager.isRankIconUnlocked(icon)
+	}
+	
+	private func isAllowed(_ icon: AppIcon) -> Bool {
+		if isRankLocked(icon) { return false }
+		if icon.category == .secret && !secretCodeManager.isUnlocked(icon) { return false }
+		return ownsProVersion || icon.isFree || isInSwiftUIPreview
+	}
+	
+	private func filteredIcons(in pool: [AppIcon]) -> [AppIcon] {
+		let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+		return pool.filter { icon in
+			if unlockedOnly && !isAllowed(icon) { return false }
+			if !trimmed.isEmpty && !icon.matches(query: trimmed) { return false }
+			return true
+		}
+	}
+	
+	private var displayedFlatIcons: [AppIcon] {
+		switch selectedFilter {
+		case .all:
+			return filteredIcons(in: visibleCatalog)
+		case .favorites:
+			return filteredIcons(in: favoriteIcons)
+		case .category(let category):
+			return filteredIcons(in: visibleCatalog.filter { $0.category == category })
+		}
 	}
 	
 	var body: some View {
 		ScrollView {
-			VStack(alignment: .leading, spacing: 20) {
-				SettingsHeroCard(
-					icon: "app.badge.fill",
-					title: "App Icon",
-					subtitle: "Personalize how Recon Bolt appears on your Home Screen."
-				)
+			VStack(alignment: .leading, spacing: 18) {
+				activeIconHeroCard
 				
-				collapsibleSection(id: .defaults, title: "Default Icons", badge: "3") {
-					cell(for: .default)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .revived)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .og)
-				}
+				filterChipsBar
 				
-				collapsibleSection(
-					id: .v27,
-					title: "v2.7",
-					badge: "2",
-					footer: "v2.7 Reveal & Damascus editions built on the Recon Bolt silhouette."
-				) {
-					cell(for: .default)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .damascus)
-				}
-				
-				collapsibleSection(
-					id: .tactical,
-					title: "v2.6",
-					badge: "2",
-					footer: "v2.6 Tactical & Wrapped editions built on the Recon Bolt silhouette."
-				) {
-					cell(for: .tacticalHeatmap)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .wrappedGold)
-				}
-
-				collapsibleSection(
-					id: .blueprint,
-					title: "v2.5",
-					badge: "2",
-					footer: "Architectural v2.5 blueprint editions built on the classic Recon Bolt silhouette."
-				) {
-					cell(for: .blueprintDark)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .blueprintBlue)
-				}
-				
-				collapsibleSection(
-					id: .overhaul,
-					title: "v2.4",
-					badge: "2",
-					footer: "v2.4 Overhaul colorways built on the classic Recon Bolt icon."
-				) {
-					cell(for: .stealthCrimson)
-					SettingsRowDivider(leadingInset: 94)
-					cell(for: .obsidianCrimson)
-				}
-				
-				let unlockedRankCount = AppIcon.rankIcons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
-				collapsibleSection(
-					id: .ranks,
-					title: "Ranks",
-					badge: "\(unlockedRankCount)/\(AppIcon.rankIcons.count)",
-					footer: "Reach the peak rank on any connected account to unlock each icon. Unlocked icons persist even if an account expires."
-				) {
-					ForEach(Array(AppIcon.rankIcons.enumerated()), id: \.element.id) { index, icon in
-						if index > 0 {
-							SettingsRowDivider(leadingInset: 94)
-						}
-						cell(for: icon)
-					}
-				}
-				
-				if !secretCodeManager.unlockedSecretIcons.isEmpty {
-					collapsibleSection(
-						id: .secret,
-						title: "Secret",
-						badge: "\(secretCodeManager.unlockedSecretIcons.count)",
-						footer: "Exclusive icons unlocked with secret codes."
-					) {
-						ForEach(Array(secretCodeManager.unlockedSecretIcons.enumerated()), id: \.element.id) { index, icon in
-							if index > 0 {
-								SettingsRowDivider(leadingInset: 94)
-							}
-							cell(for: icon)
-						}
-					}
-				}
-				
-				HStack(spacing: 10) {
-					Rectangle()
-						.fill(Color.secondary.opacity(Double(0.25)))
-						.frame(height: 1)
-					Text("Legacy Pro / Special Icons")
-						.font(.caption.weight(.semibold))
-						.foregroundStyle(.secondary)
-						.fixedSize()
-					Rectangle()
-						.fill(Color.secondary.opacity(Double(0.25)))
-						.frame(height: 1)
-				}
-				.padding(.top, 4)
-				
-				collapsibleSection(
-					id: .pro,
-					title: "Pro Icons",
-					badge: isProud ? "2" : "1",
-					footer: "The pro version lets you change the app icon! More icons might be coming in future updates."
-				) {
-					cell(for: .proBlue)
-					if isProud {
-						SettingsRowDivider(leadingInset: 94)
-						cell(for: .prideDark)
-					}
-				}
-				
-				if isProud {
-					collapsibleSection(
-						id: .special,
-						title: "Special Icons",
-						badge: "1",
-						footer: "Special Icons are available year-round for Pro users, while free users can only select them during a certain time window."
-					) {
-						cell(for: .pride)
-					}
-				}
+				contentBody
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -152,6 +93,62 @@ struct AppIconPicker: View {
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Choose App Icon")
 		.navigationBarTitleDisplayMode(.inline)
+		.searchable(
+			text: $searchQuery,
+			placement: .navigationBarDrawer(displayMode: .automatic),
+			prompt: "Search icons, versions, ranks..."
+		)
+		.toolbar {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
+				Button {
+					AppHaptics.selection()
+					withAnimation(.easeInOut(duration: Double(0.18))) {
+						unlockedOnly.toggle()
+					}
+				} label: {
+					Image(systemName: unlockedOnly ? "lock.open.fill" : "lock.open")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(unlockedOnly ? Color.accentColor : Color.primary)
+				}
+				.accessibilityLabel(Text("Unlocked Only"))
+				
+				Menu {
+					ForEach(AppIconLayoutMode.allCases) { mode in
+						Button {
+							AppHaptics.selection()
+							withAnimation(.easeInOut(duration: Double(0.18))) {
+								layoutModeRaw = mode.rawValue
+							}
+						} label: {
+							HStack {
+								Label(mode.localizedTitle, systemImage: mode.systemImage)
+								if layoutMode == mode {
+									Image(systemName: "checkmark")
+								}
+							}
+						}
+					}
+				} label: {
+					Image(systemName: layoutMode.systemImage)
+						.font(.subheadline.weight(.semibold))
+				}
+				.accessibilityLabel(Text("Layout"))
+			}
+		}
+		.sheet(item: $previewTarget) { icon in
+			let pool = displayedFlatIcons.isEmpty ? visibleCatalog : displayedFlatIcons
+			AppIconHomeScreenPreviewSheet(
+				icons: pool.contains(icon) ? pool : visibleCatalog,
+				previewedIcon: icon,
+				manager: manager,
+				favorites: favorites,
+				secretCodeManager: secretCodeManager,
+				ownsProVersion: ownsProVersion,
+				isInPreview: isInSwiftUIPreview
+			) { chosen in
+				await selectIcon(chosen)
+			}
+		}
 		.alert(Text("Could not Change App Icon!"), for: $selectionError)
 		.task {
 			if let accountManager {
@@ -160,92 +157,603 @@ struct AppIconPicker: View {
 		}
 	}
 	
-	private func collapsibleSection<Content: View>(
-		id: SectionID,
-		title: LocalizedStringKey,
-		badge: String? = nil,
-		footer: LocalizedStringKey? = nil,
-		@ViewBuilder content: () -> Content
-	) -> some View {
-		let isExpanded = expandedSections.contains(id)
-		return VStack(alignment: .leading, spacing: 8) {
-			Button {
-				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
-					if isExpanded {
-						expandedSections.remove(id)
-					} else {
-						expandedSections.insert(id)
-					}
+	// MARK: - Active Icon Hero Card
+	
+	private var activeIconHeroCard: some View {
+		let active = manager.currentIcon
+		let isFav = favorites.isFavorite(active)
+		return VStack(spacing: 14) {
+			HStack(spacing: 14) {
+				Button {
+					AppHaptics.selection()
+					previewTarget = active
+				} label: {
+					AppIcon.Thumbnail(icon: active, size: 74)
+						.overlay(alignment: .bottomTrailing) {
+							Image(systemName: "iphone")
+								.font(.system(size: 10, weight: .bold))
+								.foregroundStyle(.white)
+								.frame(width: 22, height: 22)
+								.background(Color.black.opacity(Double(0.65)), in: Circle())
+								.offset(x: 4, y: 4)
+						}
 				}
-			} label: {
-				HStack(spacing: 8) {
-					Text(title)
-						.font(.footnote.weight(.semibold))
-						.foregroundStyle(.secondary)
-						.textCase(.uppercase)
-					
-					if let badge {
-						Text(verbatim: badge)
+				.buttonStyle(.plain)
+				.accessibilityLabel(Text("Home Screen Preview"))
+				
+				VStack(alignment: .leading, spacing: 5) {
+					HStack(spacing: 6) {
+						Text(active.category.localizedTitle)
+							.font(.caption2.weight(.bold))
+							.textCase(.uppercase)
+							.foregroundStyle(.tint)
+							.padding(.horizontal, 7)
+							.padding(.vertical, 2)
+							.background { Capsule().fill(.tint).opacity(Double(0.14)) }
+						
+						if let tag = active.releaseTag {
+							Text(verbatim: tag)
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(.secondary)
+								.padding(.horizontal, 6)
+								.padding(.vertical, 2)
+								.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+						}
+						
+						Spacer(minLength: 4)
+						
+						Text("\(unlockedCatalog.count)/\(visibleCatalog.count) unlocked")
 							.font(.caption2.weight(.semibold).monospacedDigit())
 							.foregroundStyle(.secondary)
-							.padding(.horizontal, 6)
-							.padding(.vertical, 2)
-							.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+							.lineLimit(1)
 					}
 					
-					Spacer()
+					active.name
+						.font(.title3.weight(.bold))
+						.foregroundStyle(.primary)
+						.lineLimit(1)
 					
-					Image(systemName: "chevron.down")
-						.font(.caption.weight(.semibold))
+					active.description
+						.font(.caption)
 						.foregroundStyle(.secondary)
-						.rotationEffect(.degrees(Double(isExpanded ? 0 : -90)))
+						.lineLimit(2)
+						.fixedSize(horizontal: false, vertical: true)
 				}
-				.padding(.horizontal, 6)
-				.padding(.vertical, 2)
-				.contentShape(Rectangle())
 			}
-			.buttonStyle(.plain)
 			
-			if isExpanded {
-				SettingsCard {
-					content()
+			HStack(spacing: 8) {
+				Button {
+					AppHaptics.selection()
+					previewTarget = active
+				} label: {
+					Label("Preview", systemImage: "iphone")
+						.font(.caption.weight(.semibold))
+						.lineLimit(1)
+						.foregroundStyle(.tint)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 9)
+						.background { RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous).fill(.tint).opacity(Double(0.14)) }
 				}
-				.transition(.opacity.combined(with: .move(edge: .top)))
+				.buttonStyle(.reconCardPress)
 				
-				if let footer {
-					SettingsFooter(footer)
-						.transition(.opacity)
+				Button {
+					randomizeIcon()
+				} label: {
+					Label("Surprise Me", systemImage: "shuffle")
+						.font(.caption.weight(.semibold))
+						.lineLimit(1)
+						.foregroundStyle(.primary)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 9)
+						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				}
+				.buttonStyle(.reconCardPress)
+				.disabled(unlockedCatalog.count <= 1)
+				
+				Button {
+					AppHaptics.selection()
+					withAnimation(.spring(response: Double(0.25), dampingFraction: Double(0.75))) {
+						favorites.toggle(active)
+					}
+				} label: {
+					Image(systemName: isFav ? "star.fill" : "star")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(isFav ? Color.valorantGold : Color.secondary)
+						.frame(width: 38, height: 34)
+						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				}
+				.buttonStyle(.reconCardPress)
+				.accessibilityLabel(isFav ? Text("Unfavorite") : Text("Favorite"))
+			}
+		}
+		.padding(14)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .accentColor)
+	}
+	
+	// MARK: - Filter Chips Bar
+	
+	private var filterChipsBar: some View {
+		ScrollViewReader { proxy in
+			ScrollView(.horizontal, showsIndicators: false) {
+				HStack(spacing: 8) {
+					filterChip(
+						tab: .all,
+						title: "All",
+						count: visibleCatalog.count
+					)
+					.id(FilterTab.all)
+					
+					filterChip(
+						tab: .favorites,
+						title: "Favorites",
+						systemImage: "star.fill",
+						count: favoriteIcons.isEmpty ? nil : favoriteIcons.count
+					)
+					.id(FilterTab.favorites)
+					
+					ForEach(AppIconCategory.allCases) { category in
+						let badge: String? = {
+							switch category {
+							case .ranks:
+								let unlocked = AppIcon.rankIcons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
+								return "\(unlocked)/\(AppIcon.rankIcons.count)"
+							case .secret:
+								let unlocked = secretCodeManager.unlockedSecretIcons.count
+								return unlocked > 0 ? "\(unlocked)" : nil
+							default:
+								return nil
+							}
+						}()
+						filterChip(
+							tab: .category(category),
+							title: category.localizedTitle,
+							systemImage: category.systemImage,
+							badgeText: badge
+						)
+						.id(FilterTab.category(category))
+					}
+				}
+				.padding(.vertical, 2)
+			}
+			.onChange(of: selectedFilter) { newTab in
+				withAnimation(.easeInOut(duration: Double(0.2))) {
+					proxy.scrollTo(newTab, anchor: .center)
 				}
 			}
 		}
 	}
 	
-	func cell(for icon: AppIcon) -> some View {
-		let isRankLocked = icon.requiredRankTier != nil && !secretCodeManager.isRankIconUnlocked(icon)
-		let isAllowed = isRankLocked ? false : (ownsProVersion || icon.isFree || isInSwiftUIPreview)
+	private func filterChip(
+		tab: FilterTab,
+		title: LocalizedStringKey,
+		systemImage: String? = nil,
+		count: Int? = nil,
+		badgeText: String? = nil
+	) -> some View {
+		let isSelected = selectedFilter == tab
+		let displayBadge = badgeText ?? count.map { "\($0)" }
+		return Button {
+			AppHaptics.selection()
+			withAnimation(.easeInOut(duration: Double(0.18))) {
+				selectedFilter = tab
+			}
+		} label: {
+			HStack(spacing: 5) {
+				if let systemImage {
+					Image(systemName: systemImage)
+						.font(.caption2.weight(.bold))
+				}
+				Text(title)
+					.font(.caption.weight(isSelected ? .bold : .semibold))
+					.lineLimit(1)
+				if let displayBadge {
+					Text(verbatim: displayBadge)
+						.font(.caption2.weight(.bold).monospacedDigit())
+						.opacity(Double(isSelected ? 0.85 : 0.65))
+				}
+			}
+			.foregroundStyle(isSelected ? Color.white : Color.primary)
+			.padding(.horizontal, 12)
+			.padding(.vertical, 7)
+			.background(
+				isSelected ? Color.accentColor : Color.secondaryGroupedBackground,
+				in: Capsule()
+			)
+			.overlay {
+				Capsule()
+					.strokeBorder(
+						isSelected ? Color.clear : Color.cardBorder(for: colorScheme),
+						lineWidth: 1
+					)
+			}
+		}
+		.buttonStyle(.plain)
+	}
+	
+	// MARK: - Content Body
+	
+	@ViewBuilder
+	private var contentBody: some View {
+		let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+		
+		if selectedFilter == .all && trimmedQuery.isEmpty {
+			let pinned = filteredIcons(in: favoriteIcons)
+			if !pinned.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					ReconSectionHeader("Favorites", systemImage: "star.fill", tint: .valorantGold) {
+						Text("\(pinned.count)")
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					ScrollView(.horizontal, showsIndicators: false) {
+						HStack(spacing: 10) {
+							ForEach(pinned) { icon in
+								compactFavoritePill(for: icon)
+							}
+						}
+						.padding(.vertical, 2)
+					}
+				}
+			}
+			
+			ForEach(AppIconCategory.allCases) { category in
+				let items = filteredIcons(in: visibleCatalog.filter { $0.category == category })
+				if category == .secret && items.isEmpty && !unlockedOnly {
+					secretPromptSection
+				} else if !items.isEmpty {
+					categorySection(category, icons: items)
+				}
+			}
+		} else {
+			if selectedFilter == .category(.ranks) && trimmedQuery.isEmpty {
+				rankProgressCard
+			}
+			if selectedFilter == .category(.secret) && trimmedQuery.isEmpty {
+				AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+			}
+			
+			let icons = displayedFlatIcons
+			if icons.isEmpty {
+				emptyFilterState
+			} else {
+				iconCollectionView(icons: icons)
+			}
+		}
+	}
+	
+	private var secretPromptSection: some View {
+		VStack(alignment: .leading, spacing: 8) {
+			ReconSectionHeader("Secret", systemImage: "key.fill", tint: .indigo)
+			AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+		}
+	}
+	
+	private var rankProgressCard: some View {
+		let unlocked = AppIcon.rankIcons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
+		let total = max(1, AppIcon.rankIcons.count)
+		let fraction = Double(unlocked) / Double(total)
+		return VStack(alignment: .leading, spacing: 8) {
+			HStack {
+				Label("Rank Progression", systemImage: "trophy.fill")
+					.font(.subheadline.weight(.bold))
+					.foregroundStyle(.primary)
+				Spacer()
+				Text("\(unlocked)/\(total)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.tint)
+			}
+			
+			ZStack(alignment: .leading) {
+				Capsule()
+					.fill(Color.secondary.opacity(Double(0.16)))
+				HorizontalFillCapsuleShape(fraction: fraction)
+					.fill(Color.accentColor)
+			}
+			.frame(height: 8)
+			
+			Text("Reach the peak rank on any connected account to unlock each icon. Unlocked icons persist even if an account expires.")
+				.font(.caption)
+				.foregroundStyle(.secondary)
+		}
+		.padding(14)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	private var emptyFilterState: some View {
+		VStack(spacing: 10) {
+			Image(systemName: selectedFilter == .favorites ? "star.slash" : "magnifyingglass")
+				.font(.title2)
+				.foregroundStyle(.secondary)
+			
+			if selectedFilter == .favorites && searchQuery.isEmpty && !unlockedOnly {
+				Text("No favorites yet.")
+					.font(.subheadline.weight(.semibold))
+				Text("Long-press any icon to pin it here.")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			} else {
+				Text("No icons match your filter.")
+					.font(.subheadline.weight(.semibold))
+			}
+			
+			if isFiltering {
+				Button {
+					AppHaptics.selection()
+					withAnimation(.easeInOut(duration: Double(0.18))) {
+						searchQuery = ""
+						unlockedOnly = false
+						selectedFilter = .all
+					}
+				} label: {
+					Text("Reset Filters")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.white)
+						.padding(.horizontal, 14)
+						.padding(.vertical, 8)
+						.background(.tint, in: Capsule())
+				}
+				.buttonStyle(.reconCardPress)
+				.padding(.top, 4)
+			}
+		}
+		.frame(maxWidth: .infinity)
+		.padding(.vertical, 28)
+		.padding(.horizontal, 16)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+	}
+	
+	private func categorySection(_ category: AppIconCategory, icons: [AppIcon]) -> some View {
+		let isExpanded = !collapsedCategories.contains(category)
+		let badge: String = {
+			if category == .ranks {
+				let unlocked = icons.filter { secretCodeManager.isRankIconUnlocked($0) }.count
+				return "\(unlocked)/\(icons.count)"
+			}
+			return "\(icons.count)"
+		}()
+		
+		return VStack(alignment: .leading, spacing: 10) {
+			Button {
+				AppHaptics.selection()
+				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
+					if isExpanded {
+						collapsedCategories.insert(category)
+					} else {
+						collapsedCategories.remove(category)
+					}
+				}
+			} label: {
+				ReconSectionHeader(category.localizedTitle, systemImage: category.systemImage) {
+					HStack(spacing: 6) {
+						Text(verbatim: badge)
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+							.padding(.horizontal, 6)
+							.padding(.vertical, 2)
+							.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+						
+						Image(systemName: "chevron.down")
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(.secondary)
+							.rotationEffect(.degrees(Double(isExpanded ? 0 : -90)))
+					}
+				}
+			}
+			.buttonStyle(.plain)
+			
+			if isExpanded {
+				iconCollectionView(icons: icons)
+					.transition(.opacity)
+				
+				if category == .ranks {
+					SettingsFooter("Reach the peak rank on any connected account to unlock each icon. Unlocked icons persist even if an account expires.")
+				} else if category == .secret {
+					AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+				}
+			}
+		}
+	}
+	
+	@ViewBuilder
+	private func iconCollectionView(icons: [AppIcon]) -> some View {
+		switch layoutMode {
+		case .grid3:
+			let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
+			LazyVGrid(columns: cols, spacing: 10) {
+				ForEach(icons) { icon in
+					gridTile(for: icon, isLarge: false)
+				}
+			}
+		case .grid2:
+			let cols = Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+			LazyVGrid(columns: cols, spacing: 12) {
+				ForEach(icons) { icon in
+					gridTile(for: icon, isLarge: true)
+				}
+			}
+		case .list:
+			SettingsCard {
+				ForEach(Array(icons.enumerated()), id: \.element.id) { index, icon in
+					if index > 0 {
+						SettingsRowDivider(leadingInset: 94)
+					}
+					listRow(for: icon)
+				}
+			}
+		}
+	}
+	
+	private func compactFavoritePill(for icon: AppIcon) -> some View {
 		let isSelected = manager.currentIcon == icon
-		return AsyncButton {
-			do {
-				try await manager.select(icon)
-			} catch {
-				selectionError = error
+		let allowed = isAllowed(icon)
+		return Button {
+			if allowed {
+				Task { await selectIcon(icon) }
+			} else {
+				previewTarget = icon
+			}
+		} label: {
+			VStack(spacing: 5) {
+				AppIcon.Thumbnail(icon: icon, size: 54)
+					.overlay {
+						if isSelected {
+							RoundedRectangle(cornerRadius: 54 * 0.2, style: .continuous)
+								.strokeBorder(Color.accentColor, lineWidth: 2)
+						}
+					}
+				icon.name
+					.font(.system(size: 10, weight: isSelected ? .bold : .medium))
+					.foregroundStyle(isSelected ? .primary : .secondary)
+					.lineLimit(1)
+					.frame(width: 64)
+			}
+		}
+		.buttonStyle(.reconCardPress)
+		.contextMenu { iconContextMenu(for: icon, allowed: allowed, isSelected: isSelected) }
+	}
+	
+	private func gridTile(for icon: AppIcon, isLarge: Bool) -> some View {
+		let rankLocked = isRankLocked(icon)
+		let allowed = isAllowed(icon)
+		let isSelected = manager.currentIcon == icon
+		let isFav = favorites.isFavorite(icon)
+		let thumbSize: CGFloat = isLarge ? 78 : 66
+		
+		return Button {
+			if allowed {
+				Task { await selectIcon(icon) }
+			} else {
+				AppHaptics.selection()
+				previewTarget = icon
+			}
+		} label: {
+			VStack(spacing: isLarge ? 8 : 6) {
+				ZStack {
+					AppIcon.Thumbnail(icon: icon, size: thumbSize)
+						.opacity(allowed ? 1 : Double(0.55))
+					
+					if rankLocked {
+						Image(systemName: "lock.fill")
+							.font(.subheadline.weight(.bold))
+							.foregroundStyle(.white)
+							.frame(width: 28, height: 28)
+							.background(Color.black.opacity(Double(0.55)), in: Circle())
+					}
+				}
+				.overlay(alignment: .topTrailing) {
+					if isSelected {
+						Image(systemName: "checkmark.circle.fill")
+							.font(.system(size: isLarge ? 18 : 16, weight: .bold))
+							.foregroundStyle(.white, Color.accentColor)
+							.offset(x: 5, y: -5)
+					} else if isFav {
+						Image(systemName: "star.fill")
+							.font(.system(size: 10, weight: .bold))
+							.foregroundStyle(Color.valorantGold)
+							.frame(width: 18, height: 18)
+							.background(Color.black.opacity(Double(0.55)), in: Circle())
+							.offset(x: 4, y: -4)
+					} else if !allowed && !rankLocked {
+						ProExclusiveBadge()
+							.scaleEffect(0.8)
+							.offset(x: 4, y: -4)
+					}
+				}
+				.overlay(alignment: .topLeading) {
+					if icon.isNew && allowed && !isSelected {
+						Text("NEW")
+							.font(.system(size: 8, weight: .black))
+							.foregroundStyle(.white)
+							.padding(.horizontal, 5)
+							.padding(.vertical, 2)
+							.background(Color.accentColor, in: Capsule())
+							.offset(x: -4, y: -4)
+					}
+				}
+				
+				VStack(spacing: 2) {
+					icon.name
+						.font(isLarge ? .subheadline.weight(.semibold) : .caption.weight(.semibold))
+						.foregroundStyle(allowed ? .primary : .secondary)
+						.lineLimit(1)
+						.minimumScaleFactor(0.8)
+					
+					if isLarge {
+						icon.description
+							.font(.caption2)
+							.foregroundStyle(.secondary)
+							.lineLimit(2)
+							.multilineTextAlignment(.center)
+					} else if let tag = icon.releaseTag {
+						Text(verbatim: tag)
+							.font(.system(size: 9.5, weight: .semibold))
+							.foregroundStyle(.secondary)
+							.lineLimit(1)
+					}
+				}
+			}
+			.padding(.vertical, isLarge ? 14 : 11)
+			.padding(.horizontal, 8)
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.reconSurface(
+				radius: AppRadius.largeCard,
+				colorScheme: colorScheme,
+				accentTint: isSelected ? .accentColor : nil
+			)
+			.overlay {
+				if isSelected {
+					RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous)
+						.strokeBorder(Color.accentColor, lineWidth: 1.75)
+				}
+			}
+		}
+		.buttonStyle(.reconCardPress)
+		.contextMenu { iconContextMenu(for: icon, allowed: allowed, isSelected: isSelected) }
+	}
+	
+	private func listRow(for icon: AppIcon) -> some View {
+		let rankLocked = isRankLocked(icon)
+		let allowed = isAllowed(icon)
+		let isSelected = manager.currentIcon == icon
+		let isFav = favorites.isFavorite(icon)
+		
+		return Button {
+			if allowed {
+				Task { await selectIcon(icon) }
+			} else {
+				AppHaptics.selection()
+				previewTarget = icon
 			}
 		} label: {
 			HStack(spacing: 14) {
-				AppIcon.Thumbnail(icon: icon, size: 64)
+				AppIcon.Thumbnail(icon: icon, size: 60)
 				
 				VStack(alignment: .leading, spacing: 4) {
 					HStack(spacing: 6) {
-						if isRankLocked {
+						if rankLocked {
 							Image(systemName: "lock.fill")
 								.font(.caption.weight(.semibold))
 								.foregroundStyle(.secondary)
-						} else if !isAllowed {
+						} else if !allowed {
 							ProExclusiveBadge()
 						}
 						icon.name
 							.font(.headline)
 							.foregroundStyle(.primary)
+						if isFav {
+							Image(systemName: "star.fill")
+								.font(.caption2)
+								.foregroundStyle(Color.valorantGold)
+						}
+						if let tag = icon.releaseTag {
+							Text(verbatim: tag)
+								.font(.caption2.weight(.semibold))
+								.foregroundStyle(.secondary)
+								.padding(.horizontal, 5)
+								.padding(.vertical, 1)
+								.background(Color.secondary.opacity(Double(0.14)), in: Capsule())
+						}
 					}
 					
 					icon.description
@@ -265,8 +773,52 @@ struct AppIconPicker: View {
 			.contentShape(Rectangle())
 		}
 		.buttonStyle(.reconCardPress)
-		.disabled(!isAllowed)
-		.opacity(isAllowed ? 1 : Double(0.6))
+		.opacity(allowed ? 1 : Double(0.62))
+		.contextMenu { iconContextMenu(for: icon, allowed: allowed, isSelected: isSelected) }
+	}
+	
+	@ViewBuilder
+	private func iconContextMenu(for icon: AppIcon, allowed: Bool, isSelected: Bool) -> some View {
+		if allowed && !isSelected {
+			Button {
+				Task { await selectIcon(icon) }
+			} label: {
+				Label("Apply Icon", systemImage: "checkmark.circle")
+			}
+		}
+		
+		Button {
+			previewTarget = icon
+		} label: {
+			Label("Home Screen Preview", systemImage: "iphone")
+		}
+		
+		let isFav = favorites.isFavorite(icon)
+		Button {
+			favorites.toggle(icon)
+		} label: {
+			Label(isFav ? LocalizedStringKey("Unfavorite") : LocalizedStringKey("Favorite"), systemImage: isFav ? "star.slash" : "star")
+		}
+	}
+	
+	// MARK: - Actions
+	
+	private func selectIcon(_ icon: AppIcon) async {
+		do {
+			try await manager.select(icon)
+			AppHaptics.selection()
+		} catch {
+			selectionError = error
+		}
+	}
+	
+	private func randomizeIcon() {
+		let candidates = unlockedCatalog.filter { $0 != manager.currentIcon }
+		guard let pick = candidates.randomElement() else { return }
+		AppHaptics.impact(.light)
+		Task {
+			await selectIcon(pick)
+		}
 	}
 }
 
@@ -322,176 +874,261 @@ struct AppIcon: Identifiable, Equatable {
 	]
 	static let secretIcons = [
 		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
+		christmasRed, christmasBlue,
 	]
 	static let all = [
-		`default`, damascus, tacticalHeatmap, wrappedGold,
-		revived, og,
+		`default`, revived, og,
+		damascus, tacticalHeatmap, wrappedGold,
 		blueprintDark, blueprintBlue,
 		stealthCrimson, obsidianCrimson,
 		rankIron, rankBronze, rankSilver,
 		rankGold, rankPlatinum, rankDiamond,
 		rankAscendant, rankImmortal, rankRadiant,
 		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
-		pride, proBlue, prideDark,
+		christmasRed, christmasBlue,
+		proBlue, prideDark, pride,
 	]
+	
+	// Core
 	static let `default` = Self(
 		key: nil, isFree: true,
 		name: Text("Reveal", comment: "App Icon Name"),
-		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal")
-	)
-	static let damascus = Self(
-		key: "AppIconDamascus", isFree: true,
-		name: Text("Damascus", comment: "App Icon Name"),
-		description: Text("Forged dark Damascus steel with a satin platinum Recon Bolt inlay.", comment: "App Icon Description: damascus")
-	)
-	static let tacticalHeatmap = Self(
-		key: "AppIconTacticalHeatmap", isFree: true,
-		name: Text("Tactical Heatmap", comment: "App Icon Name"),
-		description: Text("Thermal emerald-to-crimson gradient over a tactical minimap grid.", comment: "App Icon Description: tactical heatmap")
-	)
-	static let wrappedGold = Self(
-		key: "AppIconWrappedGold", isFree: true,
-		name: Text("Wrapped Gold", comment: "App Icon Name"),
-		description: Text("Matte obsidian with brushed championship gold rings.", comment: "App Icon Description: wrapped gold")
-	)
-	static let radarEmerald = Self(
-		key: "AppIconRadarEmerald", isFree: true,
-		name: Text("Radar Emerald", comment: "App Icon Name"),
-		description: Text("Night-ops dark teal with tactical range rings and emerald glow.", comment: "App Icon Description: radar emerald")
-	)
-	static let blueprintBlue = Self(
-		key: "AppIconBlueprintBlue", isFree: true,
-		name: Text("Blueprint Blue", comment: "App Icon Name"),
-		description: Text("Classic Apple blueprint drafting grid with white Recon Bolt geometry.", comment: "App Icon Description: blueprint blue")
+		description: Text("Inspired by Sova's wall-reveal glow in crimson, rose, and gold.", comment: "App Icon Description: reveal"),
+		category: .core,
+		releaseTag: "v2.7",
+		searchKeywords: ["reveal", "sova", "default", "crimson", "rose", "gold", "v2.7"]
 	)
 	static let revived = Self(
 		key: "AppIconRevived", isFree: true,
 		name: Text("Revived", comment: "App Icon Name"),
-		description: Text("The classic purple look of Recon Bolt Revived.", comment: "App Icon Description: revived")
+		description: Text("The refreshed Recon Bolt Revived emblem.", comment: "App Icon Description: revived"),
+		category: .core,
+		searchKeywords: ["revived", "default", "core"]
 	)
 	static let og = Self(
 		key: "AppIconOG", isFree: true,
 		name: Text("OG", comment: "App Icon Name"),
-		description: Text("The classic original look of Recon Bolt.", comment: "App Icon Description: og")
+		description: Text("The original classic Recon Bolt icon.", comment: "App Icon Description: og"),
+		category: .core,
+		searchKeywords: ["og", "classic", "original", "legacy"]
 	)
-	static let stealthCrimson = Self(
-		key: "AppIconStealthCrimson", isFree: true,
-		name: Text("Stealth Crimson", comment: "App Icon Name"),
-		description: Text("Matte obsidian background with crimson rings and a crisp white bolt.", comment: "App Icon Description: stealth crimson")
+	
+	// Editions
+	static let damascus = Self(
+		key: "AppIconDamascus", isFree: true,
+		name: Text("Damascus", comment: "App Icon Name"),
+		description: Text("Forged dark Damascus steel with a satin platinum Recon Bolt inlay.", comment: "App Icon Description: damascus"),
+		category: .editions,
+		releaseTag: "v2.7",
+		isNew: true,
+		searchKeywords: ["damascus", "steel", "dark", "platinum", "metal", "v2.7"]
 	)
-	static let obsidianCrimson = Self(
-		key: "AppIconObsidianCrimson", isFree: true,
-		name: Text("Obsidian Crimson", comment: "App Icon Name"),
-		description: Text("Obsidian slate with crimson bolt and brushed platinum rings.", comment: "App Icon Description: obsidian crimson")
+	static let tacticalHeatmap = Self(
+		key: "AppIconTacticalHeatmap", isFree: true,
+		name: Text("Tactical Heatmap", comment: "App Icon Name"),
+		description: Text("Thermal emerald-to-crimson gradient over a tactical minimap grid.", comment: "App Icon Description: tactical heatmap"),
+		category: .editions,
+		releaseTag: "v2.6",
+		searchKeywords: ["tactical", "heatmap", "thermal", "emerald", "crimson", "minimap", "v2.6"]
 	)
-	static let crimsonStats = Self(
-		key: "AppIconCrimsonStats", isFree: true,
-		name: Text("Crimson Stats", comment: "App Icon Name"),
-		description: Text("Dual-tone overhaul colorway with crimson bolt and tactical teal rings.", comment: "App Icon Description: crimson stats")
+	static let wrappedGold = Self(
+		key: "AppIconWrappedGold", isFree: true,
+		name: Text("Wrapped Gold", comment: "App Icon Name"),
+		description: Text("Warm brushed obsidian and champagne gold honoring Act Wrapped.", comment: "App Icon Description: wrapped gold"),
+		category: .editions,
+		releaseTag: "v2.6",
+		searchKeywords: ["wrapped", "gold", "champagne", "obsidian", "v2.6"]
 	)
 	static let blueprintDark = Self(
 		key: "AppIconBlueprintDark", isFree: true,
 		name: Text("Blueprint Dark", comment: "App Icon Name"),
-		description: Text("Matte charcoal schematic grid with crisp white Recon Bolt geometry.", comment: "App Icon Description: blueprint dark")
+		description: Text("Dark slate tactical blueprint with glowing grid lines and crimson dart.", comment: "App Icon Description: blueprint dark"),
+		category: .editions,
+		releaseTag: "v2.5",
+		searchKeywords: ["blueprint", "dark", "slate", "grid", "v2.5"]
 	)
-	static let pride = Self(
-		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)), // free during pride month
-		name: Text("Rainbow", comment: "App Icon Name"),
-		description: Text("Celebrate LGBTQ Pride month with a colorful look! (Free during June)", comment: "App Icon Description: pride")
+	static let blueprintBlue = Self(
+		key: "AppIconBlueprintBlue", isFree: true,
+		name: Text("Blueprint Blue", comment: "App Icon Name"),
+		description: Text("Architectural cyan-blue blueprint with fine grid markings and white dart.", comment: "App Icon Description: blueprint blue"),
+		category: .editions,
+		releaseTag: "v2.5",
+		searchKeywords: ["blueprint", "blue", "cyan", "grid", "v2.5"]
 	)
-	static let proBlue = Self(
-		key: "AppIconProBlue", isFree: false,
-		name: Text("Pro Blue", comment: "App Icon Name"),
-		description: Text("Show off your pro status with an exclusive icon!", comment: "App Icon Description: pro blue")
+	static let stealthCrimson = Self(
+		key: "AppIconStealthCrimson", isFree: true,
+		name: Text("Stealth Crimson", comment: "App Icon Name"),
+		description: Text("Matte graphite backdrop with a sharp crimson Recon Bolt emblem.", comment: "App Icon Description: stealth crimson"),
+		category: .editions,
+		releaseTag: "v2.4",
+		searchKeywords: ["stealth", "crimson", "graphite", "matte", "red", "v2.4"]
 	)
-	static let prideDark = Self(
-		key: "AppIconPrideDark", isFree: false,
-		name: Text("Dark Rainbow", comment: "App Icon Name"),
-		description: Text("Celebrate LGBTQ Pride month, but in dark!", comment: "App Icon Description: pride")
+	static let obsidianCrimson = Self(
+		key: "AppIconObsidianCrimson", isFree: true,
+		name: Text("Obsidian Crimson", comment: "App Icon Name"),
+		description: Text("Deep obsidian dark finish with a vibrant crimson Recon Bolt accent.", comment: "App Icon Description: obsidian crimson"),
+		category: .editions,
+		releaseTag: "v2.4",
+		searchKeywords: ["obsidian", "crimson", "dark", "red", "v2.4"]
 	)
+	
+	// Secret
 	static let france = Self(
 		key: "AppIconFrance", isFree: true,
 		name: Text("France", comment: "App Icon Name"),
-		description: Text("Tricolor edition built on the Recon Bolt silhouette.", comment: "App Icon Description: france")
+		description: Text("Tricolor edition celebrating the French community.", comment: "App Icon Description: france"),
+		category: .secret,
+		searchKeywords: ["france", "french", "tricolor", "bleu", "blanc", "rouge", "secret"]
 	)
 	static let chrome = Self(
 		key: "AppIconChrome", isFree: true,
 		name: Text("Chrome", comment: "App Icon Name"),
-		description: Text("Polished chrome edition of the Recon Bolt icon.", comment: "App Icon Description: chrome")
+		description: Text("Liquid metallic chrome finish with razor-sharp reflections.", comment: "App Icon Description: chrome"),
+		category: .secret,
+		searchKeywords: ["chrome", "metal", "silver", "liquid", "secret"]
 	)
 	static let template = Self(
 		key: "AppIconTemplate", isFree: true,
 		name: Text("Template", comment: "App Icon Name"),
-		description: Text("Minimalist template edition of the Recon Bolt icon.", comment: "App Icon Description: template")
+		description: Text("Minimalist template edition of the Recon Bolt icon.", comment: "App Icon Description: template"),
+		category: .secret,
+		searchKeywords: ["template", "minimal", "secret"]
 	)
 	static let sunset = Self(
 		key: "AppIconSunset", isFree: true,
 		name: Text("Sunset", comment: "App Icon Name"),
-		description: Text("Sunset palm gradient with a glowing white Recon Bolt emblem.", comment: "App Icon Description: sunset")
+		description: Text("Sunset palm gradient with a glowing white Recon Bolt emblem.", comment: "App Icon Description: sunset"),
+		category: .secret,
+		searchKeywords: ["sunset", "palm", "orange", "purple", "secret"]
 	)
 	static let marbleBlackGold = Self(
 		key: "AppIconMarbleBlackGold", isFree: true,
 		name: Text("Black Gold Marble", comment: "App Icon Name"),
-		description: Text("Obsidian Calacatta marble with gold veins and a brushed gold emblem.", comment: "App Icon Description: black gold marble")
+		description: Text("Obsidian Calacatta marble with gold veins and a brushed gold emblem.", comment: "App Icon Description: black gold marble"),
+		category: .secret,
+		searchKeywords: ["marble", "black", "gold", "obsidian", "calacatta", "secret"]
 	)
 	static let marbleWhiteGold = Self(
 		key: "AppIconMarbleWhiteGold", isFree: true,
 		name: Text("White Gold Marble", comment: "App Icon Name"),
-		description: Text("White Calacatta marble with gold veins and an antique gold emblem.", comment: "App Icon Description: white gold marble")
+		description: Text("White Calacatta marble with gold veins and an antique gold emblem.", comment: "App Icon Description: white gold marble"),
+		category: .secret,
+		searchKeywords: ["marble", "white", "gold", "calacatta", "secret"]
 	)
+	static let christmasRed = Self(
+		key: "AppIconChristmasRed", isFree: true,
+		name: Text("Holiday Crimson", comment: "App Icon Name"),
+		description: Text("Festive wreath on deep crimson with a candy-cane Recon Bolt arrow.", comment: "App Icon Description: holiday crimson"),
+		category: .secret,
+		releaseTag: "Holiday",
+		isNew: true,
+		searchKeywords: ["holiday", "christmas", "noel", "navidad", "red", "crimson", "wreath", "candy", "secret"]
+	)
+	static let christmasBlue = Self(
+		key: "AppIconChristmasBlue", isFree: true,
+		name: Text("Holiday Navy", comment: "App Icon Name"),
+		description: Text("Festive wreath on midnight navy with a candy-cane Recon Bolt arrow.", comment: "App Icon Description: holiday navy"),
+		category: .secret,
+		releaseTag: "Holiday",
+		isNew: true,
+		searchKeywords: ["holiday", "christmas", "noel", "navidad", "blue", "navy", "wreath", "candy", "secret"]
+	)
+	
+	// Ranks
 	static let rankIron = Self(
 		key: "AppIconRankIron", isFree: true,
 		name: Text("Iron", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Iron peak rank.", comment: "App Icon Description: rank iron"),
-		requiredRankTier: 3
+		requiredRankTier: 3,
+		category: .ranks,
+		searchKeywords: ["iron", "fer", "hierro", "rank", "rang"]
 	)
 	static let rankBronze = Self(
 		key: "AppIconRankBronze", isFree: true,
 		name: Text("Bronze", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Bronze peak rank.", comment: "App Icon Description: rank bronze"),
-		requiredRankTier: 6
+		requiredRankTier: 6,
+		category: .ranks,
+		searchKeywords: ["bronze", "bronce", "rank", "rang"]
 	)
 	static let rankSilver = Self(
 		key: "AppIconRankSilver", isFree: true,
 		name: Text("Silver", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Silver peak rank.", comment: "App Icon Description: rank silver"),
-		requiredRankTier: 9
+		requiredRankTier: 9,
+		category: .ranks,
+		searchKeywords: ["silver", "argent", "plata", "rank", "rang"]
 	)
 	static let rankGold = Self(
 		key: "AppIconRankGold", isFree: true,
 		name: Text("Gold", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Gold peak rank.", comment: "App Icon Description: rank gold"),
-		requiredRankTier: 12
+		requiredRankTier: 12,
+		category: .ranks,
+		searchKeywords: ["gold", "or", "oro", "rank", "rang"]
 	)
 	static let rankPlatinum = Self(
 		key: "AppIconRankPlatinum", isFree: true,
 		name: Text("Platinum", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Platinum peak rank.", comment: "App Icon Description: rank platinum"),
-		requiredRankTier: 15
+		requiredRankTier: 15,
+		category: .ranks,
+		searchKeywords: ["platinum", "platine", "platino", "rank", "rang"]
 	)
 	static let rankDiamond = Self(
 		key: "AppIconRankDiamond", isFree: true,
 		name: Text("Diamond", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Diamond peak rank.", comment: "App Icon Description: rank diamond"),
-		requiredRankTier: 18
+		requiredRankTier: 18,
+		category: .ranks,
+		searchKeywords: ["diamond", "diamant", "diamante", "rank", "rang"]
 	)
 	static let rankAscendant = Self(
 		key: "AppIconRankAscendant", isFree: true,
 		name: Text("Ascendant", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Ascendant peak rank.", comment: "App Icon Description: rank ascendant"),
-		requiredRankTier: 21
+		requiredRankTier: 21,
+		category: .ranks,
+		searchKeywords: ["ascendant", "ascension", "ascendente", "rank", "rang"]
 	)
 	static let rankImmortal = Self(
 		key: "AppIconRankImmortal", isFree: true,
 		name: Text("Immortal", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Immortal peak rank.", comment: "App Icon Description: rank immortal"),
-		requiredRankTier: 24
+		requiredRankTier: 24,
+		category: .ranks,
+		searchKeywords: ["immortal", "immortel", "inmortal", "rank", "rang"]
 	)
 	static let rankRadiant = Self(
 		key: "AppIconRankRadiant", isFree: true,
 		name: Text("Radiant", comment: "App Icon Name"),
 		description: Text("Unlock by reaching Radiant peak rank.", comment: "App Icon Description: rank radiant"),
-		requiredRankTier: 27
+		requiredRankTier: 27,
+		category: .ranks,
+		searchKeywords: ["radiant", "radiante", "rank", "rang"]
+	)
+	
+	// Legacy Pro / Special
+	static let proBlue = Self(
+		key: "AppIconProBlue", isFree: false,
+		name: Text("Pro Blue", comment: "App Icon Name"),
+		description: Text("Legacy Pro blue Recon Bolt edition.", comment: "App Icon Description: pro blue"),
+		category: .legacy,
+		searchKeywords: ["pro", "blue", "legacy"]
+	)
+	static let prideDark = Self(
+		key: "AppIconPrideDark", isFree: false,
+		name: Text("Pride Dark", comment: "App Icon Name"),
+		description: Text("Dark pride edition of the classic Recon Bolt icon.", comment: "App Icon Description: pride dark"),
+		category: .legacy,
+		searchKeywords: ["pride", "rainbow", "dark", "special", "legacy"]
+	)
+	static let pride = Self(
+		key: "AppIconPride", isFree: Calendar.current.date(.now, matchesComponents: .init(month: 6)),
+		name: Text("Pride", comment: "App Icon Name"),
+		description: Text("Pride edition of the classic Recon Bolt icon.", comment: "App Icon Description: pride"),
+		category: .legacy,
+		searchKeywords: ["pride", "rainbow", "special", "legacy"]
 	)
 	
 	var key: String?
@@ -499,9 +1136,21 @@ struct AppIcon: Identifiable, Equatable {
 	var name: Text
 	var description: Text
 	var requiredRankTier: Int? = nil
+	var category: AppIconCategory = .core
+	var releaseTag: String? = nil
+	var isNew: Bool = false
+	var searchKeywords: [String] = []
 	
 	var id: String {
 		key ?? ""
+	}
+	
+	func matches(query: String) -> Bool {
+		let q = query.lowercased()
+		if let key, key.lowercased().contains(q) { return true }
+		if let releaseTag, releaseTag.lowercased().contains(q) { return true }
+		if category.rawValue.lowercased().contains(q) { return true }
+		return searchKeywords.contains { $0.lowercased().contains(q) }
 	}
 	
 	static func == (lhs: Self, rhs: Self) -> Bool {
@@ -511,8 +1160,9 @@ struct AppIcon: Identifiable, Equatable {
 
 #if DEBUG
 struct AppIconPicker_Previews: PreviewProvider {
-    static var previews: some View {
+	static var previews: some View {
 		AppIconPicker(manager: AppIconManager())
-    }
+			.withToolbar()
+	}
 }
 #endif
