@@ -18,6 +18,7 @@ struct SkinDetailsView: View {
 	
 	@State var videoPlayer: AVPlayer?
 	@State private var selectedChromaIndex = 0
+	@State private var lightboxImages: AssetImageCollection?
 	
 	private var activeAccountID: User.ID? {
 		accountManager.activeAccount?.id
@@ -79,6 +80,7 @@ struct SkinDetailsView: View {
 		.navigationTitle(skin.displayName)
 		.navigationBarTitleDisplayMode(.inline)
 		.fullScreenVideoPlayer(player: $videoPlayer)
+		.lightbox(for: $lightboxImages)
 		.toolbar {
 			if !skin.themeID.isFree {
 				ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -173,12 +175,18 @@ struct SkinDetailsView: View {
 							(skin.displayIcon ?? skin.levels.first?.displayIcon)?.view(preferFullResolution: true)
 						}
 					}
-					.frame(maxHeight: 145)
+					.frame(maxHeight: 196)
 					.frame(maxWidth: .infinity)
 					.padding(.horizontal, 16)
-					.padding(.top, tier != nil ? 30 : 20)
-					.padding(.bottom, chromas.count > 1 ? 8 : 20)
+					.padding(.top, tier != nil ? 36 : 22)
+					.padding(.bottom, chromas.count > 1 ? 8 : 22)
 				}
+				.contentShape(Rectangle())
+				.onTapGesture {
+					openShowcaseLightbox(chromas: chromas, activeChroma: currentChroma)
+				}
+				.accessibilityAddTraits(.isButton)
+				.accessibilityHint("Tap to inspect full screen")
 				.overlay(alignment: .topLeading) {
 					if let tier {
 						HStack(spacing: 6) {
@@ -197,6 +205,15 @@ struct SkinDetailsView: View {
 						.padding(12)
 					}
 				}
+				.overlay(alignment: .topTrailing) {
+					Image(systemName: "arrow.up.left.and.arrow.down.right")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(Color.secondary)
+						.padding(7)
+						.background(Color.tertiaryGroupedBackground.opacity(Double(0.9)), in: Circle())
+						.padding(12)
+						.allowsHitTesting(false)
+				}
 				.overlay(alignment: .bottomTrailing) {
 					if let url = currentChroma?.streamedVideo {
 						videoButton(for: url)
@@ -213,34 +230,7 @@ struct SkinDetailsView: View {
 								.lineLimit(1)
 						}
 						
-						HStack(spacing: 6) {
-							ForEach(Array(chromas.enumerated()), id: \.element.id) { index, chroma in
-								let isSelected = index == selectedChromaIndex
-								Button {
-									withAnimation(.easeInOut(duration: Double(0.15))) {
-										selectedChromaIndex = index
-									}
-								} label: {
-									chroma.swatch.view(bucket: .icon)
-										.frame(width: 28, height: 28)
-										.padding(4)
-										.background(
-											RoundedRectangle(cornerRadius: 8, style: .continuous)
-												.fill(Color.tertiaryGroupedBackground)
-										)
-										.overlay {
-											if isSelected {
-												RoundedRectangle(cornerRadius: 8, style: .continuous)
-													.strokeBorder(.tint, lineWidth: 2)
-											}
-										}
-										.frame(minWidth: 44, minHeight: 44)
-										.contentShape(Rectangle())
-								}
-								.buttonStyle(.reconCardPress)
-								.accessibilityLabel(cleanedChromaName(chroma.displayName))
-							}
-						}
+						chromaSwatchesRow(chromas: chromas)
 					}
 					.padding(.bottom, 12)
 				}
@@ -253,6 +243,69 @@ struct SkinDetailsView: View {
 						.strokeBorder(tierColor.opacity(colorScheme == .dark ? Double(0.30) : Double(0.22)), lineWidth: 0.75)
 				}
 			}
+		}
+	}
+	
+	private func openShowcaseLightbox(chromas: [WeaponSkin.Chroma], activeChroma: WeaponSkin.Chroma?) {
+		if let activeChroma {
+			let ordered = [activeChroma.fullRender] + chromas
+				.filter { $0.id != activeChroma.id }
+				.map(\.fullRender)
+			lightboxImages = AssetImageCollection(images: ordered)
+		} else if let fallback = skin.displayIcon ?? skin.levels.first?.displayIcon {
+			lightboxImages = AssetImageCollection(images: [fallback])
+		}
+	}
+	
+	@ViewBuilder
+	private func chromaSwatchesRow(chromas: [WeaponSkin.Chroma]) -> some View {
+		let rowContent = HStack(spacing: 8) {
+			ForEach(Array(chromas.enumerated()), id: \.element.id) { index, chroma in
+				let isSelected = index == selectedChromaIndex
+				let isChromaOwned = index == 0 || (effectiveInventory?.owns(chroma.id) == true)
+				Button {
+					withAnimation(.easeInOut(duration: Double(0.15))) {
+						selectedChromaIndex = index
+					}
+				} label: {
+					chroma.swatch.view(bucket: .icon)
+						.frame(width: 32, height: 32)
+						.padding(4)
+						.background(
+							RoundedRectangle(cornerRadius: 8, style: .continuous)
+								.fill(Color.tertiaryGroupedBackground)
+						)
+						.overlay {
+							if isSelected {
+								RoundedRectangle(cornerRadius: 8, style: .continuous)
+									.strokeBorder(.tint, lineWidth: 2)
+							}
+						}
+						.overlay(alignment: .bottomTrailing) {
+							if isOwned && !isChromaOwned {
+								Image(systemName: "lock.fill")
+									.font(.system(size: 8, weight: .bold))
+									.foregroundStyle(.white)
+									.padding(3)
+									.background(Color.black.opacity(Double(0.72)), in: Circle())
+									.offset(x: 2, y: 2)
+							}
+						}
+						.frame(minWidth: 44, minHeight: 44)
+						.contentShape(Rectangle())
+				}
+				.buttonStyle(.reconCardPress)
+				.accessibilityLabel(cleanedChromaName(chroma.displayName))
+			}
+		}
+		.padding(.horizontal, 12)
+		
+		if chromas.count > 4 {
+			ScrollView(.horizontal, showsIndicators: false) {
+				rowContent
+			}
+		} else {
+			rowContent
 		}
 	}
 	
@@ -273,15 +326,18 @@ struct SkinDetailsView: View {
 			VStack(spacing: 0) {
 				ForEach(Array(skin.levels.enumerated()), id: \.element.id) { index, level in
 					let levelOwned = isOwned && (effectiveInventory?.owns(level.id) == true)
-					HStack(spacing: 12) {
+					let rowContent = HStack(spacing: 12) {
 						Text("\(index + 1)")
 							.font(.caption.weight(.bold).monospacedDigit())
-							.foregroundStyle(levelOwned ? Color.white : Color.accentColor)
+							.foregroundStyle(levelOwned ? Color.white : Color.primary)
 							.frame(width: 24, height: 24)
-							.background(
-								levelOwned ? Color.accentColor : Color.accentColor.opacity(Double(0.14)),
-								in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-							)
+							.background {
+								if levelOwned {
+									RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.tint)
+								} else {
+									RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.tint).opacity(Double(0.14))
+								}
+							}
 						
 						Text(String(localized: "Skin Level %lld", defaultValue: "Level \(index + 1)", comment: "Skin Details: level name"))
 							.font(.body.weight(.medium).monospacedDigit())
@@ -295,12 +351,28 @@ struct SkinDetailsView: View {
 								.foregroundStyle(.secondary)
 						}
 						
-						if let url = level.streamedVideo {
-							videoButton(for: url)
+						if level.streamedVideo != nil {
+							Image(systemName: "play.circle.fill")
+								.font(.title3)
+								.foregroundStyle(.tint)
+								.frame(width: 32, height: 32)
 						}
 					}
 					.padding(.horizontal, 16)
 					.padding(.vertical, 12)
+					.contentShape(Rectangle())
+					
+					if let url = level.streamedVideo {
+						Button {
+							videoPlayer = .init(url: url, autoplay: true)
+						} label: {
+							rowContent
+						}
+						.buttonStyle(.reconCardPress)
+						.accessibilityHint("Play video preview")
+					} else {
+						rowContent
+					}
 					
 					if index < skin.levels.count - 1 {
 						Divider()
