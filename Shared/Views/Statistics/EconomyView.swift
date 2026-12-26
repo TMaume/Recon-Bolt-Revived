@@ -24,7 +24,7 @@ struct EconomyView: View {
 				
 				if !cachedQueueRows.isEmpty {
 					spendByQueueSection
-						.padding(.bottom, 18)
+					Spacer().frame(height: 18)
 				}
 				
 				if !cachedDeltaBuckets.isEmpty {

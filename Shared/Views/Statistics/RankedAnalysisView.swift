@@ -296,7 +296,7 @@ struct RankedAnalysisView: View {
 							rrChartCard(analysis)
 								.padding(.bottom, 18)
 							recentMatchesSection(analysis)
-								.padding(.bottom, 18)
+							Spacer().frame(height: 18)
 						}
 						
 						if !preparedAgentRows.isEmpty {

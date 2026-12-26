@@ -170,7 +170,8 @@ struct PlaytimeView: View {
 					maxCount: 5,
 					emptyPlaceholder: "No games played with premade teammates."
 				)
-				.padding(.bottom, 18)
+				
+				Spacer().frame(height: 18)
 				
 				playerExpandableSection(
 					title: String(localized: "By Non-Premade Player", comment: "Playtime Stats: section/title"),
