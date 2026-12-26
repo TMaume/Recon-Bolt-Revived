@@ -14,6 +14,11 @@ struct PartyInfoBox: View {
 	
 	@State private var showingSettings = false
 	@State private var showingCustomSettings = false
+	@State private var showingPartyCode = false
+	@State private var isChangingQueue = false
+	@State private var isTogglingCustomMode = false
+	@State private var cachedEligibleQueues: [QueueID] = []
+	@State private var didCopyPartyCode = false
 	@State private var isTogglingAccessibility = false
 	@State private var optimisticAccessibility: Party.Accessibility?
 	@State private var isRunningCustomAction = false
@@ -28,13 +33,27 @@ struct PartyInfoBox: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
-	var member: Party.Member {
-		party.members.firstElement(withID: userID)
-		?? party.members.first! // can be nil while switching accounts
+	private var member: Party.Member? {
+		party.members.firstElement(withID: userID) ?? party.members.first
 	}
 	
 	private var isSelfOwner: Bool {
-		member.isOwner
+		member?.isOwner == true
+	}
+	
+	private var canEditMatchmakingSettings: Bool {
+		isSelfOwner
+			&& party.state != .inMatchmaking
+			&& party.state != .startingMatchmaking
+			&& party.state != .customGameStarting
+	}
+	
+	private var selectableQueues: [QueueID] {
+		let live = (party.eligibleQueues ?? []).filter { $0 != .custom }
+		if !live.isEmpty { return live }
+		let cached = cachedEligibleQueues.filter { $0 != .custom }
+		if !cached.isEmpty { return cached }
+		return [.unrated, .competitive, .swiftplay, .spikeRush, .deathmatch, .teamDeathmatch, .escalation]
 	}
 	
 	private var displayedAccessibility: Party.Accessibility {
@@ -43,6 +62,8 @@ struct PartyInfoBox: View {
 	
 	var body: some View {
 		VStack(spacing: 14) {
+			quickPartyHeaderBar
+			
 			if party.isCustomGame {
 				customGameLobbyContent
 			} else {
@@ -100,12 +121,195 @@ struct PartyInfoBox: View {
 				onPartyChanged: onPartyChanged
 			)
 		}
+		.sheet(isPresented: $showingPartyCode) {
+			PartyCodeSheet(
+				party: $party,
+				isOwner: isSelfOwner,
+				onPartyChanged: onPartyChanged
+			)
+		}
+		.onAppear {
+			cacheEligibleQueuesIfNeeded(party.eligibleQueues)
+		}
+		.onChange(of: party.eligibleQueues) { queues in
+			cacheEligibleQueuesIfNeeded(queues)
+		}
 		.onChange(of: party.accessibility) { _ in
 			if !isTogglingAccessibility {
 				withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.78))) {
 					optimisticAccessibility = nil
 				}
 			}
+		}
+	}
+	
+	// MARK: - Quick Queue & Party Code Bar
+	
+	private var quickPartyHeaderBar: some View {
+		HStack(spacing: 8) {
+			queueSelectorMenu
+			
+			Spacer(minLength: 4)
+			
+			partyCodeControl
+		}
+	}
+	
+	private var queueSelectorMenu: some View {
+		let canEnterRange = party.members.count <= 1
+			&& (party.state == .default || party.state == .customGameSetup)
+			&& !isStartingRange
+		let canOpenMenu = canEditMatchmakingSettings || canEnterRange
+		
+		return Menu {
+			if canEditMatchmakingSettings {
+				ForEach(selectableQueues, id: \.self) { queue in
+					Button {
+						changeQueue(to: queue)
+					} label: {
+						HStack {
+							QueueLabel(queue: queue)
+							if !party.isCustomGame && queue == party.matchmakingData.queueID {
+								Image(systemName: "checkmark")
+							}
+						}
+					}
+				}
+				
+				Divider()
+				
+				Button {
+					if !party.isCustomGame {
+						switchCustomMode(enabled: true)
+					}
+				} label: {
+					HStack {
+						QueueLabel(queue: .custom)
+						if party.isCustomGame {
+							Image(systemName: "checkmark")
+						}
+					}
+				}
+			}
+			
+			if canEnterRange {
+				if canEditMatchmakingSettings {
+					Divider()
+				}
+				Button {
+					Task {
+						isStartingRange = true
+						defer { isStartingRange = false }
+						await onStartPracticeRange()
+					}
+				} label: {
+					Label("Practice Range", systemImage: "scope")
+				}
+			}
+		} label: {
+			HStack(spacing: 6) {
+				if isChangingQueue || isTogglingCustomMode || isStartingRange {
+					ProgressView()
+						.controlSize(.mini)
+				} else {
+					Image(systemName: "list.bullet")
+						.font(.caption.weight(.bold))
+						.foregroundStyle(.tint)
+				}
+				
+				QueueLabel(queue: party.isCustomGame ? .custom : party.matchmakingData.queueID)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				
+				if canOpenMenu {
+					Image(systemName: "chevron.up.chevron.down")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(.secondary)
+				}
+			}
+			.padding(.horizontal, 12)
+			.padding(.vertical, 8)
+			.background(Color.tertiaryGroupedBackground, in: Capsule())
+			.overlay {
+				Capsule()
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+			}
+		}
+		.disabled(!canOpenMenu || isChangingQueue || isTogglingCustomMode || isStartingRange)
+		.opacity(canOpenMenu ? 1 : Double(0.7))
+		.accessibilityLabel("Queue")
+	}
+	
+	@ViewBuilder
+	private var partyCodeControl: some View {
+		if !party.inviteCode.isEmpty {
+			HStack(spacing: 0) {
+				Button {
+					copyPartyCode()
+				} label: {
+					HStack(spacing: 5) {
+						Image(systemName: didCopyPartyCode ? "checkmark" : "doc.on.doc")
+							.font(.caption2.weight(.bold))
+							.foregroundStyle(didCopyPartyCode ? Color.valorantPositive : .secondary)
+						Text(party.inviteCode)
+							.font(.caption.weight(.bold).monospaced())
+							.foregroundStyle(.primary)
+							.lineLimit(1)
+					}
+					.padding(.leading, 11)
+					.padding(.trailing, 8)
+					.padding(.vertical, 8)
+					.contentShape(Rectangle())
+				}
+				.buttonStyle(.plain)
+				.accessibilityLabel("Copy Party Code")
+				
+				Divider()
+					.frame(height: 16)
+					.opacity(Double(0.4))
+				
+				Button {
+					showingPartyCode = true
+				} label: {
+					Image(systemName: "key.fill")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tint)
+						.padding(.leading, 8)
+						.padding(.trailing, 10)
+						.padding(.vertical, 8)
+						.contentShape(Rectangle())
+				}
+				.buttonStyle(.plain)
+				.accessibilityLabel("Party Code")
+			}
+			.background(Color.tertiaryGroupedBackground, in: Capsule())
+			.overlay {
+				Capsule()
+					.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+			}
+		} else {
+			Button {
+				showingPartyCode = true
+			} label: {
+				HStack(spacing: 5) {
+					Image(systemName: "key.fill")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(.tint)
+					Text("Party Code")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.primary)
+						.lineLimit(1)
+				}
+				.padding(.horizontal, 12)
+				.padding(.vertical, 8)
+				.background(Color.tertiaryGroupedBackground, in: Capsule())
+				.overlay {
+					Capsule()
+						.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+				}
+			}
+			.buttonStyle(.reconCardPress)
 		}
 	}
 	
@@ -405,17 +609,20 @@ struct PartyInfoBox: View {
 			
 			Spacer(minLength: 4)
 			
-			practiceRangeButton
-			
 			Button {
 				showingSettings = true
 			} label: {
-				Image(systemName: "ellipsis")
+				Image(systemName: "slider.horizontal.3")
 					.font(.body.weight(.semibold))
 					.foregroundStyle(.tint)
 					.frame(width: 42, height: 42)
 					.background(Color.tertiaryGroupedBackground, in: Circle())
+					.overlay {
+						Circle()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.75)
+					}
 			}
+			.buttonStyle(.reconCardPress)
 			.accessibilityLabel("Party Settings")
 		}
 	}
@@ -521,20 +728,10 @@ struct PartyInfoBox: View {
 					party = try await $0.startCustomGame(in: party.id)
 				}
 			} label: {
-				HStack(spacing: 7) {
-					Text("Start")
-						.font(.headline.weight(.semibold))
-					Image(systemName: "play.fill")
-						.font(.caption.weight(.bold))
-				}
-				.foregroundStyle(.tint)
-				.padding(.horizontal, 20)
-				.padding(.vertical, 11)
-				.background(Color.tertiaryGroupedBackground, in: Capsule())
+				startQueuePillLabel(enabled: canStartCustom)
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.reconCardPress)
 			.disabled(!canStartCustom)
-			.opacity(canStartCustom ? 1 : Double(0.45))
 		case .default:
 			let canStart = isSelfOwner && party.members.allSatisfy(\.isReady)
 			AsyncButton {
@@ -542,54 +739,89 @@ struct PartyInfoBox: View {
 					party = try await $0.joinMatchmaking(in: party.id)
 				}
 			} label: {
-				HStack(spacing: 7) {
-					Text("Start")
-						.font(.headline.weight(.semibold))
-					Image(systemName: "play.fill")
-						.font(.caption.weight(.bold))
-				}
-				.foregroundStyle(.tint)
-				.padding(.horizontal, 20)
-				.padding(.vertical, 11)
-				.background(Color.tertiaryGroupedBackground, in: Capsule())
+				startQueuePillLabel(enabled: canStart)
 			}
-			.buttonStyle(.plain)
+			.buttonStyle(.reconCardPress)
 			.disabled(!canStart)
-			.opacity(canStart ? 1 : Double(0.45))
 		default:
 			EmptyView()
 		}
 		}
 	}
 	
-	private var practiceRangeButton: some View {
-		let canEnterRange = party.members.count <= 1
-			&& (party.state == .default || party.state == .customGameSetup)
-			&& !isStartingRange
-		return Button {
-			Task {
-				isStartingRange = true
-				defer { isStartingRange = false }
-				await onStartPracticeRange()
-			}
-		} label: {
-			Group {
-				if isStartingRange {
-					ProgressView()
-						.tint(Color.accentColor)
-				} else {
-					Image(systemName: "scope")
-						.font(.body.weight(.semibold))
-						.foregroundStyle(.tint)
-				}
-			}
-			.frame(width: 42, height: 42)
-			.background(Color.tertiaryGroupedBackground, in: Circle())
+	private func startQueuePillLabel(enabled: Bool) -> some View {
+		HStack(spacing: 7) {
+			Text("Start")
+				.font(.headline.weight(.semibold))
+			Image(systemName: "play.fill")
+				.font(.caption.weight(.bold))
 		}
-		.buttonStyle(.plain)
-		.disabled(!canEnterRange)
-		.opacity((party.members.count <= 1 && (party.state == .default || party.state == .customGameSetup)) ? 1 : 0.4)
-		.accessibilityLabel("Practice Range")
+		.foregroundStyle(enabled ? Color.white : Color.secondary)
+		.padding(.horizontal, 22)
+		.padding(.vertical, 11)
+		.background {
+			if enabled {
+				Capsule().fill(.tint)
+			} else {
+				Capsule().fill(Color.tertiaryGroupedBackground)
+			}
+		}
+		.opacity(enabled ? 1 : Double(0.6))
+	}
+	
+	private func cacheEligibleQueuesIfNeeded(_ queues: [QueueID]?) {
+		let filtered = (queues ?? []).filter { $0 != .custom }
+		if !filtered.isEmpty {
+			cachedEligibleQueues = filtered
+		}
+	}
+	
+	private func changeQueue(to queue: QueueID) {
+		guard party.isCustomGame || queue != party.matchmakingData.queueID else { return }
+		Task {
+			isChangingQueue = true
+			defer { isChangingQueue = false }
+			await load {
+				party = try await $0.switchQueue(to: queue, in: party)
+			}
+		}
+	}
+	
+	private func switchCustomMode(enabled: Bool) {
+		Task {
+			isTogglingCustomMode = true
+			defer { isTogglingCustomMode = false }
+			let targetQueue = selectableQueues.first(where: { $0 == .unrated })
+				?? selectableQueues.first
+				?? .unrated
+			var switched = false
+			await load {
+				if enabled {
+					party = try await $0.makeCustomGame(in: party.id)
+				} else {
+					party = try await $0.makeDefaultQueue(targetQueue, in: party.id)
+				}
+				switched = true
+			}
+			if switched, enabled {
+				showingCustomSettings = true
+			}
+		}
+	}
+	
+	private func copyPartyCode() {
+		guard !party.inviteCode.isEmpty else { return }
+		UIPasteboard.general.string = party.inviteCode
+		AppHaptics.notification(.success)
+		withAnimation(.easeInOut(duration: Double(0.18))) {
+			didCopyPartyCode = true
+		}
+		Task {
+			try? await Task.sleep(nanoseconds: 1_500_000_000)
+			withAnimation(.easeInOut(duration: Double(0.18))) {
+				didCopyPartyCode = false
+			}
+		}
 	}
 	
 	private var joinRequestsSection: some View {
