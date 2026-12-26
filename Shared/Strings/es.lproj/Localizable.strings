@@ -5258,3 +5258,11 @@ Round Details: killed by unknown/unspecified weapon */
 "%lld/%lld unlocked" = "%lld/%lld desbloqueados";
 "Bypass Secret Code Expiration" = "Ignorar caducidad de códigos secretos";
 "When enabled, secret codes ignore their expiration date while your owner account is connected." = "Cuando está activado, los códigos secretos ignoran su fecha de caducidad mientras tu cuenta de propietario esté conectada.";
+
+"Notebook Sketch" = "Boceto de Cuaderno";
+"Hand-drawn blue ballpoint ink sketch of Recon Bolt on graph paper." = "Boceto a mano de Recon Bolt en tinta azul sobre papel cuadriculado.";
+
+"Red Dart" = "Flecha Roja";
+"Silver-white rings with a glowing crimson Recon Bolt dart on dark slate." = "Anillos plateados con la flecha Recon Bolt roja brillante sobre fondo pizarra oscuro.";
+"White Dart" = "Flecha Blanca";
+"Glowing crimson rings with a sharp white Recon Bolt dart on dark slate." = "Anillos rojos brillantes con la flecha Recon Bolt blanca sobre fondo pizarra oscuro.";

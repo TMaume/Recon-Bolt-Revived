@@ -894,7 +894,7 @@ struct AppIcon: Identifiable, Equatable {
 	]
 	static let secretIcons = [
 		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
-		christmasRed, christmasBlue,
+		christmasRed, christmasBlue, notebookSketch,
 	]
 	static let all = [
 		`default`, revived, og,
@@ -905,7 +905,7 @@ struct AppIcon: Identifiable, Equatable {
 		rankGold, rankPlatinum, rankDiamond,
 		rankAscendant, rankImmortal, rankRadiant,
 		france, chrome, template, sunset, marbleBlackGold, marbleWhiteGold,
-		christmasRed, christmasBlue,
+		christmasRed, christmasBlue, notebookSketch,
 		proBlue, prideDark, pride,
 	]
 	static let byCategory: [AppIconCategory: [AppIcon]] = Dictionary(grouping: all, by: \.category)
@@ -946,7 +946,7 @@ struct AppIcon: Identifiable, Equatable {
 	)
 	static let tacticalHeatmap = Self(
 		key: "AppIconTacticalHeatmap", isFree: true,
-		name: Text("Tactical Heatmap", comment: "App Icon Name"),
+		name: Text("Heatmap", comment: "App Icon Name"),
 		description: Text("Thermal emerald-to-crimson gradient over a tactical minimap grid.", comment: "App Icon Description: tactical heatmap"),
 		category: .editions,
 		releaseTag: "v2.6",
@@ -978,19 +978,19 @@ struct AppIcon: Identifiable, Equatable {
 	)
 	static let stealthCrimson = Self(
 		key: "AppIconStealthCrimson", isFree: true,
-		name: Text("Stealth Crimson", comment: "App Icon Name"),
-		description: Text("Matte graphite backdrop with a sharp crimson Recon Bolt emblem.", comment: "App Icon Description: stealth crimson"),
+		name: Text("White Dart", comment: "App Icon Name"),
+		description: Text("Glowing crimson rings with a sharp white Recon Bolt dart on dark slate.", comment: "App Icon Description: white dart"),
 		category: .editions,
 		releaseTag: "v2.4",
-		searchKeywords: ["stealth", "crimson", "graphite", "matte", "red", "v2.4"]
+		searchKeywords: ["white", "dart", "stealth", "crimson", "red", "ring", "glow", "v2.4"]
 	)
 	static let obsidianCrimson = Self(
 		key: "AppIconObsidianCrimson", isFree: true,
-		name: Text("Obsidian Crimson", comment: "App Icon Name"),
-		description: Text("Deep obsidian dark finish with a vibrant crimson Recon Bolt accent.", comment: "App Icon Description: obsidian crimson"),
+		name: Text("Red Dart", comment: "App Icon Name"),
+		description: Text("Silver-white rings with a glowing crimson Recon Bolt dart on dark slate.", comment: "App Icon Description: red dart"),
 		category: .editions,
 		releaseTag: "v2.4",
-		searchKeywords: ["obsidian", "crimson", "dark", "red", "v2.4"]
+		searchKeywords: ["red", "dart", "obsidian", "crimson", "silver", "white", "v2.4"]
 	)
 	
 	// Secret
@@ -1053,6 +1053,14 @@ struct AppIcon: Identifiable, Equatable {
 		releaseTag: "Holiday",
 		isNew: true,
 		searchKeywords: ["holiday", "christmas", "noel", "navidad", "blue", "navy", "wreath", "candy", "secret"]
+	)
+	static let notebookSketch = Self(
+		key: "AppIconNotebookSketch", isFree: true,
+		name: Text("Notebook Sketch", comment: "App Icon Name"),
+		description: Text("Hand-drawn blue ballpoint ink sketch of Recon Bolt on graph paper.", comment: "App Icon Description: notebook sketch"),
+		category: .secret,
+		isNew: true,
+		searchKeywords: ["notebook", "sketch", "cahier", "croquis", "cuaderno", "boceto", "pen", "stylo", "ink", "paper", "grid", "graph", "blue", "secret", "reconbold"]
 	)
 	
 	// Ranks
