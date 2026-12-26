@@ -28,24 +28,34 @@ struct AppIconPicker: View {
 		AppIconLayoutMode(rawValue: layoutModeRaw) ?? .grid3
 	}
 	
-	private var visibleCatalog: [AppIcon] {
-		AppIcon.all.filter { icon in
+	private struct CatalogSnapshot {
+		let visible: [AppIcon]
+		let unlocked: [AppIcon]
+		let favorites: [AppIcon]
+		let trimmedQuery: String
+		let lowercasedQuery: String
+	}
+	
+	private func makeSnapshot() -> CatalogSnapshot {
+		let visible = AppIcon.all.filter { icon in
 			if !isProud && (icon == .pride || icon == .prideDark) { return false }
 			if icon.category == .secret && !secretCodeManager.isUnlocked(icon) { return false }
 			return true
 		}
+		let unlocked = visible.filter(isAllowed)
+		let favs = visible.filter { favorites.isFavorite($0) }
+		let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+		return CatalogSnapshot(
+			visible: visible,
+			unlocked: unlocked,
+			favorites: favs,
+			trimmedQuery: trimmed,
+			lowercasedQuery: trimmed.lowercased()
+		)
 	}
 	
-	private var unlockedCatalog: [AppIcon] {
-		visibleCatalog.filter(isAllowed)
-	}
-	
-	private var favoriteIcons: [AppIcon] {
-		visibleCatalog.filter { favorites.isFavorite($0) }
-	}
-	
-	private var isFiltering: Bool {
-		!searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockedOnly || selectedFilter != .all
+	private func isFiltering(_ snapshot: CatalogSnapshot) -> Bool {
+		!snapshot.trimmedQuery.isEmpty || unlockedOnly || selectedFilter != .all
 	}
 	
 	private func isRankLocked(_ icon: AppIcon) -> Bool {
@@ -58,34 +68,41 @@ struct AppIconPicker: View {
 		return ownsProVersion || icon.isFree || isInSwiftUIPreview
 	}
 	
-	private func filteredIcons(in pool: [AppIcon]) -> [AppIcon] {
-		let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+	private func filteredIcons(in pool: [AppIcon], snapshot: CatalogSnapshot) -> [AppIcon] {
+		let query = snapshot.lowercasedQuery
+		guard unlockedOnly || !query.isEmpty else { return pool }
 		return pool.filter { icon in
 			if unlockedOnly && !isAllowed(icon) { return false }
-			if !trimmed.isEmpty && !icon.matches(query: trimmed) { return false }
+			if !query.isEmpty && !icon.matches(lowercasedQuery: query) { return false }
 			return true
 		}
 	}
 	
-	private var displayedFlatIcons: [AppIcon] {
+	private func displayedFlatIcons(for snapshot: CatalogSnapshot) -> [AppIcon] {
 		switch selectedFilter {
 		case .all:
-			return filteredIcons(in: visibleCatalog)
+			return filteredIcons(in: snapshot.visible, snapshot: snapshot)
 		case .favorites:
-			return filteredIcons(in: favoriteIcons)
+			return filteredIcons(in: snapshot.favorites, snapshot: snapshot)
 		case .category(let category):
-			return filteredIcons(in: visibleCatalog.filter { $0.category == category })
+			let pool = (AppIcon.byCategory[category] ?? []).filter { icon in
+				if !isProud && (icon == .pride || icon == .prideDark) { return false }
+				if icon.category == .secret && !secretCodeManager.isUnlocked(icon) { return false }
+				return true
+			}
+			return filteredIcons(in: pool, snapshot: snapshot)
 		}
 	}
 	
 	var body: some View {
-		ScrollView {
+		let snapshot = makeSnapshot()
+		return ScrollView {
 			VStack(alignment: .leading, spacing: 18) {
-				activeIconHeroCard
+				activeIconHeroCard(snapshot: snapshot)
 				
-				filterChipsBar
+				filterChipsBar(snapshot: snapshot)
 				
-				contentBody
+				contentBody(snapshot: snapshot)
 			}
 			.padding(.horizontal, 16)
 			.padding(.vertical, 12)
@@ -136,9 +153,10 @@ struct AppIconPicker: View {
 			}
 		}
 		.sheet(item: $previewTarget) { icon in
-			let pool = displayedFlatIcons.isEmpty ? visibleCatalog : displayedFlatIcons
+			let flat = displayedFlatIcons(for: snapshot)
+			let pool = flat.isEmpty ? snapshot.visible : flat
 			AppIconHomeScreenPreviewSheet(
-				icons: pool.contains(icon) ? pool : visibleCatalog,
+				icons: pool.contains(icon) ? pool : snapshot.visible,
 				previewedIcon: icon,
 				manager: manager,
 				favorites: favorites,
@@ -153,13 +171,14 @@ struct AppIconPicker: View {
 		.task {
 			if let accountManager {
 				await secretCodeManager.syncPeakRanks(from: accountManager)
+				await secretCodeManager.refreshOwnerStatus(from: accountManager)
 			}
 		}
 	}
 	
 	// MARK: - Active Icon Hero Card
 	
-	private var activeIconHeroCard: some View {
+	private func activeIconHeroCard(snapshot: CatalogSnapshot) -> some View {
 		let active = manager.currentIcon
 		let isFav = favorites.isFavorite(active)
 		return VStack(spacing: 14) {
@@ -202,7 +221,7 @@ struct AppIconPicker: View {
 						
 						Spacer(minLength: 4)
 						
-						Text("\(unlockedCatalog.count)/\(visibleCatalog.count) unlocked")
+						Text("\(snapshot.unlocked.count)/\(snapshot.visible.count) unlocked")
 							.font(.caption2.weight(.semibold).monospacedDigit())
 							.foregroundStyle(.secondary)
 							.lineLimit(1)
@@ -237,7 +256,7 @@ struct AppIconPicker: View {
 				.buttonStyle(.reconCardPress)
 				
 				Button {
-					randomizeIcon()
+					randomizeIcon(from: snapshot.unlocked)
 				} label: {
 					Label("Surprise Me", systemImage: "shuffle")
 						.font(.caption.weight(.semibold))
@@ -248,7 +267,7 @@ struct AppIconPicker: View {
 						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
 				}
 				.buttonStyle(.reconCardPress)
-				.disabled(unlockedCatalog.count <= 1)
+				.disabled(snapshot.unlocked.count <= 1)
 				
 				Button {
 					AppHaptics.selection()
@@ -272,14 +291,14 @@ struct AppIconPicker: View {
 	
 	// MARK: - Filter Chips Bar
 	
-	private var filterChipsBar: some View {
+	private func filterChipsBar(snapshot: CatalogSnapshot) -> some View {
 		ScrollViewReader { proxy in
 			ScrollView(.horizontal, showsIndicators: false) {
 				HStack(spacing: 8) {
 					filterChip(
 						tab: .all,
 						title: "All",
-						count: visibleCatalog.count
+						count: snapshot.visible.count
 					)
 					.id(FilterTab.all)
 					
@@ -287,7 +306,7 @@ struct AppIconPicker: View {
 						tab: .favorites,
 						title: "Favorites",
 						systemImage: "star.fill",
-						count: favoriteIcons.isEmpty ? nil : favoriteIcons.count
+						count: snapshot.favorites.isEmpty ? nil : snapshot.favorites.count
 					)
 					.id(FilterTab.favorites)
 					
@@ -373,11 +392,9 @@ struct AppIconPicker: View {
 	// MARK: - Content Body
 	
 	@ViewBuilder
-	private var contentBody: some View {
-		let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-		
-		if selectedFilter == .all && trimmedQuery.isEmpty {
-			let pinned = filteredIcons(in: favoriteIcons)
+	private func contentBody(snapshot: CatalogSnapshot) -> some View {
+		if selectedFilter == .all && snapshot.trimmedQuery.isEmpty {
+			let pinned = filteredIcons(in: snapshot.favorites, snapshot: snapshot)
 			if !pinned.isEmpty {
 				VStack(alignment: .leading, spacing: 8) {
 					ReconSectionHeader("Favorites", systemImage: "star.fill", tint: .valorantGold) {
@@ -387,7 +404,7 @@ struct AppIconPicker: View {
 					}
 					
 					ScrollView(.horizontal, showsIndicators: false) {
-						HStack(spacing: 10) {
+						LazyHStack(spacing: 10) {
 							ForEach(pinned) { icon in
 								compactFavoritePill(for: icon)
 							}
@@ -398,7 +415,12 @@ struct AppIconPicker: View {
 			}
 			
 			ForEach(AppIconCategory.allCases) { category in
-				let items = filteredIcons(in: visibleCatalog.filter { $0.category == category })
+				let pool = (AppIcon.byCategory[category] ?? []).filter { icon in
+					if !isProud && (icon == .pride || icon == .prideDark) { return false }
+					if icon.category == .secret && !secretCodeManager.isUnlocked(icon) { return false }
+					return true
+				}
+				let items = filteredIcons(in: pool, snapshot: snapshot)
 				if category == .secret && items.isEmpty && !unlockedOnly {
 					secretPromptSection
 				} else if !items.isEmpty {
@@ -406,16 +428,16 @@ struct AppIconPicker: View {
 				}
 			}
 		} else {
-			if selectedFilter == .category(.ranks) && trimmedQuery.isEmpty {
+			if selectedFilter == .category(.ranks) && snapshot.trimmedQuery.isEmpty {
 				rankProgressCard
 			}
-			if selectedFilter == .category(.secret) && trimmedQuery.isEmpty {
-				AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+			if selectedFilter == .category(.secret) && snapshot.trimmedQuery.isEmpty {
+				AppIconSecretCodeCard(secretCodeManager: secretCodeManager, accountManager: accountManager)
 			}
 			
-			let icons = displayedFlatIcons
+			let icons = displayedFlatIcons(for: snapshot)
 			if icons.isEmpty {
-				emptyFilterState
+				emptyFilterState(snapshot: snapshot)
 			} else {
 				iconCollectionView(icons: icons)
 			}
@@ -425,7 +447,7 @@ struct AppIconPicker: View {
 	private var secretPromptSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
 			ReconSectionHeader("Secret", systemImage: "key.fill", tint: .indigo)
-			AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+			AppIconSecretCodeCard(secretCodeManager: secretCodeManager, accountManager: accountManager)
 		}
 	}
 	
@@ -460,13 +482,13 @@ struct AppIconPicker: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private var emptyFilterState: some View {
+	private func emptyFilterState(snapshot: CatalogSnapshot) -> some View {
 		VStack(spacing: 10) {
 			Image(systemName: selectedFilter == .favorites ? "star.slash" : "magnifyingglass")
 				.font(.title2)
 				.foregroundStyle(.secondary)
 			
-			if selectedFilter == .favorites && searchQuery.isEmpty && !unlockedOnly {
+			if selectedFilter == .favorites && snapshot.trimmedQuery.isEmpty && !unlockedOnly {
 				Text("No favorites yet.")
 					.font(.subheadline.weight(.semibold))
 				Text("Long-press any icon to pin it here.")
@@ -477,7 +499,7 @@ struct AppIconPicker: View {
 					.font(.subheadline.weight(.semibold))
 			}
 			
-			if isFiltering {
+			if isFiltering(snapshot) {
 				Button {
 					AppHaptics.selection()
 					withAnimation(.easeInOut(duration: Double(0.18))) {
@@ -549,7 +571,7 @@ struct AppIconPicker: View {
 				if category == .ranks {
 					SettingsFooter("Reach the peak rank on any connected account to unlock each icon. Unlocked icons persist even if an account expires.")
 				} else if category == .secret {
-					AppIconSecretCodeCard(secretCodeManager: secretCodeManager)
+					AppIconSecretCodeCard(secretCodeManager: secretCodeManager, accountManager: accountManager)
 				}
 			}
 		}
@@ -573,12 +595,10 @@ struct AppIconPicker: View {
 				}
 			}
 		case .list:
-			SettingsCard {
-				ForEach(Array(icons.enumerated()), id: \.element.id) { index, icon in
-					if index > 0 {
-						SettingsRowDivider(leadingInset: 94)
-					}
+			LazyVStack(spacing: 8) {
+				ForEach(icons) { icon in
 					listRow(for: icon)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
 			}
 		}
@@ -812,8 +832,8 @@ struct AppIconPicker: View {
 		}
 	}
 	
-	private func randomizeIcon() {
-		let candidates = unlockedCatalog.filter { $0 != manager.currentIcon }
+	private func randomizeIcon(from unlockedPool: [AppIcon]) {
+		let candidates = unlockedPool.filter { $0 != manager.currentIcon }
 		guard let pick = candidates.randomElement() else { return }
 		AppHaptics.impact(.light)
 		Task {
@@ -888,6 +908,7 @@ struct AppIcon: Identifiable, Equatable {
 		christmasRed, christmasBlue,
 		proBlue, prideDark, pride,
 	]
+	static let byCategory: [AppIconCategory: [AppIcon]] = Dictionary(grouping: all, by: \.category)
 	
 	// Core
 	static let `default` = Self(
@@ -1140,17 +1161,41 @@ struct AppIcon: Identifiable, Equatable {
 	var releaseTag: String? = nil
 	var isNew: Bool = false
 	var searchKeywords: [String] = []
+	let searchableText: String
+	
+	init(
+		key: String?,
+		isFree: Bool,
+		name: Text,
+		description: Text,
+		requiredRankTier: Int? = nil,
+		category: AppIconCategory = .core,
+		releaseTag: String? = nil,
+		isNew: Bool = false,
+		searchKeywords: [String] = []
+	) {
+		self.key = key
+		self.isFree = isFree
+		self.name = name
+		self.description = description
+		self.requiredRankTier = requiredRankTier
+		self.category = category
+		self.releaseTag = releaseTag
+		self.isNew = isNew
+		self.searchKeywords = searchKeywords
+		var parts: [String] = [category.rawValue]
+		if let key { parts.append(key) }
+		if let releaseTag { parts.append(releaseTag) }
+		parts.append(contentsOf: searchKeywords)
+		self.searchableText = parts.joined(separator: " ").lowercased()
+	}
 	
 	var id: String {
 		key ?? ""
 	}
 	
-	func matches(query: String) -> Bool {
-		let q = query.lowercased()
-		if let key, key.lowercased().contains(q) { return true }
-		if let releaseTag, releaseTag.lowercased().contains(q) { return true }
-		if category.rawValue.lowercased().contains(q) { return true }
-		return searchKeywords.contains { $0.lowercased().contains(q) }
+	func matches(lowercasedQuery: String) -> Bool {
+		searchableText.contains(lowercasedQuery)
 	}
 	
 	static func == (lhs: Self, rhs: Self) -> Bool {
