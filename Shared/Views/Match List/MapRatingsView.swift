@@ -462,6 +462,7 @@ struct MapRatingsView: View {
 	@State private var selectedActID: Season.ID? = nil // nil = All Acts by default for richest data
 	@State private var queueScope: MapRatingQueueScope = .competitiveAndPremier
 	@State private var showingInfoSheet = false
+	@State private var showingMapPickerSheet = false
 	@State private var zoomingMinimapID: MapID?
 	@State private var isSyncingMatches = false
 	@State private var syncedProgress: (done: Int, total: Int)?
@@ -645,6 +646,13 @@ struct MapRatingsView: View {
 		.sheet(isPresented: $showingInfoSheet) {
 			MapRatingInfoSheet()
 		}
+		.sheet(isPresented: $showingMapPickerSheet) {
+			MapRatingPickerSheet(
+				reports: reports,
+				selectedMapID: $selectedMapID,
+				assets: assets
+			)
+		}
 		.sheet(isPresented: Binding(
 			get: { zoomingMinimapID != nil },
 			set: { if !$0 { zoomingMinimapID = nil } }
@@ -787,77 +795,176 @@ struct MapRatingsView: View {
 		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
-	// MARK: - Map Carousel (Matches Left Column in Game)
+	// MARK: - Map Selector Bar + Quick Chips
 	
 	private var mapSelectorCarousel: some View {
-		ScrollView(.horizontal, showsIndicators: false) {
-			LazyHStack(spacing: 10) {
-				ForEach(reports) { report in
-					let isSelected = (report.mapID == selectedReport?.mapID)
-					let mapName = assets?.maps[report.mapID]?.displayName ?? report.mapID.rawValue
-					
+		VStack(spacing: 8) {
+			if let current = selectedReport {
+				let currentIndex = reports.firstIndex(where: { $0.mapID == current.mapID }) ?? 0
+				let mapName = assets?.maps[current.mapID]?.displayName ?? current.mapID.rawValue
+				
+				HStack(spacing: 8) {
 					Button {
+						let prevIndex = (currentIndex - 1 + reports.count) % reports.count
+						AppHaptics.selection()
 						withAnimation(.easeInOut(duration: Double(0.18))) {
-							selectedMapID = report.mapID
+							selectedMapID = reports[prevIndex].mapID
 						}
 					} label: {
-						ZStack(alignment: .bottomLeading) {
-							MapImage.splash(report.mapID, bucket: .icon)
-								.aspectRatio(contentMode: .fill)
-								.frame(width: 148, height: 74)
-								.clipped()
-								.overlay(
-									LinearGradient(
-										colors: [
-											Color.black.opacity(isSelected ? Double(0.25) : Double(0.55)),
-											Color.black.opacity(Double(0.85))
-										],
-										startPoint: .leading,
-										endPoint: .trailing
-									)
-								)
-							
-							HStack(spacing: 8) {
-								VStack(alignment: .leading, spacing: 2) {
-									Text(mapName)
-										.font(.caption.weight(.black))
-										.textCase(.uppercase)
-										.foregroundStyle(.white)
-										.lineLimit(1)
-									
-									if report.hasPlayed {
-										Text("\(report.score) · \(report.totalMatches)G")
-											.font(.caption2.weight(.semibold))
-											.monospacedDigit()
-											.foregroundStyle(.white.opacity(Double(0.75)))
-									} else {
-										Text("No matches")
-											.font(.caption2)
-											.foregroundStyle(.white.opacity(Double(0.5)))
-									}
-								}
-								
-								Spacer(minLength: 4)
-								
-								MapTierBadgeView(tier: report.tier, size: 32)
-							}
-							.padding(.horizontal, 10)
-							.padding(.vertical, 8)
-						}
-						.frame(width: 148, height: 74)
-						.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-						.overlay(
-							RoundedRectangle(cornerRadius: 12, style: .continuous)
-								.strokeBorder(
-									isSelected ? Color(red: 0.45, green: 0.85, blue: 0.90) : Color.white.opacity(Double(0.12)),
-									lineWidth: isSelected ? 2 : 1
-								)
-						)
+						Image(systemName: "chevron.left")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(reports.count > 1 ? Color.primary : Color.secondary.opacity(Double(0.4)))
+							.frame(width: 32, height: 32)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+							.contentShape(Rectangle())
 					}
 					.buttonStyle(.plain)
+					.disabled(reports.count <= 1)
+					.accessibilityLabel(String(localized: "Previous Map"))
+					
+					Button {
+						AppHaptics.selection()
+						showingMapPickerSheet = true
+					} label: {
+						HStack(spacing: 10) {
+							MapImage.splash(current.mapID, bucket: .icon)
+								.aspectRatio(contentMode: .fill)
+								.frame(width: 44, height: 32)
+								.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+								.overlay(
+									RoundedRectangle(cornerRadius: 8, style: .continuous)
+										.strokeBorder(Color.white.opacity(Double(0.14)), lineWidth: 1)
+								)
+							
+							VStack(alignment: .leading, spacing: 1) {
+								Text(mapName)
+									.font(.subheadline.weight(.black))
+									.textCase(.uppercase)
+									.foregroundStyle(.primary)
+									.lineLimit(1)
+									.minimumScaleFactor(0.85)
+								
+								if current.hasPlayed {
+									Text("\(current.score) · \(current.totalMatches)G · \(currentIndex + 1)/\(reports.count)")
+										.font(.caption2.weight(.semibold).monospacedDigit())
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								} else {
+									Text("\(String(localized: "No matches")) · \(currentIndex + 1)/\(reports.count)")
+										.font(.caption2.weight(.semibold).monospacedDigit())
+										.foregroundStyle(.secondary)
+										.lineLimit(1)
+								}
+							}
+							
+							Spacer(minLength: 4)
+							
+							MapTierBadgeView(tier: current.tier, size: 28)
+						}
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+					
+					Button {
+						let nextIndex = (currentIndex + 1) % reports.count
+						AppHaptics.selection()
+						withAnimation(.easeInOut(duration: Double(0.18))) {
+							selectedMapID = reports[nextIndex].mapID
+						}
+					} label: {
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(reports.count > 1 ? Color.primary : Color.secondary.opacity(Double(0.4)))
+							.frame(width: 32, height: 32)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+							.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+					.disabled(reports.count <= 1)
+					.accessibilityLabel(String(localized: "Next Map"))
+					
+					Button {
+						AppHaptics.selection()
+						showingMapPickerSheet = true
+					} label: {
+						HStack(spacing: 4) {
+							Image(systemName: "square.grid.2x2.fill")
+								.font(.caption.weight(.bold))
+							Text("All")
+								.font(.caption.weight(.bold))
+								.lineLimit(1)
+						}
+						.foregroundStyle(.tint)
+						.padding(.horizontal, 10)
+						.frame(height: 32)
+						.background {
+							RoundedRectangle(cornerRadius: 8, style: .continuous)
+								.fill(.tint)
+								.opacity(Double(0.14))
+						}
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.plain)
+					.accessibilityLabel(String(localized: "All Maps"))
+				}
+				.padding(.horizontal, 8)
+				.padding(.vertical, 8)
+				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+				.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			}
+			
+			ScrollViewReader { proxy in
+				ScrollView(.horizontal, showsIndicators: false) {
+					HStack(spacing: 6) {
+						ForEach(reports) { report in
+							let isSelected = (report.mapID == selectedReport?.mapID)
+							let mapName = assets?.maps[report.mapID]?.displayName ?? report.mapID.rawValue
+							
+							Button {
+								AppHaptics.selection()
+								withAnimation(.easeInOut(duration: Double(0.18))) {
+									selectedMapID = report.mapID
+								}
+							} label: {
+								HStack(spacing: 5) {
+									MapTierBadgeView(tier: report.tier, size: 18)
+									Text(mapName)
+										.font(.caption.weight(isSelected ? .bold : .semibold))
+										.lineLimit(1)
+								}
+								.foregroundStyle(isSelected ? Color.white : (report.hasPlayed ? Color.primary : Color.secondary))
+								.padding(.horizontal, 10)
+								.padding(.vertical, 6)
+								.background(
+									isSelected ? Color.accentColor : Color.secondaryGroupedBackground,
+									in: Capsule()
+								)
+								.overlay(
+									Capsule()
+										.strokeBorder(
+											isSelected ? Color.clear : Color.cardBorder(for: colorScheme),
+											lineWidth: 1
+										)
+								)
+							}
+							.buttonStyle(.plain)
+							.id(report.mapID)
+						}
+					}
+					.padding(.vertical, 2)
+				}
+				.onAppear {
+					if let id = selectedReport?.mapID {
+						proxy.scrollTo(id, anchor: .center)
+					}
+				}
+				.onChange(of: selectedMapID) { newID in
+					guard let newID else { return }
+					withAnimation(.easeInOut(duration: Double(0.2))) {
+						proxy.scrollTo(newID, anchor: .center)
+					}
 				}
 			}
-			.padding(.vertical, 2)
 		}
 	}
 	
@@ -1674,5 +1781,206 @@ private struct ZoomableMinimapSheet: View {
 				}
 			}
 		}
+	}
+}
+
+// MARK: - Full Map Picker Sheet
+
+private struct MapRatingPickerSheet: View {
+	enum SortMode: String, CaseIterable, Identifiable {
+		case tier
+		case name
+		case matches
+		
+		var id: String { rawValue }
+		var title: LocalizedStringKey {
+			switch self {
+			case .tier: return "Tier"
+			case .name: return "Name"
+			case .matches: return "Matches"
+			}
+		}
+	}
+	
+	let reports: [MapRatingReport]
+	@Binding var selectedMapID: MapID?
+	let assets: AssetCollection?
+	
+	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
+	@State private var sortMode: SortMode = .tier
+	@State private var playedOnly = false
+	
+	private var playedCount: Int {
+		reports.filter(\.hasPlayed).count
+	}
+	
+	private func displayName(for mapID: MapID) -> String {
+		assets?.maps[mapID]?.displayName ?? mapID.rawValue
+	}
+	
+	private var displayedReports: [MapRatingReport] {
+		let filtered = playedOnly ? reports.filter(\.hasPlayed) : reports
+		switch sortMode {
+		case .tier:
+			return filtered
+		case .name:
+			return filtered.sorted {
+				displayName(for: $0.mapID).localizedCaseInsensitiveCompare(displayName(for: $1.mapID)) == .orderedAscending
+			}
+		case .matches:
+			return filtered.sorted { lhs, rhs in
+				if lhs.totalMatches != rhs.totalMatches {
+					return lhs.totalMatches > rhs.totalMatches
+				}
+				return lhs.score > rhs.score
+			}
+		}
+	}
+	
+	private let gridColumns = [
+		GridItem(.flexible(), spacing: 10),
+		GridItem(.flexible(), spacing: 10),
+	]
+	
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(spacing: 14) {
+					HStack(spacing: 10) {
+						Picker("Sort", selection: $sortMode) {
+							ForEach(SortMode.allCases) { mode in
+								Text(mode.title).tag(mode)
+							}
+						}
+						.pickerStyle(.segmented)
+						
+						Button {
+							AppHaptics.selection()
+							withAnimation(.easeInOut(duration: Double(0.15))) {
+								playedOnly.toggle()
+							}
+						} label: {
+							HStack(spacing: 4) {
+								Text("Played Only")
+									.lineLimit(1)
+								Text("\(playedCount)/\(reports.count)")
+									.monospacedDigit()
+									.opacity(Double(0.8))
+							}
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(playedOnly ? Color.white : Color.primary)
+							.padding(.horizontal, 10)
+							.padding(.vertical, 7)
+							.background(
+								playedOnly ? Color.accentColor : Color.secondaryGroupedBackground,
+								in: Capsule()
+							)
+							.overlay(
+								Capsule()
+									.strokeBorder(
+										playedOnly ? Color.clear : Color.cardBorder(for: colorScheme),
+										lineWidth: 1
+									)
+							)
+						}
+						.buttonStyle(.plain)
+						.fixedSize(horizontal: true, vertical: false)
+					}
+					
+					if displayedReports.isEmpty {
+						Text("No maps match this filter.")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+							.frame(maxWidth: .infinity)
+							.padding(.vertical, 36)
+					} else {
+						LazyVGrid(columns: gridColumns, spacing: 10) {
+							ForEach(displayedReports) { report in
+								let isSelected = (report.mapID == selectedMapID)
+								let mapName = displayName(for: report.mapID)
+								
+								Button {
+									AppHaptics.selection()
+									selectedMapID = report.mapID
+									dismiss()
+								} label: {
+									ZStack(alignment: .leading) {
+										GeometryReader { geo in
+											MapImage.splash(report.mapID, bucket: .icon)
+												.aspectRatio(contentMode: .fill)
+												.frame(width: geo.size.width, height: geo.size.height)
+												.clipped()
+										}
+										.overlay(
+											LinearGradient(
+												colors: [
+													Color.black.opacity(Double(0.84)),
+													Color.black.opacity(Double(0.32)),
+												],
+												startPoint: .leading,
+												endPoint: .trailing
+											)
+										)
+										
+										HStack(spacing: 6) {
+											VStack(alignment: .leading, spacing: 2) {
+												Text(mapName)
+													.font(.subheadline.weight(.black))
+													.textCase(.uppercase)
+													.foregroundStyle(.white)
+													.lineLimit(1)
+													.minimumScaleFactor(0.85)
+												
+												if report.hasPlayed {
+													Text("\(report.score) · \(report.totalMatches)G · \(Int((report.overallWinRate * Double(100)).rounded()))%")
+														.font(.caption2.weight(.semibold).monospacedDigit())
+														.foregroundStyle(.white.opacity(Double(0.78)))
+														.lineLimit(1)
+														.minimumScaleFactor(0.8)
+												} else {
+													Text("No matches")
+														.font(.caption2)
+														.foregroundStyle(.white.opacity(Double(0.55)))
+														.lineLimit(1)
+												}
+											}
+											
+											Spacer(minLength: 2)
+											
+											MapTierBadgeView(tier: report.tier, size: 32)
+										}
+										.padding(.horizontal, 10)
+										.padding(.vertical, 8)
+									}
+									.frame(height: 68)
+									.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+									.overlay(
+										RoundedRectangle(cornerRadius: 12, style: .continuous)
+											.strokeBorder(
+												isSelected ? Color(red: 0.45, green: 0.85, blue: 0.90) : Color.white.opacity(Double(0.12)),
+												lineWidth: isSelected ? 2 : 1
+											)
+									)
+								}
+								.buttonStyle(.plain)
+							}
+						}
+					}
+				}
+				.padding(16)
+			}
+			.background(Color.groupedBackground.ignoresSafeArea())
+			.navigationTitle("Select Map")
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .navigationBarTrailing) {
+					Button("Done") { dismiss() }
+						.fontWeight(.semibold)
+				}
+			}
+		}
+		.presentationDetents([.medium, .large])
+		.presentationDragIndicator(.visible)
 	}
 }
