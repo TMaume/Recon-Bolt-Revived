@@ -34,6 +34,7 @@ struct ActWrappedView: View {
 	@State private var isMergedAccounts = false
 	@State private var isShowingShareSheet = false
 	@State private var shareKind: ActWrappedShareKind = .fullPoster
+	@State private var rebuildTask: Task<Void, Never>?
 
 	private let slideTitles = [
 		String(localized: "Overview"),
@@ -88,11 +89,12 @@ struct ActWrappedView: View {
 			}
 			.skeletonCrossfade(value: report != nil || !isLoading)
 		}
-		.preferredColorScheme(.dark)
+		.environment(\.colorScheme, .dark)
+		.toolbarColorScheme(.dark, for: .navigationBar)
 		.navigationTitle("Act Wrapped")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
-			ToolbarItemGroup(placement: .topBarTrailing) {
+			ToolbarItemGroup(placement: .navigationBarTrailing) {
 				toneToggleButton
 
 				if accountManager.storedAccounts.count > 1 {
@@ -133,9 +135,14 @@ struct ActWrappedView: View {
 			await loadDiskAndBuild()
 		}
 		.onChange(of: selectedActID) { _ in
-			Task {
+			rebuildTask?.cancel()
+			rebuildTask = Task {
 				await rebuildCurrentAct()
 			}
+		}
+		.onDisappear {
+			rebuildTask?.cancel()
+			rebuildTask = nil
 		}
 	}
 
@@ -171,10 +178,16 @@ struct ActWrappedView: View {
 
 	private var actSelectorMenu: some View {
 		Menu {
-			Picker("Select Act", selection: $selectedActID) {
-				ForEach(actOptions) { option in
-					Text("\(option.act.shortDisplayLabel) (\(option.totalCount))")
-						.tag(Optional(option.id))
+			ForEach(actOptions) { option in
+				Button {
+					selectedActID = option.id
+				} label: {
+					HStack {
+						Text("\(option.act.shortDisplayLabel) (\(option.totalCount))")
+						if selectedActID == option.id {
+							Image(systemName: "checkmark")
+						}
+					}
 				}
 			}
 		} label: {
@@ -204,22 +217,30 @@ struct ActWrappedView: View {
 				)
 			}
 
-			TabView(selection: $currentSlide) {
-				ActWrappedOverviewSlide(report: report, user: user, identity: identity, tone: tone).tag(0)
-				ActWrappedChronotypeSlide(report: report, tone: tone).tag(1)
-				ActWrappedMechanicsSlide(report: report, tone: tone).tag(2)
-				ActWrappedAgentSlide(report: report, tone: tone).tag(3)
-				ActWrappedSpatialSlide(report: report, tone: tone).tag(4)
-				ActWrappedEconomySlide(report: report, tone: tone).tag(5)
-				ActWrappedNarrativeSlide(report: report, tone: tone).tag(6)
-				ActWrappedSocialSlide(report: report, tone: tone).tag(7)
-				ActWrappedLegacySlide(report: report, tone: tone) { kind in
-					shareKind = kind
-					isShowingShareSheet = true
-				}
-				.tag(8)
+			ZStack {
+				currentSlideView(report: report)
+					.id(currentSlide)
+					.transition(.opacity)
 			}
-			.tabViewStyle(.page(indexDisplayMode: .never))
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+			.contentShape(Rectangle())
+			.simultaneousGesture(
+				DragGesture(minimumDistance: 24)
+					.onEnded { value in
+						let dx = value.translation.width
+						let dy = value.translation.height
+						guard abs(dx) > 55, abs(dx) > abs(dy) * 1.4 else { return }
+						if dx < 0, currentSlide < slideTitles.count - 1 {
+							withAnimation(.easeInOut(duration: Double(0.22))) {
+								currentSlide += 1
+							}
+						} else if dx > 0, currentSlide > 0 {
+							withAnimation(.easeInOut(duration: Double(0.22))) {
+								currentSlide -= 1
+							}
+						}
+					}
+			)
 
 			ActWrappedFooterControls(
 				currentSlide: $currentSlide,
@@ -232,6 +253,35 @@ struct ActWrappedView: View {
 		}
 		.padding(.top, 8)
 		.padding(.bottom, 10)
+	}
+
+	@ViewBuilder
+	private func currentSlideView(report: ActWrappedReport) -> some View {
+		switch currentSlide {
+		case 0:
+			ActWrappedOverviewSlide(report: report, user: user, identity: identity, tone: tone)
+		case 1:
+			ActWrappedChronotypeSlide(report: report, tone: tone)
+		case 2:
+			ActWrappedMechanicsSlide(report: report, tone: tone)
+		case 3:
+			ActWrappedAgentSlide(report: report, tone: tone)
+		case 4:
+			ActWrappedSpatialSlide(report: report, tone: tone)
+		case 5:
+			ActWrappedEconomySlide(report: report, tone: tone)
+		case 6:
+			ActWrappedNarrativeSlide(report: report, tone: tone)
+		case 7:
+			ActWrappedSocialSlide(report: report, tone: tone)
+		case 8:
+			ActWrappedLegacySlide(report: report, tone: tone) { kind in
+				shareKind = kind
+				isShowingShareSheet = true
+			}
+		default:
+			ActWrappedOverviewSlide(report: report, user: user, identity: identity, tone: tone)
+		}
 	}
 
 	private var storyProgressBar: some View {
@@ -253,6 +303,14 @@ struct ActWrappedView: View {
 			}
 		}
 		.padding(.horizontal, 18)
+	}
+
+	static var defaultAmbientBackground: LinearGradient {
+		LinearGradient(
+			colors: [Color(red: 0.28, green: 0.08, blue: 0.14), Color(red: 0.04, green: 0.05, blue: 0.08)],
+			startPoint: .topLeading,
+			endPoint: .bottomTrailing
+		)
 	}
 
 	private var ambientBackground: some View {
@@ -625,6 +683,7 @@ private struct ActWrappedFooterControls: View {
 	let onShare: () -> Void
 
 	var body: some View {
+		let safeIndex = min(max(0, currentSlide), max(0, slideTitles.count - 1))
 		HStack {
 			Button {
 				withAnimation(.easeInOut(duration: Double(0.24))) {
@@ -643,9 +702,11 @@ private struct ActWrappedFooterControls: View {
 
 			Spacer()
 
-			Text("\(slideTitles[currentSlide]) · \(currentSlide + 1)/\(slideTitles.count)")
-				.font(.caption.weight(.bold).monospacedDigit())
-				.foregroundStyle(.white.opacity(Double(0.65)))
+			if !slideTitles.isEmpty {
+				Text("\(slideTitles[safeIndex]) · \(safeIndex + 1)/\(slideTitles.count)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.white.opacity(Double(0.65)))
+			}
 
 			Spacer()
 
@@ -688,58 +749,133 @@ private struct ActWrappedStageSkeletonView: View {
 	var body: some View {
 		VStack(spacing: 10) {
 			HStack(spacing: 4) {
-				ForEach(0..<slideCount, id: \.self) { _ in
+				ForEach(0..<slideCount, id: \.self) { index in
 					Capsule()
-						.fill(Color.white.opacity(Double(0.2)))
+						.fill(index == 0 ? Color.white : Color.white.opacity(Double(0.22)))
 						.frame(height: 3.5)
 						.frame(maxWidth: .infinity)
 						.padding(.vertical, 4)
 				}
 			}
-			.padding(.horizontal, 16)
+			.padding(.horizontal, 18)
 			
-			Spacer(minLength: 8)
-			
-			VStack(spacing: 16) {
-				RoundedRectangle(cornerRadius: 8, style: .continuous)
-					.fill(Color.white.opacity(Double(0.14)))
-					.frame(width: 140, height: 16)
-				RoundedRectangle(cornerRadius: 12, style: .continuous)
-					.fill(Color.white.opacity(Double(0.18)))
-					.frame(width: 210, height: 34)
-				RoundedRectangle(cornerRadius: 16, style: .continuous)
-					.fill(Color.white.opacity(Double(0.10)))
-					.frame(maxWidth: .infinity)
-					.frame(height: 220)
-				RoundedRectangle(cornerRadius: 8, style: .continuous)
-					.fill(Color.white.opacity(Double(0.10)))
-					.frame(width: 160, height: 14)
+			ScrollView(showsIndicators: false) {
+				VStack(alignment: .leading, spacing: 16) {
+					ZStack(alignment: .bottomLeading) {
+						Color.white.opacity(Double(0.06))
+							.frame(height: 120)
+							.overlay {
+								LinearGradient(
+									colors: [.black.opacity(Double(0.15)), .black.opacity(Double(0.88))],
+									startPoint: .top,
+									endPoint: .bottom
+								)
+							}
+						
+						VStack(alignment: .leading, spacing: 3) {
+							Text("V25 — ACT I")
+								.font(.system(size: 11, weight: .black))
+								.tracking(1.3)
+								.foregroundStyle(.tint)
+							Text("PlayerName#TAG")
+								.font(.title3.weight(.black))
+								.foregroundStyle(.white)
+							Text("V25")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.white.opacity(Double(0.68)))
+						}
+						.padding(14)
+					}
+					.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+					.overlay {
+						RoundedRectangle(cornerRadius: 18, style: .continuous)
+							.strokeBorder(.white.opacity(Double(0.14)), lineWidth: 1)
+					}
+					
+					VStack(alignment: .leading, spacing: 4) {
+						wrappedSectionLabel("Time in Action")
+						
+						HStack(alignment: .firstTextBaseline, spacing: 8) {
+							Text("0.0")
+								.font(.system(size: 56, weight: .black, design: .rounded))
+								.monospacedDigit()
+								.foregroundStyle(.white)
+							Text("HOURS")
+								.font(.title3.weight(.black))
+								.foregroundStyle(.white.opacity(Double(0.6)))
+						}
+						
+						Text("Across 0 matches and 0 rounds played.")
+							.font(.subheadline)
+							.foregroundStyle(.white.opacity(Double(0.74)))
+					}
+					
+					HStack(spacing: 10) {
+						wrappedStatChip(title: "RECORD", value: "0W–0L", tint: .white)
+						wrappedStatChip(title: "WIN RATE", value: "0.0%", tint: Color.valorantRed)
+						wrappedStatChip(title: "K/D", value: "0.00", tint: .white)
+					}
+					
+					wrappedCard {
+						HStack(spacing: 12) {
+							Image(systemName: "shield.lefthalf.filled")
+								.font(.title2.weight(.bold))
+								.foregroundStyle(.tint)
+								.frame(width: 46, height: 46)
+								.background(Color.accentColor.opacity(Double(0.18)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+							
+							VStack(alignment: .leading, spacing: 3) {
+								Text("YOUR ACT PERSONA")
+									.font(.system(size: 10, weight: .black))
+									.tracking(1.1)
+									.foregroundStyle(.tint)
+								Text("Tactical Grinder")
+									.font(.headline.weight(.bold))
+									.foregroundStyle(.white)
+								Text("0 rounds battled across the Act.")
+									.font(.caption)
+									.foregroundStyle(.white.opacity(Double(0.76)))
+									.fixedSize(horizontal: false, vertical: true)
+							}
+						}
+					}
+				}
+				.padding(.horizontal, 20)
+				.padding(.vertical, 12)
+				.redacted(reason: .placeholder)
 			}
-			.padding(24)
-			.frame(maxWidth: .infinity)
-			.background(Color.white.opacity(Double(0.06)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-			.padding(.horizontal, 16)
-			
-			Spacer(minLength: 8)
 			
 			HStack {
-				Circle()
-					.fill(Color.white.opacity(Double(0.12)))
-					.frame(width: 38, height: 38)
+				Label("Back", systemImage: "chevron.left")
+					.font(.caption.weight(.bold))
+					.foregroundStyle(.white.opacity(Double(0.25)))
+					.padding(.horizontal, 12)
+					.padding(.vertical, 7)
+					.background(Color.white.opacity(Double(0.08)), in: Capsule())
+				
 				Spacer()
-				Capsule()
-					.fill(Color.white.opacity(Double(0.16)))
-					.frame(width: 112, height: 38)
+				
+				Text("Overview · 1/\(slideCount)")
+					.font(.caption.weight(.bold).monospacedDigit())
+					.foregroundStyle(.white.opacity(Double(0.65)))
+				
 				Spacer()
-				Circle()
-					.fill(Color.white.opacity(Double(0.12)))
-					.frame(width: 38, height: 38)
+				
+				HStack(spacing: 4) {
+					Text("Next")
+					Image(systemName: "chevron.right")
+				}
+				.font(.caption.weight(.bold))
+				.foregroundStyle(.white)
+				.padding(.horizontal, 14)
+				.padding(.vertical, 7)
+				.background(.tint, in: Capsule())
 			}
-			.padding(.horizontal, 20)
+			.padding(.horizontal, 18)
+			.redacted(reason: .placeholder)
 		}
 		.padding(.top, 8)
 		.padding(.bottom, 10)
-		.redacted(reason: .placeholder)
 		.accessibilityLabel("Loading Act Wrapped")
 	}
 }
@@ -761,10 +897,11 @@ struct HubActWrappedLoaderView: View {
 					.transition(.opacity)
 			} else {
 				ZStack {
-					Color.black.ignoresSafeArea()
+					ActWrappedView.defaultAmbientBackground.ignoresSafeArea()
 					ActWrappedStageSkeletonView()
 				}
-				.preferredColorScheme(.dark)
+				.environment(\.colorScheme, .dark)
+				.toolbarColorScheme(.dark, for: .navigationBar)
 				.navigationTitle("Act Wrapped")
 				.navigationBarTitleDisplayMode(.inline)
 				.transition(.opacity)

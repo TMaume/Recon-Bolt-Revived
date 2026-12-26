@@ -491,7 +491,6 @@ struct ReferenceView: View {
 						.buttonStyle(.reconCardPress)
 						
 						HubActWrappedTile(userID: userID)
-							.id(userID)
 					}
 					
 					HStack(spacing: cardPairSpacing) {
