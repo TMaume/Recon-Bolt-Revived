@@ -36,10 +36,7 @@ struct EconomyView: View {
 	
 	private var overallSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("OVERALL")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Overall", systemImage: "banknote.fill")
 			
 			LazyVGrid(
 				columns: [
@@ -48,23 +45,36 @@ struct EconomyView: View {
 				],
 				spacing: 10
 			) {
-				econTile("Avg Loadout", value: "\(Int(econ.avgLoadoutValue.rounded())) cr")
-				econTile("Avg Spend / Rd", value: "\(Int(econ.avgSpendPerRound.rounded())) cr")
-				econTile("Dmg / 1k Credits", value: String(format: "%.0f", econ.damagePer1000Spent))
-				econTile("Total Spent", value: formattedCredits(econ.totalSpent))
+				ReconMetricTile(
+					icon: "backpack.fill",
+					title: "Avg Loadout",
+					value: "\(Int(econ.avgLoadoutValue.rounded())) cr"
+				)
+				ReconMetricTile(
+					icon: "creditcard.fill",
+					title: "Avg Spend / Rd",
+					value: "\(Int(econ.avgSpendPerRound.rounded())) cr",
+					iconColor: .valorantBlue
+				)
+				ReconMetricTile(
+					icon: "flame.fill",
+					title: "Dmg / 1k Credits",
+					value: String(format: "%.0f", econ.damagePer1000Spent),
+					iconColor: .orange
+				)
+				ReconMetricTile(
+					icon: "sum",
+					title: "Total Spent",
+					value: formattedCredits(econ.totalSpent),
+					iconColor: .valorantPositive
+				)
 			}
-			.padding(12)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	private var buyTypesSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("BY BUY TYPE")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("By Buy Type", systemImage: "bag.fill")
 			
 			VStack(spacing: 12) {
 				ForEach(Statistics.Economy.BuyType.allCases) { buyType in
@@ -101,18 +111,14 @@ struct EconomyView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	private var spendByQueueSection: some View {
 		let rows = econ.byQueue.sorted { $0.value.rounds > $1.value.rounds }
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("SPEND BY QUEUE")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Spend by Queue", systemImage: "list.bullet")
 			
 			VStack(spacing: 0) {
 				ForEach(rows.indexed(), id: \.element.key) { index, item in
@@ -143,18 +149,14 @@ struct EconomyView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	private var loadoutDeltaSection: some View {
 		let buckets = bucketedLoadoutDelta
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("WIN RATE BY LOADOUT DELTA")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Win Rate by Loadout Delta", systemImage: "chart.bar.xaxis")
 			
 			VStack(alignment: .leading, spacing: 8) {
 				Chart {
@@ -192,8 +194,7 @@ struct EconomyView: View {
 					.foregroundStyle(.secondary)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -221,19 +222,6 @@ struct EconomyView: View {
 			let wr = Double(tally.wins) * Double(100) / Double(tally.total)
 			return DeltaBucket(label: label, winRate: wr)
 		}
-	}
-	
-	private func econTile(_ title: LocalizedStringKey, value: String) -> some View {
-		VStack(alignment: .leading, spacing: 6) {
-			Text(title)
-				.font(.caption.weight(.medium))
-				.foregroundStyle(.secondary)
-			Text(value)
-				.font(.title3.weight(.bold).monospacedDigit())
-		}
-		.padding(12)
-		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
 	}
 	
 	private func formattedCredits(_ amount: Int) -> String {

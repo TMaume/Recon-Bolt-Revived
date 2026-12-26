@@ -101,7 +101,7 @@ struct KDRatioView: View {
 			.padding(.vertical, 12)
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("Kill Death Ratio")
+		.navigationTitle("K/D Ratio")
 		.navigationBarTitleDisplayMode(.inline)
 		.onAppear {
 			recomputeBreakdowns()
@@ -131,20 +131,13 @@ struct KDRatioView: View {
 	
 	private var timelineSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("PERFORMANCE TIMELINE")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-				Spacer()
-				Picker("Metric", selection: $timelineMetric) {
-					ForEach(TimelineMetric.allCases) { metric in
-						Text(metric.localizedName).tag(metric)
-					}
-				}
-				.pickerStyle(.segmented)
-				.frame(width: 130)
-			}
-			.padding(.horizontal, 4)
+			ReconSectionHeader("Performance Timeline", systemImage: "chart.xyaxis.line")
+			
+			ReconSegmentedBar(
+				options: TimelineMetric.allCases,
+				selection: $timelineMetric,
+				label: { $0.localizedName }
+			)
 			
 			VStack(alignment: .leading, spacing: 10) {
 				if kdStats.byMatch.isEmpty {
@@ -198,8 +191,7 @@ struct KDRatioView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -208,10 +200,7 @@ struct KDRatioView: View {
 		let rows = cached.byAgent
 		if !rows.isEmpty {
 			VStack(alignment: .leading, spacing: 8) {
-				Text("BY AGENT")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+				ReconSectionHeader("By Agent", systemImage: "person.fill")
 				
 				LazyVStack(spacing: 0) {
 					ForEach(rows.indexed(), id: \.element.key) { index, item in
@@ -253,8 +242,7 @@ struct KDRatioView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -264,10 +252,7 @@ struct KDRatioView: View {
 		let rows = cached.byMap
 		if !rows.isEmpty {
 			VStack(alignment: .leading, spacing: 8) {
-				Text("BY MAP")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+				ReconSectionHeader("By Map", systemImage: "map.fill")
 				
 				LazyVStack(spacing: 0) {
 					ForEach(rows.indexed(), id: \.element.key) { index, item in
@@ -303,8 +288,7 @@ struct KDRatioView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -313,10 +297,7 @@ struct KDRatioView: View {
 	private var byWeaponSection: some View {
 		let rows = cached.byWeapon
 		VStack(alignment: .leading, spacing: 8) {
-			Text("BY WEAPON")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("By Weapon", systemImage: "scope")
 			
 			LazyVStack(spacing: 0) {
 				ForEach(rows.indexed(), id: \.element.key) { index, item in
@@ -346,8 +327,7 @@ struct KDRatioView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -355,10 +335,7 @@ struct KDRatioView: View {
 	private var byPremadeSection: some View {
 		let rows = cached.byPremade
 		VStack(alignment: .leading, spacing: 8) {
-			Text("BY PREMADE TEAMMATE")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("By Premade Teammate", systemImage: "person.2.fill")
 			
 			if rows.isEmpty {
 				Text("No games played with premade teammates.")
@@ -366,8 +343,7 @@ struct KDRatioView: View {
 					.foregroundStyle(.secondary)
 					.padding(16)
 					.frame(maxWidth: .infinity, alignment: .leading)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-					.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			} else {
 				LazyVStack(spacing: 0) {
 					ForEach(rows.indexed(), id: \.element.key) { index, item in
@@ -390,8 +366,7 @@ struct KDRatioView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -404,10 +379,7 @@ struct KDRatioView: View {
 			let visible = topMatches.prefix(limit)
 			
 			VStack(alignment: .leading, spacing: 8) {
-				Text("YOUR BEST MATCHES")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.padding(.horizontal, 4)
+				ReconSectionHeader("Your Best Matches", systemImage: "star.fill")
 				
 				LazyVStack(spacing: 0) {
 					ForEach(visible.indexed(), id: \.element.id) { index, entry in
@@ -477,8 +449,7 @@ struct KDRatioView: View {
 						.buttonStyle(.tactileRow)
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}

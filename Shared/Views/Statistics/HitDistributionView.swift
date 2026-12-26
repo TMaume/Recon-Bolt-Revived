@@ -15,6 +15,7 @@ struct HitDistributionView: View {
 	
 	@State var smoothing = 0.0
 	@State private var expandedCategories: Set<WeaponInfo.Category> = []
+	@State private var didAutoExpandTopCategory = false
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	
@@ -38,8 +39,7 @@ struct HitDistributionView: View {
 				}
 				.frame(maxWidth: .infinity)
 				.padding(24)
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 				.padding(.horizontal, 16)
 				.padding(.vertical, 12)
 			} else {
@@ -52,6 +52,12 @@ struct HitDistributionView: View {
 				}
 				.padding(.horizontal, 16)
 				.padding(.vertical, 12)
+				.onAppear {
+					guard !didAutoExpandTopCategory,
+						  let topCategory = weaponCategoryGroups.first?.category else { return }
+					didAutoExpandTopCategory = true
+					expandedCategories.insert(topCategory)
+				}
 			}
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
@@ -61,25 +67,28 @@ struct HitDistributionView: View {
 	
 	private var chartOverTimeSection: some View {
 		let count = distribution.byMatch.count
+		let windowSize = Int(ceil(pow(smoothingLogBase, smoothing)))
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("Distribution Over Time", comment: "Hit Distribution Stats: section")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Distribution Over Time", systemImage: "chart.xyaxis.line")
 			
 			VStack(spacing: 12) {
 				ChartOverTime(
 					distribution: distribution,
-					smoothingWindowSize: Int(ceil(pow(smoothingLogBase, smoothing)))
+					smoothingWindowSize: windowSize
 				)
 				.frame(height: 190)
 				
 				Divider().opacity(Double(0.25))
 				
-				HStack(spacing: 12) {
-					Text("Smoothing", comment: "Hit Distribution Stats: smoothing slider")
-						.font(.subheadline.weight(.medium))
+				VStack(spacing: 6) {
+					HStack {
+						Text("Smoothing", comment: "Hit Distribution Stats: smoothing slider")
+							.font(.subheadline.weight(.medium))
+						Spacer()
+						Text(windowSize <= 1 ? String(localized: "Off") : String(localized: "\(windowSize) matches"))
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
 					
 					Slider(
 						value: $smoothing,
@@ -89,8 +98,7 @@ struct HitDistributionView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			
 			Text("Data from \(count) game(s) (\(statistics.matches.count - count) skipped lacking data)", comment: "Hit Distribution Stats")
 				.font(.footnote.monospacedDigit())
@@ -101,18 +109,13 @@ struct HitDistributionView: View {
 	
 	private var overallSection: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("Overall", comment: "Hit Distribution Stats: section")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Overall", systemImage: "scope")
 			
 			VStack(spacing: 12) {
 				distributionGrid(for: distribution.overall)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -196,11 +199,7 @@ struct HitDistributionView: View {
 	private var byWeaponSection: some View {
 		let groups = weaponCategoryGroups
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("By Weapon", comment: "Hit Distribution Stats: section")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("By Weapon", systemImage: "scope")
 			
 			LazyVStack(spacing: 12) {
 				ForEach(groups) { group in
@@ -272,8 +271,7 @@ struct HitDistributionView: View {
 				}
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	@ScaledMetric(relativeTo: .headline) private var weaponIconHeight = 28

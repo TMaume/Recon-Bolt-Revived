@@ -106,8 +106,7 @@ struct RankedAnalysisPreviewCard: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private var mmrPreviewTile: some View {
@@ -262,12 +261,11 @@ struct RankedAnalysisView: View {
 	var body: some View {
 		ScrollView {
 			LazyVStack(alignment: .leading, spacing: 18) {
-				Picker("Window", selection: $window) {
-					ForEach(RankedAnalysis.Window.allCases) { option in
-						Text(option.localizedName).tag(option)
-					}
-				}
-				.pickerStyle(.segmented)
+				ReconSegmentedBar(
+					options: RankedAnalysis.Window.allCases,
+					selection: $window,
+					label: { $0.localizedName }
+				)
 				
 				Group {
 					if let analysis {
@@ -485,8 +483,7 @@ struct RankedAnalysisView: View {
 			}
 		}
 		.padding(12)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-		.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
 	private func rankCard(_ analysis: RankedAnalysis) -> some View {
@@ -561,8 +558,7 @@ struct RankedAnalysisView: View {
 			}
 		}
 		.padding(14)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .accentColor)
 	}
 	
 	private func matchAnalysisSummaryCard(_ analysis: RankedAnalysis) -> some View {
@@ -570,10 +566,11 @@ struct RankedAnalysisView: View {
 		let mmrColor: Color = mmr.signal.isPositive == true ? .valorantPositive : (mmr.signal.isPositive == false ? Color.valorantRed : .secondary)
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("MATCH ANALYSIS SUMMARY · \(window.localizedName.localizedUppercase)")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Match Analysis Summary", systemImage: "waveform.path.ecg") {
+				Text(window.localizedName)
+					.font(.caption2.weight(.bold))
+					.foregroundStyle(.secondary)
+			}
 			
 			VStack(alignment: .leading, spacing: 14) {
 				// Hidden MMR
@@ -651,8 +648,7 @@ struct RankedAnalysisView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -732,16 +728,11 @@ struct RankedAnalysisView: View {
 		let pctText = pct >= 0 ? "+\(pct)%" : "\(pct)%"
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("PERFORMANCE VS LOBBY")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-				Spacer()
+			ReconSectionHeader("Performance vs Lobby", systemImage: "chart.bar.xaxis") {
 				Text("\(perf.detailedMatchCount) detailed")
-					.font(.caption2)
+					.font(.caption2.monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 4)
 			
 			VStack(alignment: .leading, spacing: 12) {
 				Text(perf.verdict.headline)
@@ -808,8 +799,7 @@ struct RankedAnalysisView: View {
 				}
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -847,18 +837,14 @@ struct RankedAnalysisView: View {
 		}
 		.padding(14)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme, accentTint: .valorantGold)
 	}
 	
 	private func rrChartCard(_ analysis: RankedAnalysis) -> some View {
 		let chronological = Array(analysis.matches.reversed())
 		let showAnnotations = chronological.count <= 10
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("RR WON & LOST")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("RR Won & Lost", systemImage: "chart.bar.fill")
 			
 			Chart {
 				RuleMark(y: .value("Zero", 0))
@@ -888,8 +874,7 @@ struct RankedAnalysisView: View {
 				AxisMarks(position: .leading)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -898,16 +883,11 @@ struct RankedAnalysisView: View {
 		let displayedMatches = showAllMatches ? analysis.matches : Array(analysis.matches.prefix(10))
 		let hasMore = analysis.matches.count > 10 && !showAllMatches
 		return VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("RECENT RANKED MATCHES")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-				Spacer()
+			ReconSectionHeader("Recent Ranked Matches", systemImage: "clock.arrow.circlepath") {
 				Text("\(wrPct)% win rate")
 					.font(.caption.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 4)
 			
 			VStack(spacing: 0) {
 				ForEach(Array(displayedMatches.enumerated()), id: \.element.id) { index, entry in
@@ -939,8 +919,7 @@ struct RankedAnalysisView: View {
 					.buttonStyle(.tactileRow)
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -1022,10 +1001,11 @@ struct RankedAnalysisView: View {
 	
 	private func agentPerformanceCard(_ agents: [RankedAnalysis.AgentSummary]) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text("AGENT PERFORMANCE (WIN RATE)")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("Agent Performance", systemImage: "person.fill") {
+				Text("Win Rate")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.secondary)
+			}
 			
 			VStack(spacing: 0) {
 				ForEach(Array(agents.enumerated()), id: \.element.id) { index, item in
@@ -1073,8 +1053,7 @@ struct RankedAnalysisView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 }

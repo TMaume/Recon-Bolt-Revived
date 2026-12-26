@@ -32,6 +32,38 @@ struct WinRateView: View {
 		}
 	}
 	
+	private enum StartingSideOption: String, CaseIterable, Identifiable {
+		case total
+		case attacking
+		case defending
+		
+		var id: String { rawValue }
+		
+		var side: Side? {
+			switch self {
+			case .total: return nil
+			case .attacking: return .attacking
+			case .defending: return .defending
+			}
+		}
+		
+		init(side: Side?) {
+			switch side {
+			case nil: self = .total
+			case .attacking: self = .attacking
+			case .defending: self = .defending
+			}
+		}
+		
+		var localizedName: String {
+			switch self {
+			case .total: return String(localized: "Total", comment: "Win Rate Stats: side name")
+			case .attacking: return String(localized: "Attacking", comment: "Win Rate Stats: side name")
+			case .defending: return String(localized: "Defending", comment: "Win Rate Stats: side name")
+			}
+		}
+	}
+	
 	private enum AgentSort: String, CaseIterable, Identifiable {
 		case matches = "Matches"
 		case winRate = "Win Rate"
@@ -89,7 +121,10 @@ struct WinRateView: View {
 			)
 			.padding(.horizontal, 16)
 			.padding(.top, 8)
-			.padding(.bottom, 6)
+			.padding(.bottom, 8)
+			
+			Divider()
+				.opacity(Double(0.25))
 			
 			ScrollView {
 				LazyVStack(alignment: .leading, spacing: 18) {
@@ -126,16 +161,18 @@ struct WinRateView: View {
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.toolbar {
-			ToolbarItem(placement: .navigationBarTrailing) {
-				Button {
-					withAnimation(.easeInOut) {
-						shouldNormalize.toggle()
+			if activeTab != .agent && activeTab != .teammate {
+				ToolbarItem(placement: .navigationBarTrailing) {
+					Button {
+						withAnimation(.easeInOut) {
+							shouldNormalize.toggle()
+						}
+					} label: {
+						Label(
+							shouldNormalize ? String(localized: "Normalized") : String(localized: "Raw Counts"),
+							systemImage: shouldNormalize ? "percent" : "chart.bar"
+						)
 					}
-				} label: {
-					Label(
-						shouldNormalize ? String(localized: "Normalized") : String(localized: "Raw Counts"),
-						systemImage: shouldNormalize ? "percent" : "chart.bar"
-					)
 				}
 			}
 		}
@@ -148,18 +185,13 @@ struct WinRateView: View {
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text(title)
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader(LocalizedStringKey(title), systemImage: "chart.bar.fill")
 			
 			VStack(alignment: .leading, spacing: 12) {
 				content()
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -182,12 +214,7 @@ struct WinRateView: View {
 		}
 		
 		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("By Agent", comment: "Win Rate Stats: section")
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.textCase(.uppercase)
-				Spacer()
+			ReconSectionHeader("By Agent", systemImage: "person.fill") {
 				Menu {
 					ForEach(AgentSort.allCases) { option in
 						Button {
@@ -209,7 +236,6 @@ struct WinRateView: View {
 					.foregroundStyle(.tint)
 				}
 			}
-			.padding(.horizontal, 4)
 			
 			LazyVStack(spacing: 0) {
 				ForEach(sortedAgents.indexed(), id: \.element.key) { index, item in
@@ -236,19 +262,14 @@ struct WinRateView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
 	private var byPremadeSection: some View {
 		let topMates = Array(winRate.byPremade.sorted(by: { $0.value.total > $1.value.total }).prefix(10))
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("By Premade Teammate", comment: "Win Rate Stats: section")
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader("By Premade Teammate", systemImage: "person.2.fill")
 			
 			LazyVStack(spacing: 0) {
 				ForEach(topMates.indexed(), id: \.element.key) { index, item in
@@ -272,8 +293,7 @@ struct WinRateView: View {
 					}
 				}
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -331,15 +351,15 @@ struct WinRateView: View {
 			Text("Starting Side:", comment: "Win Rate Stats")
 				.font(.callout)
 				.frame(maxWidth: .infinity, alignment: .leading)
-			Picker(
-				String(localized: "Starting Side", comment: "Win Rate Stats: accessibility label"),
-				selection: $startingSideFilter
-			) {
-				Text("Total", comment: "Win Rate Stats: side name").tag(nil as Side?)
-				Text("Attacking", comment: "Win Rate Stats: side name").tag(.attacking as Side?)
-				Text("Defending", comment: "Win Rate Stats: side name").tag(.defending as Side?)
-			}
-			.pickerStyle(.segmented)
+			let sideBinding = Binding<StartingSideOption>(
+				get: { StartingSideOption(side: startingSideFilter) },
+				set: { startingSideFilter = $0.side }
+			)
+			ReconSegmentedBar(
+				options: StartingSideOption.allCases,
+				selection: sideBinding,
+				label: { $0.localizedName }
+			)
 			
 			Text("Filtering by starting side will exclude any matches in single-round modes like Deathmatch, Escalation, etc.")
 				.font(.footnote)

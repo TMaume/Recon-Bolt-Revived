@@ -17,7 +17,7 @@ struct PlaytimeView: View {
 	var statistics: Statistics
 	
 	@State var timeGrouping = DateBinSize.day
-	@State private var expandedSections: Set<CollapsibleSection> = []
+	@State private var expandedSections: Set<CollapsibleSection> = [.queue]
 	@Environment(\.colorScheme) private var colorScheme
 	
 	private var playtime: Playtime { statistics.playtime }
@@ -194,17 +194,12 @@ struct PlaytimeView: View {
 		@ViewBuilder content: () -> Content
 	) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Text(title)
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-				.textCase(.uppercase)
-				.padding(.horizontal, 4)
+			ReconSectionHeader(LocalizedStringKey(title), systemImage: "clock.fill")
 			
 			VStack(spacing: 0) {
 				content()
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-			.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
@@ -254,8 +249,7 @@ struct PlaytimeView: View {
 				content()
 			}
 		}
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-		.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
 	private struct ExpandableCard<Key: Hashable, RowContent: View>: View {
@@ -268,11 +262,7 @@ struct PlaytimeView: View {
 		
 		var body: some View {
 			VStack(alignment: .leading, spacing: 8) {
-				Text(title)
-					.font(.caption.weight(.semibold))
-					.foregroundStyle(.secondary)
-					.textCase(.uppercase)
-					.padding(.horizontal, 4)
+				ReconSectionHeader(LocalizedStringKey(title), systemImage: "person.2.fill")
 				
 				VStack(spacing: 0) {
 					if entries.isEmpty {
@@ -300,8 +290,7 @@ struct PlaytimeView: View {
 											}
 										}
 									}
-									.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-									.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+									.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 									.padding(.horizontal, 16)
 									.padding(.vertical, 12)
 								}
@@ -330,8 +319,7 @@ struct PlaytimeView: View {
 						}
 					}
 				}
-				.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.largeCard, style: .continuous))
-				.cardStroke(AppRadius.largeCard, colorScheme: colorScheme)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
 		}
 	}
@@ -395,43 +383,89 @@ struct FilteredMatchListView: View {
 	var otherID: User.ID
 	var matches: [CompetitiveUpdate]
 	let filter = MatchListFilter()
+	@Environment(\.colorScheme) private var colorScheme
 	
 	var body: some View {
-		List {
-			Section {
-				ViewThatFits {
-					HStack {
-						UserLabel(userID: otherID)
-						Capsule()
-							.opacity(Double(0.2))
-							.frame(height: 1)
-							.frame(minWidth: 20)
-							.layoutPriority(-1)
-						UserLabel(userID: userID)
+		ScrollView {
+			LazyVStack(alignment: .leading, spacing: 16) {
+				VStack(spacing: 12) {
+					ViewThatFits {
+						HStack {
+							UserLabel(userID: otherID)
+								.font(.subheadline.weight(.semibold))
+							Capsule()
+								.fill(Color.secondary.opacity(Double(0.25)))
+								.frame(height: 1)
+								.frame(minWidth: 20)
+								.layoutPriority(-1)
+							UserLabel(userID: userID)
+								.font(.subheadline.weight(.semibold))
+						}
+						
+						VStack(spacing: 4) {
+							UserLabel(userID: otherID)
+								.font(.subheadline.weight(.semibold))
+								.frame(maxWidth: .infinity, alignment: .leading)
+							UserLabel(userID: userID)
+								.font(.subheadline.weight(.semibold))
+								.frame(maxWidth: .infinity, alignment: .trailing)
+						}
 					}
 					
-					VStack(spacing: 4) {
-						UserLabel(userID: otherID)
-							.frame(maxWidth: .infinity, alignment: .leading)
-						UserLabel(userID: userID)
-							.frame(maxWidth: .infinity, alignment: .trailing)
+					Divider()
+						.opacity(Double(0.25))
+					
+					NavigationLink {
+						MatchListView(userID: otherID)
+					} label: {
+						HStack(spacing: 10) {
+							Image(systemName: "person.fill")
+								.font(.caption.weight(.bold))
+								.foregroundStyle(.tint)
+								.frame(width: 26, height: 26)
+								.background {
+									RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+										.fill(.tint)
+										.opacity(Double(0.14))
+								}
+							
+							Text("View Full Profile")
+								.font(.subheadline.weight(.semibold))
+								.foregroundStyle(.primary)
+							
+							Spacer()
+							
+							Image(systemName: "chevron.right")
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.tertiary)
+						}
+						.contentShape(Rectangle())
+					}
+					.buttonStyle(.reconCardPress)
+				}
+				.padding(14)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				
+				VStack(alignment: .leading, spacing: 10) {
+					ReconSectionHeader("Shared Matches", systemImage: "person.2.fill") {
+						Text("\(matches.count)")
+							.font(.caption.weight(.semibold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
+					
+					LazyVStack(spacing: 10) {
+						ForEach(matches) { match in
+							MatchCell(match: match, userID: userID, filter: filter, inList: false)
+						}
 					}
 				}
-				
-				TransparentNavigationLink {
-					MatchListView(userID: otherID)
-				} label: {
-					Label("View Full Profile", systemImage: "person")
-				}
 			}
-			
-			Section {
-				ForEach(matches) { match in
-					MatchCell(match: match, userID: userID, filter: filter)
-				}
-			}
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(Text("Shared Matches", comment: "Playtime Stats: title for view of matches in common with another player"))
+		.navigationBarTitleDisplayMode(.inline)
 	}
 }
 
