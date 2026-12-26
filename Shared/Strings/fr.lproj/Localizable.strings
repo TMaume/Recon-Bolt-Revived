@@ -5241,3 +5241,35 @@ Round Details: killed by unknown/unspecified weapon */
 "Debug" = "Débogage";
 "Preview Community Popup" = "Aperçu du pop-up communautaire";
 "Displays the GitHub & Discord support popup immediately for visual testing without affecting display cooldowns." = "Affiche immédiatement le pop-up de soutien GitHub & Discord pour tester le rendu sans affecter les délais d'affichage.";
+
+"Holiday Crimson" = "Noël Carmin";
+"Festive wreath on deep crimson with a candy-cane Recon Bolt arrow." = "Couronne festive sur fond carmin profond avec la flèche Recon Bolt en sucre d'orge.";
+"Holiday Navy" = "Noël Minuit";
+"Festive wreath on midnight navy with a candy-cane Recon Bolt arrow." = "Couronne festive sur fond bleu nuit avec la flèche Recon Bolt en sucre d'orge.";
+
+"Core" = "Essentiels";
+"Editions" = "Éditions";
+"Compact Grid" = "Grille compacte";
+"Large Grid" = "Grande grille";
+"Unlocked Only" = "Débloquées";
+"Preview" = "Aperçu";
+"Surprise Me" = "Aléatoire";
+"Home Screen Preview" = "Aperçu écran d'accueil";
+"Use This Icon" = "Utiliser cette icône";
+"Currently Active" = "Icône active";
+"Apply Icon" = "Appliquer";
+"Unfavorite" = "Retirer des favoris";
+"Previous Icon" = "Icône précédente";
+"Next Icon" = "Icône suivante";
+"Obsidian" = "Obsidienne";
+"Arctic" = "Arctique";
+"NEW" = "NOUVEAU";
+"Search icons, versions, ranks..." = "Rechercher icônes, versions, rangs…";
+"Rank Progression" = "Progression des rangs";
+"No favorites yet." = "Aucun favori pour l'instant.";
+"Long-press any icon to pin it here." = "Appuyez longuement sur une icône pour l'épingler ici.";
+"No icons match your filter." = "Aucune icône ne correspond à votre filtre.";
+"Pro Exclusive" = "Exclusif Pro";
+"Reach this peak rank to unlock." = "Atteignez ce rang maximal pour débloquer.";
+"Redeem a secret code to unlock." = "Utilisez un code secret pour débloquer.";
+"%lld/%lld unlocked" = "%lld/%lld débloquées";
