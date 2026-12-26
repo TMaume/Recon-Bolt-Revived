@@ -164,7 +164,7 @@ struct MatchListView: View {
 		)
 		
 		ScrollView {
-			LazyVStack(spacing: isCompactListStyle ? 6 : 12) {
+			VStack(spacing: 12) {
 				VStack(spacing: 14) {
 					if user == nil && summary == nil && identity == nil {
 						CareerHeroSkeletonView()
@@ -215,7 +215,7 @@ struct MatchListView: View {
 				
 				HStack(spacing: 8) {
 					ReconSectionHeader("Match History") {
-						HStack(spacing: 8) {
+						HStack(spacing: 6) {
 							if filterStore.filter.isActive {
 								Button {
 									isEditingFilter = true
@@ -231,6 +231,19 @@ struct MatchListView: View {
 									.background { Capsule().fill(.tint).opacity(Double(0.12)) }
 								}
 								.buttonStyle(.plain)
+								.accessibilityLabel(String(localized: "Edit Filter", comment: "Match List: accessibility label"))
+							} else {
+								Button {
+									isEditingFilter = true
+								} label: {
+									Image(systemName: "line.3.horizontal.decrease.circle")
+										.font(.subheadline.weight(.semibold))
+										.foregroundStyle(.secondary)
+										.frame(width: 28, height: 28)
+										.contentShape(Rectangle())
+								}
+								.buttonStyle(.plain)
+								.accessibilityLabel(String(localized: "Edit Filter", comment: "Match List: accessibility label"))
 							}
 							
 							Button {
@@ -255,7 +268,8 @@ struct MatchListView: View {
 				}
 				.padding(.top, 2)
 				
-				Group {
+				LazyVStack(spacing: isCompactListStyle ? 6 : 12) {
+					Group {
 					if matchList != nil {
 						if shownMatches.isEmpty {
 							VStack(spacing: 8) {
@@ -310,6 +324,7 @@ struct MatchListView: View {
 						.cardStroke(AppRadius.card, colorScheme: colorScheme)
 					}
 					.buttonStyle(.tactileRow)
+				}
 				}
 			}
 			.padding(.horizontal, 16)
@@ -400,16 +415,6 @@ struct MatchListView: View {
 							systemImage: "arrow.left.arrow.right"
 						)
 					}
-				}
-				
-				Button {
-					isEditingFilter = true
-				} label: {
-					Label(
-						String(localized: "Edit Filter", comment: "Match List: accessibility label"),
-						systemImage: "line.horizontal.3.decrease.circle"
-					)
-					.symbolVariant(filterStore.filter.isActive ? .fill : .none)
 				}
 				
 				Button {
