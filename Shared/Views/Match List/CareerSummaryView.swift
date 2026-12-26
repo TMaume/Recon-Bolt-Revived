@@ -44,6 +44,11 @@ struct CareerSummaryView: View {
 	]
 	private static let orderedQueues = Set(queueOrder)
 	
+	private struct QueueTabOption: Hashable, Identifiable {
+		let queue: QueueID
+		var id: QueueID { queue }
+	}
+	
 	private struct EarnedRankEntry: Identifiable {
 		let id: String
 		let baseTier: CompetitiveTier
@@ -98,15 +103,27 @@ struct CareerSummaryView: View {
 		
 		VStack(spacing: 0) {
 			if !queues.isEmpty {
-				queueTabBar(queues: queues, activeQueue: activeQueue)
+				let options = queues.map(QueueTabOption.init)
+				let binding = Binding<QueueTabOption>(
+					get: { QueueTabOption(queue: activeQueue) },
+					set: { selectedQueue = $0.queue }
+				)
+				ReconSegmentedBar(
+					options: options,
+					selection: binding,
+					isScrollable: true,
+					label: { queueDisplayName($0.queue) }
+				)
+				.padding(.horizontal, 16)
+				.padding(.vertical, 8)
+				.background(Color.groupedBackground)
+				
+				Divider()
+					.opacity(Double(0.25))
 			}
 			
 			ScrollView {
 				VStack(spacing: 14) {
-					if let currentAct {
-						currentActBanner(currentAct)
-					}
-					
 					currentActSection(
 						activeQueue: activeQueue,
 						queueInfo: queueInfo,
@@ -166,107 +183,7 @@ struct CareerSummaryView: View {
 		}
 	}
 	
-	// MARK: - Queue Pill Bar
-	
-	private func queueTabBar(queues: [QueueID], activeQueue: QueueID) -> some View {
-		ScrollViewReader { proxy in
-			HStack(spacing: 4) {
-				if queues.count > 3, let first = queues.first, activeQueue != first {
-					Button {
-						if let idx = queues.firstIndex(of: activeQueue), idx > 0 {
-							let target = queues[idx - 1]
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								selectedQueue = target
-								proxy.scrollTo(target, anchor: .center)
-							}
-						}
-					} label: {
-						chevronCap(systemName: "chevron.left")
-					}
-					.buttonStyle(.plain)
-				}
-				
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 6) {
-						ForEach(queues, id: \.self) { queue in
-							let isSelected = (queue == activeQueue)
-							Button {
-								withAnimation(.easeInOut(duration: Double(0.18))) {
-									selectedQueue = queue
-									proxy.scrollTo(queue, anchor: .center)
-								}
-							} label: {
-								Text(queueDisplayName(queue))
-									.font(.subheadline.weight(isSelected ? .semibold : .medium))
-									.foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-									.padding(.horizontal, 14)
-									.padding(.vertical, 7)
-									.background {
-										if isSelected {
-											Capsule()
-												.fill(Color.secondaryGroupedBackground)
-												.overlay {
-													Capsule()
-														.stroke(Color.primary.opacity(Double(0.14)), lineWidth: 0.75)
-												}
-										}
-									}
-									.contentShape(Capsule())
-							}
-							.buttonStyle(.plain)
-							.id(queue)
-						}
-					}
-					.padding(.horizontal, 4)
-				}
-				
-				if queues.count > 3, let last = queues.last, activeQueue != last {
-					Button {
-						if let idx = queues.firstIndex(of: activeQueue), idx + 1 < queues.count {
-							let target = queues[idx + 1]
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								selectedQueue = target
-								proxy.scrollTo(target, anchor: .center)
-							}
-						}
-					} label: {
-						chevronCap(systemName: "chevron.right")
-					}
-					.buttonStyle(.plain)
-				}
-			}
-			.padding(.horizontal, 12)
-			.padding(.vertical, 8)
-		}
-	}
-	
-	private func chevronCap(systemName: String) -> some View {
-		ZStack {
-			Circle()
-				.fill(Color.secondaryGroupedBackground)
-				.frame(width: 26, height: 26)
-			Image(systemName: systemName)
-				.font(.caption.weight(.semibold))
-				.foregroundStyle(.secondary)
-		}
-	}
-	
 	// MARK: - Current Act
-	
-	private func currentActBanner(_ act: Act) -> some View {
-		HStack {
-			Text(formatActTitle(act))
-				.font(.subheadline.weight(.bold))
-			Spacer()
-			Text("Current")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-		}
-		.padding(.horizontal, 16)
-		.padding(.vertical, 13)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-		.cardStroke(AppRadius.card, colorScheme: colorScheme)
-	}
 	
 	@ViewBuilder
 	private func currentActSection(
@@ -279,8 +196,39 @@ struct CareerSummaryView: View {
 		let isCompetitive = (activeQueue == .competitive)
 		let hasCurrentActivity = (currentInfo?.gameCount ?? 0) > 0
 			|| (isCompetitive && (currentInfo?.competitiveTier ?? 0) > 0)
+		let currentTierInfo = (isCompetitive ? currentAct : nil).flatMap { act in
+			currentInfo.flatMap { info in
+				assets?.seasons.tierInfo(number: info.competitiveTier, in: act.id)
+					?? seasons?.tierInfo(number: info.competitiveTier, in: act)
+			}
+		}
+		let currentTierTint: Color? = isCompetitive
+			? currentTierInfo?.color?.opaque()
+			: .accentColor
 		
 		VStack(alignment: .leading, spacing: 14) {
+			if let currentAct {
+				HStack(spacing: 8) {
+					Text(formatActTitle(currentAct))
+						.font(.subheadline.weight(.bold))
+						.foregroundStyle(.primary)
+					Spacer()
+					Text("Current")
+						.font(.caption2.weight(.bold))
+						.foregroundStyle(.tint)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 3)
+						.background {
+							Capsule()
+								.fill(.tint)
+								.opacity(Double(0.14))
+						}
+				}
+				
+				Divider()
+					.opacity(Double(0.25))
+			}
+			
 			if let currentInfo, hasCurrentActivity, let currentAct {
 				if isCompetitive {
 					competitiveRankBlock(for: currentInfo, in: currentAct, isCurrentAct: true)
@@ -291,10 +239,7 @@ struct CareerSummaryView: View {
 				}
 				
 				VStack(alignment: .leading, spacing: 8) {
-					Text("Performance")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.padding(.horizontal, 2)
+					ReconSectionHeader("Performance", systemImage: "chart.bar.fill")
 					
 					statsTwoColumnCard(
 						wins: currentInfo.winCountIncludingPlacements,
@@ -304,7 +249,7 @@ struct CareerSummaryView: View {
 			} else {
 				let actTitle = currentAct.map(formatActTitle) ?? String(localized: "this act")
 				VStack(spacing: 10) {
-					Image(systemName: "desktopcomputer")
+					Image(systemName: "gamecontroller.fill")
 						.font(.system(size: 36))
 						.foregroundStyle(.secondary)
 						.padding(.bottom, 2)
@@ -323,8 +268,7 @@ struct CareerSummaryView: View {
 			}
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
-		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: currentTierTint)
 	}
 	
 	private func competitiveRankBlock(
@@ -336,10 +280,7 @@ struct CareerSummaryView: View {
 			?? seasons?.tierInfo(number: info.competitiveTier, in: act)
 		
 		return VStack(alignment: .leading, spacing: 8) {
-			Text("Rank")
-				.font(.subheadline.weight(.medium))
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 2)
+			ReconSectionHeader("Rank", systemImage: "shield.lefthalf.filled")
 			
 			HStack(spacing: 0) {
 				VStack(spacing: 8) {
@@ -403,8 +344,7 @@ struct CareerSummaryView: View {
 				.padding(.vertical, 16)
 				.padding(.horizontal, 8)
 			}
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			.cardStroke(AppRadius.card, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, isElevated: true)
 		}
 	}
 	
@@ -412,16 +352,11 @@ struct CareerSummaryView: View {
 	
 	private func totalRanksEarnedBlock(_ entries: [EarnedRankEntry]) -> some View {
 		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("Total Ranks Earned")
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-				Spacer()
+			ReconSectionHeader("Total Ranks Earned", systemImage: "rosette") {
 				Text("1 per 3 Acts")
 					.font(.caption2)
-					.foregroundStyle(.secondary.opacity(Double(0.7)))
+					.foregroundStyle(.secondary.opacity(Double(0.75)))
 			}
-			.padding(.horizontal, 2)
 			
 			Group {
 				if entries.count <= 4 {
@@ -444,7 +379,7 @@ struct CareerSummaryView: View {
 			}
 			.padding(.vertical, 14)
 			.padding(.horizontal, 10)
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+			.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, isElevated: true)
 		}
 	}
 	
@@ -456,10 +391,14 @@ struct CareerSummaryView: View {
 				
 				Text("\(entry.count)")
 					.font(.caption2.bold().monospacedDigit())
-					.foregroundStyle(.black)
+					.foregroundStyle(Color.primary)
 					.padding(.horizontal, 5)
 					.padding(.vertical, 1)
-					.background(Color.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+					.background(Color.elevatedSegmentThumb, in: Capsule())
+					.overlay {
+						Capsule()
+							.strokeBorder(Color.cardBorder(for: colorScheme), lineWidth: 0.5)
+					}
 					.offset(x: 4, y: 2)
 			}
 			
@@ -554,11 +493,7 @@ struct CareerSummaryView: View {
 	
 	private func allTimeStatsCard(wins: Int, games: Int, actCount: Int) -> some View {
 		VStack(alignment: .leading, spacing: 10) {
-			HStack {
-				Text("All-Time Stats")
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-				Spacer()
+			ReconSectionHeader("All-Time Stats", systemImage: "chart.xyaxis.line") {
 				Group {
 					if actCount == 1 {
 						Text("1 Act")
@@ -566,16 +501,14 @@ struct CareerSummaryView: View {
 						Text("\(actCount) Acts")
 					}
 				}
-				.font(.subheadline.monospacedDigit())
+				.font(.caption.weight(.semibold).monospacedDigit())
 				.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 2)
 			
 			statsTwoColumnCard(wins: wins, games: games)
 		}
 		.padding(16)
-		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
-		.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 	}
 	
 	// MARK: - Previous Acts
@@ -585,22 +518,21 @@ struct CareerSummaryView: View {
 		items: [(act: Act, info: CareerSummary.SeasonInfo)]
 	) -> some View {
 		VStack(alignment: .leading, spacing: 12) {
-			HStack {
-				Text("Previous Acts")
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-				Spacer()
+			ReconSectionHeader("Previous Acts", systemImage: "clock.arrow.circlepath") {
 				Text("\(items.count)")
-					.font(.subheadline.monospacedDigit())
+					.font(.caption.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 2)
 			
 			LazyVStack(spacing: 10) {
 				ForEach(items, id: \.act.id) { item in
 					let isExpanded = expandedPreviousActs.contains(item.act.id)
 					let pct = winPercentage(wins: item.info.winCountIncludingPlacements, games: item.info.gameCount)
 					let formattedPct = pct.formatted(.number.precision(.fractionLength(1)))
+					let collapsedTierInfo = (activeQueue == .competitive && item.info.competitiveTier > 0)
+						? (assets?.seasons.tierInfo(number: item.info.competitiveTier, in: item.act.id)
+							?? seasons?.tierInfo(number: item.info.competitiveTier, in: item.act))
+						: nil
 					
 					VStack(alignment: .leading, spacing: 12) {
 						Button {
@@ -626,7 +558,7 @@ struct CareerSummaryView: View {
 								Image(systemName: "chevron.down")
 									.font(.caption.weight(.semibold))
 									.foregroundStyle(.secondary)
-									.rotationEffect(.degrees(isExpanded ? 180 : 0))
+									.rotationEffect(.degrees(Double(isExpanded ? 180 : 0)))
 							}
 							.contentShape(Rectangle())
 						}
@@ -655,6 +587,12 @@ struct CareerSummaryView: View {
 									.frame(height: 32)
 								
 								VStack(spacing: 2) {
+									if let tierName = collapsedTierInfo?.name, !tierName.isEmpty {
+										Text(tierName)
+											.font(.caption.weight(.bold))
+											.foregroundStyle(.primary)
+											.lineLimit(1)
+									}
 									Text("\(item.info.winCountIncludingPlacements)W / \(item.info.gameCount)G")
 										.font(.subheadline.weight(.semibold).monospacedDigit())
 									Text("Wins / Games")
@@ -677,8 +615,7 @@ struct CareerSummaryView: View {
 						}
 					}
 					.padding(14)
-					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-					.cardStroke(AppRadius.card, colorScheme: colorScheme)
+					.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 				}
 			}
 		}
