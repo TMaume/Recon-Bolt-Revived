@@ -330,7 +330,7 @@ extension BackupService {
 		}.value
 		
 		// Phase 2: Commit validated data into stores.
-		await waitUntilStoresLoaded(stores)
+		await waitUntilStoresLoaded(stores, includeDerivedCaches: true)
 		let replaceAll = (options.mode == .replace)
 		let provider = LocalDataProvider.shared
 		var counts: [BackupModuleKind: Int] = [:]

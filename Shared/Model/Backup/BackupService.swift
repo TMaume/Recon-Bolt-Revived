@@ -13,7 +13,7 @@ enum BackupService {
 	// MARK: - Store Readiness
 
 	@MainActor
-	static func waitUntilStoresLoaded(_ stores: BackupStores) async {
+	static func waitUntilStoresLoaded(_ stores: BackupStores, includeDerivedCaches: Bool = false) async {
 		async let wishlist: Void = stores.wishlistManager.waitUntilLoaded()
 		async let shop: Void = stores.shopHistoryStore.waitUntilLoaded()
 		async let timeline: Void = stores.progressTimelineStore.waitUntilLoaded()
@@ -21,9 +21,13 @@ enum BackupService {
 		async let goals: Void = stores.seasonGoalStore.waitUntilLoaded()
 		async let snapshots: Void = stores.playerSettingsSnapshotStore.waitUntilLoaded()
 		async let lineups: Void = stores.lineupsManager.waitUntilLoaded()
-		async let accolades: Void = AccoladesCacheStore.shared.waitUntilLoaded()
-		async let groupPerf: Void = GroupPerformanceCacheStore.shared.waitUntilLoaded()
-		_ = await (wishlist, shop, timeline, presets, goals, snapshots, lineups, accolades, groupPerf)
+		if includeDerivedCaches {
+			async let accolades: Void = AccoladesCacheStore.shared.waitUntilLoaded()
+			async let groupPerf: Void = GroupPerformanceCacheStore.shared.waitUntilLoaded()
+			_ = await (wishlist, shop, timeline, presets, goals, snapshots, lineups, accolades, groupPerf)
+		} else {
+			_ = await (wishlist, shop, timeline, presets, goals, snapshots, lineups)
+		}
 	}
 	
 	// MARK: - Inventory Discovery

@@ -125,6 +125,9 @@ enum BackupPlayerSelectionStore {
 struct BackupModuleStats: Equatable, Sendable {
 	let count: Int
 	let bytes: Int64?
+	
+	// swiftlint:disable:next empty_count
+	var isEmpty: Bool { count == 0 }
 }
 
 struct BackupSelectablePlayer: Identifiable, Hashable {
@@ -738,6 +741,13 @@ struct BackupInventory {
 	func computeSplitRecommendation(selectedPlayers: Set<User.ID>) -> BackupSplitRecommendation {
 		let monthly = computePeriodBuckets(mode: .monthly, selectedPlayers: selectedPlayers)
 		let weekly = computePeriodBuckets(mode: .weekly, selectedPlayers: selectedPlayers)
+		return computeSplitRecommendation(monthly: monthly, weekly: weekly)
+	}
+	
+	func computeSplitRecommendation(
+		monthly: [BackupMatchPeriodBucket],
+		weekly: [BackupMatchPeriodBucket]
+	) -> BackupSplitRecommendation {
 		let totalRawBytes = monthly.reduce(Int64(0)) { $0 + $1.rawBytes }
 		let largestMonthly = monthly.map(\.rawBytes).max() ?? 0
 		let largestWeekly = weekly.map(\.rawBytes).max() ?? 0
