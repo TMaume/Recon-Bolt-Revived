@@ -611,12 +611,9 @@ struct LiveView: View {
 						agentMastery: agentMastery,
 						selectedTab: $selectedContractTab
 					)
-					.groupBoxStyle(MissionNestedGroupBoxStyle())
-					.padding(.bottom, 6)
-					.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 					.transition(.opacity)
 				} else if !hasAttemptedContractsLoad || isRefreshingContracts || contractsProgress != nil {
-					ContractsLoadingSkeletonView()
+					ContractsLoadingSkeletonView(selectedTab: selectedContractTab)
 						.transition(.opacity)
 				} else {
 					emptySegmentCard(
@@ -629,7 +626,7 @@ struct LiveView: View {
 					.transition(.opacity)
 				}
 			}
-			.animation(reduceMotion ? nil : .easeOut(duration: Double(0.18)), value: resolvedContracts != nil)
+			.skeletonCrossfade(value: resolvedContracts != nil)
 		}
 	}
 	
@@ -964,20 +961,6 @@ private extension LiveView {
 	}
 }
 
-private struct MissionNestedGroupBoxStyle: GroupBoxStyle {
-	func makeBody(configuration: Configuration) -> some View {
-		VStack(spacing: 16) {
-			configuration.content
-		}
-		.frame(maxWidth: .infinity)
-		.padding()
-		.background(
-			Color.tertiaryGroupedBackground,
-			in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-		)
-	}
-}
-
 private struct WrongAccountError: Error, LocalizedError {
 	var user: User?
 	
@@ -1210,112 +1193,6 @@ private struct PartyLoadingSkeletonView: View {
 		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
 		.redacted(reason: .placeholder)
 		.accessibilityLabel("Loading Party")
-	}
-}
-
-private struct ContractsLoadingSkeletonView: View {
-	@Environment(\.colorScheme) private var colorScheme
-	
-	var body: some View {
-		VStack(spacing: 14) {
-			ScrollView(.horizontal, showsIndicators: false) {
-				HStack(spacing: 8) {
-					ForEach(ContractDetailsView.SectionTab.allCases) { tab in
-						Text(tab.localizedTitle)
-							.font(.subheadline.weight(.medium))
-							.padding(.horizontal, 14)
-							.padding(.vertical, 7)
-							.background(Color.tertiaryGroupedBackground, in: Capsule())
-					}
-				}
-				.padding(.horizontal, 14)
-			}
-			
-			VStack(alignment: .leading, spacing: 14) {
-				// Daily Checkpoints box
-				VStack(alignment: .leading, spacing: 10) {
-					HStack {
-						Text("Daily Checkpoints")
-							.font(.subheadline.weight(.semibold))
-						Spacer()
-						Text("00:00:00")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-					HStack(spacing: 8) {
-						ForEach(0..<4, id: \.self) { _ in
-							RoundedRectangle(cornerRadius: 6, style: .continuous)
-								.fill(Color.secondary.opacity(Double(0.14)))
-								.frame(height: 36)
-								.frame(maxWidth: .infinity)
-						}
-					}
-				}
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground.opacity(Double(0.6)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-				
-				Divider()
-				
-				// Weekly Missions box
-				VStack(alignment: .leading, spacing: 14) {
-					HStack {
-						Text("Weekly Missions")
-							.font(.subheadline.weight(.semibold))
-						Spacer()
-						Text("00:00:00")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-					
-					ForEach(0..<3, id: \.self) { _ in
-						VStack(spacing: 8) {
-							HStack {
-								Text("Complete weekly mission objective")
-									.font(.subheadline)
-								Spacer()
-								Text("+12,000 XP")
-									.font(.caption.weight(.medium))
-									.foregroundStyle(.secondary)
-							}
-							Capsule()
-								.fill(Color.secondary.opacity(Double(0.16)))
-								.frame(height: 4)
-							HStack {
-								Text("0/10")
-									.font(.caption.monospacedDigit())
-									.foregroundStyle(.secondary)
-								Spacer()
-							}
-						}
-					}
-				}
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground.opacity(Double(0.6)), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
-			}
-			.padding(.horizontal, 12)
-		}
-		.padding(.top, 8)
-		.padding(.bottom, 12)
-		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme)
-		.redacted(reason: .placeholder)
-		.accessibilityLabel("Loading Contracts")
-	}
-}
-
-private struct StoreInfo {
-	var updateTime: Date
-	var storefront: Storefront
-	var wallet: StoreWallet
-}
-
-extension StoreInfo {
-	init(using client: ValorantClient) async throws {
-		async let storefront = client.getStorefront()
-		async let wallet = client.getStoreWallet()
-		
-		self.storefront = try await storefront
-		self.wallet = try await wallet
-		self.updateTime = .now
 	}
 }
 

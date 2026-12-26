@@ -7,54 +7,73 @@ struct MissionView: View {
 	var mission: Mission?
 	
 	@Environment(\.assets) private var assets
+	@Environment(\.appAccent) private var appAccent
 	
 	var body: some View {
 		let resolved = ResolvedMission(info: missionInfo, mission: mission, assets: assets)
 		let isComplete = mission?.isComplete == true
+		let fraction: Double = {
+			guard let progress = resolved.progress, resolved.toComplete > 0 else { return Double(0) }
+			return min(Double(1), max(Double(0), Double(progress) / Double(resolved.toComplete)))
+		}()
 		
-		VStack(spacing: 8) {
-			HStack(alignment: .lastTextBaseline) {
+		VStack(alignment: .leading, spacing: 8) {
+			HStack(alignment: .center, spacing: 10) {
 				Text(resolved.name)
-					.font(.subheadline)
-					.opacity(isComplete ? Double(0.5) : 1)
+					.font(.subheadline.weight(isComplete ? .regular : .medium))
+					.foregroundStyle(isComplete ? .secondary : .primary)
+					.lineLimit(2)
 				
-				Spacer()
+				Spacer(minLength: 8)
 				
 				if isComplete {
-					Image(systemName: "checkmark.circle")
-						.foregroundColor(.accentColor)
+					HStack(spacing: 4) {
+						Image(systemName: "checkmark.circle.fill")
+							.font(.caption.weight(.bold))
+						Text("Done")
+							.scaledFont(size: 10.5, weight: .bold, relativeTo: .caption2, maxSize: 13)
+					}
+					.foregroundStyle(Color.valorantPositive)
+					.padding(.horizontal, 8)
+					.padding(.vertical, 4)
+					.background(Color.valorantPositive.opacity(Double(0.14)), in: Capsule())
 				} else {
-					Text("+\(missionInfo.xpGrant) XP")
-						.font(.caption.weight(.medium))
-						.foregroundStyle(.secondary)
+					Text("+\(missionInfo.xpGrant.formatted()) XP")
+						.scaledFont(size: 10.5, weight: .bold, relativeTo: .caption2, maxSize: 13, monospacedDigit: true)
+						.foregroundStyle(appAccent)
+						.padding(.horizontal, 8)
+						.padding(.vertical, 4)
+						.background(appAccent.opacity(Double(0.14)), in: Capsule())
 				}
 			}
 			
 			if !isComplete, let progress = resolved.progress {
 				VStack(spacing: 4) {
-					let fractionComplete = resolved.toComplete > 0
-						? Double(progress) / Double(resolved.toComplete)
-						: Double(0)
 					Capsule()
-						.fill(Color.primary.opacity(Double(0.1)))
+						.fill(Color.primary.opacity(Double(0.10)))
 						.overlay(alignment: .leading) {
-							if fractionComplete > 0 {
-								HorizontalFillCapsuleShape(fraction: fractionComplete, minWidth: 4)
-									.fill(.tint)
+							if fraction > Double(0) {
+								HorizontalFillCapsuleShape(fraction: fraction, minWidth: 6)
+									.fill(appAccent)
 							}
 						}
 						.clipShape(Capsule())
-						.frame(height: 4)
+						.frame(height: 6)
 					
-					Text("\(progress)/\(resolved.toComplete)")
-						.font(.caption.monospacedDigit())
-						.foregroundStyle(.secondary)
-						.frame(maxWidth: .infinity, alignment: .leading)
+					HStack {
+						Text("\(progress.formatted()) / \(resolved.toComplete.formatted())")
+							.font(.caption2.weight(.medium).monospacedDigit())
+							.foregroundStyle(.secondary)
+						Spacer()
+						Text("\(Int((fraction * Double(100)).rounded()))%")
+							.font(.caption2.weight(.bold).monospacedDigit())
+							.foregroundStyle(.secondary)
+					}
 				}
-			} else {
+			} else if isComplete {
 				Capsule()
-					.frame(height: 2)
-					.foregroundColor(isComplete ? .accentColor : .gray.opacity(Double(0.1)))
+					.fill(Color.valorantPositive.opacity(Double(0.45)))
+					.frame(height: 4)
 			}
 		}
 	}

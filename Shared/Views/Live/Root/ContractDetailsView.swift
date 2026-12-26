@@ -21,6 +21,16 @@ struct ContractDetailsView: View {
 			case .newAgent: return String(localized: "New Agent")
 			}
 		}
+		
+		var symbol: String {
+			switch self {
+			case .missions: return "checklist"
+			case .battlePass: return "star.circle.fill"
+			case .agents: return "person.crop.rectangle.stack"
+			case .account: return "chart.line.uptrend.xyaxis"
+			case .newAgent: return "sparkles"
+			}
+		}
 	}
 	
 	var contracts: ResolvedContracts
@@ -48,10 +58,15 @@ struct ContractDetailsView: View {
 	
 	@Environment(\.assets) private var assets
 	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.appAccent) private var appAccent
 	
 	@State private var includeEpilogue = true
 	@State private var cachedMasterySummaries: [AgentMasterySummary] = []
 	@State private var cachedMasteryActEndDate: Date?
+	@State private var cachedRecruitment: RecruitmentTabState?
+	@State private var cachedBattlePass: BattlePassTabState?
+	@State private var hasComputedRecruitment = false
 	
 	private struct MasteryCacheKey: Equatable {
 		var isAgentsTab: Bool
@@ -62,39 +77,82 @@ struct ContractDetailsView: View {
 		var contractCount: Int
 	}
 	
+	private struct BattlePassCacheKey: Equatable {
+		var includeEpilogue: Bool
+		var assetVersion: AssetVersion?
+		var currentActID: Season.ID?
+		var contractDetails: ContractDetails
+		var accountXP: AccountXP?
+	}
+	
+	private struct RecruitmentCacheKey: Equatable {
+		var activeRecruitment: ActiveRecruitmentEvent?
+		var progressCount: Int
+		var assetVersion: AssetVersion?
+	}
+	
+	private var visibleTabs: [SectionTab] {
+		var tabs: [SectionTab] = [.missions, .battlePass, .agents, .account]
+		if cachedRecruitment != nil || selectedTab == .newAgent {
+			tabs.append(.newAgent)
+		}
+		return tabs
+	}
+	
 	var body: some View {
-		VStack(spacing: 14) {
-			tabPicker
+		VStack(spacing: 16) {
+			ReconSegmentedBar(
+				options: visibleTabs,
+				selection: $selectedTab,
+				isScrollable: true,
+				label: \.localizedTitle,
+				icon: \.symbol,
+				badgeDotColor: { tab in
+					tab == .newAgent ? .valorantGold : nil
+				}
+			)
 			
 			Group {
 				switch selectedTab {
 				case .missions:
-					VStack(spacing: 0) {
-						dailyProgress
-						currentMissionsInfo
-						upcomingMissionsInfo
-					}
+					missionsContent
 				case .battlePass:
-					battlePassView
-						.padding(.horizontal, 12)
-						.padding(.bottom, 14)
-				case .newAgent:
-					newAgentView
-						.padding(.horizontal, 12)
-						.padding(.bottom, 14)
+					battlePassContent
+				case .agents:
+					AgentMasterySectionView(
+						summaries: cachedMasterySummaries,
+						actEndDate: cachedMasteryActEndDate
+					)
 				case .account:
 					AccountXPView(accountXP: accountXP)
-						.padding(.horizontal, 12)
-						.padding(.bottom, 14)
-				case .agents:
-					agentsMasteryView
-						.padding(.horizontal, 12)
-						.padding(.bottom, 14)
+				case .newAgent:
+					newAgentContent
 				}
 			}
 			.transaction { $0.animation = nil }
 		}
-		.padding(.top, 8)
+		.task(id: RecruitmentCacheKey(
+			activeRecruitment: activeRecruitment,
+			progressCount: contracts.details.recruitmentProgress?.count ?? 0,
+			assetVersion: assets?.version
+		)) {
+			cachedRecruitment = resolveRecruitmentInfo()
+			hasComputedRecruitment = true
+			if selectedTab == .newAgent && cachedRecruitment == nil {
+				selectedTab = .missions
+			}
+		}
+		.task(id: BattlePassCacheKey(
+			includeEpilogue: includeEpilogue,
+			assetVersion: assets?.version,
+			currentActID: seasons?.currentAct()?.id,
+			contractDetails: contracts.details,
+			accountXP: accountXP
+		)) {
+			let built = await buildBattlePassState()
+			guard !Task.isCancelled else { return }
+			cachedBattlePass = built
+		}
 		.task(id: MasteryCacheKey(
 			isAgentsTab: selectedTab == .agents,
 			userID: userID,
@@ -104,90 +162,90 @@ struct ContractDetailsView: View {
 			contractCount: contracts.details.contracts.count
 		)) {
 			guard selectedTab == .agents else { return }
-			let computed = buildMasterySummaries()
+			let computed = await buildMasterySummariesOffMain()
+			guard !Task.isCancelled else { return }
 			cachedMasterySummaries = computed.summaries
 			cachedMasteryActEndDate = computed.actEndDate
 		}
 	}
 	
-	private var tabPicker: some View {
-		ScrollView(.horizontal, showsIndicators: false) {
-			HStack(spacing: 8) {
-				ForEach(SectionTab.allCases) { tab in
-					let isSelected = selectedTab == tab
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.18))) {
-							selectedTab = tab
-						}
-					} label: {
-						Text(tab.localizedTitle)
-							.font(.subheadline.weight(isSelected ? .semibold : .medium))
-							.padding(.horizontal, 14)
-							.padding(.vertical, 7)
-							.background(
-								isSelected ? Color.tertiaryGroupedBackground : Color.clear,
-								in: Capsule()
-							)
-							.overlay {
-								if isSelected {
-									Capsule()
-										.stroke(Color.separator, lineWidth: 1)
-								}
-							}
-							.foregroundStyle(isSelected ? Color.accentColor : .secondary)
-					}
-					.buttonStyle(.plain)
-				}
-			}
-			.padding(.horizontal, 14)
-		}
-	}
-	
 	// MARK: - Missions
 	
-	var dailyProgress: some View {
-		Box(
-			title: Text("Daily Checkpoints", comment: "Missions Box: header"),
-			countdownTarget: contracts.dailyRefresh
-		) {
-			DailyTicketView(milestones: contracts.daily.milestones)
-				.frame(maxWidth: 420)
-		}
-	}
-	
-	@ViewBuilder
-	var currentMissionsInfo: some View {
-		if !contracts.weeklies.isEmpty {
-			Divider()
+	private var missionsContent: some View {
+		VStack(spacing: 16) {
+			VStack(alignment: .leading, spacing: 8) {
+				sectionHeaderWithCountdown(
+					title: "Daily Checkpoints",
+					icon: "sun.max.fill",
+					countdown: contracts.dailyRefresh
+				)
+				
+				DailyTicketView(milestones: contracts.daily.milestones)
+					.frame(maxWidth: 420)
+					.frame(maxWidth: .infinity)
+					.padding(16)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+			}
 			
-			Box(
-				title: Text("Weekly Missions", comment: "Missions Box: header"),
-				countdownTarget: contracts.weeklyRefresh
-			) {
-				ForEach(contracts.weeklies) { mission in
-					if let info = mission.info {
-						MissionView(missionInfo: info, mission: mission.mission)
-					} else {
-						Text("Unknown mission!")
-							.foregroundStyle(.secondary)
+			if !contracts.weeklies.isEmpty {
+				VStack(alignment: .leading, spacing: 8) {
+					sectionHeaderWithCountdown(
+						title: "Weekly Missions",
+						icon: "checklist",
+						countdown: contracts.weeklyRefresh
+					)
+					
+					VStack(spacing: 0) {
+						ForEach(Array(contracts.weeklies.enumerated()), id: \.element.id) { index, mission in
+							if index > 0 {
+								SettingsRowDivider(leadingInset: 16)
+							}
+							Group {
+								if let info = mission.info {
+									MissionView(missionInfo: info, mission: mission.mission)
+								} else {
+									Text("Unknown mission!")
+										.font(.subheadline)
+										.foregroundStyle(.secondary)
+								}
+							}
+							.padding(.horizontal, 16)
+							.padding(.vertical, 13)
+						}
 					}
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				}
+			}
+			
+			if let queued = contracts.queuedUpWeeklies, !queued.isEmpty {
+				UpcomingMissionsList(missions: queued[...]) {
+					Text("\($0) Queued-Up Weeklies", comment: "Missions Box: always at least 3")
+				}
+			}
+			if let future = contracts.futureWeeklies, !future.isEmpty {
+				UpcomingMissionsList(missions: future[...]) {
+					Text("\($0) Future Weeklies", comment: "Missions Box: always at least 3")
 				}
 			}
 		}
 	}
 	
-	@ViewBuilder
-	var upcomingMissionsInfo: some View {
-		if let upcomingMissions = contracts.upcomingMissions {
-			let now = Date.now
-			let futureStart = upcomingMissions.firstIndex { $0.activationDate! > now }
-			?? upcomingMissions.endIndex
-			
-			UpcomingMissionsList(missions: upcomingMissions.prefix(upTo: futureStart)) {
-				Text("\($0) Queued-Up Weeklies", comment: "Missions Box: always at least 3")
-			}
-			UpcomingMissionsList(missions: upcomingMissions.suffix(from: futureStart)) {
-				Text("\($0) Future Weeklies", comment: "Missions Box: always at least 3")
+	private func sectionHeaderWithCountdown(
+		title: LocalizedStringKey,
+		icon: String,
+		countdown: Date?
+	) -> some View {
+		ReconSectionHeader(title, systemImage: icon, tint: appAccent) {
+			if let countdown {
+				HStack(spacing: 4) {
+					CountdownText(target: countdown)
+					Image(systemName: "clock")
+				}
+				.font(.caption2.weight(.semibold).monospacedDigit())
+				.foregroundStyle(.secondary)
+				.padding(.horizontal, 8)
+				.padding(.vertical, 3)
+				.background(Color.tertiaryGroupedBackground, in: Capsule())
 			}
 		}
 	}
@@ -195,318 +253,169 @@ struct ContractDetailsView: View {
 	// MARK: - Battle Pass
 	
 	@ViewBuilder
-	private var battlePassView: some View {
-		if let (info, progress) = currentBattlePass() {
-			let act = info.content.seasonID.flatMap { seasons?.act($0) } ?? seasons?.currentAct()
-			let stats = PassPlanner.levelProgress(contract: info, details: progress, includeEpilogue: includeEpilogue)
-			let levels = (includeEpilogue ? info.content.chapters : info.content.chapters.filter { !$0.isEpilogue })
-				.flatMap(\.levels)
-			let nextLevel = stats.currentLevel < levels.count ? levels[stats.currentLevel] : nil
-			
-			VStack(spacing: 12) {
-				VStack(alignment: .leading, spacing: 12) {
-					HStack(alignment: .top) {
-						VStack(alignment: .leading, spacing: 2) {
-							Text(info.displayName)
-								.font(.headline)
-						}
-						Spacer()
-						if let endDate = act?.timeSpan.end, endDate > Date() {
-							HStack(spacing: 4) {
-								CountdownText(target: endDate)
-								Image(systemName: "clock")
-							}
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						}
-					}
-					
-					if let nextLevel {
-						HStack(spacing: 12) {
-							nextRewardIcon(for: nextLevel.reward)
-								.frame(width: 44, height: 44)
-							VStack(alignment: .leading, spacing: 2) {
-								Text(nextRewardTitle(for: nextLevel.reward))
-									.font(.subheadline.weight(.semibold))
-								Text("Level \(stats.currentLevel) / \(stats.totalLevels)")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-							}
-							Spacer()
-						}
-					} else {
-						Text("Level \(stats.currentLevel) / \(stats.totalLevels) Completed")
-							.font(.subheadline.weight(.semibold))
-							.foregroundStyle(Color.valorantPositive)
-					}
-					
-					let ratio = Double(stats.levelXP) / Double(max(1, stats.levelTotalXP))
-					HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-						.fill(.tint)
-						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
-						.frame(height: 6)
-					
-					HStack {
-						let pct = Int((ratio * Double(100)).rounded())
-						Text("\(pct)% — \(stats.levelXP.formatted()) / \(stats.levelTotalXP.formatted()) XP")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						Spacer()
-						let rem = max(0, stats.levelTotalXP - stats.levelXP)
-						Text("\(rem.formatted()) XP")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-				}
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
-				
-				PassPlannerCard(
-					planner: PassPlanner(
-						totalXPRequired: stats.totalXP,
-						currentXP: stats.earnedXP,
-						endDate: act?.timeSpan.end,
-						contracts: contracts,
-						accountXP: accountXP
-					),
-					includeEpilogue: $includeEpilogue
-				)
-				
-				NavigationLink {
-					ContractPassDetailsView(contractInfo: info, progress: progress)
-				} label: {
-					Text("View \(info.displayName)")
-						.font(.subheadline.weight(.semibold))
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 10)
-						.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12))
-				}
-				.buttonStyle(.plain)
-			}
+	private var battlePassContent: some View {
+		if let state = cachedBattlePass {
+			BattlePassTabCard(state: state, includeEpilogue: $includeEpilogue)
 		} else {
 			Text("No active Battle Pass contract found in current assets.")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+				.padding(16)
+				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
-	}
-	
-	private func currentBattlePass() -> (ContractInfo, Contract?)? {
-		PassPlanner.currentBattlePass(in: contracts, assets: assets, seasons: seasons)
 	}
 	
 	// MARK: - New Agent Recruitment
 	
 	@ViewBuilder
-	private var newAgentView: some View {
-		if let recruitment = resolvedRecruitmentInfo() {
-			let pct = recruitment.threshold > 0
-				? Double(min(recruitment.earned, recruitment.threshold)) / Double(recruitment.threshold)
-				: Double(0)
-			
-			VStack(spacing: 12) {
-				VStack(alignment: .leading, spacing: 12) {
-					HStack {
-						Text("Agent Recruitment")
-							.font(.headline)
-						Spacer()
-						if recruitment.endDate > Date() {
-							HStack(spacing: 4) {
-								CountdownText(target: recruitment.endDate)
-								Image(systemName: "clock")
-							}
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						}
-					}
-					
-					HStack(spacing: 12) {
-						AgentImage.icon(recruitment.agentID)
-							.frame(width: 48, height: 48)
-							.clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-						AgentLabel(agent: recruitment.agentID)
-							.font(.headline)
-						Spacer()
-					}
-					
-					HorizontalFillCapsuleShape(fraction: pct, minWidth: 6)
-						.fill(.tint)
-						.background(Color.secondary.opacity(Double(0.2)), in: Capsule())
-						.frame(height: 6)
-					
-					HStack {
-						Text("\(Int((pct * Double(100)).rounded()))% — \(recruitment.earned.formatted()) / \(recruitment.threshold.formatted()) XP")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-						Spacer()
-						let rem = max(0, recruitment.threshold - recruitment.earned)
-						Text("\(rem.formatted()) XP")
-							.font(.caption.monospacedDigit())
-							.foregroundStyle(.secondary)
-					}
-				}
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
-				
-				PassPlannerCard(
-					planner: PassPlanner(
-						totalXPRequired: recruitment.threshold,
-						currentXP: recruitment.earned,
-						endDate: recruitment.endDate,
-						accountXP: accountXP
-					)
-				)
-			}
-		} else {
-			VStack(alignment: .leading, spacing: 8) {
+	private var newAgentContent: some View {
+		if let recruitment = cachedRecruitment {
+			NewAgentRecruitmentTabCard(recruitment: recruitment, accountXP: accountXP)
+		} else if hasComputedRecruitment {
+			VStack(alignment: .leading, spacing: 10) {
 				Text("No Active Agent Recruitment")
-					.font(.headline)
+					.font(.headline.weight(.bold))
 				Text("There is no limited-time agent recruitment event running right now. Unlock past agents in-game or browse archived contracts.")
 					.font(.caption)
 					.foregroundStyle(.secondary)
 				NavigationLink {
 					ContractArchiveView()
 				} label: {
-					Text("Browse Contracts Archive")
-						.font(.subheadline.weight(.medium))
-						.frame(maxWidth: .infinity)
-						.padding(.vertical, 8)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10))
+					HStack {
+						Text("Browse Contracts Archive")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.primary)
+						Spacer()
+						Image(systemName: "chevron.right")
+							.font(.caption.weight(.bold))
+							.foregroundStyle(.tertiary)
+					}
+					.padding(.horizontal, 14)
+					.padding(.vertical, 10)
+					.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 				}
-				.buttonStyle(.plain)
+				.buttonStyle(.reconCardPress)
 			}
-			.padding(14)
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+			.padding(16)
+			.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 		}
 	}
 	
-	private func resolvedRecruitmentInfo() -> (agentID: Agent.ID, earned: Int, threshold: Int, endDate: Date)? {
+	// MARK: - Off-Main Derivations
+	
+	private func buildBattlePassState() async -> BattlePassTabState? {
+		let contractsSnap = contracts
+		let assetsSnap = assets
+		let seasonsSnap = seasons
+		let includeEp = includeEpilogue
+		let accountXPSnap = accountXP
+		return await Task.detached(priority: .userInitiated) {
+			guard let (info, progress) = PassPlanner.currentBattlePass(
+				in: contractsSnap,
+				assets: assetsSnap,
+				seasons: seasonsSnap
+			) else { return nil }
+			let act = info.content.seasonID.flatMap { seasonsSnap?.act($0) } ?? seasonsSnap?.currentAct()
+			let stats = PassPlanner.levelProgress(contract: info, details: progress, includeEpilogue: includeEp)
+			let chapters = includeEp ? info.content.chapters : info.content.chapters.filter { !$0.isEpilogue }
+			let levels = chapters.flatMap(\.levels)
+			let nextReward = stats.currentLevel < levels.count ? levels[stats.currentLevel].reward : nil
+			let planner = PassPlanner(
+				totalXPRequired: stats.totalXP,
+				currentXP: stats.earnedXP,
+				endDate: act?.timeSpan.end,
+				contracts: contractsSnap,
+				accountXP: accountXPSnap
+			)
+			let summary = planner.computeSummary()
+			return BattlePassTabState(
+				contractInfo: info,
+				progress: progress,
+				endDate: act?.timeSpan.end,
+				currentLevel: stats.currentLevel,
+				totalLevels: stats.totalLevels,
+				levelXP: stats.levelXP,
+				levelTotalXP: stats.levelTotalXP,
+				nextReward: nextReward,
+				planner: planner,
+				plannerSummary: summary
+			)
+		}.value
+	}
+	
+	private func resolveRecruitmentInfo() -> RecruitmentTabState? {
 		if let activeRecruitment, activeRecruitment.isActive {
 			let earned = contracts.details.recruitmentProgress?
 				.first(where: { $0.agentID == activeRecruitment.agentID })?
 				.progressionEarned ?? 0
-			return (
-				activeRecruitment.agentID,
-				earned,
-				max(1, activeRecruitment.milestoneThreshold),
-				activeRecruitment.endDate
+			return RecruitmentTabState(
+				agentID: activeRecruitment.agentID,
+				earned: earned,
+				threshold: max(1, activeRecruitment.milestoneThreshold),
+				endDate: activeRecruitment.endDate
 			)
 		}
 		if let progress = contracts.details.recruitmentProgress?.first,
 		   let agent = assets?.agents[progress.agentID],
 		   let data = agent.recruitmentData {
-			return (
-				agent.id,
-				progress.progressionEarned,
-				max(1, data.milestoneThreshold),
-				data.endDate
+			return RecruitmentTabState(
+				agentID: agent.id,
+				earned: progress.progressionEarned,
+				threshold: max(1, data.milestoneThreshold),
+				endDate: data.endDate
 			)
 		}
 		if let activeAssetAgent = assets?.agents.values.first(where: { ($0.recruitmentData?.endDate ?? .distantPast) > Date() }),
 		   let data = activeAssetAgent.recruitmentData {
-			return (
-				activeAssetAgent.id,
-				0,
-				max(1, data.milestoneThreshold),
-				data.endDate
+			return RecruitmentTabState(
+				agentID: activeAssetAgent.id,
+				earned: 0,
+				threshold: max(1, data.milestoneThreshold),
+				endDate: data.endDate
 			)
 		}
 		return nil
 	}
 	
-	// MARK: - Agents Mastery Tab
-	
-	@ViewBuilder
-	private var agentsMasteryView: some View {
-		AgentMasterySectionView(
-			summaries: cachedMasterySummaries,
-			actEndDate: cachedMasteryActEndDate
-		)
-	}
-	
-	private func buildMasterySummaries() -> (summaries: [AgentMasterySummary], actEndDate: Date?) {
+	private func buildMasterySummariesOffMain() async -> (summaries: [AgentMasterySummary], actEndDate: Date?) {
 		let uid = userID
-		let cachedMatches: [MatchDetails] = {
-			guard let uid,
-				  let list = LocalDataProvider.shared.matchListManager.loadedObject(for: uid) else { return [] }
-			return list.matches.prefix(40).compactMap {
-				LocalDataProvider.shared.matchDetailsManager.loadedObject(for: $0.id)
-			}
-		}()
+		let masterySnap = agentMastery
+		let assetsSnap = assets
 		let currentAct = seasons?.currentAct()
 		let prevAct = assets?.seasons.actBefore(currentAct)
-		let summaries = AgentMasteryCalculator.buildFromRiot(
-			agentMastery,
-			userID: uid,
-			matches: cachedMatches,
-			assets: assets,
-			contractsDetails: contracts.details,
-			currentAct: currentAct,
-			previousAct: prevAct
-		)
-		return (summaries, currentAct?.timeSpan.end)
-	}
-	
-	// MARK: - Helpers
-	
-	@ViewBuilder
-	private func nextRewardIcon(for reward: ContractInfo.Reward) -> some View {
-		if let image = PassPlanner.rewardIcon(for: reward, assets: assets) {
-			image.view(bucket: .icon)
-				.clipShape(RoundedRectangle(cornerRadius: reward.type == .playerCard ? 6 : 0, style: .continuous))
+		let contractDetails = contracts.details
+		let cachedMatches: [MatchDetails]
+		if let uid, let list = await LocalDataProvider.shared.matchListManager.cachedObject(for: uid) {
+			let ids = Array(list.matches.prefix(40).map(\.id))
+			cachedMatches = await LocalDataProvider.shared.matchDetailsManager.loadFromDiskOnly(for: ids)
 		} else {
-			Image(systemName: "gift.fill")
-				.foregroundStyle(.secondary)
+			cachedMatches = []
 		}
-	}
-	
-	private func nextRewardTitle(for reward: ContractInfo.Reward) -> String {
-		PassPlanner.rewardTitle(for: reward, assets: assets)
-	}
-	
-	private struct Box<Content: View>: View {
-		let title: Text
-		let countdownTarget: Date?
-		@ViewBuilder var content: Content
-		
-		var body: some View {
-			VStack(spacing: 16) {
-				HStack(alignment: .lastTextBaseline) {
-					title
-						.font(.headline)
-						.multilineTextAlignment(.leading)
-					
-					Spacer()
-					
-					Group {
-						if let countdownTarget {
-							CountdownText(target: countdownTarget)
-							Image(systemName: "clock")
-						}
-					}
-					.font(.caption.weight(.medium))
-					.foregroundStyle(.secondary)
-				}
-				
-				GroupBox {
-					content
-				}
-			}
-			.padding(16)
-		}
+		let summaries = await Task.detached(priority: .userInitiated) {
+			AgentMasteryCalculator.buildFromRiot(
+				masterySnap,
+				userID: uid,
+				matches: cachedMatches,
+				assets: assetsSnap,
+				contractsDetails: contractDetails,
+				currentAct: currentAct,
+				previousAct: prevAct
+			)
+		}.value
+		return (summaries, currentAct?.timeSpan.end)
 	}
 }
 
 #if DEBUG
 struct ContractDetailsView_Previews: PreviewProvider, PreviewProviderWithAssets {
 	static func previews(assets: AssetCollection) -> some View {
-		RefreshableBox(title: "Contracts", isExpanded: .constant(true)) {
+		ScrollView {
 			ContractDetailsView(contracts: PreviewData.resolvedContracts, userID: PreviewData.userID)
-		} refresh: { _ in }
-			.forPreviews()
-			.environmentObject(AccountManager.mocked)
+				.padding(16)
+		}
+		.background(Color.groupedBackground)
+		.environmentObject(AccountManager.mocked)
 	}
 }
 #endif

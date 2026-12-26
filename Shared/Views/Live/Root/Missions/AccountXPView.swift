@@ -6,20 +6,51 @@ struct AccountXPView: View {
 	var accountXP: AccountXP?
 	
 	@State private var showAllHistory = false
+	@State private var sortedEntries: [SortedHistoryEntry] = []
+	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.appAccent) private var appAccent
+	
+	private struct SortedHistoryEntry: Identifiable, Equatable {
+		let entry: AccountXP.HistoryEntry
+		let dateText: String
+		var id: Match.ID { entry.id }
+	}
 	
 	var body: some View {
-		if let accountXP {
-			VStack(spacing: 12) {
-				accountLevelCard(accountXP)
-				recentXPCard(accountXP)
+		Group {
+			if let accountXP {
+				VStack(alignment: .leading, spacing: 14) {
+					accountLevelCard(accountXP)
+					recentXPSection
+				}
+			} else {
+				Text("Pull to refresh Contracts to load your Account Level and Recent XP history.")
+					.font(.subheadline)
+					.foregroundStyle(.secondary)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(16)
+					.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 			}
-		} else {
-			Text("Pull to refresh Contracts to load your Account Level and Recent XP history.")
-				.font(.subheadline)
-				.foregroundStyle(.secondary)
-				.frame(maxWidth: .infinity, alignment: .leading)
-				.padding(14)
-				.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+		}
+		.task(id: accountXP) {
+			guard let history = accountXP?.history else {
+				sortedEntries = []
+				return
+			}
+			let built = await Task.detached(priority: .userInitiated) {
+				history
+					.sorted { $0.matchStart > $1.matchStart }
+					.map { entry in
+						SortedHistoryEntry(
+							entry: entry,
+							dateText: entry.matchStart.formatted(
+								.dateTime.day().month(.twoDigits).year(.twoDigits).hour().minute()
+							)
+						)
+					}
+			}.value
+			guard !Task.isCancelled else { return }
+			sortedEntries = built
 		}
 	}
 	
@@ -33,139 +64,163 @@ struct AccountXPView: View {
 			return next <= Date()
 		}()
 		
-		return VStack(alignment: .leading, spacing: 10) {
-			HStack(alignment: .firstTextBaseline) {
-				Text("Account Level")
-					.font(.headline)
-				Spacer()
-				Text("\(xp.progress.level)")
-					.font(.title2.bold().monospacedDigit())
-					.foregroundStyle(.tint)
-			}
-			
-			Capsule()
-				.fill(Color.secondary.opacity(Double(0.2)))
-				.overlay(alignment: .leading) {
-					if ratio > 0 {
-						HorizontalFillCapsuleShape(fraction: ratio, minWidth: 6)
-							.fill(.tint)
-					}
+		return VStack(alignment: .leading, spacing: 14) {
+			HStack(alignment: .center, spacing: 12) {
+				VStack(alignment: .leading, spacing: 3) {
+					ReconSectionHeader("Account Level", systemImage: "chart.line.uptrend.xyaxis", tint: appAccent)
+					Text("\(current.formatted()) / 5,000 AP")
+						.font(.caption.monospacedDigit())
+						.foregroundStyle(.secondary)
+						.padding(.horizontal, 4)
 				}
-				.clipShape(Capsule())
-				.frame(height: 6)
-			
-			HStack {
-				Text("\(current.formatted()) / 5 000 XP")
-					.font(.caption.monospacedDigit())
-					.foregroundStyle(.secondary)
+				
 				Spacer()
-				Text("\(remaining.formatted()) remaining")
-					.font(.caption.monospacedDigit())
-					.foregroundStyle(.secondary)
+				
+				Text("\(xp.progress.level)")
+					.font(.system(size: 30, weight: .black, design: .rounded))
+					.monospacedDigit()
+					.foregroundStyle(appAccent)
+					.padding(.horizontal, 14)
+					.padding(.vertical, 6)
+					.background(appAccent.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 			}
 			
-			Divider()
+			VStack(spacing: 6) {
+				Capsule()
+					.fill(Color.primary.opacity(Double(0.10)))
+					.overlay(alignment: .leading) {
+						if ratio > Double(0) {
+							HorizontalFillCapsuleShape(fraction: ratio, minWidth: 8)
+								.fill(appAccent)
+						}
+					}
+					.clipShape(Capsule())
+					.frame(height: 8)
+				
+				HStack {
+					Text("\(Int((ratio * Double(100)).rounded()))%")
+						.font(.caption2.weight(.bold).monospacedDigit())
+						.foregroundStyle(appAccent)
+					Spacer()
+					Text("\(remaining.formatted()) AP to next level")
+						.font(.caption2.monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+			}
+			
+			Divider().opacity(Double(0.28))
 			
 			HStack {
 				Text("First Win of the Day")
-					.font(.subheadline)
+					.font(.subheadline.weight(.medium))
 					.foregroundStyle(.secondary)
 				Spacer()
 				if firstWinAvailable {
-					Label("Available (+1 000 AP)", systemImage: "checkmark.circle")
-						.font(.caption.weight(.medium))
-						.foregroundStyle(Color.valorantPositive)
+					HStack(spacing: 4) {
+						Image(systemName: "checkmark.circle.fill")
+						Text("Available (+1,000 AP)")
+					}
+					.font(.caption.weight(.bold))
+					.foregroundStyle(Color.valorantPositive)
+					.padding(.horizontal, 9)
+					.padding(.vertical, 4)
+					.background(Color.valorantPositive.opacity(Double(0.14)), in: Capsule())
 				} else if let next = xp.nextTimeFirstWinAvailable {
 					HStack(spacing: 4) {
 						Image(systemName: "clock")
 						Text(next, style: .relative)
 					}
-					.font(.caption.monospacedDigit())
+					.font(.caption.weight(.semibold).monospacedDigit())
 					.foregroundStyle(.secondary)
+					.padding(.horizontal, 9)
+					.padding(.vertical, 4)
+					.background(Color.tertiaryGroupedBackground, in: Capsule())
 				}
 			}
 		}
-		.padding(14)
-		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
+		.padding(16)
+		.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: appAccent)
 	}
 	
 	@ViewBuilder
-	private func recentXPCard(_ xp: AccountXP) -> some View {
-		let sorted = xp.history.sorted { $0.matchStart > $1.matchStart }
-		let visible = showAllHistory ? sorted : Array(sorted.prefix(3))
-		
-		if !sorted.isEmpty {
-			VStack(alignment: .leading, spacing: 12) {
-				HStack {
-					Text("Recent XP")
-						.font(.headline)
-					Spacer()
-					if showAllHistory {
-						Text("All \(sorted.count) matches")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					} else {
-						Text("Last \(min(3, sorted.count)) matches")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-					}
+	private var recentXPSection: some View {
+		if !sortedEntries.isEmpty {
+			let visible = showAllHistory ? sortedEntries : Array(sortedEntries.prefix(3))
+			
+			VStack(alignment: .leading, spacing: 8) {
+				ReconSectionHeader("Recent XP", systemImage: "clock.arrow.circlepath", tint: appAccent) {
+					Text(
+						showAllHistory
+							? String(localized: "\(sortedEntries.count) matches")
+							: String(localized: "Last \(visible.count)")
+					)
+					.font(.caption.weight(.semibold).monospacedDigit())
+					.foregroundStyle(.secondary)
 				}
 				
-				ForEach(visible) { entry in
-					VStack(alignment: .leading, spacing: 6) {
-						HStack {
-							Text("+\(entry.xpDelta.formatted()) XP")
-								.font(.subheadline.bold().monospacedDigit())
-							Spacer()
-							Text(entry.matchStart.formatted(.dateTime.day().month(.twoDigits).year(.twoDigits).hour().minute()))
-								.font(.caption.monospacedDigit())
-								.foregroundStyle(.secondary)
-						}
-						
-						VStack(spacing: 6) {
-							ForEach(Array(entry.xpSources.enumerated()), id: \.offset) { _, source in
-								HStack(spacing: 8) {
-									Image(systemName: iconForSource(source.id))
-										.font(.caption)
-										.foregroundStyle(.secondary)
-										.frame(width: 16)
-									Text(labelForSource(source.id))
-										.font(.caption)
-										.foregroundStyle(.secondary)
-									Spacer()
-									Text("+\(source.amount.formatted())")
-										.font(.caption.monospacedDigit())
-										.foregroundStyle(.secondary)
+				LazyVStack(spacing: 0) {
+					ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+						VStack(alignment: .leading, spacing: 8) {
+							HStack {
+								Text("+\(item.entry.xpDelta.formatted()) XP")
+									.font(.subheadline.weight(.bold).monospacedDigit())
+									.foregroundStyle(appAccent)
+								Spacer()
+								Text(item.dateText)
+									.font(.caption.monospacedDigit())
+									.foregroundStyle(.secondary)
+							}
+							
+							VStack(spacing: 5) {
+								ForEach(item.entry.xpSources, id: \.id) { source in
+									HStack(spacing: 8) {
+										Image(systemName: iconForSource(source.id))
+											.font(.caption2)
+											.foregroundStyle(.secondary)
+											.frame(width: 14)
+										Text(labelForSource(source.id))
+											.font(.caption)
+											.foregroundStyle(.secondary)
+										Spacer()
+										Text("+\(source.amount.formatted())")
+											.font(.caption.monospacedDigit())
+											.foregroundStyle(.primary)
+									}
 								}
 							}
+							.padding(10)
+							.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 						}
-						.padding(10)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 10))
+						.padding(14)
+						.reconGroupedRow(
+							position: .forIndex(index, count: visible.count),
+							radius: AppRadius.largeCard,
+							colorScheme: colorScheme,
+							dividerLeadingInset: 14
+						)
 					}
 				}
 				
-				if sorted.count > 3 {
+				if sortedEntries.count > 3 {
 					Button {
-						withAnimation(.easeInOut(duration: Double(0.2))) {
+						withAnimation(.spring(response: Double(0.28), dampingFraction: Double(0.84))) {
 							showAllHistory.toggle()
 						}
 					} label: {
-						HStack {
-							Spacer()
+						HStack(spacing: 6) {
 							Text(showAllHistory ? LocalizedStringKey("Show Less") : LocalizedStringKey("Show More"))
 							Image(systemName: showAllHistory ? "chevron.up" : "chevron.down")
-								.font(.caption)
-							Spacer()
+								.font(.caption.weight(.bold))
 						}
-						.font(.subheadline.weight(.medium))
+						.font(.subheadline.weight(.semibold))
 						.foregroundStyle(.primary)
-						.padding(.top, 2)
+						.frame(maxWidth: .infinity)
+						.padding(.vertical, 11)
+						.reconSurface(radius: AppRadius.card, colorScheme: colorScheme)
 					}
-					.buttonStyle(.plain)
+					.buttonStyle(.reconCardPress)
 				}
 			}
-			.padding(14)
-			.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: 14))
 		}
 	}
 	

@@ -206,6 +206,124 @@ public struct PassPlanner {
 		}
 	}
 	
+	public struct Summary {
+		public var progressFraction: Double
+		public var remainingXP: Int
+		public var daysRemaining: Int
+		public var dailyXPRequired: Int
+		public var missionXPBreakdown: MissionXPBreakdown?
+		public var paceProjection: PaceProjection
+		public var breakdowns: [ModeBreakdown]
+	}
+	
+	public func computeSummary() -> Summary {
+		let rem = remainingXP
+		let days = daysRemaining
+		let daily = rem > 0 ? Int(ceil(Double(rem) / Double(max(1, days)))) : 0
+		let missionBreakdown = missionXPBreakdown
+		let projection = computePaceProjection(
+			remaining: rem,
+			days: days,
+			missionBreakdown: missionBreakdown
+		)
+		let computedBreakdowns = Self.computeBreakdowns(remaining: rem, daily: daily)
+		
+		return Summary(
+			progressFraction: progressFraction,
+			remainingXP: rem,
+			daysRemaining: days,
+			dailyXPRequired: daily,
+			missionXPBreakdown: missionBreakdown,
+			paceProjection: projection,
+			breakdowns: computedBreakdowns
+		)
+	}
+	
+	private func computePaceProjection(
+		remaining rem: Int,
+		days: Int,
+		missionBreakdown: MissionXPBreakdown?
+	) -> PaceProjection {
+		if rem == 0 {
+			return PaceProjection(
+				sampleCount: 0,
+				avgXPPerMatch: nil,
+				matchesPerDay: nil,
+				matchesLeft: 0,
+				requiredPacePerDay: Double(0),
+				verdict: .completed
+			)
+		}
+		let recent = Array((accountXP?.history ?? []).sorted { $0.matchStart > $1.matchStart }.prefix(10))
+		let sampleCount = recent.count
+		let avgXPPerMatch: Int? = {
+			guard !recent.isEmpty else { return nil }
+			let totalRaw = recent.reduce(0) { sum, entry in
+				let firstWin = entry.xpSources
+					.filter { $0.id == "first-win-of-the-day" }
+					.reduce(0) { $0 + $1.amount }
+				return sum + max(0, entry.xpDelta - firstWin)
+			}
+			return totalRaw / recent.count
+		}()
+		let matchesPerDay: Double? = {
+			guard recent.count >= 2, let oldest = recent.last?.matchStart else { return nil }
+			let daysSpan = max(Double(1), Date().timeIntervalSince(oldest) / Double(86_400))
+			return Double(recent.count) / daysSpan
+		}()
+		let netRemaining = max(0, rem - (missionBreakdown?.totalBankedXP ?? 0))
+		if netRemaining == 0 {
+			return PaceProjection(
+				sampleCount: sampleCount,
+				avgXPPerMatch: avgXPPerMatch,
+				matchesPerDay: matchesPerDay,
+				matchesLeft: 0,
+				requiredPacePerDay: Double(0),
+				verdict: .coveredByMissions
+			)
+		}
+		let effectiveAvg = avgXPPerMatch ?? 4_500
+		let matchesLeft: Int? = effectiveAvg > 0 ? Int(ceil(Double(netRemaining) / Double(effectiveAvg))) : nil
+		let requiredPace: Double? = {
+			guard let matchesLeft, days > 0 else { return nil }
+			return Double(matchesLeft) / Double(days)
+		}()
+		let verdict: PaceVerdict = {
+			guard let matchesLeft, let matchesPerDay, matchesPerDay > Double(0.05) else { return .needsMoreData }
+			let daysNeeded = Double(matchesLeft) / matchesPerDay
+			guard daysNeeded < Double(3_650) else { return .behindPace(projectedDate: nil) }
+			let projected = Date().addingTimeInterval(daysNeeded * Double(86_400))
+			if let endDate, projected > endDate { return .behindPace(projectedDate: projected) }
+			return .onTrack(projectedDate: projected)
+		}()
+		return PaceProjection(
+			sampleCount: sampleCount,
+			avgXPPerMatch: avgXPPerMatch,
+			matchesPerDay: matchesPerDay,
+			matchesLeft: matchesLeft,
+			requiredPacePerDay: requiredPace,
+			verdict: verdict
+		)
+	}
+	
+	private static func computeBreakdowns(remaining rem: Int, daily: Int) -> [ModeBreakdown] {
+		let modes: [(name: String, avgXP: Int)] = [
+			(String(localized: "Competitive / Unrated"), 4500),
+			(String(localized: "Swiftplay"), 1600),
+			(String(localized: "Team Deathmatch"), 1000),
+			(String(localized: "Spike Rush"), 1000),
+			(String(localized: "Deathmatch"), 900),
+		]
+		return modes.map { mode in
+			ModeBreakdown(
+				name: mode.name,
+				avgXP: mode.avgXP,
+				totalGamesNeeded: Int(ceil(Double(rem) / Double(mode.avgXP))),
+				gamesPerDay: Double(daily) / Double(mode.avgXP)
+			)
+		}
+	}
+	
 	public static func totalXP(for contract: ContractInfo, includeEpilogue: Bool) -> Int {
 		let chapters = includeEpilogue
 			? contract.content.chapters

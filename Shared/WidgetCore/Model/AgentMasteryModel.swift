@@ -1,7 +1,7 @@
 import Foundation
 import ValorantAPI
 
-public struct AgentMasterySummary: Identifiable {
+public struct AgentMasterySummary: Identifiable, Equatable {
 	public var id: Agent.ID { agentID }
 	public var agentID: Agent.ID
 	public var displayName: String
