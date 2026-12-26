@@ -391,6 +391,84 @@ struct AppReleaseCard: Identifiable, Equatable, Hashable {
 enum AppReleaseCatalog {
 	static let releases: [AppReleaseCard] = [
 		AppReleaseCard(
+			id: "v2.7.1",
+			versionTag: "v2.7.1",
+			releaseTitle: "Speed, Auto Scout & UI Polish",
+			tagline: "Faster cold start, Auto Scout, Name History, App Icon Studio V2 & smoother Stats & Leaderboard.",
+			dateLabel: "DEC 2026",
+			accent: .crimson,
+			valorantTags: ["Cold Start", "Auto Scout", "Name History", "Stats Perf"],
+			defaultAppIconAsset: "app icons/AppIconReveal",
+			modules: [
+				ReleaseCardModule(
+					id: "v2.7.1-overview",
+					title: "RELEASE OVERVIEW",
+					icon: "bolt.fill",
+					controlLabel: String(localized: "Release Overview Stats"),
+					kind: .metrics([
+						.init(id: "startup", value: "Instant", label: "COLD START", tone: .positive),
+						.init(id: "scout", value: "Auto Scout", label: "LIVE MATCHES", tone: .info),
+						.init(id: "icons", value: "Studio V2", label: "APP ICONS", tone: .warning),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.7.1-highlights",
+					title: "WHAT'S NEW",
+					icon: "sparkles",
+					controlLabel: String(localized: "What's New Highlights"),
+					kind: .highlights([
+						.init(
+							id: "cold-start",
+							badge: .perf,
+							icon: "gauge.with.dots.needle.67percent",
+							title: "Faster Cold Start & Loading",
+							detail: "Instant cached tabs, tailored screen skeletons & smoother crossfade transitions"
+						),
+						.init(
+							id: "auto-scout",
+							badge: .new,
+							icon: "radar",
+							title: "Auto Scout & Name History",
+							detail: "Opt-in Live Match auto scouting & multi-account friend/party name tracking"
+						),
+						.init(
+							id: "stats-lb",
+							badge: .perf,
+							icon: "chart.bar.xaxis",
+							title: "Smooth Stats & Radiant Podium",
+							detail: "Eliminated scroll lag in Stats & Leaderboard with automatic pagination"
+						),
+						.init(
+							id: "ui-polish",
+							badge: .ui,
+							icon: "slider.horizontal.3",
+							title: "UI Overhaul & Media Polish",
+							detail: "Zoom & pan lightbox, Party Code & Queue controls, requests up top & compact Notifications"
+						),
+						.init(
+							id: "fixes-icons",
+							badge: .fix,
+							icon: "app.badge.fill",
+							title: "App Icon Studio V2 & Fixes",
+							detail: "Redesigned icon studio, live accent color fix, API optimizations & delete confirmations"
+						),
+					])
+				),
+				ReleaseCardModule(
+					id: "v2.7.1-extras",
+					title: "ALSO INCLUDED",
+					icon: "checkmark.seal.fill",
+					controlLabel: String(localized: "Extra Improvements"),
+					kind: .pills([
+						.init(id: "synced-econ", text: "Synced Economy", tone: .info),
+						.init(id: "skin-zoom", text: "Skin Zoom", tone: .accent),
+						.init(id: "secret-icons", text: "New Secret Icons", tone: .warning),
+						.init(id: "cloud-guard", text: "Crosshair Guard", tone: .positive),
+					])
+				),
+			]
+		),
+		AppReleaseCard(
 			id: "v2.7",
 			versionTag: "v2.7",
 			releaseTitle: "Head-to-Head, Warmup & 10× Smaller",
