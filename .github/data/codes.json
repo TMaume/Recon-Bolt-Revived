@@ -29,6 +29,16 @@
     {
       "hash": "c2dd4bfb09e5e9ab336b26e0fdc79a46b10877f4b238f0041e90d0c123582567",
       "target": "__all_ranks__"
+    },
+    {
+      "hash": "736e81903129512ee193e7dd9b6beb53bd5d0866a6f51246470f5f9ee2992ae2",
+      "target": "AppIconChristmasRed",
+      "expiresAt": "2027-01-17T23:59:59Z"
+    },
+    {
+      "hash": "736e81903129512ee193e7dd9b6beb53bd5d0866a6f51246470f5f9ee2992ae2",
+      "target": "AppIconChristmasBlue",
+      "expiresAt": "2027-01-17T23:59:59Z"
     }
   ]
 }

@@ -222,6 +222,24 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
+			<key>AppIconChristmasRed</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChristmasRed60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconChristmasBlue</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChristmasBlue60x60</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
 			<key>AppIconRankIron</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
@@ -495,6 +513,26 @@
 				<array>
 					<string>AppIconMarbleWhiteGold60x60</string>
 					<string>AppIconMarbleWhiteGold76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconChristmasRed</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChristmasRed60x60</string>
+					<string>AppIconChristmasRed76x76</string>
+				</array>
+				<key>UIPrerenderedIcon</key>
+				<false/>
+			</dict>
+			<key>AppIconChristmasBlue</key>
+			<dict>
+				<key>CFBundleIconFiles</key>
+				<array>
+					<string>AppIconChristmasBlue60x60</string>
+					<string>AppIconChristmasBlue76x76</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
