@@ -435,3 +435,181 @@ private struct ScaledFontModifier: ViewModifier {
 		return content.font(font)
 	}
 }
+
+// MARK: - Per-Row Grouped Card Chrome for Lazy Lists
+
+public enum ReconGroupedRowPosition: Hashable, Sendable {
+	case single
+	case top
+	case middle
+	case bottom
+	
+	public static func forIndex(_ index: Int, count: Int) -> Self {
+		if count <= 1 { return .single }
+		if index == 0 { return .top }
+		if index == count - 1 { return .bottom }
+		return .middle
+	}
+	
+	public var roundTop: Bool { self == .single || self == .top }
+	public var roundBottom: Bool { self == .single || self == .bottom }
+}
+
+public struct ReconGroupedRowShape: Shape {
+	public let position: ReconGroupedRowPosition
+	public let radius: CGFloat
+	
+	public init(position: ReconGroupedRowPosition, radius: CGFloat = AppRadius.largeCard) {
+		self.position = position
+		self.radius = radius
+	}
+	
+	public func path(in rect: CGRect) -> Path {
+		let clamped = min(radius, min(rect.width, rect.height) / 2)
+		let tl: CGFloat = position.roundTop ? clamped : 0
+		let tr: CGFloat = position.roundTop ? clamped : 0
+		let br: CGFloat = position.roundBottom ? clamped : 0
+		let bl: CGFloat = position.roundBottom ? clamped : 0
+		
+		var path = Path()
+		path.move(to: CGPoint(x: rect.minX + tl, y: rect.minY))
+		path.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY))
+		if tr > 0 {
+			path.addArc(
+				center: CGPoint(x: rect.maxX - tr, y: rect.minY + tr),
+				radius: tr,
+				startAngle: .degrees(Double(-90)),
+				endAngle: .degrees(Double(0)),
+				clockwise: false
+			)
+		}
+		path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - br))
+		if br > 0 {
+			path.addArc(
+				center: CGPoint(x: rect.maxX - br, y: rect.maxY - br),
+				radius: br,
+				startAngle: .degrees(Double(0)),
+				endAngle: .degrees(Double(90)),
+				clockwise: false
+			)
+		}
+		path.addLine(to: CGPoint(x: rect.minX + bl, y: rect.maxY))
+		if bl > 0 {
+			path.addArc(
+				center: CGPoint(x: rect.minX + bl, y: rect.maxY - bl),
+				radius: bl,
+				startAngle: .degrees(Double(90)),
+				endAngle: .degrees(Double(180)),
+				clockwise: false
+			)
+		}
+		path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + tl))
+		if tl > 0 {
+			path.addArc(
+				center: CGPoint(x: rect.minX + tl, y: rect.minY + tl),
+				radius: tl,
+				startAngle: .degrees(Double(180)),
+				endAngle: .degrees(Double(270)),
+				clockwise: false
+			)
+		}
+		path.closeSubpath()
+		return path
+	}
+}
+
+public struct ReconGroupedRowBorderShape: Shape {
+	public let position: ReconGroupedRowPosition
+	public let radius: CGFloat
+	
+	public init(position: ReconGroupedRowPosition, radius: CGFloat = AppRadius.largeCard) {
+		self.position = position
+		self.radius = radius
+	}
+	
+	public func path(in rect: CGRect) -> Path {
+		let inset: CGFloat = 0.375
+		let rRect = rect.insetBy(dx: inset, dy: inset)
+		let clamped = min(radius, min(rRect.width, rRect.height) / 2)
+		var path = Path()
+		
+		switch position {
+		case .single:
+			return RoundedRectangle(cornerRadius: clamped, style: .continuous).path(in: rRect)
+		case .top:
+			path.move(to: CGPoint(x: rRect.minX, y: rRect.maxY))
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.minY + clamped))
+			path.addArc(
+				center: CGPoint(x: rRect.minX + clamped, y: rRect.minY + clamped),
+				radius: clamped,
+				startAngle: .degrees(Double(180)),
+				endAngle: .degrees(Double(270)),
+				clockwise: false
+			)
+			path.addLine(to: CGPoint(x: rRect.maxX - clamped, y: rRect.minY))
+			path.addArc(
+				center: CGPoint(x: rRect.maxX - clamped, y: rRect.minY + clamped),
+				radius: clamped,
+				startAngle: .degrees(Double(270)),
+				endAngle: .degrees(Double(0)),
+				clockwise: false
+			)
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY))
+		case .middle:
+			path.move(to: CGPoint(x: rRect.minX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.maxY))
+			path.move(to: CGPoint(x: rRect.maxX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY))
+		case .bottom:
+			path.move(to: CGPoint(x: rRect.maxX, y: rRect.minY))
+			path.addLine(to: CGPoint(x: rRect.maxX, y: rRect.maxY - clamped))
+			path.addArc(
+				center: CGPoint(x: rRect.maxX - clamped, y: rRect.maxY - clamped),
+				radius: clamped,
+				startAngle: .degrees(Double(0)),
+				endAngle: .degrees(Double(90)),
+				clockwise: false
+			)
+			path.addLine(to: CGPoint(x: rRect.minX + clamped, y: rRect.maxY))
+			path.addArc(
+				center: CGPoint(x: rRect.minX + clamped, y: rRect.maxY - clamped),
+				radius: clamped,
+				startAngle: .degrees(Double(90)),
+				endAngle: .degrees(Double(180)),
+				clockwise: false
+			)
+			path.addLine(to: CGPoint(x: rRect.minX, y: rRect.minY))
+		}
+		return path
+	}
+}
+
+public extension View {
+	func reconGroupedRow(
+		position: ReconGroupedRowPosition,
+		radius: CGFloat = AppRadius.largeCard,
+		colorScheme: ColorScheme,
+		dividerLeadingInset: CGFloat = 14,
+		showsDivider: Bool = true
+	) -> some View {
+		let borderColor = colorScheme == .dark
+			? Color.white.opacity(Double(0.11))
+			: Color.black.opacity(Double(0.07))
+		
+		return background(
+			Color.secondaryGroupedBackground,
+			in: ReconGroupedRowShape(position: position, radius: radius)
+		)
+		.overlay {
+			ReconGroupedRowBorderShape(position: position, radius: radius)
+				.stroke(borderColor, lineWidth: 0.75)
+		}
+		.overlay(alignment: .bottom) {
+			if showsDivider && !position.roundBottom {
+				Divider()
+					.opacity(Double(0.22))
+					.padding(.leading, dividerLeadingInset)
+			}
+		}
+	}
+}
