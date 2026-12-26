@@ -44,6 +44,9 @@ struct NotificationSettingsView: View {
 		.onChange(of: settings.notifyWishlistMatch) { isOn in
 			Task { await handleToggleChanged(isOn: isOn) }
 		}
+		.onChange(of: settings.notifyWishlistAccessories) { _ in
+			Task { await notificationManager.syncSchedules() }
+		}
 		.onChange(of: settings.notifyBundleLeavingSoon) { isOn in
 			Task { await handleToggleChanged(isOn: isOn) }
 		}
@@ -51,6 +54,9 @@ struct NotificationSettingsView: View {
 			Task { await handleToggleChanged(isOn: isOn) }
 		}
 		.onChange(of: settings.notifyBattlePassEndingSoon) { isOn in
+			Task { await handleToggleChanged(isOn: isOn) }
+		}
+		.onChange(of: settings.notifyPinnedFriendsOnline) { isOn in
 			Task { await handleToggleChanged(isOn: isOn) }
 		}
 		.onChange(of: settings.notificationLeadTimeHours) { _ in
@@ -81,60 +87,113 @@ struct NotificationSettingsView: View {
 	}
 	
 	private var storeAndPassSection: some View {
-		VStack(alignment: .leading, spacing: 14) {
-			SettingsSectionHeader("Store & Pass Notifications")
-			
-			SettingsToggleCard(
-				icon: "clock.arrow.circlepath",
-				title: "Daily Shop Refresh",
-				isOn: $settings.notifyShopRefresh,
-				footer: "Notifies you right after the daily shop resets at 00:00 UTC."
-			)
-			
-			SettingsToggleCard(
-				icon: "heart.fill",
-				title: "Wishlist Match",
-				isOn: $settings.notifyWishlistMatch,
-				footer: "Notifies you with item names and prices via Background App Refresh when wishlisted items appear."
-			)
-			
-			if settings.notifyWishlistMatch {
-				SettingsToggleCard(
-					icon: "tag.fill",
-					title: "Include Accessories",
-					isOn: $settings.notifyWishlistAccessories,
-					footer: "Also notify when wishlisted buddies, sprays, player cards, or titles appear in the Accessory Store."
-				)
+		VStack(alignment: .leading, spacing: 16) {
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("Store & Night Market")
+				
+				SettingsCard {
+					notificationToggleRow(
+						icon: "clock.arrow.circlepath",
+						title: "Daily Shop Refresh",
+						subtitle: "At the 00:00 UTC daily store reset",
+						isOn: $settings.notifyShopRefresh
+					)
+					
+					SettingsRowDivider(leadingInset: 58)
+					
+					notificationToggleRow(
+						icon: "heart.fill",
+						title: "Wishlist Match",
+						subtitle: "Notifies with prices via Background Refresh",
+						isOn: $settings.notifyWishlistMatch
+					)
+					
+					if settings.notifyWishlistMatch {
+						SettingsRowDivider(leadingInset: 58)
+						
+						notificationToggleRow(
+							icon: "tag.fill",
+							title: "Include Accessories",
+							subtitle: "Buddies, sprays, cards & titles in Accessory Store",
+							isOn: $settings.notifyWishlistAccessories
+						)
+					}
+					
+					SettingsRowDivider(leadingInset: 58)
+					
+					notificationToggleRow(
+						icon: "shippingbox.fill",
+						title: "Bundle Leaving Soon",
+						subtitle: "Reminder before each featured bundle leaves",
+						isOn: $settings.notifyBundleLeavingSoon
+					)
+					
+					SettingsRowDivider(leadingInset: 58)
+					
+					notificationToggleRow(
+						icon: "moon.stars.fill",
+						title: "Night Market",
+						subtitle: "When Night Market opens and before it closes",
+						isOn: $settings.notifyNightMarket
+					)
+				}
 			}
 			
-			SettingsToggleCard(
-				icon: "shippingbox.fill",
-				title: "Bundle Leaving Soon",
-				isOn: $settings.notifyBundleLeavingSoon,
-				footer: "Sends an exact reminder before each active featured bundle leaves the store."
-			)
-			
-			SettingsToggleCard(
-				icon: "moon.stars.fill",
-				title: "Night Market",
-				isOn: $settings.notifyNightMarket,
-				footer: "Notifies you via Background App Refresh when Night Market opens and before it closes."
-			)
-			
-			SettingsToggleCard(
-				icon: "star.circle.fill",
-				title: "Battle Pass Ending Soon",
-				isOn: $settings.notifyBattlePassEndingSoon,
-				footer: "Sends automatic reminders before the current Act Battle Pass expires if not yet complete."
-			)
-			
-			SettingsToggleCard(
-				icon: "person.2.wave.2.fill",
-				title: "Pinned Friends Online",
-				isOn: $settings.notifyPinnedFriendsOnline,
-				footer: "Notifies you when a pinned friend comes online in VALORANT while XMPP is connected."
-			)
+			VStack(alignment: .leading, spacing: 8) {
+				SettingsSectionHeader("Battle Pass & Social")
+				
+				SettingsCard {
+					notificationToggleRow(
+						icon: "star.circle.fill",
+						title: "Battle Pass Ending Soon",
+						subtitle: "Automatic reminders before the Act pass expires",
+						isOn: $settings.notifyBattlePassEndingSoon
+					)
+					
+					SettingsRowDivider(leadingInset: 58)
+					
+					notificationToggleRow(
+						icon: "person.2.wave.2.fill",
+						title: "Pinned Friends Online",
+						subtitle: "When a pinned friend comes online while connected",
+						isOn: $settings.notifyPinnedFriendsOnline
+					)
+				}
+			}
 		}
+	}
+	
+	private func notificationToggleRow(
+		icon: String,
+		title: LocalizedStringKey,
+		subtitle: LocalizedStringKey,
+		isOn: Binding<Bool>
+	) -> some View {
+		Toggle(isOn: isOn) {
+			HStack(spacing: 12) {
+				Image(systemName: icon)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(.tint)
+					.frame(width: 30, height: 30)
+					.background {
+						RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous)
+							.fill(.tint)
+							.opacity(Double(0.14))
+					}
+				
+				VStack(alignment: .leading, spacing: 2) {
+					Text(title)
+						.font(.body)
+						.foregroundStyle(.primary)
+					Text(subtitle)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.lineLimit(2)
+				}
+			}
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 12)
 	}
 	
 	private var statusAndDiagnosticsSection: some View {
@@ -402,8 +461,7 @@ struct NotificationSettingsView: View {
 				.controlSize(.small)
 			}
 			.padding(14)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
+			.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 		}
 	}
 	
