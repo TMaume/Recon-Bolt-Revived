@@ -218,15 +218,15 @@ const GUIDES = {
         time: "~1 min",
         tEn: "Download both tools and the Widgets IPA",
         tFr: "Téléchargez les deux outils et l'IPA Widgets",
-        pEn: "Install iloader and Sideloadly on your Windows PC or Mac, then download the latest Recon_Bolt-v2.7-Widgets.ipa from the button above.",
-        pFr: "Installez iloader et Sideloadly sur votre PC Windows ou Mac, puis téléchargez le dernier Recon_Bolt-v2.7-Widgets.ipa via le bouton ci-dessus."
+        pEn: "Install iloader and Sideloadly on your Windows PC or Mac, then download the latest Recon_Bolt-v2.7.1-Widgets.ipa from the button above.",
+        pFr: "Installez iloader et Sideloadly sur votre PC Windows ou Mac, puis téléchargez le dernier Recon_Bolt-v2.7.1-Widgets.ipa via le bouton ci-dessus."
       },
       {
         time: "~1 min",
         tEn: "First install with iloader (creates ALTAppGroups)",
         tFr: "Première installation via iloader (crée ALTAppGroups)",
-        pEn: "Connect your iPhone via USB, sign in with your Apple ID in iloader, and install Recon_Bolt-v2.7-Widgets.ipa. Open the app once, log in to Riot, and verify your widgets appear in the iOS widget gallery.",
-        pFr: "Branchez votre iPhone en USB, connectez votre compte Apple dans iloader et installez Recon_Bolt-v2.7-Widgets.ipa. Ouvrez l'app une fois, connectez-vous à Riot et vérifiez que vos widgets s'affichent."
+        pEn: "Connect your iPhone via USB, sign in with your Apple ID in iloader, and install Recon_Bolt-v2.7.1-Widgets.ipa. Open the app once, log in to Riot, and verify your widgets appear in the iOS widget gallery.",
+        pFr: "Branchez votre iPhone en USB, connectez votre compte Apple dans iloader et installez Recon_Bolt-v2.7.1-Widgets.ipa. Ouvrez l'app une fois, connectez-vous à Riot et vérifiez que vos widgets s'affichent."
       },
       {
         time: "~1 min",
@@ -263,8 +263,8 @@ const GUIDES = {
         time: "~1 min",
         tEn: "Install iloader & download your IPA",
         tFr: "Installez iloader et téléchargez l'IPA",
-        pEn: "Download iloader from GitHub (nab138/iloader) and grab Recon_Bolt-v2.7-Widgets.ipa (2 App IDs) or NoWidgets.ipa (1 App ID) above.",
-        pFr: "Téléchargez iloader depuis GitHub (nab138/iloader) ainsi que Recon_Bolt-v2.7-Widgets.ipa (2 App IDs) ou NoWidgets.ipa (1 App ID)."
+        pEn: "Download iloader from GitHub (nab138/iloader) and grab Recon_Bolt-v2.7.1-Widgets.ipa (2 App IDs) or NoWidgets.ipa (1 App ID) above.",
+        pFr: "Téléchargez iloader depuis GitHub (nab138/iloader) ainsi que Recon_Bolt-v2.7.1-Widgets.ipa (2 App IDs) ou NoWidgets.ipa (1 App ID)."
       },
       {
         time: "~1 min",
@@ -281,7 +281,7 @@ const GUIDES = {
         pFr: "Allez dans Réglages → Confidentialité et sécurité → Mode développeur (redémarrage), puis Réglages → Général → VPN et gestion de l'appareil pour approuver votre compte."
       }
     ],
-    code: "xtool install --usb Recon_Bolt-v2.7-Widgets.ipa",
+    code: "xtool install --usb Recon_Bolt-v2.7.1-Widgets.ipa",
     codeLabelEn: "Linux terminal alternative (xtool):",
     codeLabelFr: "Alternative terminal sous Linux (xtool) :",
     noteType: "info",
@@ -394,8 +394,8 @@ const GUIDES = {
         time: "~30 sec",
         tEn: "Download the Widgets IPA",
         tFr: "Téléchargez l'IPA Widgets",
-        pEn: "Download Recon_Bolt-v2.7-Widgets.ipa directly from this page (or add our source inside TrollApps / Feather).",
-        pFr: "Téléchargez Recon_Bolt-v2.7-Widgets.ipa depuis cette page (ou ajoutez notre source dans TrollApps / Feather)."
+        pEn: "Download Recon_Bolt-v2.7.1-Widgets.ipa directly from this page (or add our source inside TrollApps / Feather).",
+        pFr: "Téléchargez Recon_Bolt-v2.7.1-Widgets.ipa depuis cette page (ou ajoutez notre source dans TrollApps / Feather)."
       },
       {
         time: "~20 sec",
@@ -432,8 +432,8 @@ const GUIDES = {
         time: "~30 sec",
         tEn: "Add source or download NoWidgets IPA",
         tFr: "Ajoutez la source ou téléchargez NoWidgets",
-        pEn: "Add our source.json inside LiveContainer's Sources tab, or download Recon_Bolt-v2.7-NoWidgets.ipa from the button above.",
-        pFr: "Ajoutez source.json dans l'onglet Sources de LiveContainer, ou téléchargez Recon_Bolt-v2.7-NoWidgets.ipa."
+        pEn: "Add our source.json inside LiveContainer's Sources tab, or download Recon_Bolt-v2.7.1-NoWidgets.ipa from the button above.",
+        pFr: "Ajoutez source.json dans l'onglet Sources de LiveContainer, ou téléchargez Recon_Bolt-v2.7.1-NoWidgets.ipa."
       },
       {
         time: "~1 min",
@@ -470,8 +470,8 @@ const GUIDES = {
         time: "~30 sec",
         tEn: "Download the NoWidgets IPA",
         tFr: "Téléchargez l'IPA NoWidgets",
-        pEn: "Grab Recon_Bolt-v2.7-NoWidgets.ipa from the button above so you only use 1 App ID.",
-        pFr: "Téléchargez Recon_Bolt-v2.7-NoWidgets.ipa via le bouton ci-dessus pour n'utiliser qu'un seul App ID."
+        pEn: "Grab Recon_Bolt-v2.7.1-NoWidgets.ipa from the button above so you only use 1 App ID.",
+        pFr: "Téléchargez Recon_Bolt-v2.7.1-NoWidgets.ipa via le bouton ci-dessus pour n'utiliser qu'un seul App ID."
       },
       {
         time: "~1 min",

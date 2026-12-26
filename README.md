@@ -5,7 +5,7 @@
 <br />
 <br />
 
-<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.7" height="32" /></a>
+<a href="https://github.com/TMaume/Recon-Bolt-Revived/releases/latest"><img src="Resources/GitHub/Badges/release.png" alt="Release v2.7.1" height="32" /></a>
 &nbsp;
 <a href="https://github.com/TMaume/Recon-Bolt-Revived"><img src="Resources/GitHub/Badges/platform.png" alt="Platform iOS 16.0+" height="32" /></a>
 &nbsp;
@@ -30,15 +30,15 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 | **Live Match & Agent Select** | Real-time party & pregame/in-game tracking, **Landscape Desk Companion** mode, server ping selection, custom game settings, **Live Loadout Inspector**, remote Agent Pick/Lock, and confirmed Dodge action. |
 | **Store, Wishlist & Loadout** | Daily Store & **Night Market** with Shop History badges, **Wishlist** (total VP estimate & smart **Notifications** with Quiet Hours), **Shop History Calendar**, Weapon Loadout grid, Gun Customizer, and Presets. |
 | **Hub, Crosshairs & Archives** | **Collection** locker (estimated VP value), **Profile Studio** card builder, **Crosshair Studio** (12k+ database & Comparator), **Agents/Maps/Weapons**, **Interactive Line-Ups Map**, Contract Pass/Archive, and Season Goals. |
-| **Multi-Account & Icons** | Seamless multi-account switching, merged Wrapped/Stats, encrypted `.rbbackup` backups (1.5 GiB limit, split export/batch import), update checker, plus **v2.7 – v2.4** app icon suites, **Rank** icons, and hidden **secret-code** icons. |
+| **Multi-Account & Icons** | Seamless multi-account switching, merged Wrapped/Stats, encrypted `.rbbackup` backups (1.5 GiB limit, split export/batch import), update checker, **App Icon Studio V2**, plus **v2.7.1 – v2.4** app icon suites, **Rank** icons, and hidden **secret-code** icons. |
 
 > [!NOTE]
 > **Security & Privacy:** Authentication uses Riot's official web login page directly inside an isolated `WKWebView`, supporting 2FA app switching and automatic cookie-based token refresh. Your Riot credentials are never handled in plaintext or sent anywhere outside Riot's servers.
 
 > [!WARNING]
 > **Two `.ipa` Builds Available (`Widgets` vs `NoWidgets`):**
-> - **`Recon_Bolt-v2.7-Widgets.ipa`** *(2 App IDs)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
-> - **`Recon_Bolt-v2.7-NoWidgets.ipa`** *(1 App ID)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you use **Sideloadly** on a free Apple ID (**Sideloadly cannot remap `ALTAppGroups`**, so widgets will not work with Sideloadly on free accounts).
+> - **`Recon_Bolt-v2.7.1-Widgets.ipa`** *(2 App IDs · 25.2 MiB)* — Includes the main app + Home & Lock Screen Widgets extension. Works with paid Apple Developer accounts, TrollStore, and **AltStore / SideStore / iloader** on free Apple IDs (supports `ALTAppGroups` remapping) if you have 2 App IDs available.
+> - **`Recon_Bolt-v2.7.1-NoWidgets.ipa`** *(1 App ID · 21.2 MiB)* — Main app only without the Widgets extension. Recommended if you want to save App IDs on a free Apple ID (10-App-ID weekly limit) or if you use **Sideloadly** on a free Apple ID (**Sideloadly cannot remap `ALTAppGroups`**, so widgets will not work with Sideloadly on free accounts).
 
 ---
 
@@ -46,7 +46,7 @@ Recon Bolt Revived brings desktop-grade Valorant stats, interactive widgets, and
 
 Pre-built `.ipa` packages are published on the [**Releases**](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest) page.
 
-1. Download **`Recon_Bolt-v2.7-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.7-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.7`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
+1. Download **`Recon_Bolt-v2.7.1-Widgets.ipa`** (2 App IDs) or **`Recon_Bolt-v2.7.1-NoWidgets.ipa`** (1 App ID) from the [latest release (`v2.7.1`)](https://github.com/TMaume/Recon-Bolt-Revived/releases/latest).
 2. Sideload the `.ipa` onto your iPhone/iPad using your preferred tool:
    - **Windows / macOS:** AltStore / SideStore (supports Widgets via `ALTAppGroups`), or [Sideloadly](https://sideloadly.io/) (use **`NoWidgets`** on free Apple IDs — Sideloadly cannot remap App Groups)
    - **Linux:** [iloader](https://github.com/nab138/iloader) or `xtool install --usb <file>.ipa`
@@ -79,7 +79,7 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
 <br />
 
 **Which `.ipa` should I pick on a free Apple ID?**
-> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.7-NoWidgets.ipa`** (**1 App ID**) to save App IDs or when sideloading with **Sideloadly**, or **`Recon_Bolt-v2.7-Widgets.ipa`** (**2 App IDs**: main app + widget extension) with AltStore / SideStore / iloader if you have enough App IDs and want Home &amp; Lock Screen Widgets.
+> Free Apple IDs are limited to **10 App IDs per week** and **3 active apps**. Pick **`Recon_Bolt-v2.7.1-NoWidgets.ipa`** (**1 App ID**) to save App IDs or when sideloading with **Sideloadly**, or **`Recon_Bolt-v2.7.1-Widgets.ipa`** (**2 App IDs**: main app + widget extension) with AltStore / SideStore / iloader if you have enough App IDs and want Home &amp; Lock Screen Widgets.
 
 **Do Home &amp; Lock Screen Widgets sync on a free Apple ID?**
 > Yes, when sideloading with **AltStore**, **SideStore**, or **iloader** — they remap App Groups via `ALTAppGroups`, which Recon Bolt Revived supports. **Sideloadly cannot remap `ALTAppGroups` on free Apple IDs**, so widgets will not function with Sideloadly unless you have a paid Apple Developer membership or TrollStore.
@@ -113,7 +113,7 @@ https://raw.githubusercontent.com/TMaume/Recon-Bolt-Revived/main/source.json
   <sub><strong>Row 1:</strong> Career · Match Summary · Duel Matrix · Store · Loadout &nbsp;|&nbsp; <strong>Row 2:</strong> Missions · Hub · Weapons · Statistics · Settings</sub>
 </p>
 
-### App Icon Suites (v2.4 – v2.7)
+### App Icon Suites (v2.4 – v2.7.1)
 
 <p align="center">
   <img src="Shared/BundledAssets/app%20icons/AppIconReveal.png" alt="Reveal (Default)" width="88" />
@@ -210,13 +210,13 @@ Recon Bolt Revived can be built on **Linux** via [`xtool`](https://github.com/xt
 xtool dev build
 
 # Stripped & DEFLATE-compressed release IPAs (Widgets + NoWidgets)
-python3 scripts/package_release_ipa.py --variant both --version v2.7
+python3 scripts/package_release_ipa.py --variant both --version v2.7.1
 
 # Or raw xtool release IPA (outputs xtool/Recon_Bolt.ipa)
 xtool dev build --configuration release --ipa
 
 # Install onto a connected iOS device
-xtool install --usb xtool/Recon_Bolt-v2.7-Widgets.ipa
+xtool install --usb xtool/Recon_Bolt-v2.7.1-Widgets.ipa
 ```
 
 ---
@@ -229,6 +229,7 @@ Unfortunately, active development was forced to stop in **2024** after Riot Game
 
 **[`Recon-Bolt-Revived`](https://github.com/TMaume/Recon-Bolt-Revived)** & **[`ValorantAPI-Revived`](https://github.com/TMaume/ValorantAPI-Revived)** bring the project back online and modernize it from top to bottom:
 
+- **`v2.7.1`:** Faster cold start with tailored screen skeletons & crossfades, opt-in **Auto Scout** for Live Matches, multi-account **Name History**, **App Icon Studio V2**, **Top-3 Radiant podium** & auto-paged Leaderboard, zero-lag **Stats** scrolling, **UI Overhaul** across Media/Skin Details, Match Economy, Friends, Party & Notifications, live accent color fix, API optimizations, delete confirmations in Storage Management, and new hidden **secret icons**.
 - **`v2.7`:** **Head-to-Head** comparator & **Warmup Routine** checklist, complete **French (`fr`)** & **Spanish (`es` / `es-419`)** translations, **Reveal** (new default), **Damascus**, peak **Rank** & secret app icons, stripped & DEFLATE-compressed `.ipa` builds (`24.1 MiB` Widgets / `20.1 MiB` NoWidgets — ~10× smaller via split `ReconBoltWidgetCore`), major cold-start/120 Hz & offline resilience hardening, and bundled root `.lproj` localization for `xtool` builds.
 - **`v2.6`:** Rebuilt **Act Wrapped** (9 interactive chapters & 9:16 share cards), per-map **Heat Maps**, preloaded **Stats**, **Interactive Line-Ups Map**, **Landscape Desk Companion**, and the **Tactical** icon suite.
 - **`v2.5.2`:** Dynamic Island & Live Activities, **Collection** locker, **Crosshair Comparator**, smart **Notifications** (Quiet Hours, Battle Pass reminders), Siri & Shortcuts (`AppIntents`), and update checker.

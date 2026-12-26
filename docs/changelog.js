@@ -12,7 +12,7 @@ const UI_STRINGS = {
     cl_back: "← Back to Home",
     cl_kicker: "Release History",
     cl_title: "Full Changelog",
-    cl_subtitle: "Every update since the revival of Recon Bolt for iOS — audited from all commits across 13 releases and organized by category.",
+    cl_subtitle: "Every update since the revival of Recon Bolt for iOS — audited from all commits across 14 releases and organized by category.",
     cl_stat_releases: "Releases",
     cl_stat_commits: "Commits",
     cl_stat_changes: "Categorized Changes",
@@ -49,7 +49,7 @@ const UI_STRINGS = {
     cl_back: "← Retour à l'accueil",
     cl_kicker: "Historique des versions",
     cl_title: "Changelog complet",
-    cl_subtitle: "Chaque mise à jour depuis la reprise de Recon Bolt sur iOS — audité depuis l'ensemble des commits sur 13 versions et classé par catégorie.",
+    cl_subtitle: "Chaque mise à jour depuis la reprise de Recon Bolt sur iOS — audité depuis l'ensemble des commits sur 14 versions et classé par catégorie.",
     cl_stat_releases: "Versions",
     cl_stat_commits: "Commits",
     cl_stat_changes: "Changements classés",
@@ -88,11 +88,56 @@ const CATEGORIES = [
 
 const RELEASES = [
   {
+    version: "v2.7.1",
+    dateEn: "Dec 26, 2026",
+    dateFr: "26 déc. 2026",
+    commits: 76,
+    badge: "latest",
+    title: {
+      en: "Faster Cold Start, Auto Scout, Name History, Studio V2 & Zero-Lag Stats",
+      fr: "Démarrage rapide, Auto Scout, Historique noms, Studio V2 & Stats fluides"
+    },
+    summary: {
+      en: "Major performance, UI Overhaul, and reliability update introducing instant cold-start skeletons, opt-in Auto Scout for Live Matches, multi-account Name History, App Icon Studio V2, a Top-3 Radiant podium, and zero-lag Stats & Leaderboard scrolling.",
+      fr: "Mise à jour majeure de performance, d'interface et de fiabilité : squelettes de démarrage instantanés, Auto Scout Live optionnel, historique des noms multi-comptes, App Icon Studio V2, podium Top 3 Radiant et défilement fluide des Stats & du Classement."
+    },
+    groups: {
+      feat: [
+        { en: "Added opt-in Auto Scout for Live Matches (enabled in Settings) with per-match session caching.", fr: "Ajout de l'Auto Scout optionnel en match Live (activable dans les Réglages) avec cache par session." },
+        { en: "Expanded Name History to track friends and party members across all connected accounts.", fr: "Extension de l'historique des noms pour suivre les amis et membres du groupe sur tous vos comptes connectés." },
+        { en: "Added Top-3 Radiant podium to Leaderboard and direct Queue switcher & Party Code controls at the top of the Party card.", fr: "Ajout du podium Top 3 Radiant dans le Classement et accès direct à la File et au Code de groupe en haut de la carte." },
+        { en: "Hoisted incoming Friend Requests above the roster with quick status filters (In Game / Online / Requests).", fr: "Remontée des demandes d'amis reçues au-dessus de la liste avec filtres rapides (En jeu / En ligne / Demandes)." },
+        { en: "Added tap-to-zoom skin previews, compact Map Ranks picker sheet, and native Liquid Glass support prompt.", fr: "Ajout du zoom sur les aperçus de skins, sélecteur compact des rangs par carte et fenêtre de soutien GitHub/Discord." },
+        { en: "Added new hidden secret app icons (no spoilers!) and the v2.7.1 Release Share Card.", fr: "Ajout de nouvelles icônes secrètes cachées (sans spoilers !) et de la carte de release v2.7.1." }
+      ],
+      ui: [
+        { en: "Redesigned the app icon picker into App Icon Studio V2 with lazy rendering and instant search.", fr: "Refonte du sélecteur d'icônes en App Icon Studio V2 avec chargement paresseux et recherche instantanée." },
+        { en: "Unified Match Economy diverging bars and round selector into a single synchronized horizontal timeline.", fr: "Synchronisation des barres d'économie de match et du sélecteur de manche dans une seule ligne de temps horizontale." },
+        { en: "Grouped Notification Settings toggles into two compact cards for half the vertical scrolling.", fr: "Regroupement des réglages de Notifications en deux cartes compactes pour diviser la hauteur par deux." },
+        { en: "Aligned Career Summary, Ranked Analysis, Stats charts, and Shared Matches with the design system.", fr: "Harmonisation du Résumé de carrière, de l'Analyse classée, des graphiques Stats et des Matchs partagés." }
+      ],
+      perf: [
+        { en: "Much faster cold start with scoped initial-tab hydration, idle preload cache, binary plist asset storage, and tailored screen skeletons with smooth crossfades.", fr: "Démarrage à froid accéléré (hydratation ciblée du premier onglet, cache de préchargement, stockage binaire des assets et squelettes avec fondu enchaîné)." },
+        { en: "Eliminated scroll lag across Leaderboard, K/D Ratio, Win Rate, Playtime, Hit Distribution, Ranked Analysis, Economy, and Heatmaps with flattened grouped rows.", fr: "Élimination du lag de défilement dans le Classement, K/D, Taux de victoire, Temps de jeu, Zones de tir, Analyse classée, Économie et Heatmaps." },
+        { en: "Fixed Leaderboard infinite scroll pagination so the next 100 players load automatically without stutter.", fr: "Correction de la pagination infinie du Classement : les 100 joueurs suivants se chargent automatiquement sans saccade." },
+        { en: "API optimizations: bisected SUBJECT_FETCH_ERROR batches with unfetchable caching, off-main Name History search, and split Loadout/Inventory caches.", fr: "Optimisations API : bissection des lots SUBJECT_FETCH_ERROR avec mise en cache, recherche d'historique hors thread principal et caches Loadout/Inventaire séparés." }
+      ],
+      l10n: [
+        { en: "Added complete French (fr), Spanish (es), and Latin American Spanish (es-419) translations for all new UI overhaul and feature strings.", fr: "Ajout des traductions complètes en français (fr), espagnol (es) et espagnol latino-américain (es-419) pour toutes les nouveautés." }
+      ],
+      fix: [
+        { en: "Fixed accent color change bug so theme accents apply live without reloading the root view.", fr: "Correction du changement de couleur d'accentuation : s'applique désormais en direct sans recharger la vue racine." },
+        { en: "Added pan support to zoomed image lightboxes and moved the video player to a non-colliding full-screen cover.", fr: "Ajout du déplacement (pan) dans la visionneuse d'images zoomées et lecteur vidéo plein écran sans chevauchement des contrôles." },
+        { en: "Required confirmation before deleting folders in Storage Management and fixed total match storage calculation.", fr: "Confirmation requise avant la suppression de dossiers dans le Stockage et correction du calcul total des matchs." },
+        { en: "Guarded Riot Cloud crosshair writes while VALORANT is running, fixed Wrapped tab-switch crashes, and prevented extra row spacing on Stats grouped sections.", fr: "Protection des écritures de viseurs Riot Cloud quand VALORANT tourne, correction des crashs Wrapped et espacement corrigé dans les sections Stats." }
+      ]
+    }
+  },
+  {
     version: "v2.7",
     dateEn: "Dec 23, 2026",
     dateFr: "23 déc. 2026",
     commits: 63,
-    badge: "latest",
     title: {
       en: "Head-to-Head, Warmup Routine, Full FR/ES & 10× Smaller IPAs",
       fr: "Head-to-Head, Warmup Routine, FR/ES complets & IPA 10× plus légers"
