@@ -8,7 +8,7 @@ import ValorantAPI
 struct EconomyView: View {
 	var statistics: Statistics
 	@Environment(\.colorScheme) private var colorScheme
-	@State private var cachedQueueRows: [(key: QueueID?, value: Statistics.Economy.QueueEconomy)] = []
+	@State private var cachedQueueRows: [(key: QueueID?, value: Statistics.Economy.QueueSpendStats)] = []
 	@State private var cachedDeltaBuckets: [DeltaBucket] = []
 	
 	private var econ: Statistics.Economy { statistics.economy }
