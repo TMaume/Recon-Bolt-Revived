@@ -39,6 +39,14 @@
       },
       "versions": [
         {
+          "version": "2.7.1",
+          "date": "2026-12-26",
+          "size": 22250541,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.7.1/Recon_Bolt-v2.7.1-NoWidgets.ipa",
+          "localizedDescription": "v2.7.1: Major performance, UI Overhaul, and reliability update introducing faster cold starts with tailored screen skeletons, opt-in Auto Scout for Live Matches, multi-account Name History, App Icon Studio V2, a Top-3 Radiant podium with auto-paged Leaderboard, and zero-lag Stats scrolling. (1 App ID build).",
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "2.7",
           "date": "2026-12-23",
           "size": 21111651,
@@ -105,6 +113,14 @@
         ]
       },
       "versions": [
+        {
+          "version": "2.7.1",
+          "date": "2026-12-26",
+          "size": 26433572,
+          "downloadURL": "https://github.com/TMaume/Recon-Bolt-Revived/releases/download/v2.7.1/Recon_Bolt-v2.7.1-Widgets.ipa",
+          "localizedDescription": "v2.7.1: Major performance, UI Overhaul, and reliability update introducing faster cold starts with tailored screen skeletons, opt-in Auto Scout for Live Matches, multi-account Name History, App Icon Studio V2, a Top-3 Radiant podium with auto-paged Leaderboard, and zero-lag Stats scrolling. (2 App IDs build).",
+          "minOSVersion": "16.0"
+        },
         {
           "version": "2.7",
           "date": "2026-12-23",
