@@ -14,24 +14,81 @@ struct LiveMatchView: View {
 		let id: Player.ID
 	}
 	
+	private struct TeamPartition {
+		var allyTeam: [LiveGameInfo.PlayerInfo] = []
+		var enemyTeams: [(teamID: Team.ID, players: [LiveGameInfo.PlayerInfo])] = []
+		var teamColors: [Team.ID: Color] = [:]
+		var accountLevels: [Player.ID: Int] = [:]
+		var allIDs: [Player.ID] = []
+		var allyIDs: [Player.ID] = []
+		var enemyIDs: [Player.ID] = []
+	}
+	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
+	@Environment(\.colorScheme) private var colorScheme
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	@State private var inspectedPlayer: InspectedPlayerSelection?
-	
-	private var accountLevelsByPlayer: [Player.ID: Int] {
-		Dictionary(uniqueKeysWithValues: gameInfo.players.map { ($0.id, $0.identity.accountLevel) })
-	}
+	@State private var partition = TeamPartition()
+	@State private var partitionMatchID: Match.ID?
 	
 	var body: some View {
 		ScrollView {
-			VStack(spacing: 0) {
+			LazyVStack(alignment: .leading, spacing: 12) {
 				hero
 				
-				playerList
+				LobbyScoutHeaderCard(
+					lobbyIntel: lobbyIntel,
+					playerIDs: partition.allIDs,
+					enemyIDs: partition.enemyIDs,
+					allyIDs: partition.allyIDs,
+					accountLevels: partition.accountLevels
+				) { force in
+					let ids = partition.allIDs
+					let levels = partition.accountLevels
+					let assetsSnapshot = assets
+					Task {
+						await load { client in
+							await lobbyIntel.scoutLobby(
+								playerIDs: ids,
+								accountLevels: levels,
+								assets: assetsSnapshot,
+								using: client,
+								force: force
+							)
+						}
+					}
+				}
+				
+				if !partition.allyTeam.isEmpty {
+					ReconSectionHeader("Your Team", systemImage: "shield.fill", tint: .valorantBlue)
+					ForEach(Array(partition.allyTeam.enumerated()), id: \.element.id) { index, player in
+						playerRowCard(
+							player: player,
+							teamColor: partition.teamColors[player.teamID] ?? .valorantBlue,
+							isAlly: true,
+							isOVariant: index.isMultiple(of: 2)
+						)
+					}
+				}
+				
+				ForEach(partition.enemyTeams, id: \.teamID) { group in
+					ReconSectionHeader("Enemy Team", systemImage: "flame.fill", tint: .valorantRed)
+						.padding(.top, 4)
+					
+					ForEach(Array(group.players.enumerated()), id: \.element.id) { index, player in
+						playerRowCard(
+							player: player,
+							teamColor: partition.teamColors[player.teamID] ?? .valorantRed,
+							isAlly: false,
+							isOVariant: index.isMultiple(of: 2)
+						)
+					}
+				}
 			}
-			.frame(minWidth: 0, maxWidth: .infinity)
+			.padding(16)
 		}
+		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("Live Match")
 		.navigationBarTitleDisplayMode(.inline)
 		.toolbar {
@@ -60,6 +117,12 @@ struct LiveMatchView: View {
 				)
 			}
 		}
+		.onAppear {
+			rebuildPartitionIfNeeded()
+		}
+		.onChange(of: gameInfo.id) { _ in
+			rebuildPartitionIfNeeded()
+		}
 		.task(id: "\(gameInfo.id.rawID)|\(xmppPresence?.allyScore ?? -1)-\(xmppPresence?.enemyScore ?? -1)") {
 			let accountName = LocalDataProvider.shared.userManager.loadedObject(for: userID)?.gameName
 			LiveMatchActivityManager.shared.updateFromLiveGame(
@@ -72,132 +135,86 @@ struct LiveMatchView: View {
 		}
 	}
 	
-	@ViewBuilder
 	private var hero: some View {
-		ZStack {
-			Color.clear
-				.frame(height: 200)
-				.frame(maxWidth: .infinity)
-				.overlay {
-					MapImage.splash(gameInfo.mapID)
-						.aspectRatio(contentMode: .fill)
-				}
-				.clipped()
-				.overlay(MapImage.Label(mapID: gameInfo.mapID).padding(6))
-			
-			VStack(spacing: 6) {
-				gameInfo.queueLabel
-					.font(.subheadline.weight(.semibold))
-					.foregroundStyle(.primary)
-				
-				if xmppPresence?.status == .inGame,
-				   let ally = xmppPresence?.allyScore,
-				   let enemy = xmppPresence?.enemyScore {
-					HStack(spacing: 6) {
-						Text("\(ally)")
-							.foregroundStyle(Color.valorantBlue)
-						Text("–")
-							.foregroundStyle(.secondary)
-						Text("\(enemy)")
-							.foregroundStyle(Color.valorantRed)
-					}
-					.font(.title2.weight(.heavy).monospacedDigit())
-				}
+		let mapName = assets?.maps[gameInfo.mapID]?.displayName ?? String(localized: "Map")
+		return Color.clear
+			.frame(height: 136)
+			.frame(maxWidth: .infinity)
+			.background {
+				MapImage.splash(gameInfo.mapID, bucket: .medium)
+					.scaledToFill()
 			}
-			.padding(.horizontal, 18)
-			.padding(.vertical, 12)
-			.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.overlay(
-				RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-					.strokeBorder(.primary.opacity(Double(0.12)), lineWidth: 0.75)
-			)
-			.shadow(color: .black.opacity(Double(0.16)), radius: 10, y: 4)
-		}
-		.frame(minWidth: 0, maxWidth: .infinity)
-	}
-	
-	@ViewBuilder
-	private var playerList: some View {
-		if let ownPlayer = gameInfo.players.firstElement(withID: userID) {
-			let teams = Dictionary(grouping: gameInfo.players, by: \.teamID)
-			let allyTeam = teams[ownPlayer.teamID] ?? []
-			let enemyTeams = teams
-				.filter { $0.key != ownPlayer.teamID }
-				.sorted(on: \.key.description)
-			let teamColors = Color.assignedTeamColors(
-				for: [ownPlayer.teamID] + enemyTeams.map(\.key),
-				ownTeamID: ownPlayer.teamID
-			)
-			
-			VStack(spacing: 10) {
-				let enemyIDs = enemyTeams.flatMap { $0.value.map(\.id) }
-				let allyIDs = allyTeam.map(\.id)
-				LobbyScoutHeaderCard(
-					lobbyIntel: lobbyIntel,
-					playerIDs: allyIDs + enemyIDs,
-					enemyIDs: enemyIDs,
-					allyIDs: allyIDs,
-					accountLevels: accountLevelsByPlayer
-				) { force in
-					let ids = allyIDs + enemyIDs
-					let levels = accountLevelsByPlayer
-					let assetsSnapshot = assets
-					Task {
-						await load { client in
-							await lobbyIntel.scoutLobby(
-								playerIDs: ids,
-								accountLevels: levels,
-								assets: assetsSnapshot,
-								using: client,
-								force: force
-							)
+			.overlay {
+				LinearGradient(
+					colors: [.black.opacity(Double(0.55)), .black.opacity(Double(0.28)), .black.opacity(Double(0.84))],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay {
+				VStack(spacing: 0) {
+					HStack(alignment: .top) {
+						VStack(alignment: .leading, spacing: 2) {
+							Text(mapName)
+								.font(.title2.weight(.heavy))
+								.foregroundStyle(.white)
+							gameInfo.queueLabel
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.white.opacity(Double(0.82)))
 						}
-					}
-				}
-				
-				ForEach(Array(allyTeam.enumerated()), id: \.element.id) { index, player in
-					livePlayerRow(
-						player: player,
-						ownPlayer: ownPlayer,
-						teamColor: teamColors[player.teamID] ?? .valorantBlue,
-						isOVariant: index % 2 == 0
-					)
-				}
-				
-				ForEach(enemyTeams, id: \.key) { teamID, team in
-					Divider()
-						.padding(.vertical, 5)
-					
-					ForEach(Array(team.enumerated()), id: \.element.id) { index, player in
-						livePlayerRow(
-							player: player,
-							ownPlayer: ownPlayer,
-							teamColor: teamColors[player.teamID] ?? .valorantRed,
-							isOVariant: index % 2 == 0
+						Spacer()
+						LiveMatchScoreBadge(
+							allyScore: xmppPresence?.allyScore,
+							enemyScore: xmppPresence?.enemyScore,
+							isInGame: xmppPresence?.status == .inGame
 						)
+						.equatable()
+					}
+					Spacer()
+					HStack(spacing: 6) {
+						Circle()
+							.fill(Color.valorantPositive)
+							.frame(width: 7, height: 7)
+						Text("LIVE MATCH")
+							.scaledFont(size: 10, weight: .black, relativeTo: .caption2, maxSize: 12)
+							.tracking(1.0)
+							.foregroundStyle(.white.opacity(Double(0.9)))
+						Spacer()
 					}
 				}
+				.padding(14)
 			}
-			.padding()
-		}
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
 	}
 	
-	private func livePlayerRow(
+	private func playerRowCard(
 		player: LiveGameInfo.PlayerInfo,
-		ownPlayer: LiveGameInfo.PlayerInfo,
 		teamColor: Color,
+		isAlly: Bool,
 		isOVariant: Bool
 	) -> some View {
-		PlayerView(
-			player: player,
-			ownPlayer: ownPlayer,
+		let model = LiveLobbyPlayerRowModel(
+			id: player.id,
 			teamColor: teamColor,
+			isSelf: player.id == userID,
+			isAlly: isAlly,
+			isUnknownEnemy: false,
+			agentID: player.agentID,
 			isOVariant: isOVariant,
+			isLockedIn: false,
+			isPregame: false,
+			isIncognito: player.identity.isIncognito,
+			accountLevel: player.identity.accountLevel,
+			cardID: player.identity.cardID,
 			partyGroup: lobbyIntel.partyGroup(for: player.id),
 			overviewState: lobbyIntel.overviewState(for: player.id),
 			tags: lobbyIntel.playerTags(for: player.id),
 			threatLevel: lobbyIntel.playerThreat(for: player.id),
-			isExpanded: expandedPlayerIDs.contains(player.id),
+			isExpanded: expandedPlayerIDs.contains(player.id)
+		)
+		return LiveLobbyPlayerRowCard(
+			model: model,
 			onToggleExpand: {
 				withAnimation(.easeInOut(duration: Double(0.2))) {
 					if expandedPlayerIDs.contains(player.id) {
@@ -211,7 +228,7 @@ struct LiveMatchView: View {
 				withAnimation(.easeInOut(duration: Double(0.2))) {
 					_ = expandedPlayerIDs.insert(player.id)
 				}
-				let levels = accountLevelsByPlayer
+				let levels = partition.accountLevels
 				let assetsSnapshot = assets
 				Task {
 					await load { client in
@@ -228,231 +245,33 @@ struct LiveMatchView: View {
 				inspectedPlayer = InspectedPlayerSelection(id: player.id)
 			}
 		)
+		.equatable()
 	}
 	
-	struct PlayerView: View {
-		let player: LiveGameInfo.PlayerInfo
-		let ownPlayer: LiveGameInfo.PlayerInfo
-		var teamColor: Color? = nil
-		var isOVariant = true
-		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
-		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
-		var tags: [LobbyPlayerTag] = []
-		var threatLevel: LobbyThreatLevel? = nil
-		var isExpanded: Bool = false
-		var onToggleExpand: () -> Void = {}
-		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
-		var onInspectLoadout: () -> Void = {}
-		
-		@LocalData var playerUser: User?
-		@LocalData var summary: CareerSummary?
-		@Environment(\.assets) private var assets
-		@Environment(\.shouldAnonymize) private var shouldAnonymize
-		@Environment(\.colorScheme) private var colorScheme
-		
-		init(
-			player: LiveGameInfo.PlayerInfo,
-			ownPlayer: LiveGameInfo.PlayerInfo,
-			teamColor: Color? = nil,
-			isOVariant: Bool = true,
-			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
-			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
-			tags: [LobbyPlayerTag] = [],
-			threatLevel: LobbyThreatLevel? = nil,
-			isExpanded: Bool = false,
-			onToggleExpand: @escaping () -> Void = {},
-			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
-			onInspectLoadout: @escaping () -> Void = {}
-		) {
-			self.player = player
-			self.ownPlayer = ownPlayer
-			self.teamColor = teamColor
-			self.isOVariant = isOVariant
-			self.partyGroup = partyGroup
-			self.overviewState = overviewState
-			self.tags = tags
-			self.threatLevel = threatLevel
-			self.isExpanded = isExpanded
-			self.onToggleExpand = onToggleExpand
-			self.onLoadOverview = onLoadOverview
-			self.onInspectLoadout = onInspectLoadout
-			self._playerUser = .init(id: player.id)
-			self._summary = .init(id: player.id)
-		}
-		
-		var body: some View {
-			let isAlly = player.teamID == ownPlayer.teamID
-			let isSelf = player.id == ownPlayer.id
-			let resolvedTeamColor: Color = teamColor ?? (isAlly ? .valorantBlue : .valorantRed)
-			let relativeColor = isSelf ? .valorantSelf : resolvedTeamColor
-			let iconSize = 44.0
-			
-			HStack(spacing: 0) {
-				if let partyGroup {
-					Rectangle()
-						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
-						.frame(width: 4)
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					HStack(spacing: 10) {
-						if let agentID = player.agentID {
-							AgentImage.icon(
-								agentID,
-								outlineRadius: 1.5,
-								teamID: player.teamID,
-								isOVariant: isOVariant
-							)
-							.frame(width: iconSize, height: iconSize)
-							.mask(Circle())
-							.background(Circle().fill(relativeColor).opacity(Double(0.5)).padding(2))
-							.padding(2)
-							.overlay(Circle().strokeBorder(relativeColor, lineWidth: 2))
-						}
-						
-						VStack(alignment: .leading, spacing: 3) {
-							playerIdentityLabel
-							if let agentID = player.agentID {
-								let agentName = assets?.agents[agentID]?.displayName
-								Text(agentName ?? String(localized: "Unknown Agent!"))
-									.font(.caption.weight(.semibold))
-									.lineLimit(1)
-							}
-						}
-						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-						.layoutPriority(1)
-						
-						RankInfoView(summary: summary, size: 40)
-					}
-					.contentShape(Rectangle())
-					.onTapGesture {
-						onToggleExpand()
-					}
-					
-					playerFooterBar(isSelf: isSelf)
-					
-					if isExpanded {
-						LiveLobbyPlayerDrawer(
-							playerID: player.id,
-							partyGroup: partyGroup,
-							overviewState: overviewState,
-							tags: tags,
-							threatLevel: threatLevel,
-							onRequestLoad: onLoadOverview
-						)
-					}
-				}
-				.padding(10)
-			}
-			.frame(minWidth: 0, maxWidth: .infinity)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
-			.accentColor(relativeColor)
-			.withLocalData($playerUser, id: player.id)
-			.withLocalData($summary, id: player.id, shouldAutoUpdate: true)
-		}
-
-		@ViewBuilder
-		private var playerIdentityLabel: some View {
-			if !shouldAnonymize(player.id), let playerUser {
-				if AppSettings.isStreamerModeEnabled {
-					HStack(spacing: 4) {
-						Text(verbatim: "•••••")
-							.font(.subheadline.weight(.semibold))
-							.lineLimit(1)
-						Text(verbatim: "#••••")
-							.font(.caption)
-							.foregroundStyle(.secondary)
-							.lineLimit(1)
-							.fixedSize(horizontal: true, vertical: false)
-					}
-				} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
-					Text("Hidden Player")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
-				} else {
-					HStack(spacing: 4) {
-						Text(playerUser.gameName)
-							.font(.subheadline.weight(.semibold))
-							.lineLimit(1)
-							.truncationMode(.tail)
-						if !playerUser.tagLine.isEmpty {
-							Text("#\(playerUser.tagLine)")
-								.font(.caption)
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
-								.fixedSize(horizontal: true, vertical: false)
-						}
-						if player.identity.isIncognito {
-							Image(systemName: "eye.slash.fill")
-								.font(.caption2)
-								.foregroundStyle(.secondary)
-								.accessibilityLabel("Hidden in-game")
-						}
-					}
-				}
-			}
-		}
-
-		private func playerFooterBar(isSelf: Bool) -> some View {
-			HStack(spacing: 6) {
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 5) {
-						if let partyGroup {
-							LiveLobbyPartyBadge(group: partyGroup)
-						}
-						if !isExpanded {
-							ForEach(tags.prefix(3)) { tag in
-								LobbyPlayerTagBadge(tag: tag)
-							}
-						}
-						if partyGroup == nil && (tags.isEmpty || isExpanded) {
-							Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
-								.font(.caption2)
-								.foregroundStyle(.tertiary)
-								.contentShape(Rectangle())
-								.onTapGesture {
-									onToggleExpand()
-								}
-						}
-					}
-				}
-				.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-
-				HStack(spacing: 4) {
-					if !isSelf {
-						TransparentNavigationLink {
-							MatchListView(userID: player.id)
-						} label: {
-							Image(systemName: "person.crop.circle.fill")
-								.font(.subheadline)
-								.padding(4)
-						}
-					}
-
-					Button {
-						onInspectLoadout()
-					} label: {
-						Image(systemName: "square.grid.2x2")
-							.font(.subheadline.weight(.medium))
-							.foregroundStyle(.secondary)
-							.padding(4)
-							.contentShape(Rectangle())
-					}
-					.buttonStyle(.plain)
-
-					LiveLobbyPlayerMenuButton(
-						isDrawerExpanded: isExpanded,
-						overviewState: overviewState,
-						onToggleDrawer: onToggleExpand,
-						onLoadOverview: onLoadOverview,
-						onInspectLoadout: onInspectLoadout
-					)
-				}
-			}
-		}
+	private func rebuildPartitionIfNeeded() {
+		guard partitionMatchID != gameInfo.id || partition.allIDs.count != gameInfo.players.count else { return }
+		partitionMatchID = gameInfo.id
+		let ownTeamID = gameInfo.players.firstElement(withID: userID)?.teamID ?? gameInfo.players.first?.teamID
+		let grouped = Dictionary(grouping: gameInfo.players, by: \.teamID)
+		let allyTeam = ownTeamID.flatMap { grouped[$0] } ?? []
+		let enemyTeams = grouped
+			.filter { $0.key != ownTeamID }
+			.sorted { $0.key.description < $1.key.description }
+			.map { (teamID: $0.key, players: $0.value) }
+		let orderedTeamIDs = (ownTeamID.map { [$0] } ?? []) + enemyTeams.map(\.teamID)
+		let teamColors = Color.assignedTeamColors(for: orderedTeamIDs, ownTeamID: ownTeamID)
+		let accountLevels = Dictionary(uniqueKeysWithValues: gameInfo.players.map { ($0.id, $0.identity.accountLevel) })
+		let allyIDs = allyTeam.map(\.id)
+		let enemyIDs = enemyTeams.flatMap { $0.players.map(\.id) }
+		partition = TeamPartition(
+			allyTeam: allyTeam,
+			enemyTeams: enemyTeams,
+			teamColors: teamColors,
+			accountLevels: accountLevels,
+			allIDs: allyIDs + enemyIDs,
+			allyIDs: allyIDs,
+			enemyIDs: enemyIDs
+		)
 	}
 }
 

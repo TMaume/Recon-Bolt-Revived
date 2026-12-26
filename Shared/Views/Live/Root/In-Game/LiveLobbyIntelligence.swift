@@ -60,7 +60,7 @@ final class LiveLobbyIntelligence: ObservableObject {
 		var peakRankTier: Int?
 	}
 	
-	enum OverviewLoadState {
+	enum OverviewLoadState: Equatable {
 		case idle
 		case loading
 		case loaded(PlayerOverviewStats)

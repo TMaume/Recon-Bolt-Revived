@@ -10,6 +10,25 @@ struct AgentSelectView: View {
 	var onOpenDeskMode: (() -> Void)? = nil
 	var onPregameUpdated: ((LivePregameInfo) -> Void)? = nil
 	var onPregameEnded: (() -> Void)? = nil
+	
+	private enum AgentSelectTab: String, CaseIterable, Identifiable {
+		case pick = "Pick Agent"
+		case lobby = "Lobby Intel"
+		var id: String { rawValue }
+		var localizedTitle: String {
+			switch self {
+			case .pick: return String(localized: "Pick Agent")
+			case .lobby: return String(localized: "Lobby Intel")
+			}
+		}
+		var symbol: String {
+			switch self {
+			case .pick: return "square.grid.2x2.fill"
+			case .lobby: return "person.2.fill"
+			}
+		}
+	}
+	
 	private struct InspectedPlayerSelection: Identifiable {
 		let id: Player.ID
 	}
@@ -23,17 +42,36 @@ struct AgentSelectView: View {
 		var assetsVersion: AssetVersion?
 	}
 	
-	@State var hasEnded = false
+	private struct AgentCacheKey: Equatable {
+		var assetsVersion: AssetVersion?
+		var ownedCount: Int
+	}
+	
+	@State private var activeTab: AgentSelectTab = .pick
+	@State private var selectedRole: ValorantRoleKind?
+	@State private var hasEnded = false
+	@State private var isConfirmingDodge = false
+	@State private var isDodging = false
+	@State private var isLocking = false
 	@State private var expandedPlayerIDs: Set<Player.ID> = []
 	@State private var inspectedPlayer: InspectedPlayerSelection?
 	@State private var historyIndex = DraftAgentHistoryIndex.empty
 	@State private var draftCompStatus: TeamCompStatus?
 	@State private var draftRecommendations: [DraftRecommendation] = []
+	@State private var cachedAllAgents: [AgentInfo] = []
+	@State private var cachedAgentsByRole: [ValorantRoleKind: [AgentInfo]] = [:]
+	@State private var lastReportedActivityKey = ""
 	
 	@Environment(\.valorantLoad) private var load
 	@Environment(\.assets) private var assets
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.scenePhase) private var scenePhase
+	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.appAccent) private var appAccent
+	
+	private var ownPlayer: LivePregameInfo.PlayerInfo? {
+		pregameInfo.team.players.firstElement(withID: userID)
+	}
 	
 	private var pregameActivityKey: String {
 		let teamKey = pregameInfo.team.players
@@ -63,7 +101,6 @@ struct AgentSelectView: View {
 	}
 	
 	var body: some View {
-		let ownPlayer = pregameInfo.team.players.firstElement(withID: userID)
 		let draftKey = DraftComputeKey(
 			mapID: pregameInfo.mapID,
 			teammateAgents: teammateAgentIDs,
@@ -72,197 +109,47 @@ struct AgentSelectView: View {
 			historyCount: historyIndex.totalMatchesAnalyzed,
 			assetsVersion: assets?.version
 		)
+		let pickerState = AgentPickerState(
+			selectedAgentID: ownPlayer?.agentID,
+			isLockedIn: ownPlayer?.isLockedIn == true,
+			takenAgentIDs: takenAgentIDs,
+			isAgentSelectActive: pregameInfo.state == .agentSelectActive,
+			ownedAgentIDs: inventory.agents,
+			selectedRole: selectedRole
+		)
 		
 		ScrollView {
-			VStack(spacing: 0) {
-				hero
+			VStack(spacing: 14) {
+				compactHero
 				
-				VStack {
-					VStack(spacing: 10) {
-						let allyIDs = pregameInfo.team.players.map(\.id)
-						let enemyIDs = lobbyIntel.pregameEnemyIDs
-						let allLobbyIDs = allyIDs + enemyIDs
-						
-						LobbyScoutHeaderCard(
-							lobbyIntel: lobbyIntel,
-							playerIDs: allLobbyIDs,
-							enemyIDs: enemyIDs,
-							allyIDs: allyIDs,
-							accountLevels: accountLevelsByPlayer
-						) { force in
-							let ids = allLobbyIDs
-							let levels = accountLevelsByPlayer
-							let assetsSnapshot = assets
-							Task {
-								await load { client in
-									await lobbyIntel.scoutLobby(
-										playerIDs: ids,
-										accountLevels: levels,
-										assets: assetsSnapshot,
-										using: client,
-										force: force
-									)
-								}
-							}
+				ReconSegmentedBar(
+					options: AgentSelectTab.allCases,
+					selection: $activeTab,
+					label: \.localizedTitle,
+					icon: \.symbol,
+					badgeDotColor: { tab in
+						if tab == .lobby && !lobbyIntel.pregameEnemyIDs.isEmpty {
+							return .valorantRed
 						}
-						
-						ForEach(pregameInfo.team.players) { player in
-							PlayerView(
-								player: player,
-								userID: userID,
-								partyGroup: lobbyIntel.partyGroup(for: player.id),
-								overviewState: lobbyIntel.overviewState(for: player.id),
-								tags: lobbyIntel.playerTags(for: player.id),
-								threatLevel: lobbyIntel.playerThreat(for: player.id),
-								isExpanded: expandedPlayerIDs.contains(player.id),
-								onToggleExpand: {
-									withAnimation(.easeInOut(duration: Double(0.2))) {
-										if expandedPlayerIDs.contains(player.id) {
-											expandedPlayerIDs.remove(player.id)
-										} else {
-											expandedPlayerIDs.insert(player.id)
-										}
-									}
-								},
-								onLoadOverview: { force in
-									withAnimation(.easeInOut(duration: Double(0.2))) {
-										_ = expandedPlayerIDs.insert(player.id)
-									}
-									let levels = accountLevelsByPlayer
-									let assetsSnapshot = assets
-									Task {
-										await load { client in
-											await lobbyIntel.loadOverview(for: player.id, using: client, force: force)
-											lobbyIntel.recomputeTagsBatch(
-												for: [player.id],
-												accountLevels: levels,
-												assets: assetsSnapshot
-											)
-										}
-									}
-								},
-								onInspectLoadout: {
-									inspectedPlayer = InspectedPlayerSelection(id: player.id)
-								}
-							)
-						}
-						
-						if !enemyIDs.isEmpty {
-							VStack(alignment: .leading, spacing: 8) {
-								HStack(spacing: 6) {
-									Text("Enemy Team")
-										.font(.caption.weight(.semibold))
-										.foregroundStyle(Color.valorantRed)
-										.textCase(.uppercase)
-									Spacer()
-									Text("\(pregameInfo.enemyTeamLockCount)/\(pregameInfo.enemyTeamSize) Locked")
-										.font(.caption2.weight(.medium))
-										.foregroundStyle(.secondary)
-										.monospacedDigit()
-								}
-								.padding(.horizontal, 4)
-								.padding(.top, 6)
-								
-								ForEach(enemyIDs, id: \.self) { enemyID in
-									EnemyPlayerView(
-										playerID: enemyID,
-										partyGroup: lobbyIntel.partyGroup(for: enemyID),
-										overviewState: lobbyIntel.overviewState(for: enemyID),
-										tags: lobbyIntel.playerTags(for: enemyID),
-										threatLevel: lobbyIntel.playerThreat(for: enemyID),
-										isExpanded: expandedPlayerIDs.contains(enemyID),
-										onToggleExpand: {
-											withAnimation(.easeInOut(duration: Double(0.2))) {
-												if expandedPlayerIDs.contains(enemyID) {
-													expandedPlayerIDs.remove(enemyID)
-												} else {
-													expandedPlayerIDs.insert(enemyID)
-												}
-											}
-										},
-										onLoadOverview: { force in
-											withAnimation(.easeInOut(duration: Double(0.2))) {
-												_ = expandedPlayerIDs.insert(enemyID)
-											}
-											let levels = accountLevelsByPlayer
-											let assetsSnapshot = assets
-											Task {
-												await load { client in
-													await lobbyIntel.loadOverview(for: enemyID, using: client, force: force)
-													lobbyIntel.recomputeTagsBatch(
-														for: [enemyID],
-														accountLevels: levels,
-														assets: assetsSnapshot
-													)
-												}
-											}
-										},
-										onInspectLoadout: {
-											inspectedPlayer = InspectedPlayerSelection(id: enemyID)
-										}
-									)
-								}
-							}
-						}
+						return nil
 					}
-					.padding()
-					
-					if let draftCompStatus {
-						DraftCoachCardView(
-							mapID: pregameInfo.mapID,
-							compStatus: draftCompStatus,
-							recommendations: draftRecommendations,
-							isLockedIn: ownPlayer?.isLockedIn == true,
-							isAgentSelectActive: pregameInfo.state == .agentSelectActive
-						) { agentID in
-							Task {
-								await load { client in
-									pregameInfo = try await client.pickAgent(agentID, in: pregameInfo.id)
-								}
-							}
-						}
-						.padding(.horizontal)
-						.padding(.bottom, 8)
-					}
-					
-					Divider()
-					
-					HStack {
-						lockInIndicators(
-							count: pregameInfo.team.players.count,
-							lockCount: pregameInfo.team.players.filter(\.isLockedIn).count,
-							shouldReverse: false
-						)
-						.foregroundColor(.valorantBlue)
-						
-						Spacer()
-						
-						lockInIndicators(
-							count: pregameInfo.enemyTeamSize,
-							lockCount: pregameInfo.enemyTeamLockCount,
-							shouldReverse: true
-						)
-						.foregroundColor(.valorantRed)
-					}
-					.padding()
-					
-					Divider()
-					
-					AgentPickerView(
-						pregameInfo: $pregameInfo,
-						userID: userID,
-						inventory: inventory
-					) {
-						hasEnded = true
-						if let onPregameEnded {
-							onPregameEnded()
-						} else {
-							dismiss()
-						}
-					}
+				)
+				
+				switch activeTab {
+				case .pick:
+					pickAgentTab(pickerState: pickerState)
+				case .lobby:
+					lobbyIntelTab
 				}
 			}
-			.frame(minWidth: 0, maxWidth: .infinity)
+			.padding(.horizontal, 16)
+			.padding(.vertical, 12)
+		}
+		.background(Color.groupedBackground.ignoresSafeArea())
+		.safeAreaInset(edge: .bottom) {
+			if activeTab == .pick {
+				actionDock
+			}
 		}
 		.disabled(hasEnded)
 		.navigationTitle("Agent Select")
@@ -290,6 +177,16 @@ struct AgentSelectView: View {
 				selectedPlayerID: selection.id,
 				lobbyIntel: lobbyIntel
 			)
+		}
+		.confirmationDialog("Dodge Match?", isPresented: $isConfirmingDodge, titleVisibility: .visible) {
+			Button("Dodge Match", role: .destructive) {
+				dodgeMatch()
+			}
+		} message: {
+			Text("Quitting during agent select may result in a queue penalty or RR loss.")
+		}
+		.task(id: AgentCacheKey(assetsVersion: assets?.version, ownedCount: inventory.agents.count)) {
+			buildAgentCache()
 		}
 		.task(id: userID) {
 			guard let matchList = await LocalDataProvider.shared.matchListManager.cachedObject(for: userID) else { return }
@@ -322,6 +219,10 @@ struct AgentSelectView: View {
 			draftRecommendations = computed.1
 		}
 		.task(id: pregameActivityKey) {
+			if lastReportedActivityKey != pregameActivityKey {
+				lastReportedActivityKey = pregameActivityKey
+				onPregameUpdated?(pregameInfo)
+			}
 			let accountName = LocalDataProvider.shared.userManager.loadedObject(for: userID)?.gameName
 			LiveMatchActivityManager.shared.updateFromPregame(
 				pregameInfo,
@@ -334,9 +235,6 @@ struct AgentSelectView: View {
 			if newState == .provisioned {
 				onPregameEnded?()
 			}
-		}
-		.onChange(of: "\(pregameActivityKey)|\(pregameInfo.nanosecondsRemainingInPhase)") { _ in
-			onPregameUpdated?(pregameInfo)
 		}
 		.task(id: scenePhase) {
 			if pregameInfo.state == .provisioned {
@@ -363,6 +261,360 @@ struct AgentSelectView: View {
 		}
 	}
 	
+	// MARK: - Subviews
+	
+	private var compactHero: some View {
+		let mapName = assets?.maps[pregameInfo.mapID]?.displayName ?? String(localized: "Map")
+		let allyLocked = pregameInfo.team.players.filter(\.isLockedIn).count
+		return Color.clear
+			.frame(height: 116)
+			.frame(maxWidth: .infinity)
+			.background {
+				MapImage.splash(pregameInfo.mapID, bucket: .medium)
+					.scaledToFill()
+			}
+			.overlay {
+				LinearGradient(
+					colors: [.black.opacity(Double(0.55)), .black.opacity(Double(0.32)), .black.opacity(Double(0.84))],
+					startPoint: .top,
+					endPoint: .bottom
+				)
+			}
+			.overlay {
+				VStack(spacing: 0) {
+					HStack(alignment: .top) {
+						VStack(alignment: .leading, spacing: 2) {
+							Text(mapName)
+								.font(.title3.weight(.heavy))
+								.foregroundStyle(.white)
+							HStack(spacing: 6) {
+								if let queueID = pregameInfo.queueID {
+									QueueLabel(queue: queueID)
+								}
+								Text("·")
+								pregameInfo.team.id.name
+							}
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.white.opacity(Double(0.82)))
+						}
+						Spacer()
+						PregameCountdownBadge(
+							nanosecondsRemainingInPhase: pregameInfo.nanosecondsRemainingInPhase,
+							isProvisioned: pregameInfo.state == .provisioned
+						)
+					}
+					
+					Spacer()
+					
+					HStack {
+						lockDots(count: pregameInfo.team.players.count, locked: allyLocked, tint: .valorantBlue, reverse: false)
+						Spacer()
+						lockDots(count: pregameInfo.enemyTeamSize, locked: pregameInfo.enemyTeamLockCount, tint: .valorantRed, reverse: true)
+					}
+				}
+				.padding(14)
+			}
+			.clipShape(RoundedRectangle(cornerRadius: AppRadius.hero, style: .continuous))
+			.cardStroke(AppRadius.hero, colorScheme: colorScheme)
+	}
+	
+	private func lockDots(count: Int, locked: Int, tint: Color, reverse: Bool) -> some View {
+		let indices = reverse ? Array((0..<count).reversed()) : Array(0..<count)
+		return HStack(spacing: 5) {
+			ForEach(indices, id: \.self) { index in
+				Circle()
+					.fill(index < locked ? tint : Color.white.opacity(Double(0.28)))
+					.frame(width: 8, height: 8)
+					.overlay {
+						Circle().strokeBorder(.white.opacity(Double(0.35)), lineWidth: 0.5)
+					}
+			}
+		}
+	}
+	
+	private func pickAgentTab(pickerState: AgentPickerState) -> some View {
+		VStack(spacing: 14) {
+			AgentPickerView(
+				state: pickerState,
+				agentsByRole: cachedAgentsByRole,
+				allOrderedAgents: cachedAllAgents,
+				onSelectRole: { selectedRole = $0 },
+				onPickAgent: { pickAgent($0) },
+				onPickRandom: { pickRandomAgent() }
+			)
+			.equatable()
+			
+			if let draftCompStatus {
+				DraftCoachCardView(
+					mapID: pregameInfo.mapID,
+					compStatus: draftCompStatus,
+					recommendations: draftRecommendations,
+					isLockedIn: ownPlayer?.isLockedIn == true,
+					isAgentSelectActive: pregameInfo.state == .agentSelectActive
+				) { agentID in
+					pickAgent(agentID)
+				}
+			}
+		}
+	}
+	
+	private var lobbyIntelTab: some View {
+		let allyIDs = pregameInfo.team.players.map(\.id)
+		let enemyIDs = lobbyIntel.pregameEnemyIDs
+		let allLobbyIDs = allyIDs + enemyIDs
+		return VStack(alignment: .leading, spacing: 12) {
+			LobbyScoutHeaderCard(
+				lobbyIntel: lobbyIntel,
+				playerIDs: allLobbyIDs,
+				enemyIDs: enemyIDs,
+				allyIDs: allyIDs,
+				accountLevels: accountLevelsByPlayer
+			) { force in
+				let ids = allLobbyIDs
+				let levels = accountLevelsByPlayer
+				let assetsSnapshot = assets
+				Task {
+					await load { client in
+						await lobbyIntel.scoutLobby(
+							playerIDs: ids,
+							accountLevels: levels,
+							assets: assetsSnapshot,
+							using: client,
+							force: force
+						)
+					}
+				}
+			}
+			
+			ReconSectionHeader("Your Team", systemImage: "shield.fill", tint: .valorantBlue)
+			
+			ForEach(pregameInfo.team.players) { player in
+				let model = LiveLobbyPlayerRowModel(
+					id: player.id,
+					teamColor: .valorantBlue,
+					isSelf: player.id == userID,
+					isAlly: true,
+					isUnknownEnemy: false,
+					agentID: player.agentID,
+					isOVariant: true,
+					isLockedIn: player.isLockedIn,
+					isPregame: true,
+					isIncognito: player.identity.isIncognito,
+					accountLevel: player.identity.accountLevel,
+					cardID: player.identity.cardID,
+					partyGroup: lobbyIntel.partyGroup(for: player.id),
+					overviewState: lobbyIntel.overviewState(for: player.id),
+					tags: lobbyIntel.playerTags(for: player.id),
+					threatLevel: lobbyIntel.playerThreat(for: player.id),
+					isExpanded: expandedPlayerIDs.contains(player.id)
+				)
+				LiveLobbyPlayerRowCard(
+					model: model,
+					onToggleExpand: { toggleExpanded(player.id) },
+					onLoadOverview: { force in loadOverview(for: player.id, force: force) },
+					onInspectLoadout: { inspectedPlayer = InspectedPlayerSelection(id: player.id) }
+				)
+				.equatable()
+			}
+			
+			if !enemyIDs.isEmpty {
+				ReconSectionHeader("Enemy Team", systemImage: "flame.fill", tint: .valorantRed) {
+					Text("\(pregameInfo.enemyTeamLockCount)/\(pregameInfo.enemyTeamSize) Locked")
+						.font(.caption2.weight(.semibold).monospacedDigit())
+						.foregroundStyle(.secondary)
+				}
+				.padding(.top, 4)
+				
+				ForEach(enemyIDs, id: \.self) { enemyID in
+					let model = LiveLobbyPlayerRowModel(
+						id: enemyID,
+						teamColor: .valorantRed,
+						isSelf: false,
+						isAlly: false,
+						isUnknownEnemy: true,
+						agentID: nil,
+						isOVariant: false,
+						isLockedIn: false,
+						isPregame: true,
+						isIncognito: false,
+						accountLevel: 0,
+						cardID: nil,
+						partyGroup: lobbyIntel.partyGroup(for: enemyID),
+						overviewState: lobbyIntel.overviewState(for: enemyID),
+						tags: lobbyIntel.playerTags(for: enemyID),
+						threatLevel: lobbyIntel.playerThreat(for: enemyID),
+						isExpanded: expandedPlayerIDs.contains(enemyID)
+					)
+					LiveLobbyPlayerRowCard(
+						model: model,
+						onToggleExpand: { toggleExpanded(enemyID) },
+						onLoadOverview: { force in loadOverview(for: enemyID, force: force) },
+						onInspectLoadout: { inspectedPlayer = InspectedPlayerSelection(id: enemyID) }
+					)
+					.equatable()
+				}
+			}
+		}
+	}
+	
+	private var actionDock: some View {
+		let selectedID = ownPlayer?.agentID
+		let isLocked = ownPlayer?.isLockedIn == true
+		let isTaken = selectedID.map { takenAgentIDs.contains($0) } ?? false
+		let canLock = selectedID != nil && !isTaken && !isLocked && pregameInfo.state == .agentSelectActive && !isLocking
+		let selectedName = selectedID.flatMap { assets?.agents[$0]?.displayName }
+		
+		return HStack(spacing: 10) {
+			Button(role: .destructive) {
+				isConfirmingDodge = true
+			} label: {
+				Group {
+					if isDodging {
+						ProgressView().controlSize(.small)
+					} else {
+						Image(systemName: "rectangle.portrait.and.arrow.right")
+							.font(.subheadline.weight(.bold))
+					}
+				}
+				.foregroundStyle(Color.valorantRed)
+				.frame(width: 44, height: 44)
+				.background(Color.valorantRed.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
+			}
+			.buttonStyle(.reconCardPress)
+			.disabled(isDodging)
+			.accessibilityLabel("Dodge match")
+			
+			Button {
+				guard let selectedID else { return }
+				lockAgent(selectedID)
+			} label: {
+				HStack(spacing: 8) {
+					if isLocking {
+						ProgressView().tint(.white).controlSize(.small)
+					} else if let selectedID {
+						AgentImage.icon(selectedID, outlineRadius: 0)
+							.frame(width: 26, height: 26)
+							.clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+					}
+					Text(
+						isLocked
+							? String(localized: "Locked In")
+							: (selectedName.map { String(localized: "Lock In \($0)") } ?? String(localized: "Select an Agent"))
+					)
+					.font(.subheadline.weight(.bold))
+					.lineLimit(1)
+				}
+				.foregroundStyle(.white)
+				.frame(maxWidth: .infinity)
+				.frame(height: 44)
+				.background(
+					isLocked ? Color.valorantPositive : (canLock ? appAccent : Color.secondary.opacity(Double(0.35))),
+					in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous)
+				)
+			}
+			.buttonStyle(.reconCardPress)
+			.disabled(!canLock)
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 10)
+		.background(.ultraThinMaterial)
+		.overlay(alignment: .top) {
+			Divider().opacity(Double(0.28))
+		}
+	}
+	
+	// MARK: - Actions
+	
+	private func buildAgentCache() {
+		guard let values = assets?.agents.values else {
+			cachedAllAgents = []
+			cachedAgentsByRole = [:]
+			return
+		}
+		let owned = inventory.agents
+		let sorted = values
+			.filter(\.isPlayableCharacter)
+			.sorted(on: \.displayName)
+			.movingToFront { owned.contains($0.id) }
+		var byRole: [ValorantRoleKind: [AgentInfo]] = [:]
+		for agent in sorted {
+			if let kind = ValorantRoleKind.from(role: agent.role) {
+				byRole[kind, default: []].append(agent)
+			}
+		}
+		cachedAllAgents = sorted
+		cachedAgentsByRole = byRole
+	}
+	
+	private func toggleExpanded(_ playerID: Player.ID) {
+		withAnimation(.easeInOut(duration: Double(0.2))) {
+			if expandedPlayerIDs.contains(playerID) {
+				expandedPlayerIDs.remove(playerID)
+			} else {
+				expandedPlayerIDs.insert(playerID)
+			}
+		}
+	}
+	
+	private func loadOverview(for playerID: Player.ID, force: Bool) {
+		withAnimation(.easeInOut(duration: Double(0.2))) {
+			_ = expandedPlayerIDs.insert(playerID)
+		}
+		let levels = accountLevelsByPlayer
+		let assetsSnapshot = assets
+		Task {
+			await load { client in
+				await lobbyIntel.loadOverview(for: playerID, using: client, force: force)
+				lobbyIntel.recomputeTagsBatch(
+					for: [playerID],
+					accountLevels: levels,
+					assets: assetsSnapshot
+				)
+			}
+		}
+	}
+	
+	private func pickAgent(_ agentID: Agent.ID) {
+		Task {
+			await load { client in
+				pregameInfo = try await client.pickAgent(agentID, in: pregameInfo.id)
+			}
+		}
+	}
+	
+	private func pickRandomAgent() {
+		guard let agentID = inventory.agents.subtracting(takenAgentIDs).randomElement() else { return }
+		pickAgent(agentID)
+	}
+	
+	private func lockAgent(_ agentID: Agent.ID) {
+		isLocking = true
+		Task {
+			defer { isLocking = false }
+			await load { client in
+				pregameInfo = try await client.lockInAgent(agentID, in: pregameInfo.id)
+			}
+			ReviewManager.registerUsage(points: 10)
+			ReviewManager.requestReviewIfAppropriate()
+		}
+	}
+	
+	private func dodgeMatch() {
+		isDodging = true
+		Task {
+			defer { isDodging = false }
+			await load { client in
+				try await client.quitPregameMatch(pregameInfo.id)
+				hasEnded = true
+				if let onPregameEnded {
+					onPregameEnded()
+				} else {
+					dismiss()
+				}
+			}
+		}
+	}
+	
 	func refresh() async -> Bool {
 		var hadError = false
 		await load {
@@ -381,562 +633,4 @@ struct AgentSelectView: View {
 		}
 		return hadError
 	}
-	
-	@ViewBuilder
-	private func lockInIndicators(count: Int, lockCount: Int, shouldReverse: Bool) -> some View {
-		HStack {
-			let indices = Array(0..<count)
-			ForEach(shouldReverse ? indices.reversed() : indices, id: \.self) { index in
-				if index < lockCount {
-					Image(systemName: "lock")
-				} else {
-					Image(systemName: "lock.open")
-						.foregroundStyle(.secondary)
-				}
-			}
-		}
-		.symbolVariant(.fill)
-	}
-	
-	private let heroHeight: CGFloat = 176
-	
-	@ViewBuilder
-	private var hero: some View {
-		ZStack {
-			Color.clear
-				.frame(height: heroHeight)
-				.frame(maxWidth: .infinity)
-				.overlay {
-					MapImage.splash(pregameInfo.mapID)
-						.aspectRatio(contentMode: .fill)
-				}
-				.clipped()
-				.overlay {
-					LinearGradient(
-						colors: [Color.black.opacity(Double(0.28)), Color.black.opacity(Double(0.10))],
-						startPoint: .bottom,
-						endPoint: .top
-					)
-				}
-				.overlay(MapImage.Label(mapID: pregameInfo.mapID).padding(6))
-			
-			infoBox
-		}
-		.frame(minWidth: 0, maxWidth: .infinity)
-	}
-	
-	@ViewBuilder
-	private var infoBox: some View {
-		VStack(spacing: 8) {
-			if let queueID = pregameInfo.queueID {
-				QueueLabel(queue: queueID)
-					.font(.subheadline.weight(.medium))
-					.foregroundStyle(.secondary)
-			}
-			
-			Group {
-				if pregameInfo.state == .provisioned {
-					Text("Game Started", comment: "Agent Select header: shown when timer reaches zero")
-				} else {
-					let remainingSeconds = Int(pregameInfo.timeRemainingInPhase.rounded())
-					Label("\(remainingSeconds)", systemImage: "timer")
-						.monospacedDigit()
-				}
-			}
-			.font(.title2.weight(.bold))
-			.foregroundStyle(.primary)
-			
-			pregameInfo.team.id.name
-				.font(.subheadline.weight(.semibold))
-				.foregroundStyle(pregameInfo.team.id.color ?? .primary)
-		}
-		.padding(.horizontal, 18)
-		.padding(.vertical, 12)
-		.background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-		.overlay(
-			RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous)
-				.strokeBorder(.primary.opacity(Double(0.12)), lineWidth: 0.75)
-		)
-		.shadow(color: .black.opacity(Double(0.16)), radius: 10, y: 4)
-		.padding()
-		.frame(minHeight: heroHeight)
-	}
-	
-	struct PlayerView: View {
-		let player: LivePregameInfo.PlayerInfo
-		let userID: User.ID
-		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
-		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
-		var tags: [LobbyPlayerTag] = []
-		var threatLevel: LobbyThreatLevel? = nil
-		var isExpanded: Bool = false
-		var onToggleExpand: () -> Void = {}
-		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
-		var onInspectLoadout: () -> Void = {}
-		
-		@LocalData var playerUser: User?
-		@LocalData var summary: CareerSummary?
-		@Environment(\.assets) private var assets
-		@Environment(\.shouldAnonymize) private var shouldAnonymize
-		@Environment(\.colorScheme) private var colorScheme
-		
-		init(
-			player: LivePregameInfo.PlayerInfo,
-			userID: User.ID,
-			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
-			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
-			tags: [LobbyPlayerTag] = [],
-			threatLevel: LobbyThreatLevel? = nil,
-			isExpanded: Bool = false,
-			onToggleExpand: @escaping () -> Void = {},
-			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
-			onInspectLoadout: @escaping () -> Void = {}
-		) {
-			self.player = player
-			self.userID = userID
-			self.partyGroup = partyGroup
-			self.overviewState = overviewState
-			self.tags = tags
-			self.threatLevel = threatLevel
-			self.isExpanded = isExpanded
-			self.onToggleExpand = onToggleExpand
-			self.onLoadOverview = onLoadOverview
-			self.onInspectLoadout = onInspectLoadout
-			self._playerUser = .init(id: player.id)
-			self._summary = .init(id: player.id)
-		}
-		
-		private let iconSize = 44.0
-		
-		var body: some View {
-			let relativeColor = player.id == userID ? Color.valorantSelf : .valorantBlue
-			
-			HStack(spacing: 0) {
-				if let partyGroup {
-					Rectangle()
-						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
-						.frame(width: 4)
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					HStack(spacing: 10) {
-						icon
-						
-						VStack(alignment: .leading, spacing: 3) {
-							playerIdentityLabel
-							agentStatusLabel
-						}
-						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-						.layoutPriority(1)
-						
-						RankInfoView(summary: summary, size: 40)
-					}
-					.contentShape(Rectangle())
-					.onTapGesture {
-						onToggleExpand()
-					}
-					
-					playerFooterBar
-					
-					if isExpanded {
-						LiveLobbyPlayerDrawer(
-							playerID: player.id,
-							partyGroup: partyGroup,
-							overviewState: overviewState,
-							tags: tags,
-							threatLevel: threatLevel,
-							onRequestLoad: onLoadOverview
-						)
-					}
-				}
-				.padding(10)
-			}
-			.frame(minWidth: 0, maxWidth: .infinity)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
-			.accentColor(relativeColor)
-			.withLocalData($playerUser, id: player.id)
-			.withLocalData($summary, id: player.id, shouldAutoUpdate: true)
-		}
-
-		@ViewBuilder
-		private var playerIdentityLabel: some View {
-			if !shouldAnonymize(player.id), let playerUser {
-				if AppSettings.isStreamerModeEnabled {
-					HStack(spacing: 4) {
-						Text(verbatim: "•••••")
-							.font(.subheadline.weight(.semibold))
-							.lineLimit(1)
-						Text(verbatim: "#••••")
-							.font(.caption)
-							.fontWeight(.light)
-							.foregroundStyle(.secondary)
-							.lineLimit(1)
-							.fixedSize(horizontal: true, vertical: false)
-					}
-				} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
-					Text("Hidden Player")
-						.font(.subheadline.weight(.medium))
-						.foregroundStyle(.secondary)
-						.lineLimit(1)
-				} else {
-					HStack(spacing: 4) {
-						Text(playerUser.gameName)
-							.font(.subheadline.weight(.semibold))
-							.lineLimit(1)
-							.truncationMode(.tail)
-						if !playerUser.tagLine.isEmpty {
-							Text("#\(playerUser.tagLine)")
-								.font(.caption)
-								.fontWeight(.light)
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
-								.fixedSize(horizontal: true, vertical: false)
-						}
-						if player.identity.isIncognito {
-							Image(systemName: "eye.slash.fill")
-								.font(.caption2)
-								.foregroundStyle(.secondary)
-								.accessibilityLabel("Hidden in-game")
-						}
-					}
-				}
-			}
-		}
-
-		@ViewBuilder
-		private var agentStatusLabel: some View {
-			if player.isLockedIn, let agentID = player.agentID {
-				let agentName = assets?.agents[agentID]?.displayName
-				UnwrappingView(
-					value: agentName,
-					placeholder: Text("Unknown Agent", comment: "placeholder")
-				)
-				.font(.caption.weight(.semibold))
-				.lineLimit(1)
-			} else if let agentID = player.agentID, let agentName = assets?.agents[agentID]?.displayName {
-				Text("\(agentName) (Hover)")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
-			} else {
-				Text("Picking…", comment: "Agent View: label for player who hasn't picked an agent yet")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-					.lineLimit(1)
-			}
-		}
-
-		private var playerFooterBar: some View {
-			HStack(spacing: 6) {
-				ScrollView(.horizontal, showsIndicators: false) {
-					HStack(spacing: 5) {
-						if let partyGroup {
-							LiveLobbyPartyBadge(group: partyGroup)
-						}
-						if !isExpanded {
-							ForEach(tags.prefix(3)) { tag in
-								LobbyPlayerTagBadge(tag: tag)
-							}
-						}
-						if partyGroup == nil && (tags.isEmpty || isExpanded) {
-							Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
-								.font(.caption2)
-								.foregroundStyle(.tertiary)
-								.contentShape(Rectangle())
-								.onTapGesture {
-									onToggleExpand()
-								}
-						}
-					}
-				}
-				.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-
-				HStack(spacing: 4) {
-					if player.id != userID {
-						TransparentNavigationLink {
-							MatchListView(userID: player.id)
-						} label: {
-							Image(systemName: "person.crop.circle.fill")
-								.font(.subheadline)
-								.padding(4)
-						}
-					}
-
-					Button {
-						onInspectLoadout()
-					} label: {
-						Image(systemName: "square.grid.2x2")
-							.font(.subheadline.weight(.medium))
-							.foregroundStyle(.secondary)
-							.padding(4)
-							.contentShape(Rectangle())
-					}
-					.buttonStyle(.plain)
-
-					LiveLobbyPlayerMenuButton(
-						isDrawerExpanded: isExpanded,
-						overviewState: overviewState,
-						onToggleDrawer: onToggleExpand,
-						onLoadOverview: onLoadOverview,
-						onInspectLoadout: onInspectLoadout
-					)
-				}
-			}
-		}
-		
-		@ViewBuilder
-		var icon: some View {
-			let isLockedIn = player.isLockedIn
-			
-			agentImage
-				.frame(width: iconSize, height: iconSize)
-				.mask(Circle())
-				.background {
-					Circle()
-						.fill(.tint)
-						.opacity(isLockedIn ? Double(0.5) : Double(0.25))
-						.padding(1)
-				}
-				.padding(3)
-				.background {
-					Circle()
-						.strokeBorder(.tint, lineWidth: isLockedIn ? 2 : 1)
-						.opacity(isLockedIn ? 1 : Double(0.75))
-						.padding(isLockedIn ? 0 : 1)
-				}
-		}
-		
-		@ViewBuilder
-		var agentImage: some View {
-			if let agentID = player.agentID {
-				AgentImage.icon(agentID, outlineRadius: 1.5)
-			} else {
-				Image(systemName: "questionmark")
-					.font(.system(size: iconSize / 2, weight: .bold))
-					.foregroundColor(.white)
-					.opacity(Double(0.25))
-					.blendMode(.plusLighter)
-			}
-		}
-	}
-	
-	struct EnemyPlayerView: View {
-		let playerID: Player.ID
-		var partyGroup: LiveLobbyIntelligence.PartyGroup? = nil
-		var overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle
-		var tags: [LobbyPlayerTag] = []
-		var threatLevel: LobbyThreatLevel? = nil
-		var isExpanded: Bool = false
-		var onToggleExpand: () -> Void = {}
-		var onLoadOverview: (_ force: Bool) -> Void = { _ in }
-		var onInspectLoadout: () -> Void = {}
-		
-		@LocalData var playerUser: User?
-		@LocalData var summary: CareerSummary?
-		@Environment(\.shouldAnonymize) private var shouldAnonymize
-		@Environment(\.colorScheme) private var colorScheme
-		
-		init(
-			playerID: Player.ID,
-			partyGroup: LiveLobbyIntelligence.PartyGroup? = nil,
-			overviewState: LiveLobbyIntelligence.OverviewLoadState = .idle,
-			tags: [LobbyPlayerTag] = [],
-			threatLevel: LobbyThreatLevel? = nil,
-			isExpanded: Bool = false,
-			onToggleExpand: @escaping () -> Void = {},
-			onLoadOverview: @escaping (_ force: Bool) -> Void = { _ in },
-			onInspectLoadout: @escaping () -> Void = {}
-		) {
-			self.playerID = playerID
-			self.partyGroup = partyGroup
-			self.overviewState = overviewState
-			self.tags = tags
-			self.threatLevel = threatLevel
-			self.isExpanded = isExpanded
-			self.onToggleExpand = onToggleExpand
-			self.onLoadOverview = onLoadOverview
-			self.onInspectLoadout = onInspectLoadout
-			self._playerUser = .init(id: playerID)
-			self._summary = .init(id: playerID)
-		}
-		
-		private let iconSize = 44.0
-		
-		var body: some View {
-			HStack(spacing: 0) {
-				if let partyGroup {
-					Rectangle()
-						.fill(LiveLobbyPartyPalette.color(for: partyGroup.colorIndex))
-						.frame(width: 4)
-				}
-				
-				VStack(alignment: .leading, spacing: 8) {
-					HStack(spacing: 10) {
-						Image(systemName: "questionmark")
-							.font(.system(size: iconSize / 2, weight: .bold))
-							.foregroundColor(.white)
-							.opacity(Double(0.35))
-							.frame(width: iconSize, height: iconSize)
-							.background {
-								Circle()
-									.fill(Color.valorantRed.opacity(Double(0.25)))
-									.padding(1)
-							}
-							.padding(3)
-							.background {
-								Circle()
-									.strokeBorder(Color.valorantRed.opacity(Double(0.75)), lineWidth: 1)
-									.padding(1)
-							}
-						
-						VStack(alignment: .leading, spacing: 3) {
-							if !shouldAnonymize(playerID), let playerUser {
-								if AppSettings.isStreamerModeEnabled {
-									HStack(spacing: 4) {
-										Text(verbatim: "•••••")
-											.font(.subheadline.weight(.semibold))
-											.lineLimit(1)
-										Text(verbatim: "#••••")
-											.font(.caption)
-											.fontWeight(.light)
-											.foregroundStyle(.secondary)
-											.lineLimit(1)
-											.fixedSize(horizontal: true, vertical: false)
-									}
-								} else if playerUser.gameName.isEmpty && playerUser.tagLine.isEmpty {
-									Text("Hidden Player")
-										.font(.subheadline.weight(.medium))
-										.foregroundStyle(.secondary)
-										.lineLimit(1)
-								} else {
-									HStack(spacing: 4) {
-										Text(playerUser.gameName)
-											.font(.subheadline.weight(.semibold))
-											.lineLimit(1)
-											.truncationMode(.tail)
-										if !playerUser.tagLine.isEmpty {
-											Text("#\(playerUser.tagLine)")
-												.font(.caption)
-												.fontWeight(.light)
-												.foregroundStyle(.secondary)
-												.lineLimit(1)
-												.fixedSize(horizontal: true, vertical: false)
-										}
-									}
-								}
-							} else {
-								Text("Loading…")
-									.font(.subheadline.weight(.medium))
-									.foregroundStyle(.secondary)
-									.lineLimit(1)
-							}
-							
-							Text("Selecting…")
-								.font(.caption)
-								.foregroundStyle(.secondary)
-								.lineLimit(1)
-						}
-						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-						.layoutPriority(1)
-						
-						RankInfoView(summary: summary, size: 40)
-					}
-					.contentShape(Rectangle())
-					.onTapGesture {
-						onToggleExpand()
-					}
-					
-					HStack(spacing: 6) {
-						ScrollView(.horizontal, showsIndicators: false) {
-							HStack(spacing: 5) {
-								if let partyGroup {
-									LiveLobbyPartyBadge(group: partyGroup)
-								}
-								if !isExpanded {
-									ForEach(tags.prefix(3)) { tag in
-										LobbyPlayerTagBadge(tag: tag)
-									}
-								}
-								if partyGroup == nil && (tags.isEmpty || isExpanded) {
-									Text(isExpanded ? LocalizedStringKey("Hide stats") : LocalizedStringKey("Tap for stats"))
-										.font(.caption2)
-										.foregroundStyle(.tertiary)
-										.contentShape(Rectangle())
-										.onTapGesture {
-											onToggleExpand()
-										}
-								}
-							}
-						}
-						.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-						
-						HStack(spacing: 4) {
-							TransparentNavigationLink {
-								MatchListView(userID: playerID)
-							} label: {
-								Image(systemName: "person.crop.circle.fill")
-									.font(.subheadline)
-									.padding(4)
-							}
-							
-							Button {
-								onInspectLoadout()
-							} label: {
-								Image(systemName: "square.grid.2x2")
-									.font(.subheadline.weight(.medium))
-									.foregroundStyle(.secondary)
-									.padding(4)
-									.contentShape(Rectangle())
-							}
-							.buttonStyle(.plain)
-							
-							LiveLobbyPlayerMenuButton(
-								isDrawerExpanded: isExpanded,
-								overviewState: overviewState,
-								onToggleDrawer: onToggleExpand,
-								onLoadOverview: onLoadOverview,
-								onInspectLoadout: onInspectLoadout
-							)
-						}
-					}
-					
-					if isExpanded {
-						LiveLobbyPlayerDrawer(
-							playerID: playerID,
-							partyGroup: partyGroup,
-							overviewState: overviewState,
-							tags: tags,
-							threatLevel: threatLevel,
-							onRequestLoad: onLoadOverview
-						)
-					}
-				}
-				.padding(10)
-			}
-			.frame(minWidth: 0, maxWidth: .infinity)
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.clipShape(RoundedRectangle(cornerRadius: AppRadius.compactCard, style: .continuous))
-			.cardStroke(AppRadius.compactCard, colorScheme: colorScheme)
-			.accentColor(.valorantRed)
-			.withLocalData($playerUser, id: playerID)
-			.withLocalData($summary, id: playerID, shouldAutoUpdate: true)
-		}
-	}
 }
-
-#if DEBUG
-struct AgentSelectView_Previews: PreviewProvider {
-	static var previews: some View {
-		AgentSelectView(
-			userID: PreviewData.userID,
-			inventory: PreviewData.inventory,
-			pregameInfo: PreviewData.pregameInfo,
-			lobbyIntel: LiveLobbyIntelligence()
-		)
-		.navigationTitle("Agent Select")
-		.withToolbar(allowLargeTitles: false)
-	}
-}
-#endif

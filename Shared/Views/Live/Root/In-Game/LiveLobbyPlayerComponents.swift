@@ -189,7 +189,7 @@ struct LiveLobbyPlayerDrawer: View {
 			.buttonStyle(.plain)
 		}
 		.padding(10)
-		.background(Color.tertiaryGroupedBackground.opacity(Double(0.45)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+		.background(Color.tertiaryGroupedBackground, in: RoundedRectangle(cornerRadius: AppRadius.nested, style: .continuous))
 	}
 	
 	private func partySection(group: LiveLobbyIntelligence.PartyGroup) -> some View {
@@ -371,7 +371,7 @@ struct LiveLobbyPlayerDrawer: View {
 	
 	private func resultColor(_ result: Bool?) -> Color {
 		switch result {
-		case true?: return .green
+		case true?: return .valorantPositive
 		case false?: return Color.valorantRed
 		case nil: return .secondary
 		}

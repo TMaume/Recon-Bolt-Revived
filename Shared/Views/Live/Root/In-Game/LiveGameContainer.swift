@@ -161,8 +161,8 @@ struct LiveGameContainer: View {
 					onOpenDeskMode: { isShowingDeskCompanion = true }
 				)
 			case nil:
-				ProgressView()
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
+				LiveGameLoadingSkeletonView(isPregame: activeMatch?.inPregame ?? false)
+					.transition(.opacity)
 			}
 			
 			if isTransitioningFromPregame, case .pregame = details {
@@ -180,6 +180,7 @@ struct LiveGameContainer: View {
 				.shadow(color: .black.opacity(Double(0.15)), radius: 8, y: 3)
 			}
 		}
+		.skeletonCrossfade(value: details != nil)
 	}
 	
 	func fetchDetails(for targetMatch: ActiveMatch? = nil) async {
