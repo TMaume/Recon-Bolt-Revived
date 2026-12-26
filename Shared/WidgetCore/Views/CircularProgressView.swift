@@ -11,73 +11,7 @@ public struct CircularProgressView<Base: View, Background: View>: View {
 	@ViewBuilder public let background: () -> Background
 	
 	public var body: some View {
-		if Background.self == EmptyView.self, Base.self == Color.self {
-			canvasRing
-		} else {
-			legacyRing
-		}
-	}
-	
-	private var canvasRing: some View {
-		let builtLayers = layers()
-		let baseColor = (base() as? Color) ?? Color.gray.opacity(Double(0.2))
-		return Canvas { context, size in
-			let diameter = min(size.width, size.height)
-			guard diameter > 0 else { return }
-			let radius = diameter * 0.5
-			let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
-			let stroke = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-			let knockoutStroke = StrokeStyle(lineWidth: lineWidth * 1.5, lineCap: .round)
-			
-			let fullRing = Path(ellipseIn: CGRect(
-				x: center.x - radius,
-				y: center.y - radius,
-				width: diameter,
-				height: diameter
-			))
-			context.stroke(fullRing, with: .color(baseColor), style: stroke)
-			
-			for layer in builtLayers {
-				let arcPath = Self.arcPath(center: center, radius: radius, start: layer.start, end: layer.end)
-				if layer.shouldKnockOutSurroundings {
-					context.drawLayer { layerCtx in
-						layerCtx.blendMode = .destinationOut
-						layerCtx.stroke(arcPath, with: .color(.black), style: knockoutStroke)
-					}
-				}
-				context.drawLayer { layerCtx in
-					layerCtx.opacity = Double(layer.opacity)
-					layerCtx.blendMode = Self.graphicsBlendMode(for: layer.blendMode)
-					layerCtx.stroke(arcPath, with: .color(layer.color), style: stroke)
-				}
-			}
-		}
-	}
-	
-	private static func arcPath(center: CGPoint, radius: CGFloat, start: CGFloat, end: CGFloat) -> Path {
-		let crossesZero = start > end
-		let span = end - start + (crossesZero ? 1 : 0)
-		let startAngle = Angle(degrees: Double(-90) + Double(360) * Double(start))
-		let endAngle = Angle(degrees: Double(-90) + Double(360) * Double(start + span))
-		var path = Path()
-		path.addArc(
-			center: center,
-			radius: radius,
-			startAngle: startAngle,
-			endAngle: endAngle,
-			clockwise: false
-		)
-		return path
-	}
-	
-	private static func graphicsBlendMode(for mode: BlendMode) -> GraphicsContext.BlendMode {
-		switch mode {
-		case .plusLighter: return .plusLighter
-		case .plusDarker: return .plusDarker
-		case .difference: return .difference
-		case .destinationOut: return .destinationOut
-		default: return .normal
-		}
+		legacyRing
 	}
 	
 	private var legacyRing: some View {
