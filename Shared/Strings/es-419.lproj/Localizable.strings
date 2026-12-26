@@ -5203,3 +5203,24 @@ Round Details: killed by unknown/unspecified weapon */
 "Show active match progress and score directly on the Lock Screen and in Dynamic Island." = "Muestra el progreso y el marcador de la partida activa en la pantalla de bloqueo y en Dynamic Island.";
 "Display" = "Pantalla";
 "Services & Widgets" = "Servicios y widgets";
+
+"VALORANT is currently running. Close the game on PC before uploading or editing in-game crosshairs so your changes aren't overwritten." = "VALORANT está en ejecución. Cierra el juego en PC antes de subir o editar miras del juego para que tus cambios no se sobrescriban.";
+"VALORANT is currently running. Close the game on PC before deleting or modifying in-game crosshairs." = "VALORANT está en ejecución. Cierra el juego en PC antes de eliminar o modificar miras del juego.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair — you can still save it locally." = "VALORANT está en ejecución. Cierra el juego en PC antes de subir una mira — aún puedes guardarla localmente.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair so your changes aren't overwritten." = "VALORANT está en ejecución. Cierra el juego en PC antes de subir una mira para que tus cambios no se sobrescriban.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair." = "VALORANT está en ejecución. Cierra el juego en PC antes de subir una mira.";
+"Close VALORANT on PC before modifying in-game crosshairs." = "Cierra VALORANT en PC antes de modificar las miras del juego.";
+"VALORANT is currently running. Close the game on PC before restoring settings — you can still inspect and back up your settings." = "VALORANT está en ejecución. Cierra el juego en PC antes de restaurar ajustes — aún puedes inspeccionar y crear una copia de seguridad de tus ajustes.";
+
+"Previous Map" = "Mapa anterior";
+"Next Map" = "Mapa siguiente";
+"Tier" = "Rango";
+"Played Only" = "Solo jugados";
+"No maps match this filter." = "Ningún mapa coincide con este filtro.";
+"Enjoying Recon Bolt?" = "¿Te gusta Recon Bolt?";
+"Recon Bolt is free and open-source. Support the project by starring it on GitHub or joining our Discord community." = "Recon Bolt es gratuito y de código abierto. Apoya el proyecto dándole una estrella en GitHub o uniéndote a nuestra comunidad de Discord.";
+"Join Discord" = "Unirse a Discord";
+"No Thanks" = "No, gracias";
+"Debug" = "Depuración";
+"Preview Community Popup" = "Vista previa del aviso comunitario";
+"Displays the GitHub & Discord support popup immediately for visual testing without affecting display cooldowns." = "Muestra de inmediato el aviso de apoyo de GitHub y Discord para probar su diseño sin afectar los tiempos de espera.";

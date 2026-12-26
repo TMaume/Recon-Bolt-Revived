@@ -5220,3 +5220,24 @@ Round Details: killed by unknown/unspecified weapon */
 "Remove 1 Out-of-Scope Player" = "Retirer 1 joueur hors périmètre";
 "All tracked players match your current scope." = "Tous les joueurs suivis correspondent à votre périmètre actuel.";
 "Preparing multi-account scope…" = "Préparation du périmètre multi-comptes…";
+
+"VALORANT is currently running. Close the game on PC before uploading or editing in-game crosshairs so your changes aren't overwritten." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant d'envoyer ou de modifier des réticules en jeu afin que vos changements ne soient pas écrasés.";
+"VALORANT is currently running. Close the game on PC before deleting or modifying in-game crosshairs." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant de supprimer ou modifier des réticules en jeu.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair — you can still save it locally." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant d'envoyer un réticule — vous pouvez toujours l'enregistrer localement.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair so your changes aren't overwritten." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant d'envoyer un réticule afin que vos changements ne soient pas écrasés.";
+"VALORANT is currently running. Close the game on PC before uploading a crosshair." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant d'envoyer un réticule.";
+"Close VALORANT on PC before modifying in-game crosshairs." = "Fermez VALORANT sur PC avant de modifier les réticules en jeu.";
+"VALORANT is currently running. Close the game on PC before restoring settings — you can still inspect and back up your settings." = "VALORANT est actuellement lancé. Fermez le jeu sur PC avant de restaurer des paramètres — vous pouvez toujours les consulter et en créer une sauvegarde.";
+
+"Previous Map" = "Carte précédente";
+"Next Map" = "Carte suivante";
+"Tier" = "Palier";
+"Played Only" = "Jouées uniquement";
+"No maps match this filter." = "Aucune carte ne correspond à ce filtre.";
+"Enjoying Recon Bolt?" = "Vous aimez Recon Bolt ?";
+"Recon Bolt is free and open-source. Support the project by starring it on GitHub or joining our Discord community." = "Recon Bolt est gratuit et open-source. Soutenez le projet en ajoutant une étoile sur GitHub ou en rejoignant notre communauté Discord.";
+"Join Discord" = "Rejoindre Discord";
+"No Thanks" = "Non merci";
+"Debug" = "Débogage";
+"Preview Community Popup" = "Aperçu du pop-up communautaire";
+"Displays the GitHub & Discord support popup immediately for visual testing without affecting display cooldowns." = "Affiche immédiatement le pop-up de soutien GitHub & Discord pour tester le rendu sans affecter les délais d'affichage.";
