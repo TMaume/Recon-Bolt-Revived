@@ -401,7 +401,7 @@ struct HitDistributionView: View {
 			)
 		}
 		
-		private static func computeSmoothed(
+		private nonisolated static func computeSmoothed(
 			byMatch: [(time: Date, tally: Tally)],
 			windowSize: Int,
 			maxPoints: Int
