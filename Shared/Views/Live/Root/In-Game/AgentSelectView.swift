@@ -594,8 +594,6 @@ struct AgentSelectView: View {
 			await load { client in
 				pregameInfo = try await client.lockInAgent(agentID, in: pregameInfo.id)
 			}
-			ReviewManager.registerUsage(points: 10)
-			ReviewManager.requestReviewIfAppropriate()
 		}
 	}
 	

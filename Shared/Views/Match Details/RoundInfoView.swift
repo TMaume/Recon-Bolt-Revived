@@ -32,10 +32,6 @@ struct RoundInfoContainer: View {
 		}
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.onAppear(perform: updateRoundData)
-		.onDisappear {
-			ReviewManager.registerUsage(points: 20)
-			ReviewManager.requestReviewIfAppropriate()
-		}
 		.onChange(of: roundNumber) { _ in updateRoundData() }
 		.navigationTitle(Text("Round Details", comment: "Round Details: title"))
 		.navigationBarTitleDisplayMode(.inline)
