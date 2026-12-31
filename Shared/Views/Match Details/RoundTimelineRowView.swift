@@ -167,22 +167,24 @@ struct RoundTimelineRowView: View, Equatable {
 			}
 			
 			HStack(spacing: -5) {
-				ForEach(Array(item.allyKillerAgents.prefix(4).enumerated()), id: \.offset) { _, agentID in
-					miniAgentBadge(agentID: agentID, tint: .valorantBlue)
-				}
-				if item.allyKillerAgents.count > 4 {
-					overflowCountBadge(item.allyKillerAgents.count - 4, tint: .valorantBlue)
-				}
+				agentBadgeCluster(item.allyKillerAgents, maxBeforeOverflow: 4, tint: .valorantBlue)
 				if !item.allyKillerAgents.isEmpty && !item.enemyKillerAgents.isEmpty {
 					Color.clear.frame(width: 10, height: 1)
 				}
-				ForEach(Array(item.enemyKillerAgents.prefix(3).enumerated()), id: \.offset) { _, agentID in
-					miniAgentBadge(agentID: agentID, tint: .valorantRed)
-				}
-				if item.enemyKillerAgents.count > 3 {
-					overflowCountBadge(item.enemyKillerAgents.count - 3, tint: .valorantRed)
-				}
+				agentBadgeCluster(item.enemyKillerAgents, maxBeforeOverflow: 3, tint: .valorantRed)
 			}
+		}
+	}
+	
+	@ViewBuilder
+	private func agentBadgeCluster(_ agents: [Agent.ID], maxBeforeOverflow: Int, tint: Color) -> some View {
+		let showsOverflow = agents.count > maxBeforeOverflow + 1
+		let visibleCount = showsOverflow ? maxBeforeOverflow : agents.count
+		ForEach(Array(agents.prefix(visibleCount).enumerated()), id: \.offset) { _, agentID in
+			miniAgentBadge(agentID: agentID, tint: tint)
+		}
+		if showsOverflow {
+			overflowCountBadge(agents.count - maxBeforeOverflow)
 		}
 	}
 	
@@ -194,11 +196,12 @@ struct RoundTimelineRowView: View, Equatable {
 			.overlay(Circle().strokeBorder(tint, lineWidth: 1))
 	}
 	
-	private func overflowCountBadge(_ extra: Int, tint: Color) -> some View {
+	private func overflowCountBadge(_ extra: Int) -> some View {
 		Text("+\(extra)")
 			.font(.system(size: 8.5, weight: .bold).monospacedDigit())
-			.foregroundStyle(.white)
+			.foregroundStyle(.primary)
 			.frame(width: 19, height: 19)
-			.background(tint, in: Circle())
+			.background(Color.tertiaryGroupedBackground, in: Circle())
+			.overlay(Circle().strokeBorder(Color.secondary.opacity(Double(0.35)), lineWidth: 1))
 	}
 }
