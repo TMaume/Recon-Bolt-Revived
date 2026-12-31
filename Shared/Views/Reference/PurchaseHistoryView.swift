@@ -143,6 +143,7 @@ private struct PreparedPayment: Identifiable, Equatable {
 	let title: String
 	let dateText: String
 	let currency: String
+	let paymentMethodID: String
 	let amount: Decimal
 	let amountText: String
 	let searchIndex: String
@@ -237,6 +238,7 @@ struct PurchaseHistoryView: View {
 	@State private var allPayments: [PreparedPayment] = []
 	@State private var filteredPayments: [PreparedPayment] = []
 	@State private var currencyTotals: [CurrencyTotal] = []
+	@State private var showsRiotAccessCurrencyNote = false
 	@State private var allWalletTransactions: [PreparedWalletTransaction] = []
 	@State private var filteredWalletTransactions: [PreparedWalletTransaction] = []
 	
@@ -385,6 +387,7 @@ struct PurchaseHistoryView: View {
 			allPayments = []
 			filteredPayments = []
 			currencyTotals = []
+			showsRiotAccessCurrencyNote = false
 			allWalletTransactions = []
 			filteredWalletTransactions = []
 			return
@@ -410,11 +413,18 @@ struct PurchaseHistoryView: View {
 				title: title,
 				dateText: dateText,
 				currency: entry.currency,
+				paymentMethodID: entry.paymentMethodID,
 				amount: entry.amount,
 				amountText: amountText,
 				searchIndex: searchIndex
 			)
 		}
+		
+		let hasNonUSD = allPayments.contains { !$0.currency.isEmpty && $0.currency.uppercased() != "USD" }
+		let hasRiotAccessUSD = allPayments.contains {
+			$0.currency.uppercased() == "USD" && $0.paymentMethodID.lowercased() == "riotaccess"
+		}
+		showsRiotAccessCurrencyNote = hasNonUSD && hasRiotAccessUSD
 		
 		let currentAssets = assets
 		let sortedTransactions = history.ares.walletTransactions.sorted { $0.createdTime > $1.createdTime }
@@ -463,7 +473,7 @@ struct PurchaseHistoryView: View {
 		}
 		
 		var sumsByCurrency: [String: Decimal] = [:]
-		for payment in filteredPayments {
+		for payment in filteredPayments where payment.amount != Decimal(0) {
 			sumsByCurrency[payment.currency, default: Decimal(0)] += payment.amount
 		}
 		currencyTotals = sumsByCurrency.keys.sorted().map { currency in
@@ -500,7 +510,22 @@ struct PurchaseHistoryView: View {
 				}
 			}
 			.reconSurface(radius: AppRadius.hero, colorScheme: colorScheme, accentTint: .valorantPositive)
-			.padding(.bottom, 18)
+			.padding(.bottom, showsRiotAccessCurrencyNote ? 8 : 18)
+			
+			if showsRiotAccessCurrencyNote {
+				HStack(alignment: .top, spacing: 8) {
+					Image(systemName: "info.circle")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.padding(.top, 1)
+					Text("Riot's billing API records some prepaid codes (riotaccess) in USD regardless of your region. Amounts and totals are shown exactly as reported by Riot.")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.fixedSize(horizontal: false, vertical: true)
+				}
+				.padding(.horizontal, 4)
+				.padding(.bottom, 16)
+			}
 		}
 		
 		ReconSectionHeader("Real-Money Payments", systemImage: "banknote.fill") {
