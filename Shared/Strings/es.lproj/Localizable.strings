@@ -5449,3 +5449,4 @@ Round Details: killed by unknown/unspecified weapon */
 "Verifying backup…" = "Verificando copia de seguridad…";
 "Your verified .rbbackup file has been created and sealed against tampering." = "Tu archivo .rbbackup verificado ha sido creado y protegido contra manipulaciones.";
 "~%@ compressed" = "~%@ comprimido";
+"Riot's billing API records some prepaid codes (riotaccess) in USD regardless of your region. Amounts and totals are shown exactly as reported by Riot." = "La API de facturación de Riot registra algunos códigos prepago (riotaccess) en USD independientemente de tu región. Los importes y totales se muestran exactamente como los devuelve Riot.";
