@@ -1,6 +1,5 @@
 import ReconBoltWidgetCore
 import SwiftUI
-import Algorithms
 import ValorantAPI
 
 // MARK: - Formatting Helpers
@@ -50,6 +49,47 @@ enum GroupFormatters {
 	}
 }
 
+// MARK: - Task & Filter Keys
+
+fileprivate struct GroupComputeKey: Equatable {
+	var revision: Int
+	var selectedActID: Season.ID?
+	var queueScope: GroupPerformanceQueueScope
+	var sortOrder: GroupPerformanceSort
+	var friendHints: [User.ID: GroupFriendHint]
+	var resolvedNamesVersion: Int
+	var isOwnAccount: Bool
+	var matchCount: Int
+	var latestMatchID: Match.ID?
+}
+
+fileprivate struct GroupSyncCheckKey: Equatable {
+	var matchCount: Int
+	var latestMatchID: Match.ID?
+	var revision: Int
+	var isBackfilling: Bool
+	var selectedActID: Season.ID?
+	var queueScope: GroupPerformanceQueueScope
+	var unavailableCount: Int
+}
+
+fileprivate struct GroupMatchListSyncKey: Equatable {
+	var count: Int
+	var firstID: Match.ID?
+	var lastID: Match.ID?
+}
+
+fileprivate struct GroupPrepareRowsKey: Equatable {
+	var report: GroupPerformanceReport?
+	var isResolvingNames: Bool
+}
+
+fileprivate struct GroupFilterKey: Equatable {
+	var debouncedSearch: String
+	var stackFilter: StackSizeFilter
+	var onlyMultiMatchSquads: Bool
+}
+
 // MARK: - Main Group Performance View
 
 struct GroupPerformanceView: View {
@@ -73,11 +113,27 @@ struct GroupPerformanceView: View {
 	@State private var stackFilter: StackSizeFilter = .all
 	@State private var onlyMultiMatchSquads = true
 	@State private var searchText = ""
+	@State private var debouncedSearch = ""
 	@State private var showAllFriends = false
 	@State private var showAllRandoms = false
 	@State private var showAllSquads = false
 	
 	@State private var report: GroupPerformanceReport?
+	@State private var cachedEntriesSnapshot: [CachedGroupMatchSummary] = []
+	@State private var allFriendRows: [PreparedPlayerRowModel] = []
+	@State private var allRandomRows: [PreparedPlayerRowModel] = []
+	@State private var allSquadRows: [PreparedSquadRowModel] = []
+	@State private var filteredFriendRows: [PreparedPlayerRowModel] = []
+	@State private var filteredRandomRows: [PreparedPlayerRowModel] = []
+	@State private var filteredSquadRows: [PreparedSquadRowModel] = []
+	@State private var multiMatchSquadsAvailable = false
+	@State private var playersByID: [User.ID: PlayerSynergyReport] = [:]
+	@State private var squadsByID: [String: SquadPerformanceReport] = [:]
+	@State private var unresolvedNetworkIDs: [User.ID] = []
+	
+	@State private var selectedPlayer: PlayerSynergyReport?
+	@State private var selectedSquad: SquadPerformanceReport?
+	
 	@State private var friendHintsSnapshot: [User.ID: GroupFriendHint] = [:]
 	@State private var resolvedNamesByID: [User.ID: ResolvedPlayerName] = [:]
 	@State private var resolvedNamesVersion = 0
@@ -105,41 +161,175 @@ struct GroupPerformanceView: View {
 		self._matchList = .init(id: userID)
 	}
 	
-	private struct ComputeKey: Equatable {
-		var revision: Int
-		var selectedActID: Season.ID?
-		var queueScope: GroupPerformanceQueueScope
-		var sortOrder: GroupPerformanceSort
-		var friendHints: [User.ID: GroupFriendHint]
-		var resolvedNamesVersion: Int
-		var isOwnAccount: Bool
-		var matchCount: Int
-		var latestMatchID: Match.ID?
-	}
-	
-	private struct SyncCheckKey: Equatable {
-		var matchCount: Int
-		var latestMatchID: Match.ID?
-		var revision: Int
-		var isBackfilling: Bool
-		var selectedActID: Season.ID?
-		var queueScope: GroupPerformanceQueueScope
-		var unavailableCount: Int
-	}
-	
-	private struct MatchListSyncKey: Equatable {
-		var count: Int
-		var firstID: Match.ID?
-		var lastID: Match.ID?
-	}
-	
 	private var activeMatches: [CompetitiveUpdate] {
 		let loaded = matchList?.matches ?? []
 		return loaded.isEmpty ? initialMatches : loaded
 	}
 	
-	private var unresolvedNetworkIDs: [User.ID] {
-		guard let report else { return [] }
+	var body: some View {
+		let computeKey = GroupComputeKey(
+			revision: cacheStore.revision,
+			selectedActID: selectedActID,
+			queueScope: queueScope,
+			sortOrder: sortOrder,
+			friendHints: isOwnAccount ? friendHintsSnapshot : [:],
+			resolvedNamesVersion: resolvedNamesVersion,
+			isOwnAccount: isOwnAccount,
+			matchCount: activeMatches.count,
+			latestMatchID: activeMatches.first?.id
+		)
+		let syncCheckKey = GroupSyncCheckKey(
+			matchCount: activeMatches.count,
+			latestMatchID: activeMatches.first?.id,
+			revision: cacheStore.revision,
+			isBackfilling: cacheStore.isBackfilling,
+			selectedActID: selectedActID,
+			queueScope: queueScope,
+			unavailableCount: unavailableSyncIDs.count
+		)
+		let prepareKey = GroupPrepareRowsKey(report: report, isResolvingNames: isResolvingNames)
+		let filterKey = GroupFilterKey(
+			debouncedSearch: debouncedSearch,
+			stackFilter: stackFilter,
+			onlyMultiMatchSquads: onlyMultiMatchSquads
+		)
+		let listSyncKey = GroupMatchListSyncKey(
+			count: activeMatches.count,
+			firstID: activeMatches.first?.id,
+			lastID: activeMatches.last?.id
+		)
+		
+		GroupPerformanceListSurface(
+			userID: userID,
+			isOwnAccount: isOwnAccount,
+			subjectDisplayName: subjectDisplayName,
+			viewMode: $viewMode,
+			selectedActID: $selectedActID,
+			queueScope: $queueScope,
+			sortOrder: $sortOrder,
+			stackFilter: $stackFilter,
+			onlyMultiMatchSquads: $onlyMultiMatchSquads,
+			searchText: $searchText,
+			debouncedSearch: $debouncedSearch,
+			showAllFriends: $showAllFriends,
+			showAllRandoms: $showAllRandoms,
+			showAllSquads: $showAllSquads,
+			selectedPlayer: $selectedPlayer,
+			selectedSquad: $selectedSquad,
+			showingCustomGroupBuilder: $showingCustomGroupBuilder,
+			report: report,
+			cachedEntriesSnapshot: cachedEntriesSnapshot,
+			friendHintsSnapshot: isOwnAccount ? friendHintsSnapshot : [:],
+			resolvedNamesByID: resolvedNamesByID,
+			filteredFriendRows: filteredFriendRows,
+			filteredRandomRows: filteredRandomRows,
+			filteredSquadRows: filteredSquadRows,
+			multiMatchSquadsAvailable: multiMatchSquadsAvailable,
+			playersByID: playersByID,
+			squadsByID: squadsByID,
+			uncachedMatchCount: uncachedMatchIDs.count,
+			isSyncingMatches: isSyncingMatches,
+			syncedProgress: syncedProgress,
+			onSyncUncached: syncUncachedMatches
+		)
+		.modifier(GroupPerformanceNavModifier(
+			userID: userID,
+			isOwnAccount: isOwnAccount,
+			selectedPlayer: $selectedPlayer,
+			selectedSquad: $selectedSquad,
+			showingCustomGroupBuilder: $showingCustomGroupBuilder,
+			sortOrder: $sortOrder,
+			canLoadOlder: matchList?.canLoadOlderMatches == true,
+			isLoadingOlder: isLoadingOlder,
+			onLoadOlder: loadOlderHistory
+		))
+		.modifier(GroupPerformanceSheetModifier(
+			userID: userID,
+			isPresented: $showingCustomGroupBuilder,
+			entries: cachedEntriesSnapshot,
+			rrDeltaByMatchID: buildRRDeltaMap(),
+			friendHints: isOwnAccount ? friendHintsSnapshot : [:],
+			resolvedNames: resolvedNamesByID,
+			isOwnAccount: isOwnAccount,
+			selectableTeammates: report?.allSelectableTeammates ?? [],
+			selectedActID: selectedActID,
+			queueScope: queueScope,
+			overallWinRate: report?.overallStats.winRate ?? Double(0)
+		))
+		.modifier(GroupPerformanceDataTasksModifier(
+			userID: userID,
+			listSyncKey: listSyncKey,
+			computeKey: computeKey,
+			prepareKey: prepareKey,
+			syncCheckKey: syncCheckKey,
+			activeMatches: activeMatches,
+			cacheStore: cacheStore,
+			onSyncMissingCheck: triggerSyncIfNeeded,
+			onRecomputeReport: recomputeReport,
+			onPrepareRows: prepareRowModels,
+			onDisappearCleanup: cancelSyncTask
+		))
+		.modifier(GroupPerformanceFilterTasksModifier(
+			searchText: searchText,
+			filterKey: filterKey,
+			unresolvedNetworkIDs: unresolvedNetworkIDs,
+			onDebouncedSearch: { debouncedSearch = $0 },
+			onApplyFilters: applyFilters,
+			onResolveNames: resolveMissingNamesViaAPI
+		))
+		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
+		.background {
+			if isOwnAccount {
+				GroupFriendHintsObserver(friendHints: $friendHintsSnapshot)
+			}
+		}
+	}
+	
+	private func triggerSyncIfNeeded() {
+		recomputeUncachedMatchIDs()
+		if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
+			syncUncachedMatches()
+		}
+	}
+	
+	private func cancelSyncTask() {
+		syncTask?.cancel()
+		syncTask = nil
+	}
+	
+	// MARK: - Data & Off-Main-Thread Row Preparation
+	
+	private func buildRRDeltaMap() -> [Match.ID: Int] {
+		var map: [Match.ID: Int] = [:]
+		for match in activeMatches where match.isRanked {
+			map[match.id] = match.ratingEarned
+		}
+		return map
+	}
+	
+	private func recomputeUncachedMatchIDs() {
+		guard !cacheStore.isBackfilling else { return }
+		let selectedAct = selectedActID.flatMap { seasons?.act($0) }
+		let storeUnavailable = cacheStore.unavailableMatchIDs(for: userID)
+		uncachedMatchIDs = activeMatches
+			.filter { match in
+				guard match.mapID != nil else { return false }
+				if let selectedAct, !selectedAct.timeSpan.contains(match.startTime) {
+					return false
+				}
+				guard queueScope.acceptsUpdate(match) else { return false }
+				return !cacheStore.hasCachedSummary(for: userID, matchID: match.id)
+					&& !unavailableSyncIDs.contains(match.id)
+					&& !storeUnavailable.contains(match.id)
+			}
+			.map(\.id)
+	}
+	
+	private func recomputeUnresolvedIDs(for report: GroupPerformanceReport?) {
+		guard let report else {
+			unresolvedNetworkIDs = []
+			return
+		}
 		var seen: Set<User.ID> = []
 		var ids: [User.ID] = []
 		
@@ -165,172 +355,371 @@ struct GroupPerformanceView: View {
 				collect(member.id, hasResolvedName: member.hasResolvedName)
 			}
 		}
-		return ids.sorted { $0.description < $1.description }
+		let sorted = ids.sorted { $0.description < $1.description }
+		if sorted != unresolvedNetworkIDs {
+			unresolvedNetworkIDs = sorted
+		}
 	}
 	
-	var body: some View {
-		let computeKey = ComputeKey(
-			revision: cacheStore.revision,
-			selectedActID: selectedActID,
-			queueScope: queueScope,
-			sortOrder: sortOrder,
-			friendHints: isOwnAccount ? friendHintsSnapshot : [:],
-			resolvedNamesVersion: resolvedNamesVersion,
-			isOwnAccount: isOwnAccount,
-			matchCount: activeMatches.count,
-			latestMatchID: activeMatches.first?.id
-		)
-		let syncCheckKey = SyncCheckKey(
-			matchCount: activeMatches.count,
-			latestMatchID: activeMatches.first?.id,
-			revision: cacheStore.revision,
-			isBackfilling: cacheStore.isBackfilling,
-			selectedActID: selectedActID,
-			queueScope: queueScope,
-			unavailableCount: unavailableSyncIDs.count
-		)
-		
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 16) {
-				if !isOwnAccount {
-					inspectedPlayerBanner
-				}
-				
-				modePickerBar
-				
-				filterControlsRow
-				
-				if isSyncingMatches {
-					syncMissingMatchesBanner
-				}
-				
-				Group {
-					if let report {
-						if viewMode == .prep {
-							TeamCompVetoView(
-								userID: userID,
-								entries: cacheStore.cachedEntriesSnapshot(for: userID),
-								report: report,
-								friendHints: isOwnAccount ? friendHintsSnapshot : [:],
-								resolvedNames: resolvedNamesByID,
-								selectedActID: selectedActID,
-								queueScope: queueScope
-							)
-							.transition(.opacity)
-						} else if report.analyzedMatches == 0 {
-							noAnalyzedMatchesCard
-								.transition(.opacity)
-						} else if viewMode == .players {
-							playersModeContent(report)
-								.transition(.opacity)
-						} else {
-							groupsModeContent(report)
-								.transition(.opacity)
-						}
-					} else {
-						loadingCard
-							.transition(.opacity)
-					}
-				}
-				.skeletonCrossfade(value: report != nil)
-			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
+	private func prepareRowModels(for key: GroupPrepareRowsKey) async {
+		guard let report = key.report else {
+			allFriendRows = []
+			allRandomRows = []
+			allSquadRows = []
+			filteredFriendRows = []
+			filteredRandomRows = []
+			filteredSquadRows = []
+			multiMatchSquadsAvailable = false
+			playersByID = [:]
+			squadsByID = [:]
+			unresolvedNetworkIDs = []
+			return
 		}
-		.background(Color.groupedBackground.ignoresSafeArea())
-		.navigationTitle("Squads")
-		.navigationBarTitleDisplayMode(.inline)
-		.toolbar {
-			ToolbarItemGroup(placement: .navigationBarTrailing) {
-				Button {
-					showingCustomGroupBuilder = true
-				} label: {
-					Image(systemName: "person.3.sequence.fill")
-						.foregroundStyle(.tint)
+		
+		let isResolving = key.isResolvingNames
+		let isStreamerMode = AppSettings.isStreamerModeEnabled
+		
+		let prepared = await Task.detached(priority: .userInitiated) {
+			let friendRows = report.friends.map {
+				PreparedPlayerRowModel.make(
+					from: $0,
+					showEncounterSplit: false,
+					isResolvingNames: isResolving,
+					isStreamerMode: isStreamerMode
+				)
+			}
+			let randomRows = report.randoms.map {
+				PreparedPlayerRowModel.make(
+					from: $0,
+					showEncounterSplit: true,
+					isResolvingNames: isResolving,
+					isStreamerMode: isStreamerMode
+				)
+			}
+			let squadRows = report.squads.map {
+				PreparedSquadRowModel.make(from: $0, isResolvingNames: isResolving)
+			}
+			var pMap: [User.ID: PlayerSynergyReport] = Dictionary(minimumCapacity: report.friends.count + report.randoms.count)
+			for p in report.friends { pMap[p.id] = p }
+			for p in report.randoms { pMap[p.id] = p }
+			var sMap: [String: SquadPerformanceReport] = Dictionary(minimumCapacity: report.squads.count)
+			for s in report.squads { sMap[s.id] = s }
+			return (friendRows, randomRows, squadRows, pMap, sMap)
+		}.value
+		
+		guard !Task.isCancelled else { return }
+		allFriendRows = prepared.0
+		allRandomRows = prepared.1
+		allSquadRows = prepared.2
+		playersByID = prepared.3
+		squadsByID = prepared.4
+		applyFilters()
+		recomputeUnresolvedIDs(for: report)
+	}
+	
+	private func applyFilters() {
+		let query = debouncedSearch.lowercased()
+		if query.isEmpty {
+			filteredFriendRows = allFriendRows
+			filteredRandomRows = allRandomRows
+		} else {
+			filteredFriendRows = allFriendRows.filter { $0.searchIndex.contains(query) }
+			filteredRandomRows = allRandomRows.filter { $0.searchIndex.contains(query) }
+		}
+		
+		let matchingSizeAndSearch = allSquadRows.filter { squad in
+			guard stackFilter.matches(stackSize: squad.stackSize) else { return false }
+			if !query.isEmpty {
+				return squad.searchIndex.contains(query)
+			}
+			return true
+		}
+		let multiMatchAvailable = matchingSizeAndSearch.contains { $0.matchesCount >= 2 }
+		multiMatchSquadsAvailable = multiMatchAvailable
+		filteredSquadRows = (onlyMultiMatchSquads && multiMatchAvailable && query.isEmpty)
+			? matchingSizeAndSearch.filter { $0.matchesCount >= 2 }
+			: matchingSizeAndSearch
+	}
+	
+	private func recomputeReport() async {
+		let entries = cacheStore.cachedEntriesSnapshot(for: userID)
+		cachedEntriesSnapshot = entries
+		let rrMap = buildRRDeltaMap()
+		let ownAccount = isOwnAccount
+		let hints = ownAccount ? friendHintsSnapshot : [:]
+		let actFilter = selectedActID
+		let scope = queueScope
+		let sort = sortOrder
+		
+		var mergedNames = resolvedNamesByID
+		var missingIDs: Set<User.ID> = []
+		for entry in entries {
+			for participant in entry.participants {
+				guard participant.gameName.isEmpty,
+					  mergedNames[participant.id] == nil,
+					  (hints[participant.id]?.gameName.isEmpty ?? true) else { continue }
+				missingIDs.insert(participant.id)
+			}
+		}
+		
+		var resolvedNewLocalName = false
+		if !missingIDs.isEmpty {
+			let cachedUsers = await LocalDataProvider.shared.userManager.cachedObjects(for: missingIDs)
+			for user in cachedUsers where !user.gameName.isEmpty {
+				mergedNames[user.id] = ResolvedPlayerName(gameName: user.gameName, tagLine: user.tagLine)
+				resolvedNewLocalName = true
+			}
+			
+			let history = UsernameHistoryStore.shared.recordsByPlayer
+			for id in missingIDs where mergedNames[id] == nil {
+				if let latest = history[id]?.last, !latest.gameName.isEmpty {
+					mergedNames[id] = ResolvedPlayerName(gameName: latest.gameName, tagLine: latest.tagLine)
+					resolvedNewLocalName = true
 				}
-				.accessibilityLabel("Inspect Custom Group")
+			}
+		}
+		
+		if resolvedNewLocalName {
+			resolvedNamesByID = mergedNames
+		}
+		let namesSnapshot = mergedNames
+		
+		let computed = await Task.detached(priority: .userInitiated) {
+			GroupPerformanceCalculator.compute(
+				entries: entries,
+				rrDeltaByMatchID: rrMap,
+				friendHints: hints,
+				resolvedNames: namesSnapshot,
+				isOwnAccount: ownAccount,
+				selectedActID: actFilter,
+				queueScope: scope,
+				sort: sort
+			)
+		}.value
+		
+		guard !Task.isCancelled else { return }
+		report = computed
+		recomputeUnresolvedIDs(for: computed)
+	}
+	
+	private func resolveMissingNamesViaAPI(_ ids: [User.ID]) async {
+		let pendingIDs = ids.filter { !attemptedNameFetchIDs.contains($0) && resolvedNamesByID[$0] == nil }
+		guard !pendingIDs.isEmpty else { return }
+		
+		isResolvingNames = true
+		defer { isResolvingNames = false }
+		
+		let chunkSize = 40
+		let collector = NameFetchCollector()
+		await load { client in
+			for start in stride(from: 0, to: pendingIDs.count, by: chunkSize) {
+				if Task.isCancelled { break }
+				let end = min(start + chunkSize, pendingIDs.count)
+				let chunk = Array(pendingIDs[start..<end])
+				do {
+					let users = try await client.getUsers(for: chunk)
+					collector.users.append(contentsOf: users)
+					collector.succeededIDs.formUnion(chunk)
+				} catch {
+					// Ignore per-chunk failure so other chunks still proceed and failed batches can retry later.
+				}
+			}
+		}
+		
+		guard !Task.isCancelled else { return }
+		
+		let nonEmptyUsers = collector.users.filter { !$0.gameName.isEmpty }
+		if !nonEmptyUsers.isEmpty {
+			LocalDataProvider.shared.userManager.store(nonEmptyUsers, asOf: .now)
+		}
+		
+		var didUpdateNames = false
+		for user in nonEmptyUsers {
+			UsernameHistoryStore.record(user)
+			resolvedNamesByID[user.id] = ResolvedPlayerName(gameName: user.gameName, tagLine: user.tagLine)
+			didUpdateNames = true
+		}
+		
+		// Mark succeeded chunks only after requests settle so `.task(id: unresolvedNetworkIDs)` does not self-cancel mid-flight.
+		attemptedNameFetchIDs.formUnion(collector.succeededIDs)
+		if didUpdateNames {
+			resolvedNamesVersion += 1
+		}
+		recomputeUnresolvedIDs(for: report)
+	}
+	
+	private func syncUncachedMatches() {
+		let toFetch = Array(uncachedMatchIDs.prefix(40))
+		guard !toFetch.isEmpty, !isSyncingMatches else { return }
+		
+		syncTask?.cancel()
+		syncTask = Task {
+			isSyncingMatches = true
+			syncedProgress = (0, toFetch.count)
+			defer {
+				isSyncingMatches = false
+				syncedProgress = nil
+				syncTask = nil
+			}
+			
+			await load { client in
+				let maxConcurrent = 3
+				var completedCount = 0
 				
-				Menu {
-					Picker("Sort By", selection: $sortOrder) {
-						ForEach(GroupPerformanceSort.allCases) { option in
-							Label(option.title, systemImage: option.icon)
-								.tag(option)
+				await withTaskGroup(of: (Match.ID, Bool).self) { group in
+					var nextIndex = 0
+					
+					func enqueueNext() {
+						guard nextIndex < toFetch.count, !Task.isCancelled else { return }
+						let matchID = toFetch[nextIndex]
+						nextIndex += 1
+						group.addTask {
+							try? await client.fetchMatchDetails(for: matchID)
+							let loaded = await MainActor.run {
+								LocalDataProvider.shared.matchDetailsManager.loadedObject(for: matchID) != nil
+							}
+							return (matchID, loaded)
 						}
 					}
 					
-					if matchList?.canLoadOlderMatches == true {
-						Divider()
-						Button {
-							loadOlderHistory()
-						} label: {
-							Label("Load Older Matches", systemImage: "clock.arrow.circlepath")
-						}
-						.disabled(isLoadingOlder)
+					for _ in 0..<min(maxConcurrent, toFetch.count) {
+						enqueueNext()
 					}
-				} label: {
-					Image(systemName: "arrow.up.arrow.down")
-						.foregroundStyle(Color.primary)
+					
+					while let (matchID, success) = await group.next() {
+						completedCount += 1
+						if !success {
+							unavailableSyncIDs.insert(matchID)
+							cacheStore.markUnavailable(matchID, for: userID)
+						}
+						syncedProgress = (completedCount, toFetch.count)
+						enqueueNext()
+					}
 				}
 			}
-		}
-		.sheet(isPresented: $showingCustomGroupBuilder) {
-			CustomGroupBuilderSheet(
-				userID: userID,
-				entries: cacheStore.cachedEntriesSnapshot(for: userID),
-				rrDeltaByMatchID: buildRRDeltaMap(),
-				friendHints: isOwnAccount ? friendHintsSnapshot : [:],
-				resolvedNames: resolvedNamesByID,
-				isOwnAccount: isOwnAccount,
-				selectableTeammates: report?.allSelectableTeammates ?? [],
-				selectedActID: selectedActID,
-				queueScope: queueScope,
-				overallWinRate: report?.overallStats.winRate ?? Double(0)
-			)
-		}
-		.withLocalData($matchList, id: userID, shouldAutoUpdate: true)
-		.background {
-			if isOwnAccount {
-				GroupFriendHintsObserver(friendHints: $friendHintsSnapshot)
+			
+			if !Task.isCancelled {
+				let ids = activeMatches.map(\.id)
+				await cacheStore.syncMissingMatches(for: userID, matchIDs: ids)
+				recomputeUncachedMatchIDs()
 			}
-		}
-		.onAppear {
-			recomputeUncachedMatchIDs()
-			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
-				syncUncachedMatches()
-			}
-		}
-		.task(id: MatchListSyncKey(
-			count: activeMatches.count,
-			firstID: activeMatches.first?.id,
-			lastID: activeMatches.last?.id
-		)) {
-			let ids = activeMatches.map(\.id)
-			await cacheStore.syncMissingMatches(for: userID, matchIDs: ids)
-			guard !Task.isCancelled else { return }
-			recomputeUncachedMatchIDs()
-			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
-				syncUncachedMatches()
-			}
-		}
-		.task(id: computeKey) {
-			await recomputeReport()
-		}
-		.task(id: unresolvedNetworkIDs) {
-			await resolveMissingNamesViaAPI(unresolvedNetworkIDs)
-		}
-		.onChange(of: syncCheckKey) { _ in
-			recomputeUncachedMatchIDs()
-			if !uncachedMatchIDs.isEmpty && !isSyncingMatches && !cacheStore.isBackfilling {
-				syncUncachedMatches()
-			}
-		}
-		.onDisappear {
-			syncTask?.cancel()
-			syncTask = nil
 		}
 	}
 	
-	// MARK: - Top Controls
+	private func loadOlderHistory() {
+		guard !isLoadingOlder else { return }
+		isLoadingOlder = true
+		Task {
+			defer { isLoadingOlder = false }
+			await load { client in
+				try? await client.updateMatchList(for: userID) { list in
+					try await client.loadOlderMatches(for: &list)
+				}
+			}
+		}
+	}
+}
+
+// MARK: - Nominal List Surface (Breaks Deep Generic Metadata Chain)
+
+private struct GroupPerformanceListSurface: View {
+	let userID: User.ID
+	let isOwnAccount: Bool
+	let subjectDisplayName: String?
+	@Binding var viewMode: GroupViewMode
+	@Binding var selectedActID: Season.ID?
+	@Binding var queueScope: GroupPerformanceQueueScope
+	@Binding var sortOrder: GroupPerformanceSort
+	@Binding var stackFilter: StackSizeFilter
+	@Binding var onlyMultiMatchSquads: Bool
+	@Binding var searchText: String
+	@Binding var debouncedSearch: String
+	@Binding var showAllFriends: Bool
+	@Binding var showAllRandoms: Bool
+	@Binding var showAllSquads: Bool
+	@Binding var selectedPlayer: PlayerSynergyReport?
+	@Binding var selectedSquad: SquadPerformanceReport?
+	@Binding var showingCustomGroupBuilder: Bool
+	let report: GroupPerformanceReport?
+	let cachedEntriesSnapshot: [CachedGroupMatchSummary]
+	let friendHintsSnapshot: [User.ID: GroupFriendHint]
+	let resolvedNamesByID: [User.ID: ResolvedPlayerName]
+	let filteredFriendRows: [PreparedPlayerRowModel]
+	let filteredRandomRows: [PreparedPlayerRowModel]
+	let filteredSquadRows: [PreparedSquadRowModel]
+	let multiMatchSquadsAvailable: Bool
+	let playersByID: [User.ID: PlayerSynergyReport]
+	let squadsByID: [String: SquadPerformanceReport]
+	let uncachedMatchCount: Int
+	let isSyncingMatches: Bool
+	let syncedProgress: (done: Int, total: Int)?
+	let onSyncUncached: () -> Void
+	
+	@Environment(\.seasons) private var seasons
+	@Environment(\.colorScheme) private var colorScheme
+	@Namespace private var modeNamespace
+	
+	var body: some View {
+		List {
+			if !isOwnAccount {
+				inspectedPlayerBanner
+					.listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 6, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+			
+			modePickerBar
+				.listRowInsets(EdgeInsets(top: isOwnAccount ? 12 : 6, leading: 16, bottom: 10, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			filterControlsRow
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			if isSyncingMatches {
+				syncMissingMatchesBanner
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+			
+			if let report {
+				if viewMode == .prep {
+					TeamCompVetoView(
+						userID: userID,
+						entries: cachedEntriesSnapshot,
+						report: report,
+						friendHints: friendHintsSnapshot,
+						resolvedNames: resolvedNamesByID,
+						selectedActID: selectedActID,
+						queueScope: queueScope
+					)
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+				} else if report.analyzedMatches == 0 {
+					noAnalyzedMatchesCard
+						.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+						.listRowBackground(Color.clear)
+						.listRowSeparator(.hidden)
+				} else if viewMode == .players {
+					playersModeRows(report)
+				} else {
+					groupsModeRows(report)
+				}
+			} else {
+				loadingCard
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+		}
+		.listStyle(.plain)
+		.scrollContentBackground(.hidden)
+		.background(Color.groupedBackground.ignoresSafeArea())
+	}
 	
 	private var inspectedPlayerBanner: some View {
 		HStack(spacing: 8) {
@@ -474,7 +863,7 @@ struct GroupPerformanceView: View {
 			Text(title)
 				.font(.caption.weight(.bold))
 				.lineLimit(1)
-				.minimumScaleFactor(Double(0.75))
+				.minimumScaleFactor(0.75)
 			Image(systemName: "chevron.down")
 				.font(.caption2.weight(.bold))
 				.foregroundStyle(isActive ? Color.accentColor.opacity(Double(0.8)) : .secondary)
@@ -513,8 +902,7 @@ struct GroupPerformanceView: View {
 					Text("Downloading match details (\(syncedProgress.done)/\(syncedProgress.total))…")
 						.font(.caption.weight(.semibold))
 				} else {
-					let count = uncachedMatchIDs.count
-					(count == 1 ? Text("Sync 1 uncached match") : Text("Sync \(count) uncached matches"))
+					(uncachedMatchCount == 1 ? Text("Sync 1 uncached match") : Text("Sync \(uncachedMatchCount) uncached matches"))
 						.font(.caption.weight(.semibold))
 					Text("Download match details to discover more repeated players and stacks.")
 						.font(.caption2)
@@ -525,9 +913,7 @@ struct GroupPerformanceView: View {
 			
 			Spacer()
 			
-			Button {
-				syncUncachedMatches()
-			} label: {
+			Button(action: onSyncUncached) {
 				if isSyncingMatches {
 					ProgressView()
 						.scaleEffect(0.85)
@@ -546,29 +932,34 @@ struct GroupPerformanceView: View {
 		.reconSurface(radius: AppRadius.compactCard, colorScheme: colorScheme)
 	}
 	
-	// MARK: - Players Mode
-	
 	@ViewBuilder
-	private func playersModeContent(_ report: GroupPerformanceReport) -> some View {
+	private func playersModeRows(_ report: GroupPerformanceReport) -> some View {
 		overviewHeroCard(report)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
 		searchBar
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
-		let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-		let filteredFriends = filterPlayers(report.friends, query: query)
-		let filteredRandoms = filterPlayers(report.randoms, query: query)
+		let isSearching = !debouncedSearch.isEmpty
 		
-		friendsSection(filteredFriends, isSearching: !query.isEmpty)
+		friendsSectionRows(filteredFriendRows, isSearching: isSearching)
 		
-		randomsSection(filteredRandoms, isSearching: !query.isEmpty)
+		randomsSectionRows(filteredRandomRows, isSearching: isSearching)
 		
-		if filteredFriends.isEmpty && filteredRandoms.isEmpty && !query.isEmpty {
-			Text("No players match \"\(query)\".")
+		if filteredFriendRows.isEmpty && filteredRandomRows.isEmpty && isSearching {
+			Text("No players match \"\(debouncedSearch)\".")
 				.font(.subheadline)
 				.foregroundStyle(.secondary)
 				.frame(maxWidth: .infinity)
 				.padding(20)
 				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 		}
 	}
 	
@@ -638,8 +1029,8 @@ struct GroupPerformanceView: View {
 			}
 			
 			if let best = report.bestFriendPartner {
-				NavigationLink {
-					PlayerSynergyDetailView(userID: userID, player: best, isOwnAccount: isOwnAccount)
+				Button {
+					selectedPlayer = best
 				} label: {
 					HStack(spacing: 10) {
 						Image(systemName: "sparkles")
@@ -729,6 +1120,7 @@ struct GroupPerformanceView: View {
 			if !searchText.isEmpty {
 				Button {
 					searchText = ""
+					debouncedSearch = ""
 				} label: {
 					Image(systemName: "xmark.circle.fill")
 						.foregroundStyle(.secondary)
@@ -742,247 +1134,311 @@ struct GroupPerformanceView: View {
 	}
 	
 	@ViewBuilder
-	private func friendsSection(_ friends: [PlayerSynergyReport], isSearching: Bool) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				VStack(alignment: .leading, spacing: 2) {
-					Text(isOwnAccount ? LocalizedStringKey("Friends — \(friends.count)") : LocalizedStringKey("Frequent Party — \(friends.count)"))
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.primary)
-					Text(isOwnAccount
-						? LocalizedStringKey("Riot friends & premade teammates played with 2+ times")
-						: LocalizedStringKey("Premade teammates played with 2+ times"))
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-				}
-				Spacer()
+	private func friendsSectionRows(_ rows: [PreparedPlayerRowModel], isSearching: Bool) -> some View {
+		if !rows.isEmpty || !isSearching {
+			VStack(alignment: .leading, spacing: 2) {
+				Text(isOwnAccount ? LocalizedStringKey("Friends — \(rows.count)") : LocalizedStringKey("Frequent Party — \(rows.count)"))
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+				Text(isOwnAccount
+					? LocalizedStringKey("Riot friends & premade teammates played with 2+ times")
+					: LocalizedStringKey("Premade teammates played with 2+ times"))
+					.font(.caption2)
+					.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 4)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		}
+		
+		if rows.isEmpty {
+			if !isSearching {
+				emptySectionCard(
+					icon: "person.2",
+					title: isOwnAccount ? LocalizedStringKey("No Repeated Friends Yet") : LocalizedStringKey("No Repeated Party Mates Yet"),
+					subtitle: isOwnAccount
+						? LocalizedStringKey("Play 2 or more matches with a friend or premade teammate in this filter to see synergy stats.")
+						: LocalizedStringKey("No premade teammates with 2 or more matches appear in this filter.")
+				)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			}
+		} else {
+			let limit = (showAllFriends || isSearching) ? rows.count : 15
+			let visibleCount = min(rows.count, limit)
+			let showsExpand = !isSearching && rows.count > limit
+			let totalRows = visibleCount + (showsExpand ? 1 : 0)
 			
-			if friends.isEmpty {
-				if !isSearching {
-					emptySectionCard(
-						icon: "person.2",
-						title: isOwnAccount ? LocalizedStringKey("No Repeated Friends Yet") : LocalizedStringKey("No Repeated Party Mates Yet"),
-						subtitle: isOwnAccount
-							? LocalizedStringKey("Play 2 or more matches with a friend or premade teammate in this filter to see synergy stats.")
-							: LocalizedStringKey("No premade teammates with 2 or more matches appear in this filter.")
-					)
+			ForEach(0..<visibleCount, id: \.self) { index in
+				let row = rows[index]
+				let position = ReconGroupedRowPosition.forIndex(index, count: totalRows)
+				Button {
+					selectedPlayer = playersByID[row.id]
+				} label: {
+					PlayerSynergyRow(model: row)
+						.equatable()
 				}
-			} else {
-				let limit = (showAllFriends || isSearching) ? friends.count : 15
-				let visible = friends.prefix(limit)
-				
-				LazyVStack(spacing: 0) {
-					ForEach(visible.indexed(), id: \.element.id) { index, player in
-						NavigationLink {
-							PlayerSynergyDetailView(userID: userID, player: player, isOwnAccount: isOwnAccount)
-						} label: {
-							PlayerSynergyRow(player: player, showEncounterSplit: false, isResolvingNames: isResolvingNames)
-						}
-						.buttonStyle(.tactileRow)
-						
-						if index < visible.endIndex - 1 || (!isSearching && friends.count > limit) {
-							Divider().opacity(Double(0.22)).padding(.leading, 68)
-						}
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: position,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 68
+				)
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: position.roundBottom ? 16 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			}
+			
+			if showsExpand {
+				Button {
+					showAllFriends = true
+				} label: {
+					HStack {
+						Text(isOwnAccount
+							? LocalizedStringKey("Show All \(rows.count) Friends")
+							: LocalizedStringKey("Show All \(rows.count) Party Mates"))
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+						Spacer()
+						Image(systemName: "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
 					}
-					
-					if !isSearching && friends.count > limit {
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								showAllFriends = true
-							}
-						} label: {
-							HStack {
-								Text(isOwnAccount
-									? LocalizedStringKey("Show All \(friends.count) Friends")
-									: LocalizedStringKey("Show All \(friends.count) Party Mates"))
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.tint)
-								Spacer()
-								Image(systemName: "chevron.down")
-									.font(.caption.weight(.semibold))
-									.foregroundStyle(.secondary)
-							}
-							.padding(14)
-							.contentShape(Rectangle())
-						}
-						.buttonStyle(.tactileRow)
-					}
+					.padding(14)
+					.contentShape(Rectangle())
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: .bottom,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14,
+					showsDivider: false
+				)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 			}
 		}
 	}
 	
 	@ViewBuilder
-	private func randomsSection(_ randoms: [PlayerSynergyReport], isSearching: Bool) -> some View {
-		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				VStack(alignment: .leading, spacing: 2) {
-					Text("Random Players — \(randoms.count)")
-						.font(.subheadline.weight(.semibold))
-						.foregroundStyle(.primary)
-					Text("Non-premade players encountered more than once")
-						.font(.caption2)
-						.foregroundStyle(.secondary)
-				}
-				Spacer()
+	private func randomsSectionRows(_ rows: [PreparedPlayerRowModel], isSearching: Bool) -> some View {
+		if !rows.isEmpty || !isSearching {
+			VStack(alignment: .leading, spacing: 2) {
+				Text("Random Players — \(rows.count)")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+				Text("Non-premade players encountered more than once")
+					.font(.caption2)
+					.foregroundStyle(.secondary)
 			}
-			.padding(.horizontal, 4)
+			.frame(maxWidth: .infinity, alignment: .leading)
+			.listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		}
+		
+		if rows.isEmpty {
+			if !isSearching {
+				emptySectionCard(
+					icon: "person.wave.2",
+					title: "No Repeated Random Players",
+					subtitle: "Non-premade teammates or opponents you cross paths with more than once appear here."
+				)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			}
+		} else {
+			let limit = (showAllRandoms || isSearching) ? rows.count : 15
+			let visibleCount = min(rows.count, limit)
+			let showsExpand = !isSearching && rows.count > limit
+			let totalRows = visibleCount + (showsExpand ? 1 : 0)
 			
-			if randoms.isEmpty {
-				if !isSearching {
-					emptySectionCard(
-						icon: "person.wave.2",
-						title: "No Repeated Random Players",
-						subtitle: "Non-premade teammates or opponents you cross paths with more than once appear here."
-					)
+			ForEach(0..<visibleCount, id: \.self) { index in
+				let row = rows[index]
+				let position = ReconGroupedRowPosition.forIndex(index, count: totalRows)
+				Button {
+					selectedPlayer = playersByID[row.id]
+				} label: {
+					PlayerSynergyRow(model: row)
+						.equatable()
 				}
-			} else {
-				let limit = (showAllRandoms || isSearching) ? randoms.count : 15
-				let visible = randoms.prefix(limit)
-				
-				LazyVStack(spacing: 0) {
-					ForEach(visible.indexed(), id: \.element.id) { index, player in
-						NavigationLink {
-							PlayerSynergyDetailView(userID: userID, player: player, isOwnAccount: isOwnAccount)
-						} label: {
-							PlayerSynergyRow(player: player, showEncounterSplit: true, isResolvingNames: isResolvingNames)
-						}
-						.buttonStyle(.tactileRow)
-						
-						if index < visible.endIndex - 1 || (!isSearching && randoms.count > limit) {
-							Divider().opacity(Double(0.22)).padding(.leading, 68)
-						}
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: position,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 68
+				)
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: position.roundBottom ? 18 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			}
+			
+			if showsExpand {
+				Button {
+					showAllRandoms = true
+				} label: {
+					HStack {
+						Text("Show All \(rows.count) Random Players")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+						Spacer()
+						Image(systemName: "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
 					}
-					
-					if !isSearching && randoms.count > limit {
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								showAllRandoms = true
-							}
-						} label: {
-							HStack {
-								Text("Show All \(randoms.count) Random Players")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.tint)
-								Spacer()
-								Image(systemName: "chevron.down")
-									.font(.caption.weight(.semibold))
-									.foregroundStyle(.secondary)
-							}
-							.padding(14)
-							.contentShape(Rectangle())
-						}
-						.buttonStyle(.tactileRow)
-					}
+					.padding(14)
+					.contentShape(Rectangle())
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: .bottom,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14,
+					showsDivider: false
+				)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 			}
 		}
 	}
 	
-	// MARK: - Groups Mode
-	
 	@ViewBuilder
-	private func groupsModeContent(_ report: GroupPerformanceReport) -> some View {
+	private func groupsModeRows(_ report: GroupPerformanceReport) -> some View {
 		customGroupCalloutButton
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
 		stackSizeBreakdownCard(report)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
 		searchBar
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
-		stackFilterBar(report)
+		stackFilterBar
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		
-		let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-		let matchingSizeAndSearch = report.squads.filter { squad in
-			guard stackFilter.matches(stackSize: squad.stackSize) else { return false }
-			if !query.isEmpty {
-				return squad.members.contains {
-					$0.displayName.localizedCaseInsensitiveContains(query)
-				} || squad.stackLabel.localizedCaseInsensitiveContains(query)
-			}
-			return true
-		}
-		let multiMatchAvailable = matchingSizeAndSearch.contains { $0.stats.matches >= 2 }
-		let filteredSquads = (onlyMultiMatchSquads && multiMatchAvailable && query.isEmpty)
-			? matchingSizeAndSearch.filter { $0.stats.matches >= 2 }
-			: matchingSizeAndSearch
+		let isSearching = !debouncedSearch.isEmpty
 		
-		VStack(alignment: .leading, spacing: 8) {
-			HStack {
-				Text("Squads — \(filteredSquads.count)")
-					.font(.subheadline.weight(.semibold))
-					.padding(.horizontal, 4)
-				
-				Spacer()
-				
-				if multiMatchAvailable && query.isEmpty {
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.18))) {
-							onlyMultiMatchSquads.toggle()
-						}
-					} label: {
-						Text(onlyMultiMatchSquads ? LocalizedStringKey("2+ Games") : LocalizedStringKey("All Stacks"))
-							.font(.caption.weight(.semibold))
-							.foregroundStyle(.tint)
-							.padding(.horizontal, 10)
-							.padding(.vertical, 4)
-							.background(Color.secondaryGroupedBackground, in: Capsule())
-					}
-					.buttonStyle(.plain)
+		HStack {
+			Text("Squads — \(filteredSquadRows.count)")
+				.font(.subheadline.weight(.semibold))
+			
+			Spacer()
+			
+			if multiMatchSquadsAvailable && !isSearching {
+				Button {
+					onlyMultiMatchSquads.toggle()
+				} label: {
+					Text(onlyMultiMatchSquads ? LocalizedStringKey("2+ Games") : LocalizedStringKey("All Stacks"))
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tint)
+						.padding(.horizontal, 10)
+						.padding(.vertical, 4)
+						.background(Color.secondaryGroupedBackground, in: Capsule())
 				}
+				.buttonStyle(.plain)
+			}
+		}
+		.listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+		.listRowBackground(Color.clear)
+		.listRowSeparator(.hidden)
+		
+		if filteredSquadRows.isEmpty {
+			emptySectionCard(
+				icon: "person.3",
+				title: "No Matching Groups",
+				subtitle: report.squads.isEmpty
+					? LocalizedStringKey("Queue in a duo, trio, or full stack to track combined squad performance.")
+					: LocalizedStringKey("No squads match your current stack filter.")
+			)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		} else {
+			let limit = (showAllSquads || isSearching) ? filteredSquadRows.count : 20
+			let visibleCount = min(filteredSquadRows.count, limit)
+			let showsExpand = !isSearching && filteredSquadRows.count > limit
+			let totalRows = visibleCount + (showsExpand ? 1 : 0)
+			
+			ForEach(0..<visibleCount, id: \.self) { index in
+				let row = filteredSquadRows[index]
+				let position = ReconGroupedRowPosition.forIndex(index, count: totalRows)
+				Button {
+					selectedSquad = squadsByID[row.id]
+				} label: {
+					SquadRow(model: row)
+						.equatable()
+				}
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: position,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14
+				)
+				.listRowInsets(EdgeInsets(
+					top: 0,
+					leading: 16,
+					bottom: position.roundBottom ? 18 : 0,
+					trailing: 16
+				))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 			}
 			
-			if filteredSquads.isEmpty {
-				emptySectionCard(
-					icon: "person.3",
-					title: "No Matching Groups",
-					subtitle: report.squads.isEmpty
-						? LocalizedStringKey("Queue in a duo, trio, or full stack to track combined squad performance.")
-						: LocalizedStringKey("No squads match your current stack filter.")
-				)
-			} else {
-				let limit = (showAllSquads || !query.isEmpty) ? filteredSquads.count : 20
-				let visible = filteredSquads.prefix(limit)
-				
-				LazyVStack(spacing: 0) {
-					ForEach(visible.indexed(), id: \.element.id) { index, squad in
-						NavigationLink {
-							SquadDetailView(userID: userID, squad: squad, isOwnAccount: isOwnAccount)
-						} label: {
-							SquadRow(squad: squad, isResolvingNames: isResolvingNames)
-						}
-						.buttonStyle(.tactileRow)
-						
-						if index < visible.endIndex - 1 || (query.isEmpty && filteredSquads.count > limit) {
-							Divider().opacity(Double(0.22)).padding(.leading, 14)
-						}
+			if showsExpand {
+				Button {
+					showAllSquads = true
+				} label: {
+					HStack {
+						Text("Show All \(filteredSquadRows.count) Squads")
+							.font(.subheadline.weight(.semibold))
+							.foregroundStyle(.tint)
+						Spacer()
+						Image(systemName: "chevron.down")
+							.font(.caption.weight(.semibold))
+							.foregroundStyle(.secondary)
 					}
-					
-					if query.isEmpty && filteredSquads.count > limit {
-						Button {
-							withAnimation(.easeInOut(duration: Double(0.2))) {
-								showAllSquads = true
-							}
-						} label: {
-							HStack {
-								Text("Show All \(filteredSquads.count) Squads")
-									.font(.subheadline.weight(.semibold))
-									.foregroundStyle(.tint)
-								Spacer()
-								Image(systemName: "chevron.down")
-									.font(.caption.weight(.semibold))
-									.foregroundStyle(.secondary)
-							}
-							.padding(14)
-							.contentShape(Rectangle())
-						}
-						.buttonStyle(.tactileRow)
-					}
+					.padding(14)
+					.contentShape(Rectangle())
 				}
-				.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
+				.buttonStyle(.tactileRow)
+				.reconGroupedRow(
+					position: .bottom,
+					radius: AppRadius.largeCard,
+					colorScheme: colorScheme,
+					dividerLeadingInset: 14,
+					showsDivider: false
+				)
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
 			}
 		}
 	}
@@ -1086,15 +1542,13 @@ struct GroupPerformanceView: View {
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
 	
-	private func stackFilterBar(_ report: GroupPerformanceReport) -> some View {
+	private var stackFilterBar: some View {
 		ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: 8) {
 				ForEach(StackSizeFilter.allCases) { option in
 					let selected = (stackFilter == option)
 					Button {
-						withAnimation(.easeInOut(duration: Double(0.15))) {
-							stackFilter = option
-						}
+						stackFilter = option
 					} label: {
 						Text(option.label)
 							.font(.caption.weight(.semibold))
@@ -1111,8 +1565,6 @@ struct GroupPerformanceView: View {
 			}
 		}
 	}
-	
-	// MARK: - Empty / Loading Cards
 	
 	private var loadingCard: some View {
 		VStack(spacing: 12) {
@@ -1167,7 +1619,7 @@ struct GroupPerformanceView: View {
 				.foregroundStyle(.secondary)
 			Text("No Analyzed Matches Yet")
 				.font(.headline.weight(.bold))
-			Text(uncachedMatchIDs.isEmpty
+			Text(uncachedMatchCount == 0
 				 ? LocalizedStringKey("No matches match your current Act and mode filters.")
 				 : LocalizedStringKey("Tap Load above to download match details and analyze repeated teammates."))
 				.font(.subheadline)
@@ -1205,215 +1657,175 @@ struct GroupPerformanceView: View {
 		.padding(20)
 		.reconSurface(radius: AppRadius.largeCard, colorScheme: colorScheme)
 	}
+}
+
+// MARK: - Non-Generic ViewModifier Boundaries (Prevents Debug Stack Overflow)
+
+private struct GroupPerformanceNavModifier: ViewModifier {
+	let userID: User.ID
+	let isOwnAccount: Bool
+	@Binding var selectedPlayer: PlayerSynergyReport?
+	@Binding var selectedSquad: SquadPerformanceReport?
+	@Binding var showingCustomGroupBuilder: Bool
+	@Binding var sortOrder: GroupPerformanceSort
+	let canLoadOlder: Bool
+	let isLoadingOlder: Bool
+	let onLoadOlder: () -> Void
 	
-	// MARK: - Data & Helpers
-	
-	private func filterPlayers(_ players: [PlayerSynergyReport], query: String) -> [PlayerSynergyReport] {
-		guard !query.isEmpty else { return players }
-		return players.filter {
-			$0.displayName.localizedCaseInsensitiveContains(query)
-			|| ($0.friendNote?.localizedCaseInsensitiveContains(query) ?? false)
-		}
-	}
-	
-	private func buildRRDeltaMap() -> [Match.ID: Int] {
-		var map: [Match.ID: Int] = [:]
-		for match in activeMatches where match.isRanked {
-			map[match.id] = match.ratingEarned
-		}
-		return map
-	}
-	
-	private func recomputeUncachedMatchIDs() {
-		guard !cacheStore.isBackfilling else { return }
-		let selectedAct = selectedActID.flatMap { seasons?.act($0) }
-		let storeUnavailable = cacheStore.unavailableMatchIDs(for: userID)
-		uncachedMatchIDs = activeMatches
-			.filter { match in
-				guard match.mapID != nil else { return false }
-				if let selectedAct, !selectedAct.timeSpan.contains(match.startTime) {
-					return false
-				}
-				guard queueScope.acceptsUpdate(match) else { return false }
-				return !cacheStore.hasCachedSummary(for: userID, matchID: match.id)
-					&& !unavailableSyncIDs.contains(match.id)
-					&& !storeUnavailable.contains(match.id)
-			}
-			.map(\.id)
-	}
-	
-	private func recomputeReport() async {
-		let entries = cacheStore.cachedEntriesSnapshot(for: userID)
-		let rrMap = buildRRDeltaMap()
-		let ownAccount = isOwnAccount
-		let hints = ownAccount ? friendHintsSnapshot : [:]
-		let actFilter = selectedActID
-		let scope = queueScope
-		let sort = sortOrder
-		
-		var mergedNames = resolvedNamesByID
-		var missingIDs: Set<User.ID> = []
-		for entry in entries {
-			for participant in entry.participants {
-				guard participant.gameName.isEmpty,
-					  mergedNames[participant.id] == nil,
-					  (hints[participant.id]?.gameName.isEmpty ?? true) else { continue }
-				missingIDs.insert(participant.id)
-			}
-		}
-		
-		var resolvedNewLocalName = false
-		if !missingIDs.isEmpty {
-			let cachedUsers = await LocalDataProvider.shared.userManager.cachedObjects(for: missingIDs)
-			for user in cachedUsers where !user.gameName.isEmpty {
-				mergedNames[user.id] = ResolvedPlayerName(gameName: user.gameName, tagLine: user.tagLine)
-				resolvedNewLocalName = true
-			}
-			
-			let history = UsernameHistoryStore.shared.recordsByPlayer
-			for id in missingIDs where mergedNames[id] == nil {
-				if let latest = history[id]?.last, !latest.gameName.isEmpty {
-					mergedNames[id] = ResolvedPlayerName(gameName: latest.gameName, tagLine: latest.tagLine)
-					resolvedNewLocalName = true
+	func body(content: Content) -> some View {
+		content
+			.navigationTitle("Squads")
+			.navigationBarTitleDisplayMode(.inline)
+			.navigationDestination(
+				isPresented: Binding(
+					get: { selectedPlayer != nil },
+					set: { if !$0 { selectedPlayer = nil } }
+				)
+			) {
+				if let player = selectedPlayer {
+					PlayerSynergyDetailView(userID: userID, player: player, isOwnAccount: isOwnAccount)
 				}
 			}
-		}
-		
-		if resolvedNewLocalName {
-			resolvedNamesByID = mergedNames
-		}
-		let namesSnapshot = mergedNames
-		
-		let computed = await Task.detached(priority: .userInitiated) {
-			GroupPerformanceCalculator.compute(
-				entries: entries,
-				rrDeltaByMatchID: rrMap,
-				friendHints: hints,
-				resolvedNames: namesSnapshot,
-				isOwnAccount: ownAccount,
-				selectedActID: actFilter,
-				queueScope: scope,
-				sort: sort
-			)
-		}.value
-		
-		guard !Task.isCancelled else { return }
-		report = computed
-	}
-	
-	private func resolveMissingNamesViaAPI(_ ids: [User.ID]) async {
-		let pendingIDs = ids.filter { !attemptedNameFetchIDs.contains($0) && resolvedNamesByID[$0] == nil }
-		guard !pendingIDs.isEmpty else { return }
-		
-		isResolvingNames = true
-		defer { isResolvingNames = false }
-		
-		let chunkSize = 40
-		let collector = NameFetchCollector()
-		await load { client in
-			for start in stride(from: 0, to: pendingIDs.count, by: chunkSize) {
-				if Task.isCancelled { break }
-				let end = min(start + chunkSize, pendingIDs.count)
-				let chunk = Array(pendingIDs[start..<end])
-				do {
-					let users = try await client.getUsers(for: chunk)
-					collector.users.append(contentsOf: users)
-					collector.succeededIDs.formUnion(chunk)
-				} catch {
-					// Ignore per-chunk failure so other chunks still proceed and failed batches can retry later.
+			.navigationDestination(
+				isPresented: Binding(
+					get: { selectedSquad != nil },
+					set: { if !$0 { selectedSquad = nil } }
+				)
+			) {
+				if let squad = selectedSquad {
+					SquadDetailView(userID: userID, squad: squad, isOwnAccount: isOwnAccount)
 				}
 			}
-		}
-		
-		guard !Task.isCancelled else { return }
-		
-		let nonEmptyUsers = collector.users.filter { !$0.gameName.isEmpty }
-		if !nonEmptyUsers.isEmpty {
-			LocalDataProvider.shared.userManager.store(nonEmptyUsers, asOf: .now)
-		}
-		
-		var didUpdateNames = false
-		for user in nonEmptyUsers {
-			UsernameHistoryStore.record(user)
-			resolvedNamesByID[user.id] = ResolvedPlayerName(gameName: user.gameName, tagLine: user.tagLine)
-			didUpdateNames = true
-		}
-		
-		// Mark succeeded chunks only after requests settle so `.task(id: unresolvedNetworkIDs)` does not self-cancel mid-flight.
-		attemptedNameFetchIDs.formUnion(collector.succeededIDs)
-		if didUpdateNames {
-			resolvedNamesVersion += 1
-		}
-	}
-	
-	private func syncUncachedMatches() {
-		let toFetch = Array(uncachedMatchIDs.prefix(40))
-		guard !toFetch.isEmpty, !isSyncingMatches else { return }
-		
-		syncTask?.cancel()
-		syncTask = Task {
-			isSyncingMatches = true
-			syncedProgress = (0, toFetch.count)
-			defer {
-				isSyncingMatches = false
-				syncedProgress = nil
-				syncTask = nil
-			}
-			
-			await load { client in
-				let maxConcurrent = 3
-				var completedCount = 0
-				
-				await withTaskGroup(of: (Match.ID, Bool).self) { group in
-					var nextIndex = 0
+			.toolbar {
+				ToolbarItemGroup(placement: .navigationBarTrailing) {
+					Button {
+						showingCustomGroupBuilder = true
+					} label: {
+						Image(systemName: "person.3.sequence.fill")
+							.foregroundStyle(.tint)
+					}
+					.accessibilityLabel("Inspect Custom Group")
 					
-					func enqueueNext() {
-						guard nextIndex < toFetch.count, !Task.isCancelled else { return }
-						let matchID = toFetch[nextIndex]
-						nextIndex += 1
-						group.addTask {
-							try? await client.fetchMatchDetails(for: matchID)
-							let loaded = await MainActor.run {
-								LocalDataProvider.shared.matchDetailsManager.loadedObject(for: matchID) != nil
+					Menu {
+						Picker("Sort By", selection: $sortOrder) {
+							ForEach(GroupPerformanceSort.allCases) { option in
+								Label(option.title, systemImage: option.icon)
+									.tag(option)
 							}
-							return (matchID, loaded)
 						}
-					}
-					
-					for _ in 0..<min(maxConcurrent, toFetch.count) {
-						enqueueNext()
-					}
-					
-					while let (matchID, success) = await group.next() {
-						completedCount += 1
-						if !success {
-							unavailableSyncIDs.insert(matchID)
-							cacheStore.markUnavailable(matchID, for: userID)
+						
+						if canLoadOlder {
+							Divider()
+							Button(action: onLoadOlder) {
+								Label("Load Older Matches", systemImage: "clock.arrow.circlepath")
+							}
+							.disabled(isLoadingOlder)
 						}
-						syncedProgress = (completedCount, toFetch.count)
-						enqueueNext()
+					} label: {
+						Image(systemName: "arrow.up.arrow.down")
+							.foregroundStyle(Color.primary)
 					}
 				}
 			}
-			
-			if !Task.isCancelled {
+	}
+}
+
+private struct GroupPerformanceSheetModifier: ViewModifier {
+	let userID: User.ID
+	@Binding var isPresented: Bool
+	let entries: [CachedGroupMatchSummary]
+	let rrDeltaByMatchID: [Match.ID: Int]
+	let friendHints: [User.ID: GroupFriendHint]
+	let resolvedNames: [User.ID: ResolvedPlayerName]
+	let isOwnAccount: Bool
+	let selectableTeammates: [SquadMemberStat]
+	let selectedActID: Season.ID?
+	let queueScope: GroupPerformanceQueueScope
+	let overallWinRate: Double
+	
+	func body(content: Content) -> some View {
+		content
+			.sheet(isPresented: $isPresented) {
+				CustomGroupBuilderSheet(
+					userID: userID,
+					entries: entries,
+					rrDeltaByMatchID: rrDeltaByMatchID,
+					friendHints: friendHints,
+					resolvedNames: resolvedNames,
+					isOwnAccount: isOwnAccount,
+					selectableTeammates: selectableTeammates,
+					selectedActID: selectedActID,
+					queueScope: queueScope,
+					overallWinRate: overallWinRate
+				)
+			}
+	}
+}
+
+private struct GroupPerformanceDataTasksModifier: ViewModifier {
+	let userID: User.ID
+	let listSyncKey: GroupMatchListSyncKey
+	let computeKey: GroupComputeKey
+	let prepareKey: GroupPrepareRowsKey
+	let syncCheckKey: GroupSyncCheckKey
+	let activeMatches: [CompetitiveUpdate]
+	let cacheStore: GroupPerformanceCacheStore
+	let onSyncMissingCheck: () -> Void
+	let onRecomputeReport: () async -> Void
+	let onPrepareRows: (GroupPrepareRowsKey) async -> Void
+	let onDisappearCleanup: () -> Void
+	
+	func body(content: Content) -> some View {
+		content
+			.onAppear {
+				onSyncMissingCheck()
+			}
+			.task(id: listSyncKey) {
 				let ids = activeMatches.map(\.id)
 				await cacheStore.syncMissingMatches(for: userID, matchIDs: ids)
-				recomputeUncachedMatchIDs()
+				guard !Task.isCancelled else { return }
+				onSyncMissingCheck()
 			}
-		}
+			.task(id: computeKey) {
+				await onRecomputeReport()
+			}
+			.task(id: prepareKey) {
+				await onPrepareRows(prepareKey)
+			}
+			.onChange(of: syncCheckKey) { _ in
+				onSyncMissingCheck()
+			}
+			.onDisappear {
+				onDisappearCleanup()
+			}
 	}
+}
+
+private struct GroupPerformanceFilterTasksModifier: ViewModifier {
+	let searchText: String
+	let filterKey: GroupFilterKey
+	let unresolvedNetworkIDs: [User.ID]
+	let onDebouncedSearch: (String) -> Void
+	let onApplyFilters: () -> Void
+	let onResolveNames: ([User.ID]) async -> Void
 	
-	private func loadOlderHistory() {
-		guard !isLoadingOlder else { return }
-		isLoadingOlder = true
-		Task {
-			defer { isLoadingOlder = false }
-			await load { client in
-				try? await client.updateMatchList(for: userID) { list in
-					try await client.loadOlderMatches(for: &list)
+	func body(content: Content) -> some View {
+		content
+			.task(id: searchText) {
+				let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+				if trimmed.isEmpty {
+					onDebouncedSearch("")
+					return
 				}
+				try? await Task.sleep(nanoseconds: 100_000_000)
+				guard !Task.isCancelled else { return }
+				onDebouncedSearch(trimmed)
 			}
-		}
+			.task(id: unresolvedNetworkIDs) {
+				await onResolveNames(unresolvedNetworkIDs)
+			}
+			.onChange(of: filterKey) { _ in
+				onApplyFilters()
+			}
 	}
 }

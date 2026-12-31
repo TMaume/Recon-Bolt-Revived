@@ -6,9 +6,11 @@ struct SquadRosterSelectorCard: View {
 	@Binding var selectedTeammateIDs: [User.ID]
 	@Binding var searchText: String
 	let squads: [SquadPerformanceReport]
-	let candidates: [(id: User.ID, name: String, matches: Int)]
+	let candidates: [CandidateTeammate]
+	let selectedIDsSet: Set<User.ID>
 	
 	@Environment(\.colorScheme) private var colorScheme
+	@State private var showAllCandidates = false
 	
 	var body: some View {
 		VStack(alignment: .leading, spacing: 10) {
@@ -72,9 +74,13 @@ struct SquadRosterSelectorCard: View {
 						.font(.caption)
 						.foregroundStyle(.secondary)
 				} else {
+					let isFiltering = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+					let limit = (showAllCandidates || isFiltering) ? candidates.count : 16
+					let visible = candidates.prefix(limit)
+					
 					LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
-						ForEach(candidates, id: \.id) { mate in
-							let isSelected = selectedTeammateIDs.contains(mate.id)
+						ForEach(visible) { mate in
+							let isSelected = selectedIDsSet.contains(mate.id)
 							Button {
 								toggleMate(mate.id)
 							} label: {
@@ -101,9 +107,23 @@ struct SquadRosterSelectorCard: View {
 								)
 							}
 							.buttonStyle(.plain)
-							.disabled(!isSelected && selectedTeammateIDs.count >= 4)
-							.opacity(!isSelected && selectedTeammateIDs.count >= 4 ? Double(0.45) : Double(1))
+							.disabled(!isSelected && selectedIDsSet.count >= 4)
+							.opacity(!isSelected && selectedIDsSet.count >= 4 ? Double(0.45) : Double(1))
 						}
+					}
+					
+					if !isFiltering && candidates.count > 16 {
+						Button {
+							showAllCandidates.toggle()
+						} label: {
+							Text(showAllCandidates ? LocalizedStringKey("Show Less") : LocalizedStringKey("Show All \(candidates.count)"))
+								.font(.caption.weight(.semibold))
+								.foregroundStyle(.tint)
+								.frame(maxWidth: .infinity)
+								.padding(.vertical, 6)
+								.background(Color.tertiaryGroupedBackground, in: Capsule())
+						}
+						.buttonStyle(.plain)
 					}
 				}
 			}
@@ -261,6 +281,7 @@ struct MapVetoPlanCard: View {
 struct MapCompDetailCard: View {
 	let plan: MapVetoPlan
 	let recommendation: MapCompRecommendation
+	let playableAgents: [AgentInfo]
 	@Binding var selectedMapID: MapID?
 	@Binding var manualOverrides: [MapID: [User.ID: Agent.ID]]
 	
@@ -269,8 +290,6 @@ struct MapCompDetailCard: View {
 	
 	var body: some View {
 		let mapName = assets?.maps[recommendation.mapID]?.displayName ?? recommendation.mapID.rawValue
-		let playableAgents = (assets?.agents.values.filter { $0.isPlayableCharacter && $0.id != .abilityDraftAgent } ?? [])
-			.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
 		
 		VStack(alignment: .leading, spacing: 10) {
 			ReconSectionHeader("Optimal Comp by Map", systemImage: "shield.checkered", tint: .accentColor) {

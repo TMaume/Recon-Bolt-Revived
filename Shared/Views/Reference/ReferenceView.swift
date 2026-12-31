@@ -70,34 +70,13 @@ struct ReferenceView: View {
 			}
 			.background(Color.groupedBackground.ignoresSafeArea())
 			.background {
-				Group {
-					TransparentNavigationLink(isActive: $isShowingSeasonGoalsDeepLink) {
-						SeasonGoalsView()
-					} label: {
-						EmptyView()
-					}
-					
-					TransparentNavigationLink(isActive: $isShowingTopAgentsDeepLink) {
-						AgentListView()
-					} label: {
-						EmptyView()
-					}
-					
-					TransparentNavigationLink(isActive: $isShowingGroupStatsDeepLink) {
-						if let userID {
-							GroupPerformanceView(userID: userID)
-						}
-					} label: {
-						EmptyView()
-					}
-					
-					TransparentNavigationLink(isActive: $isShowingFriendsDeepLink) {
-						FriendsView()
-					} label: {
-						EmptyView()
-					}
-				}
-				.hidden()
+				HubDeepLinkDestinations(
+					userID: userID,
+					isShowingSeasonGoals: $isShowingSeasonGoalsDeepLink,
+					isShowingTopAgents: $isShowingTopAgentsDeepLink,
+					isShowingGroupStats: $isShowingGroupStatsDeepLink,
+					isShowingFriends: $isShowingFriendsDeepLink
+				)
 			}
 		}
 		.deepLinkHandler { link in
@@ -457,89 +436,12 @@ struct ReferenceView: View {
 	
 	// MARK: - Performance & Career Bento Grid
 	
-	@ViewBuilder
 	private func analyticsGrid(userID: User.ID?) -> some View {
-		let accountCount = accountManager.allKnownAccountIDs.count
-		
-		VStack(alignment: .leading, spacing: 10) {
-			ReconSectionHeader("Stats & Career", systemImage: "chart.bar.fill")
-			
-			if let userID {
-				VStack(spacing: cardPairSpacing) {
-					HStack(spacing: cardPairSpacing) {
-						NavigationLink {
-							HubStatisticsLoaderView(userID: userID)
-						} label: {
-							quickCard(icon: "chart.bar.fill", tint: .green, title: "Stats")
-						}
-						.buttonStyle(.reconCardPress)
-						
-						NavigationLink {
-							MapRatingsView(userID: userID)
-						} label: {
-							quickCard(icon: "map.fill", tint: .blue, title: "Map Ranks")
-						}
-						.buttonStyle(.reconCardPress)
-					}
-					
-					HStack(spacing: cardPairSpacing) {
-						NavigationLink {
-							HubSessionRecapLoaderView(userID: userID)
-						} label: {
-							quickCard(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
-						}
-						.buttonStyle(.reconCardPress)
-						
-						HubActWrappedTile(userID: userID)
-					}
-					
-					HStack(spacing: cardPairSpacing) {
-						NavigationLink {
-							GroupPerformanceView(userID: userID)
-						} label: {
-							quickCard(icon: "person.3.fill", tint: .cyan, title: "Group Stats")
-						}
-						.buttonStyle(.reconCardPress)
-						
-						if accountCount > 0 {
-							NavigationLink {
-								UnifiedCareerView()
-							} label: {
-								quickCard(icon: "person.2.crop.square.stack.fill", tint: .orange, title: "All Accounts") {
-									if accountCount > 1 {
-										Text("\(accountCount)")
-											.font(.caption.weight(.bold).monospacedDigit())
-											.foregroundStyle(.orange)
-											.padding(.horizontal, 7)
-											.padding(.vertical, 2)
-											.background(Color.orange.opacity(Double(0.14)), in: Capsule())
-									}
-								}
-							}
-							.buttonStyle(.reconCardPress)
-						} else {
-							NavigationLink {
-								SeasonGoalsView()
-							} label: {
-								quickCard(icon: "target", tint: .yellow, title: "Season Goals")
-							}
-							.buttonStyle(.reconCardPress)
-						}
-					}
-				}
-			}
-			
-			if userID == nil || accountCount > 0 {
-				SettingsCard {
-					NavigationLink {
-						SeasonGoalsView()
-					} label: {
-						hubRow(icon: "target", tint: .yellow, title: "Season Goals")
-					}
-					.buttonStyle(.reconCardPress)
-				}
-			}
-		}
+		HubAnalyticsSection(
+			userID: userID,
+			accountCount: accountManager.allKnownAccountIDs.count,
+			cardPairSpacing: cardPairSpacing
+		)
 	}
 	
 	// MARK: - Tools & Progression
@@ -754,6 +656,251 @@ struct ReferenceView: View {
 	
 	private func showcaseWeapon(in assets: AssetCollection) -> WeaponInfo? {
 		assets.weapons[.vandal] ?? assets.weapons.values.sorted(on: \.displayName).first
+	}
+}
+
+private struct HubDeepLinkDestinations: View {
+	let userID: User.ID?
+	@Binding var isShowingSeasonGoals: Bool
+	@Binding var isShowingTopAgents: Bool
+	@Binding var isShowingGroupStats: Bool
+	@Binding var isShowingFriends: Bool
+	
+	var body: some View {
+		Group {
+			TransparentNavigationLink(isActive: $isShowingSeasonGoals) {
+				SeasonGoalsView()
+			} label: {
+				EmptyView()
+			}
+			
+			TransparentNavigationLink(isActive: $isShowingTopAgents) {
+				AgentListView()
+			} label: {
+				EmptyView()
+			}
+			
+			TransparentNavigationLink(isActive: $isShowingGroupStats) {
+				if let userID {
+					GroupPerformanceView(userID: userID)
+				}
+			} label: {
+				EmptyView()
+			}
+			
+			TransparentNavigationLink(isActive: $isShowingFriends) {
+				FriendsView()
+			} label: {
+				EmptyView()
+			}
+		}
+		.hidden()
+	}
+}
+
+private struct HubAnalyticsSection: View {
+	let userID: User.ID?
+	let accountCount: Int
+	let cardPairSpacing: CGFloat
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			ReconSectionHeader("Stats & Career", systemImage: "chart.bar.fill")
+			
+			if let userID {
+				VStack(spacing: cardPairSpacing) {
+					HubAnalyticsStatsRow(userID: userID, cardPairSpacing: cardPairSpacing)
+					HubAnalyticsRecapRow(userID: userID, cardPairSpacing: cardPairSpacing)
+					HubAnalyticsGroupRow(userID: userID, accountCount: accountCount, cardPairSpacing: cardPairSpacing)
+				}
+			}
+			
+			if userID == nil || accountCount > 0 {
+				HubSeasonGoalsRow()
+			}
+		}
+	}
+}
+
+private struct HubAnalyticsStatsRow: View {
+	let userID: User.ID
+	let cardPairSpacing: CGFloat
+	
+	var body: some View {
+		HStack(spacing: cardPairSpacing) {
+			NavigationLink {
+				HubStatisticsLoaderView(userID: userID)
+			} label: {
+				HubQuickCardSurface(icon: "chart.bar.fill", tint: .green, title: "Stats")
+			}
+			.buttonStyle(.reconCardPress)
+			
+			NavigationLink {
+				MapRatingsView(userID: userID)
+			} label: {
+				HubQuickCardSurface(icon: "map.fill", tint: .blue, title: "Map Ranks")
+			}
+			.buttonStyle(.reconCardPress)
+		}
+	}
+}
+
+private struct HubAnalyticsRecapRow: View {
+	let userID: User.ID
+	let cardPairSpacing: CGFloat
+	
+	var body: some View {
+		HStack(spacing: cardPairSpacing) {
+			NavigationLink {
+				HubSessionRecapLoaderView(userID: userID)
+			} label: {
+				HubQuickCardSurface(icon: "clock.badge.checkmark", tint: .indigo, title: "Session Recap")
+			}
+			.buttonStyle(.reconCardPress)
+			
+			HubActWrappedTile(userID: userID)
+		}
+	}
+}
+
+private struct HubAnalyticsGroupRow: View {
+	let userID: User.ID
+	let accountCount: Int
+	let cardPairSpacing: CGFloat
+	
+	var body: some View {
+		HStack(spacing: cardPairSpacing) {
+			NavigationLink {
+				GroupPerformanceView(userID: userID)
+			} label: {
+				HubQuickCardSurface(icon: "person.3.fill", tint: .cyan, title: "Group Stats")
+			}
+			.buttonStyle(.reconCardPress)
+			
+			if accountCount > 0 {
+				NavigationLink {
+					UnifiedCareerView()
+				} label: {
+					HubAllAccountsCardLabel(accountCount: accountCount)
+				}
+				.buttonStyle(.reconCardPress)
+			} else {
+				NavigationLink {
+					SeasonGoalsView()
+				} label: {
+					HubQuickCardSurface(icon: "target", tint: .yellow, title: "Season Goals")
+				}
+				.buttonStyle(.reconCardPress)
+			}
+		}
+	}
+}
+
+private struct HubAllAccountsCardLabel: View {
+	let accountCount: Int
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			HStack {
+				Image(systemName: "person.2.crop.square.stack.fill")
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(Color.orange)
+					.frame(width: 30, height: 30)
+					.background(Color.orange.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				
+				Spacer(minLength: 4)
+				
+				if accountCount > 1 {
+					Text("\(accountCount)")
+						.font(.caption.weight(.bold).monospacedDigit())
+						.foregroundStyle(.orange)
+						.padding(.horizontal, 7)
+						.padding(.vertical, 2)
+						.background(Color.orange.opacity(Double(0.14)), in: Capsule())
+				}
+			}
+			
+			HStack(spacing: 4) {
+				Text("All Accounts")
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Spacer(minLength: 2)
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: .orange)
+	}
+}
+
+private struct HubQuickCardSurface: View {
+	let icon: String
+	let tint: Color
+	let title: LocalizedStringKey
+	@Environment(\.colorScheme) private var colorScheme
+	
+	var body: some View {
+		VStack(alignment: .leading, spacing: 10) {
+			HStack {
+				Image(systemName: icon)
+					.font(.system(size: 14, weight: .semibold))
+					.foregroundStyle(tint)
+					.frame(width: 30, height: 30)
+					.background(tint.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+				Spacer(minLength: 4)
+			}
+			
+			HStack(spacing: 4) {
+				Text(title)
+					.font(.subheadline.weight(.semibold))
+					.foregroundStyle(.primary)
+					.lineLimit(1)
+				Spacer(minLength: 2)
+				Image(systemName: "chevron.right")
+					.font(.caption2.weight(.semibold))
+					.foregroundStyle(.tertiary)
+			}
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.reconSurface(radius: AppRadius.card, colorScheme: colorScheme, accentTint: tint)
+	}
+}
+
+private struct HubSeasonGoalsRow: View {
+	var body: some View {
+		SettingsCard {
+			NavigationLink {
+				SeasonGoalsView()
+			} label: {
+				HStack(spacing: 12) {
+					Image(systemName: "target")
+						.font(.system(size: 14, weight: .semibold))
+						.foregroundStyle(Color.yellow)
+						.frame(width: 30, height: 30)
+						.background(Color.yellow.opacity(Double(0.14)), in: RoundedRectangle(cornerRadius: AppRadius.thumb, style: .continuous))
+					
+					Text("Season Goals")
+						.font(.body.weight(.medium))
+						.foregroundStyle(.primary)
+					
+					Spacer()
+					
+					Image(systemName: "chevron.right")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.tertiary)
+				}
+				.padding(.horizontal, 14)
+				.padding(.vertical, 11)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.reconCardPress)
+		}
 	}
 }
 

@@ -2,6 +2,14 @@ import ReconBoltWidgetCore
 import SwiftUI
 import ValorantAPI
 
+struct CandidateTeammate: Identifiable, Equatable {
+	var id: User.ID
+	var name: String
+	var searchName: String
+	var matches: Int
+	var isPremade: Bool
+}
+
 struct TeamCompVetoView: View {
 	let userID: User.ID
 	let entries: [CachedGroupMatchSummary]
@@ -17,11 +25,16 @@ struct TeamCompVetoView: View {
 	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var selectedTeammateIDs: [User.ID] = []
+	@State private var selectedTeammateIDSet: Set<User.ID> = []
 	@State private var hasSeededInitialRoster = false
 	@State private var selectedMapID: MapID?
 	@State private var enemyBannedMaps: Set<MapID> = []
 	@State private var manualOverrides: [MapID: [User.ID: Agent.ID]] = [:]
 	@State private var teammateSearchText = ""
+	@State private var debouncedSearch = ""
+	@State private var allCandidates: [CandidateTeammate] = []
+	@State private var filteredCandidates: [CandidateTeammate] = []
+	@State private var cachedPlayableAgents: [AgentInfo] = []
 	@State private var plan: MapVetoPlan?
 	
 	init(
@@ -43,13 +56,6 @@ struct TeamCompVetoView: View {
 		self._selfUser = .init(id: userID)
 	}
 	
-	private struct CandidateTeammate: Identifiable {
-		var id: User.ID
-		var name: String
-		var matches: Int
-		var isPremade: Bool
-	}
-	
 	private struct ComputeKey: Equatable {
 		var userID: User.ID
 		var entriesCount: Int
@@ -59,36 +65,6 @@ struct TeamCompVetoView: View {
 		var queueScope: GroupPerformanceQueueScope
 		var overridesSignature: Int
 		var assetsVersion: AssetVersion?
-	}
-	
-	private var candidateTeammates: [CandidateTeammate] {
-		var byID: [User.ID: CandidateTeammate] = [:]
-		for mate in report.allSelectableTeammates where mate.id != userID {
-			byID[mate.id] = CandidateTeammate(
-				id: mate.id,
-				name: mate.gameName.isEmpty ? mate.displayName : mate.gameName,
-				matches: mate.matches,
-				isPremade: true
-			)
-		}
-		for friend in report.friends where friend.id != userID && byID[friend.id] == nil {
-			byID[friend.id] = CandidateTeammate(
-				id: friend.id,
-				name: friend.gameName.isEmpty ? friend.displayName : friend.gameName,
-				matches: friend.teammateMatches,
-				isPremade: friend.isPremade
-			)
-		}
-		let trimmed = teammateSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-		return byID.values
-			.filter { trimmed.isEmpty || $0.name.lowercased().contains(trimmed) }
-			.sorted { lhs, rhs in
-				let lSelected = selectedTeammateIDs.contains(lhs.id)
-				let rSelected = selectedTeammateIDs.contains(rhs.id)
-				if lSelected != rSelected { return lSelected }
-				if lhs.matches != rhs.matches { return lhs.matches > rhs.matches }
-				return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
-			}
 	}
 	
 	var body: some View {
@@ -116,7 +92,8 @@ struct TeamCompVetoView: View {
 				selectedTeammateIDs: $selectedTeammateIDs,
 				searchText: $teammateSearchText,
 				squads: Array(report.squads.prefix(3)),
-				candidates: candidateTeammates.map { ($0.id, $0.name, $0.matches) }
+				candidates: filteredCandidates,
+				selectedIDsSet: selectedTeammateIDSet
 			)
 			
 			if let plan {
@@ -130,6 +107,7 @@ struct TeamCompVetoView: View {
 					MapCompDetailCard(
 						plan: plan,
 						recommendation: activeRec,
+						playableAgents: cachedPlayableAgents,
 						selectedMapID: $selectedMapID,
 						manualOverrides: $manualOverrides
 					)
@@ -148,26 +126,102 @@ struct TeamCompVetoView: View {
 		}
 		.withLocalData($selfUser, id: userID)
 		.onAppear {
+			rebuildCandidates()
 			seedInitialRosterIfNeeded()
+			applyCandidateFilter()
+		}
+		.onChange(of: report) { _ in
+			rebuildCandidates()
+			applyCandidateFilter()
+		}
+		.onChange(of: selectedTeammateIDs) { newValue in
+			selectedTeammateIDSet = Set(newValue)
+			applyCandidateFilter()
+		}
+		.task(id: teammateSearchText) {
+			let trimmed = teammateSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+			if trimmed.isEmpty {
+				debouncedSearch = ""
+				applyCandidateFilter()
+				return
+			}
+			try? await Task.sleep(nanoseconds: 100_000_000)
+			guard !Task.isCancelled else { return }
+			debouncedSearch = trimmed.lowercased()
+			applyCandidateFilter()
+		}
+		.task(id: assets?.version) {
+			cachedPlayableAgents = (assets?.agents.values.filter { $0.isPlayableCharacter && $0.id != .abilityDraftAgent } ?? [])
+				.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
 		}
 		.task(id: computeKey) {
 			await recomputePlan()
 		}
 	}
 	
+	private func rebuildCandidates() {
+		var byID: [User.ID: CandidateTeammate] = [:]
+		for mate in report.allSelectableTeammates where mate.id != userID {
+			let name = mate.gameName.isEmpty ? mate.displayName : mate.gameName
+			byID[mate.id] = CandidateTeammate(
+				id: mate.id,
+				name: name,
+				searchName: name.lowercased(),
+				matches: mate.matches,
+				isPremade: true
+			)
+		}
+		for friend in report.friends where friend.id != userID && byID[friend.id] == nil {
+			let name = friend.gameName.isEmpty ? friend.displayName : friend.gameName
+			byID[friend.id] = CandidateTeammate(
+				id: friend.id,
+				name: name,
+				searchName: name.lowercased(),
+				matches: friend.teammateMatches,
+				isPremade: friend.isPremade
+			)
+		}
+		allCandidates = Array(byID.values)
+	}
+	
+	private func applyCandidateFilter() {
+		let query = debouncedSearch
+		let selectedSet = selectedTeammateIDSet
+		filteredCandidates = allCandidates
+			.filter { query.isEmpty || $0.searchName.contains(query) }
+			.sorted { lhs, rhs in
+				let lSelected = selectedSet.contains(lhs.id)
+				let rSelected = selectedSet.contains(rhs.id)
+				if lSelected != rSelected { return lSelected }
+				if lhs.matches != rhs.matches { return lhs.matches > rhs.matches }
+				return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+			}
+	}
+	
 	private func seedInitialRosterIfNeeded() {
 		guard !hasSeededInitialRoster else { return }
 		hasSeededInitialRoster = true
+		let initial: [User.ID]
 		if let preferredSquad = report.squads.max(by: { lhs, rhs in
 			if lhs.memberIDs.count != rhs.memberIDs.count {
 				return lhs.memberIDs.count < rhs.memberIDs.count
 			}
 			return lhs.stats.matches < rhs.stats.matches
 		}) {
-			selectedTeammateIDs = Array(preferredSquad.memberIDs.filter { $0 != userID }.prefix(4))
+			initial = Array(preferredSquad.memberIDs.filter { $0 != userID }.prefix(4))
 		} else {
-			selectedTeammateIDs = Array(candidateTeammates.prefix(4).map(\.id))
+			initial = Array(
+				allCandidates
+					.sorted { lhs, rhs in
+						if lhs.matches != rhs.matches { return lhs.matches > rhs.matches }
+						return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+					}
+					.prefix(4)
+					.map(\.id)
+			)
 		}
+		selectedTeammateIDs = initial
+		selectedTeammateIDSet = Set(initial)
 	}
 	
 	private func recomputePlan() async {

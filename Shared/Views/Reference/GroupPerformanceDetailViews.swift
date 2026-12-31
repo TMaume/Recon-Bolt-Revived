@@ -1,6 +1,5 @@
 import ReconBoltWidgetCore
 import SwiftUI
-import Algorithms
 import ValorantAPI
 
 // MARK: - Player Synergy Detail View
@@ -13,39 +12,78 @@ struct PlayerSynergyDetailView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var showAllMatches = false
+	@State private var preparedMatches: [PreparedSharedMatchRowModel] = []
+	@State private var selectedMatchID: Match.ID?
 	
 	var body: some View {
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 16) {
-				heroCard
-				
-				statsGridCard(
-					title: isOwnAccount
-						? (player.teammateMatches > 0 ? LocalizedStringKey("YOUR PERFORMANCE TOGETHER") : LocalizedStringKey("YOUR PERFORMANCE IN ENCOUNTERS"))
-						: (player.teammateMatches > 0 ? LocalizedStringKey("PERFORMANCE TOGETHER") : LocalizedStringKey("ENCOUNTER PERFORMANCE")),
-					stats: player.stats
-				)
-				
-				if player.teammateMatches > 0 {
-					partnerPerformanceCard
-				}
-				
-				if player.opponentMatches > 0 && player.teammateMatches > 0 {
-					opponentComparisonCard
-				}
-				
-				if !player.mapStats.isEmpty {
-					mapsCard(player.mapStats)
-				}
-				
-				sharedMatchesCard(player.recentMatches)
+		List {
+			heroCard
+				.listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			statsGridCard(
+				title: isOwnAccount
+					? (player.teammateMatches > 0 ? LocalizedStringKey("YOUR PERFORMANCE TOGETHER") : LocalizedStringKey("YOUR PERFORMANCE IN ENCOUNTERS"))
+					: (player.teammateMatches > 0 ? LocalizedStringKey("PERFORMANCE TOGETHER") : LocalizedStringKey("ENCOUNTER PERFORMANCE")),
+				stats: player.stats
+			)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+			
+			if player.teammateMatches > 0 {
+				partnerPerformanceCard
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
 			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
+			
+			if player.opponentMatches > 0 && player.teammateMatches > 0 {
+				opponentComparisonCard
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+			
+			if !player.mapStats.isEmpty {
+				mapsCard(player.mapStats)
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+			}
+			
+			sharedMatchesRows
 		}
+		.listStyle(.plain)
+		.scrollContentBackground(.hidden)
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle(AppSettings.isStreamerModeEnabled ? "•••••" : (player.hasResolvedName ? player.gameName : String(localized: "Player Stats")))
 		.navigationBarTitleDisplayMode(.inline)
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedMatchID != nil },
+				set: { if !$0 { selectedMatchID = nil } }
+			)
+		) {
+			if let matchID = selectedMatchID {
+				MatchDetailsContainer(matchID: matchID, userID: userID)
+			}
+		}
+		.task(id: assets?.version) {
+			rebuildPreparedMatches()
+		}
+	}
+	
+	private func rebuildPreparedMatches() {
+		let currentAssets = assets
+		preparedMatches = player.recentMatches.map { entry in
+			PreparedSharedMatchRowModel.make(
+				from: entry,
+				mapName: currentAssets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue,
+				queueName: entry.queueID.flatMap { currentAssets?.queues[$0]?.name }
+			)
+		}
 	}
 	
 	private var heroCard: some View {
@@ -308,52 +346,75 @@ struct PlayerSynergyDetailView: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
-	private func sharedMatchesCard(_ matches: [GroupSharedMatchEntry]) -> some View {
-		let limit = showAllMatches ? matches.count : 30
-		let visible = matches.prefix(limit)
-		return VStack(alignment: .leading, spacing: 10) {
-			Text("SHARED MATCHES (\(matches.count))")
-				.font(.caption.weight(.bold).monospacedDigit())
-				.tracking(0.8)
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
-			
-			LazyVStack(spacing: 0) {
-				ForEach(visible.indexed(), id: \.element.id) { index, entry in
-					NavigationLink {
-						MatchDetailsContainer(matchID: entry.id, userID: userID)
-					} label: {
-						SharedMatchEntryRow(entry: entry, mapName: assets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue, queueName: entry.queueID.flatMap { assets?.queues[$0]?.name })
-					}
-					.buttonStyle(.tactileRow)
-					
-					if index < visible.endIndex - 1 || matches.count > limit {
-						Divider().opacity(Double(0.22)).padding(.leading, 62)
-					}
-				}
-				
-				if matches.count > limit {
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.2))) {
-							showAllMatches = true
-						}
-					} label: {
-						HStack {
-							Text("Show All \(matches.count) Matches")
-								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(.tint)
-							Spacer()
-							Image(systemName: "chevron.down")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
-						}
-						.padding(14)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.plain)
-				}
+	@ViewBuilder
+	private var sharedMatchesRows: some View {
+		let rows = preparedMatches
+		let limit = showAllMatches ? rows.count : 30
+		let visibleCount = min(rows.count, limit)
+		let showsExpand = rows.count > limit
+		let totalRows = visibleCount + (showsExpand ? 1 : 0)
+		
+		Text("SHARED MATCHES (\(player.recentMatches.count))")
+			.font(.caption.weight(.bold).monospacedDigit())
+			.tracking(0.8)
+			.foregroundStyle(.secondary)
+			.listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		
+		ForEach(0..<visibleCount, id: \.self) { index in
+			let row = rows[index]
+			let position = ReconGroupedRowPosition.forIndex(index, count: totalRows)
+			Button {
+				selectedMatchID = row.id
+			} label: {
+				SharedMatchEntryRow(model: row)
+					.equatable()
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: position,
+				radius: 18,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 62
+			)
+			.listRowInsets(EdgeInsets(
+				top: 0,
+				leading: 16,
+				bottom: position.roundBottom ? 18 : 0,
+				trailing: 16
+			))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		}
+		
+		if showsExpand {
+			Button {
+				showAllMatches = true
+			} label: {
+				HStack {
+					Text("Show All \(rows.count) Matches")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.tint)
+					Spacer()
+					Image(systemName: "chevron.down")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+				}
+				.padding(14)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: .bottom,
+				radius: 18,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 14,
+				showsDivider: false
+			)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		}
 	}
 }
@@ -368,28 +429,64 @@ struct SquadDetailView: View {
 	@Environment(\.assets) private var assets
 	@Environment(\.colorScheme) private var colorScheme
 	@State private var showAllMatches = false
+	@State private var preparedMatches: [PreparedSharedMatchRowModel] = []
+	@State private var selectedMatchID: Match.ID?
 	
 	var body: some View {
-		ScrollView {
-			LazyVStack(alignment: .leading, spacing: 16) {
-				heroCard
-				
-				kpisCard
-				
-				rosterCard
-				
-				if !squad.mapStats.isEmpty {
-					mapsCard
-				}
-				
-				matchesCard
+		List {
+			heroCard
+				.listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			kpisCard
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			rosterCard
+				.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+				.listRowBackground(Color.clear)
+				.listRowSeparator(.hidden)
+			
+			if !squad.mapStats.isEmpty {
+				mapsCard
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
 			}
-			.padding(.horizontal, 16)
-			.padding(.vertical, 12)
+			
+			matchesRows
 		}
+		.listStyle(.plain)
+		.scrollContentBackground(.hidden)
 		.background(Color.groupedBackground.ignoresSafeArea())
 		.navigationTitle("\(squad.stackLabel) Stats")
 		.navigationBarTitleDisplayMode(.inline)
+		.navigationDestination(
+			isPresented: Binding(
+				get: { selectedMatchID != nil },
+				set: { if !$0 { selectedMatchID = nil } }
+			)
+		) {
+			if let matchID = selectedMatchID {
+				MatchDetailsContainer(matchID: matchID, userID: userID)
+			}
+		}
+		.task(id: assets?.version) {
+			rebuildPreparedMatches()
+		}
+	}
+	
+	private func rebuildPreparedMatches() {
+		let currentAssets = assets
+		preparedMatches = squad.recentMatches.map { entry in
+			PreparedSharedMatchRowModel.make(
+				from: entry,
+				mapName: currentAssets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue,
+				queueName: entry.queueID.flatMap { currentAssets?.queues[$0]?.name }
+			)
+		}
 	}
 	
 	private var heroCard: some View {
@@ -591,61 +688,134 @@ struct SquadDetailView: View {
 		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 	}
 	
-	private var matchesCard: some View {
-		let limit = showAllMatches ? squad.recentMatches.count : 30
-		let visible = squad.recentMatches.prefix(limit)
-		return VStack(alignment: .leading, spacing: 10) {
-			Text("MATCHES (\(squad.recentMatches.count))")
-				.font(.caption.weight(.bold).monospacedDigit())
-				.tracking(0.8)
-				.foregroundStyle(.secondary)
-				.padding(.horizontal, 4)
-			
-			LazyVStack(spacing: 0) {
-				ForEach(visible.indexed(), id: \.element.id) { index, entry in
-					NavigationLink {
-						MatchDetailsContainer(matchID: entry.id, userID: userID)
-					} label: {
-						SharedMatchEntryRow(
-							entry: entry,
-							mapName: assets?.maps[entry.mapID]?.displayName ?? entry.mapID.rawValue,
-							queueName: entry.queueID.flatMap { assets?.queues[$0]?.name }
-						)
-					}
-					.buttonStyle(.tactileRow)
-					
-					if index < visible.endIndex - 1 || squad.recentMatches.count > limit {
-						Divider().opacity(Double(0.22)).padding(.leading, 62)
-					}
-				}
-				
-				if squad.recentMatches.count > limit {
-					Button {
-						withAnimation(.easeInOut(duration: Double(0.2))) {
-							showAllMatches = true
-						}
-					} label: {
-						HStack {
-							Text("Show All \(squad.recentMatches.count) Matches")
-								.font(.subheadline.weight(.semibold))
-								.foregroundStyle(.tint)
-							Spacer()
-							Image(systemName: "chevron.down")
-								.font(.caption.weight(.semibold))
-								.foregroundStyle(.secondary)
-						}
-						.padding(14)
-						.contentShape(Rectangle())
-					}
-					.buttonStyle(.plain)
-				}
+	@ViewBuilder
+	private var matchesRows: some View {
+		let rows = preparedMatches
+		let limit = showAllMatches ? rows.count : 30
+		let visibleCount = min(rows.count, limit)
+		let showsExpand = rows.count > limit
+		let totalRows = visibleCount + (showsExpand ? 1 : 0)
+		
+		Text("MATCHES (\(squad.recentMatches.count))")
+			.font(.caption.weight(.bold).monospacedDigit())
+			.tracking(0.8)
+			.foregroundStyle(.secondary)
+			.listRowInsets(EdgeInsets(top: 2, leading: 20, bottom: 8, trailing: 20))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		
+		ForEach(0..<visibleCount, id: \.self) { index in
+			let row = rows[index]
+			let position = ReconGroupedRowPosition.forIndex(index, count: totalRows)
+			Button {
+				selectedMatchID = row.id
+			} label: {
+				SharedMatchEntryRow(model: row)
+					.equatable()
 			}
-			.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: position,
+				radius: 18,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 62
+			)
+			.listRowInsets(EdgeInsets(
+				top: 0,
+				leading: 16,
+				bottom: position.roundBottom ? 18 : 0,
+				trailing: 16
+			))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
+		}
+		
+		if showsExpand {
+			Button {
+				showAllMatches = true
+			} label: {
+				HStack {
+					Text("Show All \(rows.count) Matches")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.tint)
+					Spacer()
+					Image(systemName: "chevron.down")
+						.font(.caption.weight(.semibold))
+						.foregroundStyle(.secondary)
+				}
+				.padding(14)
+				.contentShape(Rectangle())
+			}
+			.buttonStyle(.tactileRow)
+			.reconGroupedRow(
+				position: .bottom,
+				radius: 18,
+				colorScheme: colorScheme,
+				dividerLeadingInset: 14,
+				showsDivider: false
+			)
+			.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 18, trailing: 16))
+			.listRowBackground(Color.clear)
+			.listRowSeparator(.hidden)
 		}
 	}
 }
 
 // MARK: - Custom Group Builder Sheet
+
+private struct PreparedSelectableTeammate: Identifiable, Equatable {
+	let id: User.ID
+	let cardID: PlayerCard.ID?
+	let hasResolvedName: Bool
+	let gameName: String
+	let tagLine: String
+	let matches: Int
+	let isStreamerMode: Bool
+	let searchIndex: String
+}
+
+private struct SelectableTeammateRow: View, Equatable {
+	let model: PreparedSelectableTeammate
+	let isSelected: Bool
+	let canSelectMore: Bool
+	
+	var body: some View {
+		HStack(spacing: 12) {
+			GroupAvatarTile(cardID: model.cardID, size: 40)
+			
+			VStack(alignment: .leading, spacing: 2) {
+				if model.hasResolvedName {
+					(Text(model.isStreamerMode ? "•••••" : model.gameName)
+						.font(.subheadline.weight(.semibold))
+						.foregroundColor(.primary)
+					+ Text(model.isStreamerMode ? " #••••" : (model.tagLine.isEmpty ? "" : " #\(model.tagLine)"))
+						.font(.caption)
+						.foregroundColor(.secondary))
+					.lineLimit(1)
+					.minimumScaleFactor(0.88)
+				} else {
+					Text("Unknown Player")
+						.font(.subheadline.weight(.semibold))
+						.foregroundStyle(.secondary)
+						.lineLimit(1)
+				}
+				(model.matches == 1 ? Text("1 party match") : Text("\(model.matches) party matches"))
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			}
+			
+			Spacer()
+			
+			Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+				.font(.title3)
+				.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.5)))
+		}
+		.padding(.horizontal, 14)
+		.padding(.vertical, 10)
+		.opacity(canSelectMore ? 1 : Double(0.45))
+		.contentShape(Rectangle())
+	}
+}
 
 struct CustomGroupBuilderSheet: View {
 	let userID: User.ID
@@ -660,8 +830,12 @@ struct CustomGroupBuilderSheet: View {
 	let overallWinRate: Double
 	
 	@Environment(\.dismiss) private var dismiss
+	@Environment(\.colorScheme) private var colorScheme
 	
 	@State private var search = ""
+	@State private var debouncedSearch = ""
+	@State private var allPreparedTeammates: [PreparedSelectableTeammate] = []
+	@State private var filteredTeammates: [PreparedSelectableTeammate] = []
 	@State private var selectedIDs: Set<User.ID> = []
 	@State private var exactPartyOnly = false
 	@State private var computedSquad: SquadPerformanceReport?
@@ -670,14 +844,6 @@ struct CustomGroupBuilderSheet: View {
 	private struct PreviewKey: Equatable {
 		var selectedIDs: Set<User.ID>
 		var exactPartyOnly: Bool
-	}
-	
-	private var filteredTeammates: [SquadMemberStat] {
-		let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard !query.isEmpty else { return selectableTeammates }
-		return selectableTeammates.filter {
-			$0.displayName.localizedCaseInsensitiveContains(query)
-		}
 	}
 	
 	private var stackHeadline: String {
@@ -691,126 +857,115 @@ struct CustomGroupBuilderSheet: View {
 	var body: some View {
 		NavigationStack {
 			VStack(spacing: 0) {
-				ScrollView {
-					LazyVStack(alignment: .leading, spacing: 14) {
-						VStack(alignment: .leading, spacing: 10) {
-							Picker("Match Criteria", selection: $exactPartyOnly) {
-								Text("Includes Selected").tag(false)
-								Text("Exact Stack Only").tag(true)
-							}
-							.pickerStyle(.segmented)
-							
-							Text(exactPartyOnly
-								 ? (isOwnAccount
-									? LocalizedStringKey("Matches where your party consisted of ONLY you and the selected players.")
-									: LocalizedStringKey("Matches where their party consisted of ONLY them and the selected players."))
-								 : (isOwnAccount
-									? LocalizedStringKey("Matches where all selected players were in your party (including larger stacks).")
-									: LocalizedStringKey("Matches where all selected players were in their party (including larger stacks).")))
-								.font(.caption)
-								.foregroundStyle(.secondary)
+				List {
+					VStack(alignment: .leading, spacing: 10) {
+						Picker("Match Criteria", selection: $exactPartyOnly) {
+							Text("Includes Selected").tag(false)
+							Text("Exact Stack Only").tag(true)
 						}
-						.padding(14)
-						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+						.pickerStyle(.segmented)
 						
-						HStack(spacing: 8) {
-							Image(systemName: "magnifyingglass")
-								.font(.subheadline)
-								.foregroundStyle(.secondary)
-							TextField("Search party teammates", text: $search)
-								.textInputAutocapitalization(.never)
-								.autocorrectionDisabled()
-							if !search.isEmpty {
-								Button {
-									search = ""
-								} label: {
-									Image(systemName: "xmark.circle.fill")
-										.foregroundStyle(.secondary)
-								}
-								.buttonStyle(.plain)
-							}
-						}
-						.padding(.horizontal, 12)
-						.padding(.vertical, 10)
-						.background(Color.secondaryGroupedBackground, in: Capsule())
-						
-						if filteredTeammates.isEmpty {
-							VStack(spacing: 8) {
-								Image(systemName: "person.3")
-									.font(.title2)
+						Text(exactPartyOnly
+							 ? (isOwnAccount
+								? LocalizedStringKey("Matches where your party consisted of ONLY you and the selected players.")
+								: LocalizedStringKey("Matches where their party consisted of ONLY them and the selected players."))
+							 : (isOwnAccount
+								? LocalizedStringKey("Matches where all selected players were in your party (including larger stacks).")
+								: LocalizedStringKey("Matches where all selected players were in their party (including larger stacks).")))
+							.font(.caption)
+							.foregroundStyle(.secondary)
+					}
+					.padding(14)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+					.listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 10, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+					
+					HStack(spacing: 8) {
+						Image(systemName: "magnifyingglass")
+							.font(.subheadline)
+							.foregroundStyle(.secondary)
+						TextField("Search party teammates", text: $search)
+							.textInputAutocapitalization(.never)
+							.autocorrectionDisabled()
+						if !search.isEmpty {
+							Button {
+								search = ""
+								debouncedSearch = ""
+							} label: {
+								Image(systemName: "xmark.circle.fill")
 									.foregroundStyle(.secondary)
-								Text("No Party Teammates Available")
-									.font(.subheadline.weight(.semibold))
-								Text("Sync or play matches with friends in a party to build a custom duo, trio, or full stack.")
-									.font(.caption)
-									.foregroundStyle(.secondary)
-									.multilineTextAlignment(.center)
 							}
-							.frame(maxWidth: .infinity)
-							.padding(24)
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-						} else {
-							LazyVStack(spacing: 0) {
-								ForEach(Array(filteredTeammates.enumerated()), id: \.element.id) { index, mate in
-									let isSelected = selectedIDs.contains(mate.id)
-									let canSelectMore = selectedIDs.count < 4 || isSelected
-									Button {
-										withAnimation(.easeInOut(duration: Double(0.14))) {
-											if isSelected {
-												selectedIDs.remove(mate.id)
-											} else if selectedIDs.count < 4 {
-												selectedIDs.insert(mate.id)
-											}
-										}
-									} label: {
-										HStack(spacing: 12) {
-											GroupAvatarTile(cardID: mate.cardID, size: 40)
-											
-											VStack(alignment: .leading, spacing: 2) {
-												if mate.hasResolvedName {
-													(Text(AppSettings.isStreamerModeEnabled ? "•••••" : mate.gameName)
-														.font(.subheadline.weight(.semibold))
-														.foregroundColor(.primary)
-													+ Text(AppSettings.isStreamerModeEnabled ? " #••••" : (mate.tagLine.isEmpty ? "" : " #\(mate.tagLine)"))
-														.font(.caption)
-														.foregroundColor(.secondary))
-													.lineLimit(1)
-													.minimumScaleFactor(0.88)
-												} else {
-													Text("Unknown Player")
-														.font(.subheadline.weight(.semibold))
-														.foregroundStyle(.secondary)
-														.lineLimit(1)
-												}
-												(mate.matches == 1 ? Text("1 party match") : Text("\(mate.matches) party matches"))
-													.font(.caption)
-													.foregroundStyle(.secondary)
-											}
-											
-											Spacer()
-											
-											Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-												.font(.title3)
-												.foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(Double(0.5)))
-										}
-										.padding(.horizontal, 14)
-										.padding(.vertical, 10)
-										.opacity(canSelectMore ? 1 : Double(0.45))
-										.contentShape(Rectangle())
-									}
-									.buttonStyle(.plain)
-									.disabled(!canSelectMore)
-									
-									if index < filteredTeammates.count - 1 {
-										Divider().opacity(Double(0.22)).padding(.leading, 66)
-									}
-								}
-							}
-							.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+							.buttonStyle(.plain)
 						}
 					}
-					.padding(16)
+					.padding(.horizontal, 12)
+					.padding(.vertical, 10)
+					.background(Color.secondaryGroupedBackground, in: Capsule())
+					.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+					.listRowBackground(Color.clear)
+					.listRowSeparator(.hidden)
+					
+					if filteredTeammates.isEmpty {
+						VStack(spacing: 8) {
+							Image(systemName: "person.3")
+								.font(.title2)
+								.foregroundStyle(.secondary)
+							Text("No Party Teammates Available")
+								.font(.subheadline.weight(.semibold))
+							Text("Sync or play matches with friends in a party to build a custom duo, trio, or full stack.")
+								.font(.caption)
+								.foregroundStyle(.secondary)
+								.multilineTextAlignment(.center)
+						}
+						.frame(maxWidth: .infinity)
+						.padding(24)
+						.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+						.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
+						.listRowBackground(Color.clear)
+						.listRowSeparator(.hidden)
+					} else {
+						let total = filteredTeammates.count
+						ForEach(0..<total, id: \.self) { index in
+							let mate = filteredTeammates[index]
+							let isSelected = selectedIDs.contains(mate.id)
+							let canSelectMore = selectedIDs.count < 4 || isSelected
+							let position = ReconGroupedRowPosition.forIndex(index, count: total)
+							Button {
+								if isSelected {
+									selectedIDs.remove(mate.id)
+								} else if selectedIDs.count < 4 {
+									selectedIDs.insert(mate.id)
+								}
+							} label: {
+								SelectableTeammateRow(
+									model: mate,
+									isSelected: isSelected,
+									canSelectMore: canSelectMore
+								)
+								.equatable()
+							}
+							.buttonStyle(.plain)
+							.disabled(!canSelectMore)
+							.reconGroupedRow(
+								position: position,
+								radius: 18,
+								colorScheme: colorScheme,
+								dividerLeadingInset: 66
+							)
+							.listRowInsets(EdgeInsets(
+								top: 0,
+								leading: 16,
+								bottom: position.roundBottom ? 16 : 0,
+								trailing: 16
+							))
+							.listRowBackground(Color.clear)
+							.listRowSeparator(.hidden)
+						}
+					}
 				}
+				.listStyle(.plain)
+				.scrollContentBackground(.hidden)
 				
 				bottomPreviewBar
 			}
@@ -835,9 +990,51 @@ struct CustomGroupBuilderSheet: View {
 					}
 				}
 			}
+			.onAppear {
+				rebuildTeammates()
+			}
+			.task(id: search) {
+				let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
+				if trimmed.isEmpty {
+					debouncedSearch = ""
+					return
+				}
+				try? await Task.sleep(nanoseconds: 100_000_000)
+				guard !Task.isCancelled else { return }
+				debouncedSearch = trimmed
+			}
+			.onChange(of: debouncedSearch) { _ in
+				applyTeammateFilter()
+			}
 			.task(id: PreviewKey(selectedIDs: selectedIDs, exactPartyOnly: exactPartyOnly)) {
 				await recomputePreview()
 			}
+		}
+	}
+	
+	private func rebuildTeammates() {
+		let isStreamer = AppSettings.isStreamerModeEnabled
+		allPreparedTeammates = selectableTeammates.map { mate in
+			PreparedSelectableTeammate(
+				id: mate.id,
+				cardID: mate.cardID,
+				hasResolvedName: mate.hasResolvedName,
+				gameName: mate.gameName,
+				tagLine: mate.tagLine,
+				matches: mate.matches,
+				isStreamerMode: isStreamer,
+				searchIndex: mate.displayName.lowercased()
+			)
+		}
+		applyTeammateFilter()
+	}
+	
+	private func applyTeammateFilter() {
+		let query = debouncedSearch.lowercased()
+		if query.isEmpty {
+			filteredTeammates = allPreparedTeammates
+		} else {
+			filteredTeammates = allPreparedTeammates.filter { $0.searchIndex.contains(query) }
 		}
 	}
 	
