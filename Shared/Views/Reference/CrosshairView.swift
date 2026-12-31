@@ -271,19 +271,27 @@ struct CrosshairStageBackground: View {
 					ZStack {
 						Color(white: 0.16)
 						Canvas { context, size in
+							guard size.width > 0, size.height > 0 else { return }
 							let step: CGFloat = 18
+							let centerX = size.width / 2
+							let centerY = size.height / 2
+							let maxStepsX = Int(floor(centerX / step))
+							let maxStepsY = Int(floor(centerY / step))
 							var path = Path()
-							for x in stride(from: CGFloat(0), through: size.width, by: step) {
+							for index in -maxStepsX...maxStepsX {
+								let x = centerX + CGFloat(index) * step
 								path.move(to: CGPoint(x: x, y: 0))
 								path.addLine(to: CGPoint(x: x, y: size.height))
 							}
-							for y in stride(from: CGFloat(0), through: size.height, by: step) {
+							for index in -maxStepsY...maxStepsY {
+								let y = centerY + CGFloat(index) * step
 								path.move(to: CGPoint(x: 0, y: y))
 								path.addLine(to: CGPoint(x: size.width, y: y))
 							}
 							context.stroke(path, with: .color(Color.white.opacity(Double(0.06))), lineWidth: 1)
 						}
 					}
+					.frame(maxWidth: .infinity, maxHeight: .infinity)
 				default:
 					Color(white: 0.14)
 				}
