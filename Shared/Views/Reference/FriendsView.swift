@@ -54,19 +54,29 @@ struct FriendsView: View {
 		}
 	}
 	
+	private enum ActiveSheet: Identifiable {
+		case addFriend
+		case editNote(XMPPFriend)
+		case notesManager
+		
+		var id: String {
+			switch self {
+			case .addFriend: return "addFriend"
+			case .editNote(let friend): return "editNote:\(friend.id)"
+			case .notesManager: return "notesManager"
+			}
+		}
+	}
+	
 	@State private var search = ""
 	@State private var debouncedSearch = ""
 	@State private var quickFilter: QuickFilter = .all
-	@State private var showingAddFriend = false
-	@State private var friendName = ""
-	@State private var friendTag = ""
 	@State private var actionError: String?
 	@State private var showingChanges = false
 	@State private var contextChatFriend: XMPPFriend?
 	@State private var contextProfileUserID: User.ID?
 	@State private var contextCompareUserID: User.ID?
-	@State private var editingNoteFriend: XMPPFriend?
-	@State private var showingNotesManager = false
+	@State private var activeSheet: ActiveSheet?
 	@State private var collapsedSections: Set<String> = Self.loadCollapsedSections()
 	@State private var lastSectionsKey: SectionsKey?
 	@State private var cachedSections = FriendSectionsSnapshot()
@@ -286,23 +296,6 @@ struct FriendsView: View {
 		.task(id: sectionsKey) {
 			await recomputeSections(for: sectionsKey)
 		}
-		.alert("Add Friend", isPresented: $showingAddFriend) {
-			TextField("Game Name", text: $friendName)
-			TextField("Tag Line (without #)", text: $friendTag)
-			Button("Send Request") {
-				let name = friendName.trimmingCharacters(in: .whitespacesAndNewlines)
-				let tag = friendTag.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
-				guard !name.isEmpty, !tag.isEmpty else { return }
-				Task {
-					do {
-						try await socialManager?.addFriend(gameName: name, tagLine: tag)
-					} catch {
-						actionError = error.localizedDescription
-					}
-				}
-			}
-			Button("Cancel", role: .cancel) {}
-		}
 		.alert("Social Error", isPresented: Binding(
 			get: { actionError != nil },
 			set: { if !$0 { actionError = nil } }
@@ -313,11 +306,15 @@ struct FriendsView: View {
 				Text(actionError)
 			}
 		}
-		.sheet(item: $editingNoteFriend) { friend in
-			FriendNoteEditorSheet(friend: friend)
-		}
-		.sheet(isPresented: $showingNotesManager) {
-			FriendNotesManagerSheet()
+		.sheet(item: $activeSheet) { sheet in
+			switch sheet {
+			case .addFriend:
+				AddFriendSheet()
+			case .editNote(let friend):
+				FriendNoteEditorSheet(friend: friend)
+			case .notesManager:
+				FriendNotesManagerSheet()
+			}
 		}
 	}
 	
@@ -337,14 +334,12 @@ struct FriendsView: View {
 	private var friendsToolbar: some ToolbarContent {
 		ToolbarItemGroup(placement: .navigationBarTrailing) {
 			Button {
-				friendName = ""
-				friendTag = ""
-				showingAddFriend = true
+				activeSheet = .addFriend
 			} label: {
 				Image(systemName: "person.badge.plus")
 					.foregroundStyle(.tint)
 			}
-			.disabled(connectionModel.connectionState != .connected)
+			.disabled(client == nil)
 			
 			Menu {
 				Menu {
@@ -394,7 +389,7 @@ struct FriendsView: View {
 				}
 				
 				Button {
-					showingNotesManager = true
+					activeSheet = .notesManager
 				} label: {
 					Label("Friend Notes", systemImage: "note.text")
 				}
@@ -1366,7 +1361,7 @@ struct FriendsView: View {
 				}
 			},
 			onEditNote: {
-				editingNoteFriend = friend
+				activeSheet = .editNote(friend)
 			},
 			onRemove: {
 				Task {

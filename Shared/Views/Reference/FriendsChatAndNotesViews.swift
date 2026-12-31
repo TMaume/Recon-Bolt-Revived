@@ -557,6 +557,168 @@ struct FriendNoteEditorSheet: View {
 	}
 }
 
+struct AddFriendSheet: View {
+	private enum Field {
+		case gameName
+		case tagLine
+	}
+	
+	@EnvironmentObject private var connectionModel: SocialConnectionModel
+	@EnvironmentObject private var accountManager: AccountManager
+	@Environment(\.socialManagerRef) private var socialManager
+	@Environment(\.dismiss) private var dismiss
+	
+	@State private var gameName = ""
+	@State private var tagLine = ""
+	@State private var isSending = false
+	@State private var errorMessage: String?
+	@FocusState private var focusedField: Field?
+	
+	private var resolvedRiotID: (name: String, tag: String) {
+		let trimmedName = gameName.trimmingCharacters(in: .whitespacesAndNewlines)
+		let cleanedTag = tagLine
+			.trimmingCharacters(in: .whitespacesAndNewlines)
+			.replacingOccurrences(of: "#", with: "")
+		
+		if cleanedTag.isEmpty, let hashIndex = trimmedName.lastIndex(of: "#") {
+			let splitName = trimmedName[..<hashIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+			let splitTag = trimmedName[trimmedName.index(after: hashIndex)...]
+				.trimmingCharacters(in: .whitespacesAndNewlines)
+				.replacingOccurrences(of: "#", with: "")
+			return (splitName, splitTag)
+		}
+		return (trimmedName, cleanedTag)
+	}
+	
+	private var canSend: Bool {
+		let parsed = resolvedRiotID
+		return !parsed.name.isEmpty
+			&& !parsed.tag.isEmpty
+			&& !isSending
+			&& connectionModel.connectionState == .connected
+			&& socialManager != nil
+	}
+	
+	var body: some View {
+		NavigationStack {
+			ScrollView {
+				VStack(alignment: .leading, spacing: 16) {
+					VStack(alignment: .leading, spacing: 10) {
+						TextField("Game Name", text: $gameName)
+							.textInputAutocapitalization(.never)
+							.autocorrectionDisabled()
+							.submitLabel(.next)
+							.focused($focusedField, equals: .gameName)
+							.onSubmit { focusedField = .tagLine }
+						
+						Divider().opacity(Double(0.22))
+						
+						TextField("Tag Line (without #)", text: $tagLine)
+							.textInputAutocapitalization(.never)
+							.autocorrectionDisabled()
+							.submitLabel(.send)
+							.focused($focusedField, equals: .tagLine)
+							.onSubmit {
+								if canSend { sendRequest() }
+							}
+					}
+					.padding(14)
+					.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+					
+					if connectionModel.connectionState != .connected {
+						connectionNotice
+					}
+					
+					if let errorMessage {
+						Text(errorMessage)
+							.font(.caption)
+							.foregroundStyle(Color.valorantRed)
+							.padding(.horizontal, 4)
+					}
+				}
+				.padding(16)
+			}
+			.background(Color.groupedBackground)
+			.navigationTitle("Add Friend")
+			.navigationBarTitleDisplayMode(.inline)
+			.toolbar {
+				ToolbarItem(placement: .cancellationAction) {
+					Button("Cancel") { dismiss() }
+				}
+				
+				ToolbarItem(placement: .confirmationAction) {
+					if isSending {
+						ProgressView()
+					} else {
+						Button("Send Request") {
+							sendRequest()
+						}
+						.fontWeight(.semibold)
+						.disabled(!canSend)
+					}
+				}
+			}
+			.onAppear {
+				focusedField = .gameName
+			}
+		}
+		.presentationDetents([.medium])
+	}
+	
+	@ViewBuilder
+	private var connectionNotice: some View {
+		HStack(spacing: 10) {
+			if connectionModel.connectionState == .connecting {
+				ProgressView()
+					.controlSize(.small)
+				Text("Connecting to Riot Chat...")
+					.font(.caption)
+					.foregroundStyle(.secondary)
+			} else {
+				Image(systemName: "wifi.exclamationmark")
+					.foregroundStyle(.orange)
+				if case .failed(let message) = connectionModel.connectionState {
+					Text(message)
+						.font(.caption)
+						.foregroundStyle(.secondary)
+						.lineLimit(2)
+				} else {
+					Text("Connecting to Riot Chat...")
+						.font(.caption)
+						.foregroundStyle(.secondary)
+				}
+				Spacer()
+				if let client = accountManager.activeAccount?.client {
+					Button("Retry") {
+						Task { await socialManager?.reconnect(using: client, clearExisting: false) }
+					}
+					.font(.caption.weight(.semibold))
+					.foregroundStyle(.tint)
+				}
+			}
+		}
+		.padding(12)
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.background(Color.secondaryGroupedBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+	}
+	
+	private func sendRequest() {
+		let parsed = resolvedRiotID
+		guard !parsed.name.isEmpty, !parsed.tag.isEmpty, !isSending, let socialManager else { return }
+		errorMessage = nil
+		isSending = true
+		Task {
+			defer { isSending = false }
+			do {
+				try await socialManager.addFriend(gameName: parsed.name, tagLine: parsed.tag)
+				dismiss()
+			} catch {
+				errorMessage = error.localizedDescription
+			}
+		}
+	}
+}
+
 struct FriendNotesManagerSheet: View {
 	@EnvironmentObject private var socialManager: SocialManager
 	@Environment(\.dismiss) private var dismiss
